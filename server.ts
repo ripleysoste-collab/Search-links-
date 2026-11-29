@@ -33,6 +33,7 @@ import {
   buildClearQuotaCookiesHeaders,
   deleteUserCoreService,
   getServiceTrafficLimitsForUser,
+  getServiceTrafficMetricsForUser,
   getUserQuotaSummary,
   pauseAllUserApis,
   permanentlyDeleteUserAccount,
@@ -1067,6 +1068,21 @@ async function startServer() {
       return res.json(result);
     },
   );
+
+  app.get('/api/account/services/traffic-metrics', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const authUser = await verifySupabaseBearerUser(req.headers);
+    if (!authUser) {
+      return res.status(401).json({ error: 'No autorizado.' });
+    }
+    const rawServiceId =
+      typeof req.query?.serviceId === 'string' ? req.query.serviceId.trim() : '';
+    const result = await getServiceTrafficMetricsForUser(authUser, rawServiceId);
+    if (!result.ok) {
+      return res.status(result.status).json({ error: result.error });
+    }
+    return res.json(result);
+  });
 
   app.get('/api/account/services/traffic-limits', async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');

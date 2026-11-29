@@ -20,6 +20,7 @@ import {
   normalizeAllowedOriginInput,
   type PlanLimitsSpec,
   type PlanTier,
+  readInMemoryServiceTrafficSnapshot,
   recordInMemoryDeletedAccountLedger,
   recordInMemoryR2PurgeLedger,
   registerUserPlanTier,
@@ -1118,5 +1119,138 @@ export async function saveServiceTrafficLimitsForUser(
     planTier,
     planLimits,
     rule,
+  };
+}
+
+export interface ServiceTrafficMetrics {
+  serviceId: string;
+  totalRequests: number;
+  hourlyRequests: number;
+  dailyRequests: number;
+  monthlyServiceRequests: number;
+  accountMonthlyRequests: number;
+  hasMonthCounter: boolean;
+  hasCountersTable: boolean;
+}
+
+function isMissingTrafficMetricsRpcError(
+  error: { code?: string; message?: string } | null | undefined,
+): boolean {
+  if (!error) return false;
+  if (
+    error.code === 'PGRST202' ||
+    error.code === 'PGRST205' ||
+    error.code === '42883' ||
+    error.code === '42P01'
+  ) {
+    return true;
+  }
+  const msg = (error.message || '').toLowerCase();
+  return (
+    msg.includes('get_service_traffic_metrics') ||
+    msg.includes('servicio_trafico_contadores')
+  );
+}
+
+export async function getServiceTrafficMetricsForUser(
+  authUser: AuthenticatedRequestUser,
+  serviceId: string,
+): Promise<
+  | {
+      ok: true;
+      planTier: PlanTier;
+      planLimits: PlanLimitsSpec;
+      metrics: ServiceTrafficMetrics;
+    }
+  | { ok: false; status: number; error: string }
+> {
+  const cleanId = serviceId.trim();
+  if (!cleanId) {
+    return { ok: false, status: 400, error: 'Falta el identificador del servicio.' };
+  }
+  const owned = await verifyOwnedServiceId(authUser, cleanId);
+  if (!owned) {
+    return { ok: false, status: 404, error: 'Servicio no encontrado.' };
+  }
+
+  const planTier = resolveUserPlanTier(authUser.email, authUser.appMetadata);
+  const planLimits = getPlanLimitsForTier(planTier);
+
+  if (UUID_REGEX.test(cleanId)) {
+    const userClient = createAuthenticatedUserClient(authUser.accessToken);
+    if (userClient) {
+      try {
+        const { data, error } = await userClient.rpc(
+          'get_service_traffic_metrics',
+          { p_servicio_id: cleanId },
+        );
+
+        if (!error && data && typeof data === 'object') {
+          const row = data as Record<string, unknown>;
+          return {
+            ok: true,
+            planTier,
+            planLimits,
+            metrics: {
+              serviceId: cleanId,
+              totalRequests:
+                typeof row.total_requests === 'number' &&
+                Number.isFinite(row.total_requests)
+                  ? Math.max(0, Math.trunc(row.total_requests))
+                  : 0,
+              hourlyRequests:
+                typeof row.hourly_requests === 'number' &&
+                Number.isFinite(row.hourly_requests)
+                  ? Math.max(0, Math.trunc(row.hourly_requests))
+                  : 0,
+              dailyRequests:
+                typeof row.daily_requests === 'number' &&
+                Number.isFinite(row.daily_requests)
+                  ? Math.max(0, Math.trunc(row.daily_requests))
+                  : 0,
+              monthlyServiceRequests:
+                typeof row.monthly_service_requests === 'number' &&
+                Number.isFinite(row.monthly_service_requests)
+                  ? Math.max(0, Math.trunc(row.monthly_service_requests))
+                  : 0,
+              accountMonthlyRequests:
+                typeof row.account_monthly_requests === 'number' &&
+                Number.isFinite(row.account_monthly_requests)
+                  ? Math.max(0, Math.trunc(row.account_monthly_requests))
+                  : 0,
+              hasMonthCounter: row.has_month_counter === true,
+              hasCountersTable: true,
+            },
+          };
+        }
+
+        if (error && !isMissingTrafficMetricsRpcError(error)) {
+          return {
+            ok: false,
+            status: 500,
+            error: 'No se pudieron consultar las métricas de tráfico en Supabase.',
+          };
+        }
+      } catch {
+        // Fall through to in-memory snapshot if RPC not executed yet
+      }
+    }
+  }
+
+  const snapshot = readInMemoryServiceTrafficSnapshot(cleanId);
+  return {
+    ok: true,
+    planTier,
+    planLimits,
+    metrics: {
+      serviceId: cleanId,
+      totalRequests: snapshot.monthlyServiceRequests,
+      hourlyRequests: snapshot.hourlyRequests,
+      dailyRequests: snapshot.dailyRequests,
+      monthlyServiceRequests: snapshot.monthlyServiceRequests,
+      accountMonthlyRequests: snapshot.monthlyServiceRequests,
+      hasMonthCounter: false,
+      hasCountersTable: false,
+    },
   };
 }

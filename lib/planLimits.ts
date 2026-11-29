@@ -1104,6 +1104,99 @@ export function isMonthlyApiQuotaExceeded(keyHash: string): boolean {
   return used >= limit;
 }
 
+export function checkQuickSecurityOriginOnly(input: {
+  keyHash: string;
+  requestOrigin?: string | null;
+  enforceTrafficRules?: boolean;
+}): { allowed: true } | { allowed: false; status: 403; error: string } {
+  if (!input.enforceTrafficRules) return { allowed: true };
+  const scopeId = keyHashToServiceScope.get(input.keyHash);
+  if (!scopeId) return { allowed: true };
+
+  const rule = serviceTrafficRuleMemory.get(scopeId);
+  if (!rule || rule.allowedOrigins.length === 0) {
+    return { allowed: true };
+  }
+
+  const normalizedReqOrigin = input.requestOrigin
+    ? normalizeAllowedOriginInput(input.requestOrigin)
+    : null;
+  if (!normalizedReqOrigin || !rule.allowedOrigins.includes(normalizedReqOrigin)) {
+    return {
+      allowed: false,
+      status: 403,
+      error:
+        'Acceso bloqueado por Seguridad rápida: el origen de esta petición no está autorizado.',
+    };
+  }
+  return { allowed: true };
+}
+
+export function syncWindowCountersFromDb(input: {
+  serviceId: string;
+  usedMinute?: number;
+  usedHour?: number;
+  usedDay?: number;
+  usedMonth?: number;
+}): void {
+  const scopeId = input.serviceId.trim();
+  if (!scopeId) return;
+
+  const month = getCurrentMonthKey();
+  const day = getCurrentDayKey();
+  const hour = getCurrentHourKey();
+  const minute = getCurrentMinuteKey();
+
+  if (typeof input.usedMonth === 'number' && Number.isFinite(input.usedMonth)) {
+    monthlyApiCounterMemory.set(
+      `${month}:${scopeId}`,
+      Math.max(0, Math.trunc(input.usedMonth)),
+    );
+  }
+  if (typeof input.usedDay === 'number' && Number.isFinite(input.usedDay)) {
+    dayApiCounterMemory.set(
+      `${day}:${scopeId}`,
+      Math.max(0, Math.trunc(input.usedDay)),
+    );
+  }
+  if (typeof input.usedHour === 'number' && Number.isFinite(input.usedHour)) {
+    hourApiCounterMemory.set(
+      `${hour}:${scopeId}`,
+      Math.max(0, Math.trunc(input.usedHour)),
+    );
+  }
+  if (typeof input.usedMinute === 'number' && Number.isFinite(input.usedMinute)) {
+    minuteApiCounterMemory.set(
+      `${minute}:${scopeId}`,
+      Math.max(0, Math.trunc(input.usedMinute)),
+    );
+  }
+}
+
+export function readInMemoryServiceTrafficSnapshot(serviceId: string): {
+  hourlyRequests: number;
+  dailyRequests: number;
+  monthlyServiceRequests: number;
+} {
+  const scopeId = serviceId.trim();
+  if (!scopeId) {
+    return {
+      hourlyRequests: 0,
+      dailyRequests: 0,
+      monthlyServiceRequests: 0,
+    };
+  }
+  const month = getCurrentMonthKey();
+  const day = getCurrentDayKey();
+  const hour = getCurrentHourKey();
+
+  return {
+    hourlyRequests: hourApiCounterMemory.get(`${hour}:${scopeId}`) ?? 0,
+    dailyRequests: dayApiCounterMemory.get(`${day}:${scopeId}`) ?? 0,
+    monthlyServiceRequests: monthlyApiCounterMemory.get(`${month}:${scopeId}`) ?? 0,
+  };
+}
+
 export function checkPreResolutionServiceTraffic(input: {
   keyHash: string;
   requestOrigin?: string | null;
@@ -1116,22 +1209,9 @@ export function checkPreResolutionServiceTraffic(input: {
   const tierLimits = getPlanLimitsForTier(tier);
   const rule = serviceTrafficRuleMemory.get(scopeId);
 
-  if (
-    input.enforceTrafficRules &&
-    rule &&
-    rule.allowedOrigins.length > 0
-  ) {
-    const normalizedReqOrigin = input.requestOrigin
-      ? normalizeAllowedOriginInput(input.requestOrigin)
-      : null;
-    if (!normalizedReqOrigin || !rule.allowedOrigins.includes(normalizedReqOrigin)) {
-      return {
-        allowed: false,
-        status: 403,
-        error:
-          'Acceso bloqueado por Seguridad rápida: el origen de esta petición no está autorizado.',
-      };
-    }
+  const originCheck = checkQuickSecurityOriginOnly(input);
+  if (!originCheck.allowed) {
+    return originCheck;
   }
 
   const perMinuteCap = rule

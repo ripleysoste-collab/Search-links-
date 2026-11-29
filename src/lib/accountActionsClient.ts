@@ -53,6 +53,24 @@ export interface ServiceTrafficLimitsResponse {
   rule: ServiceTrafficLimitRule;
 }
 
+export interface ServiceTrafficMetrics {
+  serviceId: string;
+  totalRequests: number;
+  hourlyRequests: number;
+  dailyRequests: number;
+  monthlyServiceRequests: number;
+  accountMonthlyRequests: number;
+  hasMonthCounter: boolean;
+  hasCountersTable: boolean;
+}
+
+export interface ServiceTrafficMetricsResponse {
+  ok: true;
+  planTier: PlanTier;
+  planLimits: PlanLimitsSpec;
+  metrics: ServiceTrafficMetrics;
+}
+
 export interface AccountQuotaSummary {
   ok: boolean;
   isAdmin: boolean;
@@ -140,6 +158,33 @@ export async function fetchServiceTrafficLimits(
     );
     if (!response.ok) return null;
     const data = (await response.json()) as ServiceTrafficLimitsResponse;
+    return data?.ok ? data : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function fetchServiceTrafficMetrics(
+  serviceId: string,
+): Promise<ServiceTrafficMetricsResponse | null> {
+  try {
+    const token = await getSupabaseAccessToken();
+    if (!token || !serviceId.trim()) return null;
+    const response = await fetch(
+      resolveApiUrl(
+        `/api/account/services/traffic-metrics?serviceId=${encodeURIComponent(serviceId.trim())}`,
+      ),
+      {
+        method: 'GET',
+        credentials: 'include',
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+        cache: 'no-store',
+      },
+    );
+    if (!response.ok) return null;
+    const data = (await response.json()) as ServiceTrafficMetricsResponse;
     return data?.ok ? data : null;
   } catch {
     return null;

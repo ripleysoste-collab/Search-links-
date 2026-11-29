@@ -1,7 +1,10 @@
+import { useEffect, useState } from 'react';
 import type { OrganizationServiceItem } from './DesktopOrganizationView';
 import {
   CLIENT_PLAN_LIMITS_BY_TIER,
+  fetchServiceTrafficMetrics,
   type PlanTier,
+  type ServiceTrafficMetrics,
 } from '../lib/accountActionsClient';
 import { useI18n } from '../lib/i18n';
 
@@ -59,25 +62,64 @@ export function ServiceTrafficView({
   variant,
 }: ServiceTrafficViewProps) {
   const { t } = useI18n();
-  const totalRequests =
+  const [activePlanTier, setActivePlanTier] = useState<PlanTier>(planTier);
+  const [metrics, setMetrics] = useState<ServiceTrafficMetrics | null>(null);
+
+  useEffect(() => {
+    setActivePlanTier(planTier);
+  }, [planTier]);
+
+  useEffect(() => {
+    let active = true;
+    setMetrics(null);
+
+    const loadMetrics = () => {
+      void fetchServiceTrafficMetrics(service.id).then((res) => {
+        if (!active || !res) return;
+        setActivePlanTier(res.planTier);
+        setMetrics(res.metrics);
+      });
+    };
+
+    loadMetrics();
+    const intervalId = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        loadMetrics();
+      }
+    }, 5000);
+
+    return () => {
+      active = false;
+      window.clearInterval(intervalId);
+    };
+  }, [service.id, service.requestsCount]);
+
+  const baseRequests =
     typeof service.requestsCount === 'number' && Number.isFinite(service.requestsCount)
       ? Math.max(0, Math.trunc(service.requestsCount))
       : 0;
-  const hourlyRequests = 0;
-  const dailyRequests = 0;
+  const totalRequests = metrics
+    ? Math.max(baseRequests, metrics.totalRequests)
+    : baseRequests;
+  const hourlyRequests = metrics ? metrics.hourlyRequests : 0;
+  const dailyRequests = metrics ? metrics.dailyRequests : 0;
 
-  const planLimits = CLIENT_PLAN_LIMITS_BY_TIER[planTier];
+  const planLimits = CLIENT_PLAN_LIMITS_BY_TIER[activePlanTier];
+  const fallbackAccountUsed = Number.isFinite(totalAccountRequests)
+    ? Math.max(0, Math.trunc(totalAccountRequests))
+    : 0;
+  const usedMonthlyRequests =
+    metrics && metrics.hasCountersTable && metrics.hasMonthCounter
+      ? metrics.accountMonthlyRequests
+      : fallbackAccountUsed;
   const remainingPlanRequests = Math.max(
     0,
-    planLimits.maxApiRequestsMonthly -
-      (Number.isFinite(totalAccountRequests)
-        ? Math.max(0, Math.trunc(totalAccountRequests))
-        : 0),
+    planLimits.maxApiRequestsMonthly - usedMonthlyRequests,
   );
   const planRemainingLabel =
-    planTier === 'plus_max'
+    activePlanTier === 'plus_max'
       ? t.org.trafficLimitPlusMaxPlanRemainingLabel
-      : planTier === 'plus'
+      : activePlanTier === 'plus'
         ? t.org.trafficLimitPlusPlanRemainingLabel
         : t.org.trafficLimitFreePlanRemainingLabel;
 

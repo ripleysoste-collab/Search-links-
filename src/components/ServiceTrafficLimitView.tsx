@@ -4,8 +4,10 @@ import type { OrganizationServiceItem } from './DesktopOrganizationView';
 import {
   CLIENT_PLAN_LIMITS_BY_TIER,
   fetchServiceTrafficLimits,
+  fetchServiceTrafficMetrics,
   saveServiceTrafficLimits,
   type PlanTier,
+  type ServiceTrafficMetrics,
 } from '../lib/accountActionsClient';
 import { useI18n } from '../lib/i18n';
 
@@ -159,6 +161,7 @@ export function ServiceTrafficLimitView({
   const [saving, setSaving] = useState(false);
   const [savedNotice, setSavedNotice] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [metrics, setMetrics] = useState<ServiceTrafficMetrics | null>(null);
 
   useEffect(() => {
     setActivePlanTier(planTier);
@@ -173,16 +176,27 @@ export function ServiceTrafficLimitView({
     setAllowedOrigins(['']);
     setSavedNotice(false);
     setSaveError(null);
+    setMetrics(null);
 
-    void fetchServiceTrafficLimits(service.id).then((res) => {
-      if (!active || !res) return;
-      setActivePlanTier(res.planTier);
-      setPerMinuteLimit(String(res.rule.perMinuteLimit));
-      setPerHourLimit(String(res.rule.perHourLimit));
-      setDailyLimit(String(res.rule.dailyLimit));
-      setAllowedOrigins(
-        res.rule.allowedOrigins.length > 0 ? res.rule.allowedOrigins : [''],
-      );
+    void Promise.all([
+      fetchServiceTrafficLimits(service.id),
+      fetchServiceTrafficMetrics(service.id),
+    ]).then(([limitsRes, metricsRes]) => {
+      if (!active) return;
+      if (limitsRes) {
+        setActivePlanTier(limitsRes.planTier);
+        setPerMinuteLimit(String(limitsRes.rule.perMinuteLimit));
+        setPerHourLimit(String(limitsRes.rule.perHourLimit));
+        setDailyLimit(String(limitsRes.rule.dailyLimit));
+        setAllowedOrigins(
+          limitsRes.rule.allowedOrigins.length > 0
+            ? limitsRes.rule.allowedOrigins
+            : [''],
+        );
+      }
+      if (metricsRes) {
+        setMetrics(metricsRes.metrics);
+      }
     });
 
     return () => {
@@ -190,12 +204,16 @@ export function ServiceTrafficLimitView({
     };
   }, [service.id, planTier]);
 
+  const fallbackAccountUsed = Number.isFinite(totalAccountRequests)
+    ? Math.max(0, Math.trunc(totalAccountRequests))
+    : 0;
+  const usedMonthlyRequests =
+    metrics && metrics.hasCountersTable && metrics.hasMonthCounter
+      ? metrics.accountMonthlyRequests
+      : fallbackAccountUsed;
   const remainingPlanRequests = Math.max(
     0,
-    activeLimits.maxApiRequestsMonthly -
-      (Number.isFinite(totalAccountRequests)
-        ? Math.max(0, Math.trunc(totalAccountRequests))
-        : 0),
+    activeLimits.maxApiRequestsMonthly - usedMonthlyRequests,
   );
 
   const planRemainingLabel =

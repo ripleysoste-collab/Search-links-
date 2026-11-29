@@ -4,6 +4,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import {
   checkAndConsumeServiceTraffic,
   checkPreResolutionServiceTraffic,
+  checkQuickSecurityOriginOnly,
   hasFreshKeyHashTrafficHydration,
   hydrateServiceTrafficLimitRuleFromDb,
   markKeyHashRuleHydrated,
@@ -12,6 +13,7 @@ import {
   registerServicePlanTier,
   resolveServicePlanTier,
   resolveUserPlanTier,
+  syncWindowCountersFromDb,
 } from './planLimits.ts';
 
 let cachedServerClient: SupabaseClient | null = null;
@@ -587,6 +589,83 @@ async function ensureServiceTrafficRuleHydrated(
   }
 }
 
+type DbTrafficConsumeResult =
+  | { handled: false }
+  | {
+      handled: true;
+      validKey: boolean;
+      allowed: boolean;
+      status?: number;
+      error?: string;
+    };
+
+async function consumeServiceTrafficInSupabase(
+  supabase: SupabaseClient,
+  keyHash: string,
+  enforceLimits: boolean,
+): Promise<DbTrafficConsumeResult> {
+  try {
+    const { data, error } = await supabase.rpc(
+      'consume_service_traffic_by_key_hash',
+      {
+        p_key_hash: keyHash,
+        p_enforce_limits: enforceLimits,
+      },
+    );
+
+    if (error || !data || typeof data !== 'object') {
+      return { handled: false };
+    }
+
+    const row = data as Record<string, unknown>;
+    if (row.valid_key === false) {
+      invalidateCoreCatalogCache({ keyHash });
+      return { handled: true, validKey: false, allowed: true };
+    }
+
+    const servicioId =
+      typeof row.servicio_id === 'string' ? row.servicio_id.trim() : '';
+    const rawPlan =
+      typeof row.plan_tier === 'string' ? row.plan_tier.trim() : '';
+    if (servicioId) {
+      registerKeyHashServiceScope(keyHash, servicioId);
+      if (rawPlan === 'free' || rawPlan === 'plus' || rawPlan === 'plus_max') {
+        registerServicePlanTier(servicioId, rawPlan);
+      }
+      syncWindowCountersFromDb({
+        serviceId: servicioId,
+        usedMinute:
+          typeof row.used_minute === 'number' ? row.used_minute : undefined,
+        usedHour: typeof row.used_hour === 'number' ? row.used_hour : undefined,
+        usedDay: typeof row.used_day === 'number' ? row.used_day : undefined,
+        usedMonth:
+          typeof row.used_month === 'number' ? row.used_month : undefined,
+      });
+    }
+
+    if (row.allowed === false) {
+      return {
+        handled: true,
+        validKey: true,
+        allowed: false,
+        status: typeof row.status === 'number' ? row.status : 429,
+        error:
+          typeof row.error === 'string' && row.error.trim()
+            ? row.error
+            : 'Límite de tráfico alcanzado.',
+      };
+    }
+
+    return {
+      handled: true,
+      validKey: true,
+      allowed: true,
+    };
+  } catch {
+    return { handled: false };
+  }
+}
+
 export async function resolveSearchLinkCoreEndpoint(
   params: SearchLinkCoreQueryInput,
 ): Promise<
@@ -632,21 +711,54 @@ export async function resolveSearchLinkCoreEndpoint(
     }
   }
 
+  let trafficConsumedByDbRpc = false;
+
   if (params.enforceTrafficRules) {
     await ensureServiceTrafficRuleHydrated(supabase, keyHash);
-  }
 
-  const preCheck = checkPreResolutionServiceTraffic({
-    keyHash,
-    requestOrigin: params.requestOrigin,
-    enforceTrafficRules: params.enforceTrafficRules,
-  });
-  if (!preCheck.allowed) {
-    return {
-      ok: false,
-      status: preCheck.status,
-      error: preCheck.error,
-    };
+    const originCheck = checkQuickSecurityOriginOnly({
+      keyHash,
+      requestOrigin: params.requestOrigin,
+      enforceTrafficRules: true,
+    });
+    if (!originCheck.allowed) {
+      return {
+        ok: false,
+        status: originCheck.status,
+        error: originCheck.error,
+      };
+    }
+
+    const dbTraffic = await consumeServiceTrafficInSupabase(
+      supabase,
+      keyHash,
+      true,
+    );
+    if (dbTraffic.handled) {
+      if (!dbTraffic.allowed) {
+        return {
+          ok: false,
+          status: dbTraffic.status ?? 429,
+          error: dbTraffic.error || 'Límite de tráfico alcanzado.',
+        };
+      }
+      if (dbTraffic.validKey) {
+        trafficConsumedByDbRpc = true;
+      }
+    } else {
+      const preCheck = checkPreResolutionServiceTraffic({
+        keyHash,
+        requestOrigin: params.requestOrigin,
+        enforceTrafficRules: params.enforceTrafficRules,
+      });
+      if (!preCheck.allowed) {
+        return {
+          ok: false,
+          status: preCheck.status,
+          error: preCheck.error,
+        };
+      }
+    }
   }
 
   const safeSlug = params.slug?.trim() || '';
@@ -665,18 +777,20 @@ export async function resolveSearchLinkCoreEndpoint(
   const now = Date.now();
   const cached = coreCatalogCache.get(cacheKey);
   if (cached && cached.expiresAt > now) {
-    const traffic = checkAndConsumeServiceTraffic({
-      scopeId: cached.scopeId,
-      keyHash,
-      requestOrigin: params.requestOrigin,
-      enforceTrafficRules: params.enforceTrafficRules,
-    });
-    if (!traffic.allowed) {
-      return {
-        ok: false,
-        status: traffic.status,
-        error: traffic.error,
-      };
+    if (!trafficConsumedByDbRpc) {
+      const traffic = checkAndConsumeServiceTraffic({
+        scopeId: cached.scopeId,
+        keyHash,
+        requestOrigin: params.requestOrigin,
+        enforceTrafficRules: params.enforceTrafficRules,
+      });
+      if (!traffic.allowed) {
+        return {
+          ok: false,
+          status: traffic.status,
+          error: traffic.error,
+        };
+      }
     }
     return {
       ok: true,
@@ -801,19 +915,21 @@ export async function resolveSearchLinkCoreEndpoint(
     carriedMonthlyApiHint = 0;
   }
 
-  const traffic = checkAndConsumeServiceTraffic({
-    scopeId,
-    keyHash,
-    dbMonthlyRequestsHint: carriedMonthlyApiHint,
-    requestOrigin: params.requestOrigin,
-    enforceTrafficRules: params.enforceTrafficRules,
-  });
-  if (!traffic.allowed) {
-    return {
-      ok: false,
-      status: traffic.status,
-      error: traffic.error,
-    };
+  if (!trafficConsumedByDbRpc) {
+    const traffic = checkAndConsumeServiceTraffic({
+      scopeId,
+      keyHash,
+      dbMonthlyRequestsHint: carriedMonthlyApiHint,
+      requestOrigin: params.requestOrigin,
+      enforceTrafficRules: params.enforceTrafficRules,
+    });
+    if (!traffic.allowed) {
+      return {
+        ok: false,
+        status: traffic.status,
+        error: traffic.error,
+      };
+    }
   }
 
   if (coreCatalogCache.size >= CORE_CATALOG_CACHE_MAX_ENTRIES) {
