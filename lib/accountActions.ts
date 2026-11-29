@@ -888,6 +888,15 @@ function isMissingServicioLimitesError(
   return msg.includes('servicio_limites') && msg.includes('does not exist');
 }
 
+function isMissingAntiBurstColumnError(
+  error: { code?: string; message?: string } | null | undefined,
+): boolean {
+  if (!error) return false;
+  if (error.code === '42703' || error.code === 'PGRST204') return true;
+  const msg = (error.message || '').toLowerCase();
+  return msg.includes('anti_burst_enabled');
+}
+
 export async function getServiceTrafficLimitsForUser(
   authUser: AuthenticatedRequestUser,
   serviceId: string,
@@ -915,14 +924,29 @@ export async function getServiceTrafficLimitsForUser(
     const userClient = createAuthenticatedUserClient(authUser.accessToken);
     if (userClient) {
       try {
-        const { data, error } = await userClient
+        let { data, error } = await userClient
           .from('servicio_limites')
           .select(
-            'per_minute_limit, per_hour_limit, daily_limit, allowed_origins, updated_at',
+            'per_minute_limit, per_hour_limit, daily_limit, anti_burst_enabled, allowed_origins, updated_at',
           )
           .eq('servicio_id', cleanId)
           .eq('user_id', authUser.userId)
           .maybeSingle();
+
+        if (error && isMissingAntiBurstColumnError(error)) {
+          const legacyRes = await userClient
+            .from('servicio_limites')
+            .select(
+              'per_minute_limit, per_hour_limit, daily_limit, allowed_origins, updated_at',
+            )
+            .eq('servicio_id', cleanId)
+            .eq('user_id', authUser.userId)
+            .maybeSingle();
+          data = legacyRes.data
+            ? { ...legacyRes.data, anti_burst_enabled: false }
+            : null;
+          error = legacyRes.error;
+        }
 
         if (error) {
           if (!isMissingServicioLimitesError(error)) {
@@ -940,6 +964,7 @@ export async function getServiceTrafficLimitsForUser(
             perMinuteLimit: Number(data.per_minute_limit),
             perHourLimit: Number(data.per_hour_limit),
             dailyLimit: Number(data.daily_limit),
+            antiBurstEnabled: data.anti_burst_enabled === true,
             allowedOrigins: Array.isArray(data.allowed_origins)
               ? data.allowed_origins.filter(
                   (entry): entry is string => typeof entry === 'string',
@@ -977,6 +1002,7 @@ export async function saveServiceTrafficLimitsForUser(
     perMinuteLimit: number;
     perHourLimit: number;
     dailyLimit: number;
+    antiBurstEnabled?: boolean;
     allowedOrigins: string[];
   },
 ): Promise<
@@ -1045,6 +1071,7 @@ export async function saveServiceTrafficLimitsForUser(
         : planLimits.maxRequestsPerDay,
     ),
   );
+  const antiBurstEnabled = input.antiBurstEnabled === true;
 
   let persistedUpdatedAt: string | undefined;
 
@@ -1058,7 +1085,7 @@ export async function saveServiceTrafficLimitsForUser(
       };
     }
 
-    const { data: upsertedRow, error: upsertErr } = await userClient
+    let { data: upsertedRow, error: upsertErr } = await userClient
       .from('servicio_limites')
       .upsert(
         {
@@ -1067,14 +1094,39 @@ export async function saveServiceTrafficLimitsForUser(
           per_minute_limit: clampedMinute,
           per_hour_limit: clampedHour,
           daily_limit: clampedDay,
+          anti_burst_enabled: antiBurstEnabled,
           allowed_origins: normalizedOrigins,
         },
         { onConflict: 'servicio_id' },
       )
       .select(
-        'per_minute_limit, per_hour_limit, daily_limit, allowed_origins, updated_at',
+        'per_minute_limit, per_hour_limit, daily_limit, anti_burst_enabled, allowed_origins, updated_at',
       )
       .maybeSingle();
+
+    if (upsertErr && isMissingAntiBurstColumnError(upsertErr)) {
+      const legacyRes = await userClient
+        .from('servicio_limites')
+        .upsert(
+          {
+            servicio_id: cleanId,
+            user_id: authUser.userId,
+            per_minute_limit: clampedMinute,
+            per_hour_limit: clampedHour,
+            daily_limit: clampedDay,
+            allowed_origins: normalizedOrigins,
+          },
+          { onConflict: 'servicio_id' },
+        )
+        .select(
+          'per_minute_limit, per_hour_limit, daily_limit, allowed_origins, updated_at',
+        )
+        .maybeSingle();
+      upsertedRow = legacyRes.data
+        ? { ...legacyRes.data, anti_burst_enabled: antiBurstEnabled }
+        : null;
+      upsertErr = legacyRes.error;
+    }
 
     if (upsertErr) {
       if (!isMissingServicioLimitesError(upsertErr)) {
@@ -1098,6 +1150,7 @@ export async function saveServiceTrafficLimitsForUser(
         perMinuteLimit: clampedMinute,
         perHourLimit: clampedHour,
         dailyLimit: clampedDay,
+        antiBurstEnabled,
         allowedOrigins: normalizedOrigins,
         updatedAt: persistedUpdatedAt,
       })
@@ -1108,6 +1161,7 @@ export async function saveServiceTrafficLimitsForUser(
         perMinuteLimit: clampedMinute,
         perHourLimit: clampedHour,
         dailyLimit: clampedDay,
+        antiBurstEnabled,
         allowedOrigins: normalizedOrigins,
       });
 

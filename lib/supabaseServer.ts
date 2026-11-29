@@ -3,12 +3,16 @@ import type { IncomingHttpHeaders } from 'node:http';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import {
   checkAndConsumeServiceTraffic,
+  checkAndRecordAntiBurstProtection,
   checkPreResolutionServiceTraffic,
   checkQuickSecurityOriginOnly,
+  checkUnauthorizedIpBlock,
   hasFreshKeyHashTrafficHydration,
   hydrateServiceTrafficLimitRuleFromDb,
   markKeyHashRuleHydrated,
   type PlanTier,
+  recordServiceRateLimitStrike,
+  recordUnauthorizedIpAttempt,
   registerKeyHashServiceScope,
   registerServicePlanTier,
   resolveServicePlanTier,
@@ -364,6 +368,7 @@ export interface SearchLinkCoreQueryInput {
   bypassExternalServerCheck?: boolean;
   requestOrigin?: string | null;
   enforceTrafficRules?: boolean;
+  clientIp?: string | null;
 }
 
 function sha256HexServer(input: string): string {
@@ -495,6 +500,7 @@ async function ensureServiceTrafficRuleHydrated(
               perMinuteLimit: Number(row.per_minute_limit),
               perHourLimit: Number(row.per_hour_limit),
               dailyLimit: Number(row.daily_limit),
+              antiBurstEnabled: row.anti_burst_enabled === true,
               allowedOrigins: Array.isArray(row.allowed_origins)
                 ? row.allowed_origins.filter(
                     (entry): entry is string => typeof entry === 'string',
@@ -539,7 +545,7 @@ async function ensureServiceTrafficRuleHydrated(
       admin
         .from('servicio_limites')
         .select(
-          'user_id, per_minute_limit, per_hour_limit, daily_limit, allowed_origins, updated_at',
+          'user_id, per_minute_limit, per_hour_limit, daily_limit, anti_burst_enabled, allowed_origins, updated_at',
         )
         .eq('servicio_id', servicioId)
         .maybeSingle(),
@@ -573,6 +579,7 @@ async function ensureServiceTrafficRuleHydrated(
         perMinuteLimit: Number(limitRow.per_minute_limit),
         perHourLimit: Number(limitRow.per_hour_limit),
         dailyLimit: Number(limitRow.daily_limit),
+        antiBurstEnabled: limitRow.anti_burst_enabled === true,
         allowedOrigins: Array.isArray(limitRow.allowed_origins)
           ? limitRow.allowed_origins.filter(
               (entry): entry is string => typeof entry === 'string',
@@ -673,10 +680,25 @@ export async function resolveSearchLinkCoreEndpoint(
       ok: true;
       data: SearchLinkCoreResponse | PublicCatalogResult;
     }
-  | { ok: false; status: number; error: string }
+  | { ok: false; status: number; error: string; retryAfterSeconds?: number }
 > {
+  if (params.enforceTrafficRules) {
+    const ipBlock = checkUnauthorizedIpBlock(params.clientIp);
+    if (ipBlock.blocked) {
+      return {
+        ok: false,
+        status: 429,
+        retryAfterSeconds: ipBlock.retryAfterSeconds,
+        error: ipBlock.error,
+      };
+    }
+  }
+
   const trimmedKey = params.apiKey.trim();
   if (!trimmedKey) {
+    if (params.enforceTrafficRules) {
+      recordUnauthorizedIpAttempt(params.clientIp);
+    }
     return {
       ok: false,
       status: 401,
@@ -722,10 +744,27 @@ export async function resolveSearchLinkCoreEndpoint(
       enforceTrafficRules: true,
     });
     if (!originCheck.allowed) {
+      recordUnauthorizedIpAttempt(params.clientIp);
       return {
         ok: false,
         status: originCheck.status,
         error: originCheck.error,
+      };
+    }
+
+    const antiBurst = checkAndRecordAntiBurstProtection({
+      keyHash,
+      slug: params.slug,
+      query: params.query,
+      categoria: params.categoria,
+      enforceTrafficRules: true,
+    });
+    if (!antiBurst.allowed) {
+      return {
+        ok: false,
+        status: antiBurst.status,
+        retryAfterSeconds: antiBurst.retryAfterSeconds,
+        error: antiBurst.error,
       };
     }
 
@@ -736,6 +775,7 @@ export async function resolveSearchLinkCoreEndpoint(
     );
     if (dbTraffic.handled) {
       if (!dbTraffic.allowed) {
+        recordServiceRateLimitStrike(keyHash);
         return {
           ok: false,
           status: dbTraffic.status ?? 429,
@@ -752,6 +792,7 @@ export async function resolveSearchLinkCoreEndpoint(
         enforceTrafficRules: params.enforceTrafficRules,
       });
       if (!preCheck.allowed) {
+        recordServiceRateLimitStrike(keyHash);
         return {
           ok: false,
           status: preCheck.status,
@@ -851,6 +892,9 @@ export async function resolveSearchLinkCoreEndpoint(
     | null;
 
   if (!record) {
+    if (params.enforceTrafficRules) {
+      recordUnauthorizedIpAttempt(params.clientIp);
+    }
     return {
       ok: false,
       status: 401,
@@ -859,6 +903,12 @@ export async function resolveSearchLinkCoreEndpoint(
   }
 
   if (record.error) {
+    if (
+      params.enforceTrafficRules &&
+      (record.status === 401 || record.status === 403 || !record.status)
+    ) {
+      recordUnauthorizedIpAttempt(params.clientIp);
+    }
     return {
       ok: false,
       status: typeof record.status === 'number' ? record.status : 401,

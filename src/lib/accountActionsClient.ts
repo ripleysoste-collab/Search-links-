@@ -42,6 +42,7 @@ export interface ServiceTrafficLimitRule {
   perMinuteLimit: number;
   perHourLimit: number;
   dailyLimit: number;
+  antiBurstEnabled: boolean;
   allowedOrigins: string[];
   updatedAt: string;
 }
@@ -196,6 +197,7 @@ export async function saveServiceTrafficLimits(input: {
   perMinuteLimit: number;
   perHourLimit: number;
   dailyLimit: number;
+  antiBurstEnabled: boolean;
   allowedOrigins: string[];
 }): Promise<ServiceTrafficLimitsResponse> {
   const token = await getRequiredAccessToken();

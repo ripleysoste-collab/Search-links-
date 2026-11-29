@@ -157,6 +157,7 @@ export function ServiceTrafficLimitView({
   const [dailyLimit, setDailyLimit] = useState(
     String(activeLimits.maxRequestsPerDay),
   );
+  const [antiBurstEnabled, setAntiBurstEnabled] = useState(false);
   const [allowedOrigins, setAllowedOrigins] = useState<string[]>(['']);
   const [saving, setSaving] = useState(false);
   const [savedNotice, setSavedNotice] = useState(false);
@@ -173,6 +174,7 @@ export function ServiceTrafficLimitView({
     setPerMinuteLimit(String(defaults.maxRequestsPerMinute));
     setPerHourLimit(String(defaults.maxRequestsPerHour));
     setDailyLimit(String(defaults.maxRequestsPerDay));
+    setAntiBurstEnabled(false);
     setAllowedOrigins(['']);
     setSavedNotice(false);
     setSaveError(null);
@@ -188,6 +190,7 @@ export function ServiceTrafficLimitView({
         setPerMinuteLimit(String(limitsRes.rule.perMinuteLimit));
         setPerHourLimit(String(limitsRes.rule.perHourLimit));
         setDailyLimit(String(limitsRes.rule.dailyLimit));
+        setAntiBurstEnabled(Boolean(limitsRes.rule.antiBurstEnabled));
         setAllowedOrigins(
           limitsRes.rule.allowedOrigins.length > 0
             ? limitsRes.rule.allowedOrigins
@@ -287,12 +290,14 @@ export function ServiceTrafficLimitView({
         perMinuteLimit: parsedMin,
         perHourLimit: parsedHour,
         dailyLimit: parsedDay,
+        antiBurstEnabled,
         allowedOrigins: cleanedOrigins,
       });
       setActivePlanTier(saved.planTier);
       setPerMinuteLimit(String(saved.rule.perMinuteLimit));
       setPerHourLimit(String(saved.rule.perHourLimit));
       setDailyLimit(String(saved.rule.dailyLimit));
+      setAntiBurstEnabled(Boolean(saved.rule.antiBurstEnabled));
       setAllowedOrigins(
         saved.rule.allowedOrigins.length > 0 ? saved.rule.allowedOrigins : [''],
       );
@@ -306,6 +311,8 @@ export function ServiceTrafficLimitView({
       setSaving(false);
     }
   };
+
+  const antiBurstMaxPerSec = activePlanTier === 'plus_max' ? 25 : 8;
 
   const containerPadding = variant === 'desktop' ? 'px-8 py-7' : 'px-5 py-5';
   const originBoxHeightClass =
@@ -369,6 +376,48 @@ export function ServiceTrafficLimitView({
             variant={variant}
             glowDelay="-4.8s"
           />
+        </div>
+
+        <div className="traffic-card-shell relative rounded-2xl p-[1px] overflow-hidden">
+          <div
+            aria-hidden="true"
+            className="traffic-card-glow"
+            style={{ animationDelay: '-2.4s' }}
+          />
+          <div
+            className={`relative z-10 w-full rounded-[15px] bg-white flex items-center justify-between gap-4 ${
+              variant === 'desktop' ? 'px-4 py-3.5' : 'px-4 py-3.5'
+            }`}
+          >
+            <div className="min-w-0">
+              <span className="block text-xs font-medium text-slate-900 leading-snug">
+                {t.org.trafficLimitAntiBurstLabel}
+              </span>
+              <span className="block text-[11px] text-slate-500 leading-snug mt-0.5">
+                {t.org.trafficLimitAntiBurstDesc(antiBurstMaxPerSec)}
+              </span>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={antiBurstEnabled}
+              aria-label={t.org.trafficLimitAntiBurstLabel}
+              onClick={() => {
+                setSaveError(null);
+                setAntiBurstEnabled((prev) => !prev);
+              }}
+              className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600/40 ${
+                antiBurstEnabled ? 'bg-blue-600' : 'bg-slate-200'
+              }`}
+            >
+              <span
+                aria-hidden="true"
+                className={`inline-block h-5 w-5 transform rounded-full bg-white shadow-sm transition-transform duration-200 ${
+                  antiBurstEnabled ? 'translate-x-[22px]' : 'translate-x-[2px]'
+                }`}
+              />
+            </button>
+          </div>
         </div>
 
         <div className="space-y-2.5">

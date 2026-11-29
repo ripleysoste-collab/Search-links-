@@ -10,10 +10,14 @@ CREATE TABLE IF NOT EXISTS public.servicio_limites (
   per_minute_limit integer NOT NULL CHECK (per_minute_limit >= 1),
   per_hour_limit integer NOT NULL CHECK (per_hour_limit >= 1),
   daily_limit integer NOT NULL CHECK (daily_limit >= 1),
+  anti_burst_enabled boolean NOT NULL DEFAULT false,
   allowed_origins text[] NOT NULL DEFAULT '{}'::text[],
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()
 );
+
+ALTER TABLE public.servicio_limites
+  ADD COLUMN IF NOT EXISTS anti_burst_enabled boolean NOT NULL DEFAULT false;
 
 CREATE INDEX IF NOT EXISTS idx_servicio_limites_user_id
   ON public.servicio_limites (user_id);
@@ -86,8 +90,8 @@ CREATE POLICY "servicio_limites_delete_own"
   TO authenticated
   USING ((select auth.uid()) = user_id);
 
--- RPC segura para que /api/v1/* cargue en el servidor los límites, orígenes permitidos
--- y plan del dueño de una API Key activa sin exponer correos ni PII.
+-- RPC segura para que /api/v1/* cargue en el servidor los límites, orígenes permitidos,
+-- bloqueo anti-ráfagas y plan del dueño de una API Key activa sin exponer correos ni PII.
 CREATE OR REPLACE FUNCTION public.get_service_traffic_limits_by_key_hash(p_key_hash text)
 RETURNS jsonb
 LANGUAGE sql
@@ -101,6 +105,7 @@ AS $$
     'per_minute_limit', sl.per_minute_limit,
     'per_hour_limit', sl.per_hour_limit,
     'daily_limit', sl.daily_limit,
+    'anti_burst_enabled', COALESCE(sl.anti_burst_enabled, false),
     'allowed_origins', COALESCE(sl.allowed_origins, '{}'::text[]),
     'updated_at', sl.updated_at,
     'plan_tier',

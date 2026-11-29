@@ -60,9 +60,38 @@ export interface ServiceTrafficLimitRule {
   perMinuteLimit: number;
   perHourLimit: number;
   dailyLimit: number;
+  antiBurstEnabled: boolean;
   allowedOrigins: string[];
   updatedAt: string;
 }
+
+export interface AntiBurstSpec {
+  maxPerSecond: number;
+  maxIn2Seconds: number;
+  identicalMaxIn5Seconds: number;
+  cooldownSeconds: number;
+}
+
+export const ANTI_BURST_BY_TIER: Record<PlanTier, AntiBurstSpec> = {
+  free: {
+    maxPerSecond: 8,
+    maxIn2Seconds: 12,
+    identicalMaxIn5Seconds: 5,
+    cooldownSeconds: 30,
+  },
+  plus: {
+    maxPerSecond: 8,
+    maxIn2Seconds: 12,
+    identicalMaxIn5Seconds: 5,
+    cooldownSeconds: 30,
+  },
+  plus_max: {
+    maxPerSecond: 25,
+    maxIn2Seconds: 40,
+    identicalMaxIn5Seconds: 5,
+    cooldownSeconds: 30,
+  },
+};
 
 export interface AuthenticatedRequestUser {
   userId: string;
@@ -112,6 +141,20 @@ const keyHashRuleHydrationMemory = new Map<
   { serviceId: string; expiresAt: number }
 >();
 const KEY_HASH_RULE_HYDRATION_TTL_MS = 30_000;
+
+// 3-layer Anti-Burst / Anti-Loop / Smart Cooldown maps
+const serviceBurstTimestamps = new Map<string, number[]>();
+const serviceIdenticalQueryTimestamps = new Map<string, number[]>();
+const service429StrikeTimestamps = new Map<string, number[]>();
+const serviceAntiBurstCooldownUntil = new Map<string, number>();
+const unauthorizedIpStrikeTimestamps = new Map<string, number[]>();
+const unauthorizedIpBlockedUntil = new Map<string, number>();
+
+const UNAUTHORIZED_STRIKE_WINDOW_MS = 60_000;
+const UNAUTHORIZED_STRIKE_THRESHOLD = 6;
+const UNAUTHORIZED_IP_BLOCK_MS = 10 * 60_000;
+const SERVICE_429_STRIKE_WINDOW_MS = 15_000;
+const SERVICE_429_STRIKE_THRESHOLD = 3;
 
 interface DeletedAccountLedgerFallback {
   freeImagesUsed: number;
@@ -876,6 +919,7 @@ export function getServiceTrafficLimitRule(
       perMinuteLimit: limits.maxRequestsPerMinute,
       perHourLimit: limits.maxRequestsPerHour,
       dailyLimit: limits.maxRequestsPerDay,
+      antiBurstEnabled: false,
       allowedOrigins: [],
       updatedAt: '',
     };
@@ -899,6 +943,7 @@ export function getServiceTrafficLimitRule(
       limits.maxRequestsPerDay,
       limits.maxRequestsPerDay,
     ),
+    antiBurstEnabled: Boolean(existing.antiBurstEnabled),
     allowedOrigins: existing.allowedOrigins,
     updatedAt: existing.updatedAt,
   };
@@ -911,10 +956,12 @@ export function saveServiceTrafficLimitRule(input: {
   perMinuteLimit: number;
   perHourLimit: number;
   dailyLimit: number;
+  antiBurstEnabled?: boolean;
   allowedOrigins: string[];
 }): ServiceTrafficLimitRule {
   registerServicePlanTier(input.serviceId, input.planTier, input.userId);
   const limits = getPlanLimitsForTier(input.planTier);
+  const existing = serviceTrafficRuleMemory.get(input.serviceId);
   const rule: ServiceTrafficLimitRule = {
     serviceId: input.serviceId,
     userId: input.userId,
@@ -934,6 +981,10 @@ export function saveServiceTrafficLimitRule(input: {
       limits.maxRequestsPerDay,
       limits.maxRequestsPerDay,
     ),
+    antiBurstEnabled:
+      typeof input.antiBurstEnabled === 'boolean'
+        ? input.antiBurstEnabled
+        : Boolean(existing?.antiBurstEnabled),
     allowedOrigins: Array.from(new Set(input.allowedOrigins)),
     updatedAt: new Date().toISOString(),
   };
@@ -943,6 +994,10 @@ export function saveServiceTrafficLimitRule(input: {
     if (oldest) serviceTrafficRuleMemory.delete(oldest);
   }
   serviceTrafficRuleMemory.set(input.serviceId, rule);
+  if (!rule.antiBurstEnabled) {
+    serviceAntiBurstCooldownUntil.delete(input.serviceId);
+    service429StrikeTimestamps.delete(input.serviceId);
+  }
   return rule;
 }
 
@@ -1009,6 +1064,7 @@ export function hydrateServiceTrafficLimitRuleFromDb(input: {
   perMinuteLimit: number;
   perHourLimit: number;
   dailyLimit: number;
+  antiBurstEnabled?: boolean;
   allowedOrigins: string[];
   updatedAt?: string;
 }): ServiceTrafficLimitRule {
@@ -1044,6 +1100,10 @@ export function hydrateServiceTrafficLimitRuleFromDb(input: {
       limits.maxRequestsPerDay,
       limits.maxRequestsPerDay,
     ),
+    antiBurstEnabled:
+      typeof input.antiBurstEnabled === 'boolean'
+        ? input.antiBurstEnabled
+        : Boolean(existing?.antiBurstEnabled),
     allowedOrigins: normalizedOrigins,
     updatedAt: input.updatedAt || existing?.updatedAt || '',
   };
@@ -1053,6 +1113,10 @@ export function hydrateServiceTrafficLimitRuleFromDb(input: {
     if (oldest) serviceTrafficRuleMemory.delete(oldest);
   }
   serviceTrafficRuleMemory.set(input.serviceId, rule);
+  if (!rule.antiBurstEnabled) {
+    serviceAntiBurstCooldownUntil.delete(input.serviceId);
+    service429StrikeTimestamps.delete(input.serviceId);
+  }
   return rule;
 }
 
@@ -1063,10 +1127,207 @@ export function invalidateServiceTrafficLimitRuleMemory(
   if (!target) {
     serviceTrafficRuleMemory.clear();
     keyHashRuleHydrationMemory.clear();
+    serviceBurstTimestamps.clear();
+    serviceAntiBurstCooldownUntil.clear();
+    service429StrikeTimestamps.clear();
     return;
   }
   serviceTrafficRuleMemory.delete(target);
+  serviceBurstTimestamps.delete(target);
+  serviceAntiBurstCooldownUntil.delete(target);
+  service429StrikeTimestamps.delete(target);
   invalidateServiceLimitHydrationCache(target);
+}
+
+function pruneTimestampArray(
+  map: Map<string, number[]>,
+  key: string,
+  windowMs: number,
+  now: number,
+): number[] {
+  const existing = map.get(key);
+  if (!existing || existing.length === 0) return [];
+  const cutoff = now - windowMs;
+  const fresh = existing.filter((ts) => ts > cutoff);
+  if (fresh.length === 0) {
+    map.delete(key);
+  } else if (fresh.length !== existing.length) {
+    map.set(key, fresh);
+  }
+  return fresh;
+}
+
+function appendBoundedTimestamp(
+  map: Map<string, number[]>,
+  key: string,
+  now: number,
+  windowMs: number,
+  maxEntries = 5000,
+): number[] {
+  if (map.size >= maxEntries && !map.has(key)) {
+    const oldest = map.keys().next().value;
+    if (oldest) map.delete(oldest);
+  }
+  const fresh = pruneTimestampArray(map, key, windowMs, now);
+  fresh.push(now);
+  map.set(key, fresh);
+  return fresh;
+}
+
+export function checkUnauthorizedIpBlock(clientIp?: string | null):
+  | { blocked: false }
+  | { blocked: true; retryAfterSeconds: number; error: string } {
+  const cleanIp = (clientIp || '').trim();
+  if (!cleanIp || cleanIp === 'local') return { blocked: false };
+
+  const blockedUntil = unauthorizedIpBlockedUntil.get(cleanIp);
+  if (!blockedUntil) return { blocked: false };
+
+  const now = Date.now();
+  if (blockedUntil <= now) {
+    unauthorizedIpBlockedUntil.delete(cleanIp);
+    return { blocked: false };
+  }
+
+  const retryAfterSeconds = Math.max(1, Math.ceil((blockedUntil - now) / 1000));
+  return {
+    blocked: true,
+    retryAfterSeconds,
+    error: `IP bloqueada temporalmente por intentos no autorizados repetidos. Intenta de nuevo en ${retryAfterSeconds}s.`,
+  };
+}
+
+export function recordUnauthorizedIpAttempt(clientIp?: string | null): void {
+  const cleanIp = (clientIp || '').trim();
+  if (!cleanIp || cleanIp === 'local') return;
+
+  const now = Date.now();
+  const strikes = appendBoundedTimestamp(
+    unauthorizedIpStrikeTimestamps,
+    cleanIp,
+    now,
+    UNAUTHORIZED_STRIKE_WINDOW_MS,
+  );
+
+  if (strikes.length >= UNAUTHORIZED_STRIKE_THRESHOLD) {
+    if (unauthorizedIpBlockedUntil.size >= 5000) {
+      const oldest = unauthorizedIpBlockedUntil.keys().next().value;
+      if (oldest) unauthorizedIpBlockedUntil.delete(oldest);
+    }
+    unauthorizedIpBlockedUntil.set(cleanIp, now + UNAUTHORIZED_IP_BLOCK_MS);
+    unauthorizedIpStrikeTimestamps.delete(cleanIp);
+  }
+}
+
+export function recordServiceRateLimitStrike(keyHash: string): void {
+  const scopeId = keyHashToServiceScope.get(keyHash);
+  if (!scopeId) return;
+  const rule = serviceTrafficRuleMemory.get(scopeId);
+  if (!rule?.antiBurstEnabled) return;
+
+  const tier = resolveServicePlanTier(scopeId);
+  const spec = ANTI_BURST_BY_TIER[tier] ?? ANTI_BURST_BY_TIER.free;
+  const now = Date.now();
+
+  const strikes = appendBoundedTimestamp(
+    service429StrikeTimestamps,
+    scopeId,
+    now,
+    SERVICE_429_STRIKE_WINDOW_MS,
+  );
+  if (strikes.length >= SERVICE_429_STRIKE_THRESHOLD) {
+    if (serviceAntiBurstCooldownUntil.size >= 5000) {
+      const oldest = serviceAntiBurstCooldownUntil.keys().next().value;
+      if (oldest) serviceAntiBurstCooldownUntil.delete(oldest);
+    }
+    serviceAntiBurstCooldownUntil.set(
+      scopeId,
+      now + spec.cooldownSeconds * 1000,
+    );
+    service429StrikeTimestamps.delete(scopeId);
+  }
+}
+
+export function checkAndRecordAntiBurstProtection(input: {
+  keyHash: string;
+  slug?: string;
+  query?: string;
+  categoria?: string;
+  enforceTrafficRules?: boolean;
+}):
+  | { allowed: true }
+  | { allowed: false; status: 429; retryAfterSeconds: number; error: string } {
+  if (!input.enforceTrafficRules) return { allowed: true };
+
+  const scopeId = keyHashToServiceScope.get(input.keyHash);
+  if (!scopeId) return { allowed: true };
+
+  const rule = serviceTrafficRuleMemory.get(scopeId);
+  if (!rule || !rule.antiBurstEnabled) return { allowed: true };
+
+  const tier = resolveServicePlanTier(scopeId);
+  const spec = ANTI_BURST_BY_TIER[tier] ?? ANTI_BURST_BY_TIER.free;
+  const now = Date.now();
+
+  // Capa 3A: Enfriamiento activo por insistencia repetida tras 429
+  const cooldownUntil = serviceAntiBurstCooldownUntil.get(scopeId);
+  if (cooldownUntil && cooldownUntil > now) {
+    const retryAfterSeconds = Math.max(1, Math.ceil((cooldownUntil - now) / 1000));
+    return {
+      allowed: false,
+      status: 429,
+      retryAfterSeconds,
+      error: `Bloqueo anti-ráfagas en enfriamiento (${retryAfterSeconds}s) por peticiones insistentes.`,
+    };
+  }
+  if (cooldownUntil) {
+    serviceAntiBurstCooldownUntil.delete(scopeId);
+  }
+
+  // Capa 1: Ráfaga por segundo y ventana de 2 segundos
+  const burstRecent = pruneTimestampArray(
+    serviceBurstTimestamps,
+    scopeId,
+    2000,
+    now,
+  );
+  const oneSecCutoff = now - 1000;
+  const inLast1Sec = burstRecent.filter((ts) => ts > oneSecCutoff).length;
+
+  if (inLast1Sec >= spec.maxPerSecond || burstRecent.length >= spec.maxIn2Seconds) {
+    recordServiceRateLimitStrike(input.keyHash);
+    return {
+      allowed: false,
+      status: 429,
+      retryAfterSeconds: 2,
+      error: `Bloqueo anti-ráfagas activado: máximo ${spec.maxPerSecond} peticiones por segundo en tu plan.`,
+    };
+  }
+
+  // Capa 2: Detector de bucle idéntico (mismo slug + q + categoría >5 veces en 5s)
+  const signature = `${scopeId}|${(input.slug || '').trim().toLowerCase()}|${(input.query || '').trim().toLowerCase()}|${(input.categoria || '').trim().toLowerCase()}`;
+  const identicalRecent = pruneTimestampArray(
+    serviceIdenticalQueryTimestamps,
+    signature,
+    5000,
+    now,
+  );
+  if (identicalRecent.length >= spec.identicalMaxIn5Seconds) {
+    recordServiceRateLimitStrike(input.keyHash);
+    return {
+      allowed: false,
+      status: 429,
+      retryAfterSeconds: 5,
+      error:
+        'Bloqueo anti-ráfagas: se detectó un bucle de peticiones idénticas repetidas.',
+    };
+  }
+
+  // Registrar marca de tiempo solo cuando supera todas las capas anti-ráfaga
+  appendBoundedTimestamp(serviceBurstTimestamps, scopeId, now, 2000);
+  appendBoundedTimestamp(serviceIdenticalQueryTimestamps, signature, now, 5000);
+
+  return { allowed: true };
 }
 
 export function getCurrentMonthKey(): string {

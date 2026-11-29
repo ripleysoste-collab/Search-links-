@@ -367,6 +367,8 @@ export interface TranslationDictionary {
     trafficLimitPlusPlanRemainingLabel: string;
     trafficLimitPlusMaxPlanRemainingLabel: string;
     trafficLimitQuickSecurityLabel: string;
+    trafficLimitAntiBurstLabel: string;
+    trafficLimitAntiBurstDesc: (maxPerSec: number) => string;
     trafficLimitOriginPlaceholder: string;
     trafficLimitOriginAria: (index: number) => string;
     trafficLimitRemoveOriginAria: string;
@@ -1064,6 +1066,9 @@ const ES_DICTIONARY: TranslationDictionary = {
     trafficLimitPlusPlanRemainingLabel: 'Plan Plus',
     trafficLimitPlusMaxPlanRemainingLabel: 'Plan Plus+',
     trafficLimitQuickSecurityLabel: 'Seguridad rápida',
+    trafficLimitAntiBurstLabel: 'Bloqueo anti-ráfagas',
+    trafficLimitAntiBurstDesc: (maxPerSec) =>
+      `Frena ráfagas mayores a ${maxPerSec}/seg, bucles repetidos y bots insistentes`,
     trafficLimitOriginPlaceholder: 'https://tu-servidor.com',
     trafficLimitOriginAria: (index) => `URL de origen permitida ${index}`,
     trafficLimitRemoveOriginAria: 'Quitar URL',
@@ -1906,6 +1911,9 @@ const EN_DICTIONARY: TranslationDictionary = {
     trafficLimitPlusPlanRemainingLabel: 'Plus plan',
     trafficLimitPlusMaxPlanRemainingLabel: 'Plus+ plan',
     trafficLimitQuickSecurityLabel: 'Quick security',
+    trafficLimitAntiBurstLabel: 'Anti-burst protection',
+    trafficLimitAntiBurstDesc: (maxPerSec) =>
+      `Stops spikes above ${maxPerSec}/sec, repeated loops, and aggressive bots`,
     trafficLimitOriginPlaceholder: 'https://your-server.com',
     trafficLimitOriginAria: (index) => `Allowed origin URL ${index}`,
     trafficLimitRemoveOriginAria: 'Remove URL',
@@ -2748,6 +2756,9 @@ const PT_DICTIONARY: TranslationDictionary = {
     trafficLimitPlusPlanRemainingLabel: 'Plano Plus',
     trafficLimitPlusMaxPlanRemainingLabel: 'Plano Plus+',
     trafficLimitQuickSecurityLabel: 'Segurança rápida',
+    trafficLimitAntiBurstLabel: 'Bloqueio anti-rajadas',
+    trafficLimitAntiBurstDesc: (maxPerSec) =>
+      `Freia rajadas acima de ${maxPerSec}/seg, loops repetidos e bots insistentes`,
     trafficLimitOriginPlaceholder: 'https://seu-servidor.com',
     trafficLimitOriginAria: (index) => `URL de origem permitida ${index}`,
     trafficLimitRemoveOriginAria: 'Remover URL',

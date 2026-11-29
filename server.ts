@@ -21,6 +21,7 @@ import {
   consumeGuestImageBankAttempt,
   fetchUserFreeUsageLedger,
   FREE_PLAN_MAX_IMAGES,
+  getClientIp,
   GUEST_EXTRACT_MAX_IMAGES,
   inspectGuestExtractStatus,
   inspectGuestImageBankStatus,
@@ -943,9 +944,13 @@ async function startServer() {
     const result = await resolveSearchLinkCoreEndpoint({
       ...params,
       enforceTrafficRules: true,
+      clientIp: getClientIp(req.headers, req.socket?.remoteAddress),
     });
 
     if (!result.ok) {
+      if (result.retryAfterSeconds) {
+        res.setHeader('Retry-After', String(result.retryAfterSeconds));
+      }
       return res.status(result.status).json({
         ok: false,
         system: SEARCH_LINK_CORE_NAME,
@@ -1113,6 +1118,7 @@ async function startServer() {
         perMinuteLimit?: unknown;
         perHourLimit?: unknown;
         dailyLimit?: unknown;
+        antiBurstEnabled?: unknown;
         allowedOrigins?: unknown;
       };
       const serviceId =
@@ -1120,6 +1126,7 @@ async function startServer() {
       const perMinuteLimit = Number(body.perMinuteLimit);
       const perHourLimit = Number(body.perHourLimit);
       const dailyLimit = Number(body.dailyLimit);
+      const antiBurstEnabled = body.antiBurstEnabled === true;
       const allowedOrigins = Array.isArray(body.allowedOrigins)
         ? body.allowedOrigins.filter((item): item is string => typeof item === 'string')
         : [];
@@ -1129,6 +1136,7 @@ async function startServer() {
         perMinuteLimit,
         perHourLimit,
         dailyLimit,
+        antiBurstEnabled,
         allowedOrigins,
       });
       if (!result.ok) {
