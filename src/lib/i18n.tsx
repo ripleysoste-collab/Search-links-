@@ -369,13 +369,14 @@ export interface TranslationDictionary {
     trafficLimitQuickSecurityLabel: string;
     trafficLimitAntiBurstLabel: string;
     trafficLimitAntiBurstDesc: (maxPerSec: number) => string;
-    trafficLimitOriginPlaceholder: string;
-    trafficLimitOriginAria: (index: number) => string;
-    trafficLimitRemoveOriginAria: string;
-    trafficLimitAddAnotherUrl: string;
+    trafficLimitSecretAria: string;
+    trafficLimitShowSecretAria: string;
+    trafficLimitHideSecretAria: string;
+    trafficLimitCopySecretAria: string;
+    trafficLimitCopyHeaderAria: string;
     trafficLimitSaveBtn: string;
     trafficLimitSavingBtn: string;
-    trafficLimitInvalidOriginError: string;
+    trafficLimitSaveError: string;
   };
   store: {
     emptyDescDesktop: string;
@@ -1069,14 +1070,14 @@ const ES_DICTIONARY: TranslationDictionary = {
     trafficLimitAntiBurstLabel: 'Bloqueo anti-ráfagas',
     trafficLimitAntiBurstDesc: (maxPerSec) =>
       `Frena ráfagas mayores a ${maxPerSec}/seg, bucles repetidos y bots insistentes`,
-    trafficLimitOriginPlaceholder: 'https://tu-servidor.com',
-    trafficLimitOriginAria: (index) => `URL de origen permitida ${index}`,
-    trafficLimitRemoveOriginAria: 'Quitar URL',
-    trafficLimitAddAnotherUrl: 'Agregar otra URL',
+    trafficLimitSecretAria: 'Clave secreta de Seguridad rápida',
+    trafficLimitShowSecretAria: 'Mostrar clave secreta',
+    trafficLimitHideSecretAria: 'Ocultar clave secreta',
+    trafficLimitCopySecretAria: 'Copiar clave secreta',
+    trafficLimitCopyHeaderAria: 'Copiar cabecera X-SearchLink-Signature',
     trafficLimitSaveBtn: 'Guardar',
     trafficLimitSavingBtn: 'Guardando…',
-    trafficLimitInvalidOriginError:
-      'Ingresa URLs válidas con http:// o https:// en Seguridad rápida.',
+    trafficLimitSaveError: 'No se pudieron guardar los límites.',
     menuDeleteService: 'Eliminar',
     deleteServiceConfirmText: (name) =>
       `¿Eliminar "${name}"? Se borrarán su API Key y productos publicados de forma permanente.`,
@@ -1914,14 +1915,14 @@ const EN_DICTIONARY: TranslationDictionary = {
     trafficLimitAntiBurstLabel: 'Anti-burst protection',
     trafficLimitAntiBurstDesc: (maxPerSec) =>
       `Stops spikes above ${maxPerSec}/sec, repeated loops, and aggressive bots`,
-    trafficLimitOriginPlaceholder: 'https://your-server.com',
-    trafficLimitOriginAria: (index) => `Allowed origin URL ${index}`,
-    trafficLimitRemoveOriginAria: 'Remove URL',
-    trafficLimitAddAnotherUrl: 'Add another URL',
+    trafficLimitSecretAria: 'Quick security secret key',
+    trafficLimitShowSecretAria: 'Show secret key',
+    trafficLimitHideSecretAria: 'Hide secret key',
+    trafficLimitCopySecretAria: 'Copy secret key',
+    trafficLimitCopyHeaderAria: 'Copy X-SearchLink-Signature header',
     trafficLimitSaveBtn: 'Save',
     trafficLimitSavingBtn: 'Saving…',
-    trafficLimitInvalidOriginError:
-      'Enter valid URLs starting with http:// or https:// in Quick security.',
+    trafficLimitSaveError: 'Could not save limits.',
     menuDeleteService: 'Delete',
     deleteServiceConfirmText: (name) =>
       `Delete "${name}"? Its API Key and published products will be permanently deleted.`,
@@ -2759,14 +2760,14 @@ const PT_DICTIONARY: TranslationDictionary = {
     trafficLimitAntiBurstLabel: 'Bloqueio anti-rajadas',
     trafficLimitAntiBurstDesc: (maxPerSec) =>
       `Freia rajadas acima de ${maxPerSec}/seg, loops repetidos e bots insistentes`,
-    trafficLimitOriginPlaceholder: 'https://seu-servidor.com',
-    trafficLimitOriginAria: (index) => `URL de origem permitida ${index}`,
-    trafficLimitRemoveOriginAria: 'Remover URL',
-    trafficLimitAddAnotherUrl: 'Adicionar outra URL',
+    trafficLimitSecretAria: 'Chave secreta de Segurança rápida',
+    trafficLimitShowSecretAria: 'Mostrar chave secreta',
+    trafficLimitHideSecretAria: 'Ocultar chave secreta',
+    trafficLimitCopySecretAria: 'Copiar chave secreta',
+    trafficLimitCopyHeaderAria: 'Copiar cabeçalho X-SearchLink-Signature',
     trafficLimitSaveBtn: 'Salvar',
     trafficLimitSavingBtn: 'Salvando…',
-    trafficLimitInvalidOriginError:
-      'Insira URLs válidas começando com http:// ou https:// em Segurança rápida.',
+    trafficLimitSaveError: 'Não foi possível salvar os limites.',
     menuDeleteService: 'Excluir',
     deleteServiceConfirmText: (name) =>
       `Excluir "${name}"? Sua API Key e produtos publicados serão excluídos permanentemente.`,

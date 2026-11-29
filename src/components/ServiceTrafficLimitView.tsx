@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Check, Loader2, X } from 'lucide-react';
+import { Check, Copy, Eye, EyeOff, Loader2 } from 'lucide-react';
 import type { OrganizationServiceItem } from './DesktopOrganizationView';
 import {
   CLIENT_PLAN_LIMITS_BY_TIER,
@@ -10,6 +10,8 @@ import {
   type ServiceTrafficMetrics,
 } from '../lib/accountActionsClient';
 import { useI18n } from '../lib/i18n';
+
+const QUICK_SECURITY_SIGNATURE_HEADER = 'X-SearchLink-Signature';
 
 interface ServiceTrafficLimitViewProps {
   service: OrganizationServiceItem;
@@ -82,9 +84,7 @@ function LimitInputBox({
           }}
           placeholder={String(maxLimit)}
           autoComplete="off"
-          className={`w-full bg-transparent font-semibold tracking-tight text-slate-950 tabular-nums leading-none focus:outline-none mt-3 ${
-            variant === 'desktop' ? 'text-2xl' : 'text-2xl'
-          }`}
+          className="w-full bg-transparent text-2xl font-semibold tracking-tight text-slate-950 tabular-nums leading-none focus:outline-none mt-3"
         />
       </div>
     </div>
@@ -129,15 +129,6 @@ function PlanAllowanceBox({
   );
 }
 
-function isValidHttpUrl(raw: string): boolean {
-  try {
-    const parsed = new URL(raw.trim());
-    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
-  } catch {
-    return false;
-  }
-}
-
 export function ServiceTrafficLimitView({
   service,
   totalAccountRequests,
@@ -158,7 +149,10 @@ export function ServiceTrafficLimitView({
     String(activeLimits.maxRequestsPerDay),
   );
   const [antiBurstEnabled, setAntiBurstEnabled] = useState(false);
-  const [allowedOrigins, setAllowedOrigins] = useState<string[]>(['']);
+  const [quickSecuritySecret, setQuickSecuritySecret] = useState('');
+  const [showSecretKey, setShowSecretKey] = useState(false);
+  const [secretCopied, setSecretCopied] = useState(false);
+  const [headerCopied, setHeaderCopied] = useState(false);
   const [saving, setSaving] = useState(false);
   const [savedNotice, setSavedNotice] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -175,7 +169,10 @@ export function ServiceTrafficLimitView({
     setPerHourLimit(String(defaults.maxRequestsPerHour));
     setDailyLimit(String(defaults.maxRequestsPerDay));
     setAntiBurstEnabled(false);
-    setAllowedOrigins(['']);
+    setQuickSecuritySecret('');
+    setShowSecretKey(false);
+    setSecretCopied(false);
+    setHeaderCopied(false);
     setSavedNotice(false);
     setSaveError(null);
     setMetrics(null);
@@ -191,11 +188,7 @@ export function ServiceTrafficLimitView({
         setPerHourLimit(String(limitsRes.rule.perHourLimit));
         setDailyLimit(String(limitsRes.rule.dailyLimit));
         setAntiBurstEnabled(Boolean(limitsRes.rule.antiBurstEnabled));
-        setAllowedOrigins(
-          limitsRes.rule.allowedOrigins.length > 0
-            ? limitsRes.rule.allowedOrigins
-            : [''],
-        );
+        setQuickSecuritySecret(limitsRes.rule.quickSecuritySecret || '');
       }
       if (metricsRes) {
         setMetrics(metricsRes.metrics);
@@ -226,40 +219,30 @@ export function ServiceTrafficLimitView({
         ? t.org.trafficLimitPlusPlanRemainingLabel
         : t.org.trafficLimitFreePlanRemainingLabel;
 
-  const handleOriginChange = (index: number, nextValue: string) => {
-    setSaveError(null);
-    setAllowedOrigins((prev) =>
-      prev.map((item, idx) => (idx === index ? nextValue : item)),
-    );
+  const handleCopySecret = async () => {
+    if (!quickSecuritySecret) return;
+    try {
+      await navigator.clipboard.writeText(quickSecuritySecret);
+      setSecretCopied(true);
+      window.setTimeout(() => setSecretCopied(false), 1600);
+    } catch {
+      setSecretCopied(false);
+    }
   };
 
-  const handleAddOrigin = () => {
-    setSaveError(null);
-    setAllowedOrigins((prev) => [...prev, '']);
-  };
-
-  const handleRemoveOrigin = (index: number) => {
-    setSaveError(null);
-    setAllowedOrigins((prev) => {
-      if (prev.length <= 1) return [''];
-      return prev.filter((_, idx) => idx !== index);
-    });
+  const handleCopyHeaderVariable = async () => {
+    try {
+      await navigator.clipboard.writeText(QUICK_SECURITY_SIGNATURE_HEADER);
+      setHeaderCopied(true);
+      window.setTimeout(() => setHeaderCopied(false), 1600);
+    } catch {
+      setHeaderCopied(false);
+    }
   };
 
   const handleSave = async () => {
     if (saving) return;
     setSaveError(null);
-
-    const cleanedOrigins = allowedOrigins
-      .map((item) => item.trim())
-      .filter(Boolean);
-
-    for (const entry of cleanedOrigins) {
-      if (!isValidHttpUrl(entry)) {
-        setSaveError(t.org.trafficLimitInvalidOriginError);
-        return;
-      }
-    }
 
     const parsedMin = Math.max(
       1,
@@ -291,21 +274,20 @@ export function ServiceTrafficLimitView({
         perHourLimit: parsedHour,
         dailyLimit: parsedDay,
         antiBurstEnabled,
-        allowedOrigins: cleanedOrigins,
       });
       setActivePlanTier(saved.planTier);
       setPerMinuteLimit(String(saved.rule.perMinuteLimit));
       setPerHourLimit(String(saved.rule.perHourLimit));
       setDailyLimit(String(saved.rule.dailyLimit));
       setAntiBurstEnabled(Boolean(saved.rule.antiBurstEnabled));
-      setAllowedOrigins(
-        saved.rule.allowedOrigins.length > 0 ? saved.rule.allowedOrigins : [''],
-      );
+      if (saved.rule.quickSecuritySecret) {
+        setQuickSecuritySecret(saved.rule.quickSecuritySecret);
+      }
       setSavedNotice(true);
       window.setTimeout(() => setSavedNotice(false), 1600);
     } catch (err) {
       setSaveError(
-        err instanceof Error ? err.message : t.org.trafficLimitInvalidOriginError,
+        err instanceof Error ? err.message : t.org.trafficLimitSaveError,
       );
     } finally {
       setSaving(false);
@@ -315,12 +297,12 @@ export function ServiceTrafficLimitView({
   const antiBurstMaxPerSec = activePlanTier === 'plus_max' ? 25 : 8;
 
   const containerPadding = variant === 'desktop' ? 'px-8 py-7' : 'px-5 py-5';
-  const originBoxHeightClass =
+  const secretBoxHeightClass =
     variant === 'desktop' ? 'py-2.5' : 'min-h-[46px] py-2';
-  const removeButtonClass =
+  const iconButtonClass =
     variant === 'desktop'
-      ? 'w-7 h-7 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400'
-      : 'w-9 h-9 rounded-xl flex items-center justify-center text-slate-500 active:text-slate-950 active:bg-slate-100 transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400';
+      ? 'w-7 h-7 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer shrink-0 disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400'
+      : 'w-9 h-9 rounded-xl flex items-center justify-center text-slate-500 active:text-slate-950 active:bg-slate-100 transition-colors cursor-pointer shrink-0 disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400';
 
   return (
     <div
@@ -384,11 +366,7 @@ export function ServiceTrafficLimitView({
             className="traffic-card-glow"
             style={{ animationDelay: '-2.4s' }}
           />
-          <div
-            className={`relative z-10 w-full rounded-[15px] bg-white flex items-center justify-between gap-4 ${
-              variant === 'desktop' ? 'px-4 py-3.5' : 'px-4 py-3.5'
-            }`}
-          >
+          <div className="relative z-10 w-full rounded-[15px] bg-white flex items-center justify-between gap-4 px-4 py-3.5">
             <div className="min-w-0">
               <span className="block text-xs font-medium text-slate-900 leading-snug">
                 {t.org.trafficLimitAntiBurstLabel}
@@ -425,57 +403,85 @@ export function ServiceTrafficLimitView({
             {t.org.trafficLimitQuickSecurityLabel}
           </h3>
 
-          <div className="space-y-2.5">
-            {allowedOrigins.map((originUrl, index) => (
-              <div
-                key={`origin-row-${index}`}
-                className="traffic-card-shell relative rounded-2xl p-[1px] overflow-hidden"
+          <div className="traffic-card-shell relative rounded-2xl p-[1px] overflow-hidden">
+            <div
+              aria-hidden="true"
+              className="traffic-card-glow"
+              style={{ animationDelay: '-1.2s' }}
+            />
+            <div
+              className={`relative z-10 w-full rounded-[15px] bg-white flex items-center gap-1 px-3.5 ${secretBoxHeightClass}`}
+            >
+              <input
+                id={`traffic-limit-quick-secret-${variant}-${service.id}`}
+                type={showSecretKey ? 'text' : 'password'}
+                readOnly
+                value={quickSecuritySecret}
+                placeholder="••••••••••••••••••••••••••••••••••••••••••••••"
+                aria-label={t.org.trafficLimitSecretAria}
+                autoComplete="off"
+                className="flex-1 min-w-0 bg-transparent font-mono text-xs tracking-wide text-slate-800 placeholder:text-slate-400 focus:outline-none select-all"
+              />
+
+              <button
+                type="button"
+                disabled={!quickSecuritySecret}
+                onClick={() => setShowSecretKey((prev) => !prev)}
+                aria-label={
+                  showSecretKey
+                    ? t.org.trafficLimitHideSecretAria
+                    : t.org.trafficLimitShowSecretAria
+                }
+                title={
+                  showSecretKey
+                    ? t.org.trafficLimitHideSecretAria
+                    : t.org.trafficLimitShowSecretAria
+                }
+                className={iconButtonClass}
               >
-                <div
-                  aria-hidden="true"
-                  className="traffic-card-glow"
-                  style={{ animationDelay: `${-((index % 4) * 1.5)}s` }}
-                />
-                <div
-                  className={`relative z-10 w-full rounded-[15px] bg-white flex items-center gap-1.5 px-3.5 ${originBoxHeightClass}`}
-                >
-                  <input
-                    id={`traffic-limit-origin-${variant}-${service.id}-${index}`}
-                    type="url"
-                    value={originUrl}
-                    onChange={(e) => handleOriginChange(index, e.target.value)}
-                    placeholder={t.org.trafficLimitOriginPlaceholder}
-                    aria-label={t.org.trafficLimitOriginAria(index + 1)}
-                    autoComplete="off"
-                    autoCorrect="off"
-                    autoCapitalize="none"
-                    spellCheck={false}
-                    className="flex-1 min-w-0 bg-transparent font-mono text-xs text-slate-800 placeholder:font-sans placeholder:text-slate-400 focus:outline-none"
+                {showSecretKey ? (
+                  <EyeOff className="w-4 h-4" aria-hidden="true" />
+                ) : (
+                  <Eye className="w-4 h-4" aria-hidden="true" />
+                )}
+              </button>
+
+              <button
+                type="button"
+                disabled={!quickSecuritySecret}
+                onClick={() => void handleCopySecret()}
+                aria-label={t.org.trafficLimitCopySecretAria}
+                title={secretCopied ? t.common.copiedFem : t.common.copy}
+                className={iconButtonClass}
+              >
+                {secretCopied ? (
+                  <Check
+                    className="w-4 h-4 text-emerald-600 stroke-[2.4]"
+                    aria-hidden="true"
                   />
-                  {allowedOrigins.length > 1 && (
-                    <button
-                      type="button"
-                      onClick={() => handleRemoveOrigin(index)}
-                      aria-label={t.org.trafficLimitRemoveOriginAria}
-                      className={removeButtonClass}
-                    >
-                      <X className="w-3.5 h-3.5" aria-hidden="true" />
-                    </button>
-                  )}
-                </div>
-              </div>
-            ))}
+                ) : (
+                  <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                )}
+              </button>
+            </div>
           </div>
 
           <div>
             <button
               type="button"
-              onClick={handleAddOrigin}
-              className={`inline-flex items-center text-xs font-medium text-blue-600 hover:text-blue-700 hover:underline transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600/40 rounded ${
+              onClick={() => void handleCopyHeaderVariable()}
+              aria-label={t.org.trafficLimitCopyHeaderAria}
+              className={`inline-flex items-center gap-1.5 text-xs font-mono font-medium text-blue-600 hover:text-blue-700 hover:underline transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600/40 rounded ${
                 variant === 'mobile' ? 'min-h-[36px]' : 'py-0.5'
               }`}
             >
-              {t.org.trafficLimitAddAnotherUrl}
+              <span>{QUICK_SECURITY_SIGNATURE_HEADER}</span>
+              {headerCopied && (
+                <span className="inline-flex items-center gap-1 font-sans text-emerald-600 no-underline">
+                  <Check className="w-3.5 h-3.5 stroke-[2.5]" aria-hidden="true" />
+                  {t.common.copiedFem}
+                </span>
+              )}
             </button>
           </div>
 

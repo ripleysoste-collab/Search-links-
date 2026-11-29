@@ -5,11 +5,12 @@ import {
   checkAndConsumeServiceTraffic,
   checkAndRecordAntiBurstProtection,
   checkPreResolutionServiceTraffic,
-  checkQuickSecurityOriginOnly,
   checkUnauthorizedIpBlock,
   hasFreshKeyHashTrafficHydration,
   hydrateServiceTrafficLimitRuleFromDb,
+  invalidateServiceLimitHydrationCache,
   markKeyHashRuleHydrated,
+  markQuickSecurityEnabledForKeyHash,
   type PlanTier,
   recordServiceRateLimitStrike,
   recordUnauthorizedIpAttempt,
@@ -18,6 +19,7 @@ import {
   resolveServicePlanTier,
   resolveUserPlanTier,
   syncWindowCountersFromDb,
+  verifyQuickSecuritySignature,
 } from './planLimits.ts';
 
 let cachedServerClient: SupabaseClient | null = null;
@@ -366,9 +368,12 @@ export interface SearchLinkCoreQueryInput {
   limit?: number;
   offset?: number;
   bypassExternalServerCheck?: boolean;
-  requestOrigin?: string | null;
   enforceTrafficRules?: boolean;
   clientIp?: string | null;
+  httpMethod?: string;
+  signatureHeader?: string | null;
+  timestampHeader?: string | null;
+  rawBody?: string;
 }
 
 function sha256HexServer(input: string): string {
@@ -384,24 +389,47 @@ function getHeaderSingle(
   return typeof raw === 'string' ? raw.trim() : '';
 }
 
-function extractRequestOriginHeader(
-  headers: IncomingHttpHeaders,
-): string | null {
-  const directOrigin = getHeaderSingle(headers, 'origin');
-  if (directOrigin) return directOrigin;
-  const referer = getHeaderSingle(headers, 'referer');
-  if (!referer) return null;
-  try {
-    return new URL(referer).origin;
-  } catch {
-    return null;
+function pickBodyString(
+  body: Record<string, unknown> | null,
+  keys: string[],
+): string {
+  if (!body) return '';
+  for (const key of keys) {
+    const val = body[key];
+    if (typeof val === 'string' && val.trim()) {
+      return val.trim();
+    }
   }
+  return '';
+}
+
+function pickBodyNumber(
+  body: Record<string, unknown> | null,
+  keys: string[],
+): number | null {
+  if (!body) return null;
+  for (const key of keys) {
+    const val = body[key];
+    if (typeof val === 'number' && Number.isFinite(val)) {
+      return val;
+    }
+    if (typeof val === 'string' && val.trim()) {
+      const parsed = Number(val.trim());
+      if (Number.isFinite(parsed)) return parsed;
+    }
+  }
+  return null;
 }
 
 export function extractCoreRequestParams(
   rawUrl: string | undefined,
   headers: IncomingHttpHeaders,
   slugOverride?: string,
+  options?: {
+    method?: string;
+    body?: Record<string, unknown> | null;
+    rawBody?: string;
+  },
 ): SearchLinkCoreQueryInput {
   const rawAuth = getHeaderSingle(headers, 'authorization');
   const bearerKey = rawAuth.toLowerCase().startsWith('bearer ')
@@ -416,6 +444,8 @@ export function extractCoreRequestParams(
     parsedUrl = null;
   }
 
+  const bodyObj = options?.body ?? null;
+  const bodyKey = pickBodyString(bodyObj, ['key', 'apiKey', 'api_key']);
   const queryKey = (
     parsedUrl?.searchParams.get('key') ||
     parsedUrl?.searchParams.get('apiKey') ||
@@ -423,10 +453,19 @@ export function extractCoreRequestParams(
     ''
   ).trim();
 
-  const rawLimit = Number(parsedUrl?.searchParams.get('limit') || '50');
-  const rawOffset = Number(parsedUrl?.searchParams.get('offset') || '0');
+  const bodyLimit = pickBodyNumber(bodyObj, ['limit']);
+  const rawLimit =
+    bodyLimit !== null
+      ? bodyLimit
+      : Number(parsedUrl?.searchParams.get('limit') || '50');
+  const bodyOffset = pickBodyNumber(bodyObj, ['offset']);
+  const rawOffset =
+    bodyOffset !== null
+      ? bodyOffset
+      : Number(parsedUrl?.searchParams.get('offset') || '0');
 
   const query = (
+    pickBodyString(bodyObj, ['q', 'search', 'buscar']) ||
     parsedUrl?.searchParams.get('q') ||
     parsedUrl?.searchParams.get('search') ||
     parsedUrl?.searchParams.get('buscar') ||
@@ -434,6 +473,7 @@ export function extractCoreRequestParams(
   ).trim();
 
   const categoria = (
+    pickBodyString(bodyObj, ['categoria', 'category']) ||
     parsedUrl?.searchParams.get('categoria') ||
     parsedUrl?.searchParams.get('category') ||
     ''
@@ -441,13 +481,14 @@ export function extractCoreRequestParams(
 
   const rawSlug = (
     slugOverride ||
+    pickBodyString(bodyObj, ['slug', 'service']) ||
     parsedUrl?.searchParams.get('slug') ||
     parsedUrl?.searchParams.get('service') ||
     ''
   ).trim();
 
   return {
-    apiKey: bearerKey || headerKey || queryKey,
+    apiKey: bearerKey || headerKey || bodyKey || queryKey,
     slug: rawSlug || undefined,
     query: query || undefined,
     categoria: categoria || undefined,
@@ -457,7 +498,10 @@ export function extractCoreRequestParams(
     offset: Number.isFinite(rawOffset)
       ? Math.max(Math.trunc(rawOffset), 0)
       : 0,
-    requestOrigin: extractRequestOriginHeader(headers),
+    httpMethod: (options?.method || 'GET').toUpperCase(),
+    signatureHeader: getHeaderSingle(headers, 'x-searchlink-signature') || null,
+    timestampHeader: getHeaderSingle(headers, 'x-searchlink-timestamp') || null,
+    rawBody: options?.rawBody ?? '',
   };
 }
 
@@ -501,11 +545,11 @@ async function ensureServiceTrafficRuleHydrated(
               perHourLimit: Number(row.per_hour_limit),
               dailyLimit: Number(row.daily_limit),
               antiBurstEnabled: row.anti_burst_enabled === true,
-              allowedOrigins: Array.isArray(row.allowed_origins)
-                ? row.allowed_origins.filter(
-                    (entry): entry is string => typeof entry === 'string',
-                  )
-                : [],
+              quickSecuritySecret:
+                typeof row.quick_security_secret === 'string'
+                  ? row.quick_security_secret
+                  : undefined,
+              quickSecurityEnabled: row.quick_security_enabled === true,
               updatedAt:
                 typeof row.updated_at === 'string' ? row.updated_at : '',
             });
@@ -545,7 +589,7 @@ async function ensureServiceTrafficRuleHydrated(
       admin
         .from('servicio_limites')
         .select(
-          'user_id, per_minute_limit, per_hour_limit, daily_limit, anti_burst_enabled, allowed_origins, updated_at',
+          'user_id, per_minute_limit, per_hour_limit, daily_limit, anti_burst_enabled, quick_security_secret, quick_security_enabled, updated_at',
         )
         .eq('servicio_id', servicioId)
         .maybeSingle(),
@@ -580,11 +624,11 @@ async function ensureServiceTrafficRuleHydrated(
         perHourLimit: Number(limitRow.per_hour_limit),
         dailyLimit: Number(limitRow.daily_limit),
         antiBurstEnabled: limitRow.anti_burst_enabled === true,
-        allowedOrigins: Array.isArray(limitRow.allowed_origins)
-          ? limitRow.allowed_origins.filter(
-              (entry): entry is string => typeof entry === 'string',
-            )
-          : [],
+        quickSecuritySecret:
+          typeof limitRow.quick_security_secret === 'string'
+            ? limitRow.quick_security_secret
+            : undefined,
+        quickSecurityEnabled: limitRow.quick_security_enabled === true,
         updatedAt:
           typeof limitRow.updated_at === 'string' ? limitRow.updated_at : '',
       });
@@ -593,6 +637,38 @@ async function ensureServiceTrafficRuleHydrated(
     markKeyHashRuleHydrated(keyHash, servicioId);
   } catch {
     // Non-fatal fallback if servicio_limites.sql hasn't been executed yet
+  }
+}
+
+async function armQuickSecurityInSupabase(
+  supabase: SupabaseClient,
+  keyHash: string,
+  serviceId?: string,
+): Promise<void> {
+  const armedScope = markQuickSecurityEnabledForKeyHash(keyHash) || serviceId;
+  if (armedScope) {
+    invalidateServiceLimitHydrationCache(armedScope);
+  }
+
+  try {
+    const { error } = await supabase.rpc('arm_service_quick_security_by_key_hash', {
+      p_key_hash: keyHash,
+    });
+    if (!error) return;
+  } catch {
+    // Fall back to admin client if available
+  }
+
+  const admin = getSupabaseAdminClient();
+  if (!admin || !armedScope) return;
+  try {
+    await admin
+      .from('servicio_limites')
+      .update({ quick_security_enabled: true })
+      .eq('servicio_id', armedScope)
+      .eq('quick_security_enabled', false);
+  } catch {
+    // Non-fatal fallback
   }
 }
 
@@ -738,18 +814,24 @@ export async function resolveSearchLinkCoreEndpoint(
   if (params.enforceTrafficRules) {
     await ensureServiceTrafficRuleHydrated(supabase, keyHash);
 
-    const originCheck = checkQuickSecurityOriginOnly({
+    const sigCheck = verifyQuickSecuritySignature({
       keyHash,
-      requestOrigin: params.requestOrigin,
+      httpMethod: params.httpMethod,
+      signatureHeader: params.signatureHeader,
+      timestampHeader: params.timestampHeader,
+      rawBody: params.rawBody,
       enforceTrafficRules: true,
     });
-    if (!originCheck.allowed) {
+    if (!sigCheck.allowed) {
       recordUnauthorizedIpAttempt(params.clientIp);
       return {
         ok: false,
-        status: originCheck.status,
-        error: originCheck.error,
+        status: sigCheck.status,
+        error: sigCheck.error,
       };
+    }
+    if (sigCheck.shouldArm) {
+      await armQuickSecurityInSupabase(supabase, keyHash, sigCheck.serviceId);
     }
 
     const antiBurst = checkAndRecordAntiBurstProtection({
@@ -788,7 +870,10 @@ export async function resolveSearchLinkCoreEndpoint(
     } else {
       const preCheck = checkPreResolutionServiceTraffic({
         keyHash,
-        requestOrigin: params.requestOrigin,
+        httpMethod: params.httpMethod,
+        signatureHeader: params.signatureHeader,
+        timestampHeader: params.timestampHeader,
+        rawBody: params.rawBody,
         enforceTrafficRules: params.enforceTrafficRules,
       });
       if (!preCheck.allowed) {
@@ -822,7 +907,10 @@ export async function resolveSearchLinkCoreEndpoint(
       const traffic = checkAndConsumeServiceTraffic({
         scopeId: cached.scopeId,
         keyHash,
-        requestOrigin: params.requestOrigin,
+        httpMethod: params.httpMethod,
+        signatureHeader: params.signatureHeader,
+        timestampHeader: params.timestampHeader,
+        rawBody: params.rawBody,
         enforceTrafficRules: params.enforceTrafficRules,
       });
       if (!traffic.allowed) {
@@ -864,7 +952,10 @@ export async function resolveSearchLinkCoreEndpoint(
         const traffic = checkAndConsumeServiceTraffic({
           scopeId: legacyScope,
           keyHash,
-          requestOrigin: params.requestOrigin,
+          httpMethod: params.httpMethod,
+          signatureHeader: params.signatureHeader,
+          timestampHeader: params.timestampHeader,
+          rawBody: params.rawBody,
           enforceTrafficRules: params.enforceTrafficRules,
         });
         if (!traffic.allowed) {
@@ -970,7 +1061,10 @@ export async function resolveSearchLinkCoreEndpoint(
       scopeId,
       keyHash,
       dbMonthlyRequestsHint: carriedMonthlyApiHint,
-      requestOrigin: params.requestOrigin,
+      httpMethod: params.httpMethod,
+      signatureHeader: params.signatureHeader,
+      timestampHeader: params.timestampHeader,
+      rawBody: params.rawBody,
       enforceTrafficRules: params.enforceTrafficRules,
     });
     if (!traffic.allowed) {
@@ -1065,6 +1159,11 @@ export function getSearchLinkCoreManifest(origin?: string) {
       'x-api-key: <api_key>',
       '?key=<api_key>',
     ],
+    quick_security: {
+      method: 'POST',
+      header: 'X-SearchLink-Signature',
+      algorithm: 'HMAC-SHA256',
+    },
     endpoints: {
       service_catalog: `${base}/api/v1/services/{slug}`,
       universal_catalog: `${base}/api/v1/catalog`,

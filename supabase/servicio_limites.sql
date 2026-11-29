@@ -1,7 +1,7 @@
 -- Search Link · Tráfico -> Limitar + Seguridad rápida
--- Ejecutar este script una sola vez en Supabase -> SQL Editor.
--- Guarda por cada servicio sus límites personalizados (por minuto, por hora, por día)
--- y la lista de URLs autorizadas (allowed_origins) para Seguridad rápida.
+-- Ejecutar este script en Supabase -> SQL Editor.
+-- Guarda por cada servicio sus límites personalizados (minuto, hora, día),
+-- el bloqueo anti-ráfagas y la clave secreta automática para Seguridad rápida por POST.
 
 CREATE TABLE IF NOT EXISTS public.servicio_limites (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -11,13 +11,52 @@ CREATE TABLE IF NOT EXISTS public.servicio_limites (
   per_hour_limit integer NOT NULL CHECK (per_hour_limit >= 1),
   daily_limit integer NOT NULL CHECK (daily_limit >= 1),
   anti_burst_enabled boolean NOT NULL DEFAULT false,
-  allowed_origins text[] NOT NULL DEFAULT '{}'::text[],
+  quick_security_secret text NOT NULL DEFAULT (
+    'sl_core_' || substr(
+      replace(gen_random_uuid()::text, '-', '') || replace(gen_random_uuid()::text, '-', ''),
+      1,
+      38
+    )
+  ),
+  quick_security_enabled boolean NOT NULL DEFAULT false,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()
 );
 
 ALTER TABLE public.servicio_limites
   ADD COLUMN IF NOT EXISTS anti_burst_enabled boolean NOT NULL DEFAULT false;
+
+ALTER TABLE public.servicio_limites
+  ADD COLUMN IF NOT EXISTS quick_security_secret text;
+
+ALTER TABLE public.servicio_limites
+  ADD COLUMN IF NOT EXISTS quick_security_enabled boolean NOT NULL DEFAULT false;
+
+UPDATE public.servicio_limites
+SET quick_security_secret = (
+  'sl_core_' || substr(
+    replace(gen_random_uuid()::text, '-', '') || replace(gen_random_uuid()::text, '-', ''),
+    1,
+    38
+  )
+)
+WHERE quick_security_secret IS NULL
+   OR char_length(trim(quick_security_secret)) = 0;
+
+ALTER TABLE public.servicio_limites
+  ALTER COLUMN quick_security_secret SET DEFAULT (
+    'sl_core_' || substr(
+      replace(gen_random_uuid()::text, '-', '') || replace(gen_random_uuid()::text, '-', ''),
+      1,
+      38
+    )
+  );
+
+ALTER TABLE public.servicio_limites
+  ALTER COLUMN quick_security_secret SET NOT NULL;
+
+ALTER TABLE public.servicio_limites
+  DROP COLUMN IF EXISTS allowed_origins;
 
 CREATE INDEX IF NOT EXISTS idx_servicio_limites_user_id
   ON public.servicio_limites (user_id);
@@ -90,7 +129,7 @@ CREATE POLICY "servicio_limites_delete_own"
   TO authenticated
   USING ((select auth.uid()) = user_id);
 
--- RPC segura para que /api/v1/* cargue en el servidor los límites, orígenes permitidos,
+-- RPC segura para que /api/v1/* cargue en el servidor los límites, clave secreta de Seguridad rápida,
 -- bloqueo anti-ráfagas y plan del dueño de una API Key activa sin exponer correos ni PII.
 CREATE OR REPLACE FUNCTION public.get_service_traffic_limits_by_key_hash(p_key_hash text)
 RETURNS jsonb
@@ -106,7 +145,8 @@ AS $$
     'per_hour_limit', sl.per_hour_limit,
     'daily_limit', sl.daily_limit,
     'anti_burst_enabled', COALESCE(sl.anti_burst_enabled, false),
-    'allowed_origins', COALESCE(sl.allowed_origins, '{}'::text[]),
+    'quick_security_secret', COALESCE(sl.quick_security_secret, ''),
+    'quick_security_enabled', COALESCE(sl.quick_security_enabled, false),
     'updated_at', sl.updated_at,
     'plan_tier',
       CASE
@@ -134,3 +174,38 @@ $$;
 
 REVOKE ALL ON FUNCTION public.get_service_traffic_limits_by_key_hash(text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.get_service_traffic_limits_by_key_hash(text) TO anon, authenticated;
+
+-- Activa automáticamente Seguridad rápida en el instante en que entra la primera firma POST válida.
+CREATE OR REPLACE FUNCTION public.arm_service_quick_security_by_key_hash(p_key_hash text)
+RETURNS boolean
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_servicio_id uuid;
+BEGIN
+  SELECT s.id
+  INTO v_servicio_id
+  FROM public.servicio_api_keys k
+  INNER JOIN public.servicios s ON s.id = k.servicio_id
+  WHERE k.key_hash = p_key_hash
+    AND k.is_active = true
+    AND s.is_active = true
+  LIMIT 1;
+
+  IF v_servicio_id IS NULL THEN
+    RETURN false;
+  END IF;
+
+  UPDATE public.servicio_limites
+  SET quick_security_enabled = true
+  WHERE servicio_id = v_servicio_id
+    AND quick_security_enabled = false;
+
+  RETURN true;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.arm_service_quick_security_by_key_hash(text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.arm_service_quick_security_by_key_hash(text) TO anon, authenticated;

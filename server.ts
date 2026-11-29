@@ -916,9 +916,9 @@ async function startServer() {
     res.setHeader('Access-Control-Allow-Origin', '*');
     res.setHeader(
       'Access-Control-Allow-Headers',
-      'Authorization, x-api-key, Content-Type',
+      'Authorization, x-api-key, Content-Type, X-SearchLink-Signature, X-SearchLink-Timestamp',
     );
-    res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
     res.setHeader('X-Search-Link-Core', SEARCH_LINK_CORE_VERSION);
     return res.status(204).end();
   });
@@ -929,18 +929,31 @@ async function startServer() {
     return res.json(getSearchLinkCoreManifest(getRequestOrigin(req.headers)));
   });
 
-  app.get(['/api/v1/catalog', '/api/v1/services/:slug'], async (req, res) => {
+  const handleCoreCatalogRequest = async (
+    req: express.Request,
+    res: express.Response,
+    options?: {
+      method: string;
+      body: Record<string, unknown> | null;
+      rawBody: string;
+    },
+  ) => {
     res.setHeader('Access-Control-Allow-Origin', '*');
     res.setHeader(
       'Access-Control-Allow-Headers',
-      'Authorization, x-api-key, Content-Type',
+      'Authorization, x-api-key, Content-Type, X-SearchLink-Signature, X-SearchLink-Timestamp',
     );
     res.setHeader('X-Search-Link-Core', SEARCH_LINK_CORE_VERSION);
     res.setHeader('Cache-Control', 'no-store');
 
     const slugParam =
       typeof req.params.slug === 'string' ? req.params.slug.trim() : undefined;
-    const params = extractCoreRequestParams(req.originalUrl, req.headers, slugParam);
+    const params = extractCoreRequestParams(
+      req.originalUrl,
+      req.headers,
+      slugParam,
+      options,
+    );
     const result = await resolveSearchLinkCoreEndpoint({
       ...params,
       enforceTrafficRules: true,
@@ -963,7 +976,50 @@ async function startServer() {
       ok: true,
       ...result.data,
     });
+  };
+
+  app.get(['/api/v1/catalog', '/api/v1/services/:slug'], async (req, res) => {
+    return handleCoreCatalogRequest(req, res, {
+      method: 'GET',
+      body: null,
+      rawBody: '',
+    });
   });
+
+  app.post(
+    ['/api/v1/catalog', '/api/v1/services/:slug'],
+    express.raw({ type: '*/*', limit: '64kb' }),
+    async (req, res) => {
+      const rawBody = Buffer.isBuffer(req.body)
+        ? req.body.toString('utf8')
+        : typeof req.body === 'string'
+          ? req.body
+          : '';
+      let parsedBody: Record<string, unknown> | null = null;
+      const trimmedRaw = rawBody.trim();
+      if (trimmedRaw) {
+        try {
+          const decoded = JSON.parse(trimmedRaw);
+          if (decoded && typeof decoded === 'object' && !Array.isArray(decoded)) {
+            parsedBody = decoded as Record<string, unknown>;
+          }
+        } catch {
+          return res.status(400).json({
+            ok: false,
+            system: SEARCH_LINK_CORE_NAME,
+            version: SEARCH_LINK_CORE_VERSION,
+            error: 'El cuerpo JSON de la petición POST no es válido.',
+          });
+        }
+      }
+
+      return handleCoreCatalogRequest(req, res, {
+        method: 'POST',
+        body: parsedBody,
+        rawBody,
+      });
+    },
+  );
 
   app.post('/api/agency/sync', express.json({ limit: '1mb' }), async (req, res) => {
     const body = (req.body || {}) as {
@@ -1119,7 +1175,6 @@ async function startServer() {
         perHourLimit?: unknown;
         dailyLimit?: unknown;
         antiBurstEnabled?: unknown;
-        allowedOrigins?: unknown;
       };
       const serviceId =
         typeof body.serviceId === 'string' ? body.serviceId.trim() : '';
@@ -1127,9 +1182,6 @@ async function startServer() {
       const perHourLimit = Number(body.perHourLimit);
       const dailyLimit = Number(body.dailyLimit);
       const antiBurstEnabled = body.antiBurstEnabled === true;
-      const allowedOrigins = Array.isArray(body.allowedOrigins)
-        ? body.allowedOrigins.filter((item): item is string => typeof item === 'string')
-        : [];
 
       const result = await saveServiceTrafficLimitsForUser(authUser, {
         serviceId,
@@ -1137,7 +1189,6 @@ async function startServer() {
         perHourLimit,
         dailyLimit,
         antiBurstEnabled,
-        allowedOrigins,
       });
       if (!result.ok) {
         return res.status(result.status).json({ error: result.error });

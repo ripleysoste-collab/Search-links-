@@ -61,7 +61,8 @@ export interface ServiceTrafficLimitRule {
   perHourLimit: number;
   dailyLimit: number;
   antiBurstEnabled: boolean;
-  allowedOrigins: string[];
+  quickSecuritySecret: string;
+  quickSecurityEnabled: boolean;
   updatedAt: string;
 }
 
@@ -882,18 +883,8 @@ export function resolveServicePlanTier(scopeId: string): PlanTier {
   return 'free';
 }
 
-export function normalizeAllowedOriginInput(rawUrl: string): string | null {
-  const trimmed = rawUrl.trim();
-  if (!trimmed) return null;
-  try {
-    const parsed = new URL(trimmed);
-    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-      return null;
-    }
-    return parsed.origin.toLowerCase();
-  } catch {
-    return null;
-  }
+export function generateQuickSecuritySecret(): string {
+  return `sl_core_${crypto.randomBytes(19).toString('hex')}`; // 46 chars total
 }
 
 function clampRuleLimit(value: number, maxLimit: number, fallback: number): number {
@@ -912,7 +903,7 @@ export function getServiceTrafficLimitRule(
   const limits = getPlanLimitsForTier(planTier);
   const existing = serviceTrafficRuleMemory.get(serviceId);
   if (!existing) {
-    return {
+    const generatedRule: ServiceTrafficLimitRule = {
       serviceId,
       userId,
       planTier,
@@ -920,9 +911,23 @@ export function getServiceTrafficLimitRule(
       perHourLimit: limits.maxRequestsPerHour,
       dailyLimit: limits.maxRequestsPerDay,
       antiBurstEnabled: false,
-      allowedOrigins: [],
+      quickSecuritySecret: generateQuickSecuritySecret(),
+      quickSecurityEnabled: false,
       updatedAt: '',
     };
+    if (serviceTrafficRuleMemory.size >= 10000) {
+      const oldest = serviceTrafficRuleMemory.keys().next().value;
+      if (oldest) serviceTrafficRuleMemory.delete(oldest);
+    }
+    serviceTrafficRuleMemory.set(serviceId, generatedRule);
+    return generatedRule;
+  }
+  const secret = existing.quickSecuritySecret || generateQuickSecuritySecret();
+  if (!existing.quickSecuritySecret) {
+    serviceTrafficRuleMemory.set(serviceId, {
+      ...existing,
+      quickSecuritySecret: secret,
+    });
   }
   return {
     serviceId,
@@ -944,7 +949,8 @@ export function getServiceTrafficLimitRule(
       limits.maxRequestsPerDay,
     ),
     antiBurstEnabled: Boolean(existing.antiBurstEnabled),
-    allowedOrigins: existing.allowedOrigins,
+    quickSecuritySecret: secret,
+    quickSecurityEnabled: Boolean(existing.quickSecurityEnabled),
     updatedAt: existing.updatedAt,
   };
 }
@@ -957,11 +963,16 @@ export function saveServiceTrafficLimitRule(input: {
   perHourLimit: number;
   dailyLimit: number;
   antiBurstEnabled?: boolean;
-  allowedOrigins: string[];
+  quickSecuritySecret?: string;
+  quickSecurityEnabled?: boolean;
 }): ServiceTrafficLimitRule {
   registerServicePlanTier(input.serviceId, input.planTier, input.userId);
   const limits = getPlanLimitsForTier(input.planTier);
   const existing = serviceTrafficRuleMemory.get(input.serviceId);
+  const resolvedSecret =
+    (input.quickSecuritySecret || '').trim() ||
+    existing?.quickSecuritySecret ||
+    generateQuickSecuritySecret();
   const rule: ServiceTrafficLimitRule = {
     serviceId: input.serviceId,
     userId: input.userId,
@@ -985,7 +996,11 @@ export function saveServiceTrafficLimitRule(input: {
       typeof input.antiBurstEnabled === 'boolean'
         ? input.antiBurstEnabled
         : Boolean(existing?.antiBurstEnabled),
-    allowedOrigins: Array.from(new Set(input.allowedOrigins)),
+    quickSecuritySecret: resolvedSecret,
+    quickSecurityEnabled:
+      typeof input.quickSecurityEnabled === 'boolean'
+        ? input.quickSecurityEnabled
+        : Boolean(existing?.quickSecurityEnabled),
     updatedAt: new Date().toISOString(),
   };
 
@@ -1065,21 +1080,18 @@ export function hydrateServiceTrafficLimitRuleFromDb(input: {
   perHourLimit: number;
   dailyLimit: number;
   antiBurstEnabled?: boolean;
-  allowedOrigins: string[];
+  quickSecuritySecret?: string;
+  quickSecurityEnabled?: boolean;
   updatedAt?: string;
 }): ServiceTrafficLimitRule {
   const resolvedTier = input.planTier ?? resolveServicePlanTier(input.serviceId);
   registerServicePlanTier(input.serviceId, resolvedTier, input.userId);
   const limits = getPlanLimitsForTier(resolvedTier);
   const existing = serviceTrafficRuleMemory.get(input.serviceId);
-
-  const normalizedOrigins: string[] = [];
-  for (const raw of input.allowedOrigins) {
-    const norm = normalizeAllowedOriginInput(raw);
-    if (norm && !normalizedOrigins.includes(norm)) {
-      normalizedOrigins.push(norm);
-    }
-  }
+  const resolvedSecret =
+    (input.quickSecuritySecret || '').trim() ||
+    existing?.quickSecuritySecret ||
+    generateQuickSecuritySecret();
 
   const rule: ServiceTrafficLimitRule = {
     serviceId: input.serviceId,
@@ -1104,7 +1116,11 @@ export function hydrateServiceTrafficLimitRuleFromDb(input: {
       typeof input.antiBurstEnabled === 'boolean'
         ? input.antiBurstEnabled
         : Boolean(existing?.antiBurstEnabled),
-    allowedOrigins: normalizedOrigins,
+    quickSecuritySecret: resolvedSecret,
+    quickSecurityEnabled:
+      typeof input.quickSecurityEnabled === 'boolean'
+        ? input.quickSecurityEnabled
+        : Boolean(existing?.quickSecurityEnabled),
     updatedAt: input.updatedAt || existing?.updatedAt || '',
   };
 
@@ -1118,6 +1134,19 @@ export function hydrateServiceTrafficLimitRuleFromDb(input: {
     service429StrikeTimestamps.delete(input.serviceId);
   }
   return rule;
+}
+
+export function markQuickSecurityEnabledForKeyHash(keyHash: string): string | null {
+  const scopeId = keyHashToServiceScope.get(keyHash.trim());
+  if (!scopeId) return null;
+  const existing = serviceTrafficRuleMemory.get(scopeId);
+  if (existing && !existing.quickSecurityEnabled) {
+    serviceTrafficRuleMemory.set(scopeId, {
+      ...existing,
+      quickSecurityEnabled: true,
+    });
+  }
+  return scopeId;
 }
 
 export function invalidateServiceTrafficLimitRuleMemory(
@@ -1365,32 +1394,131 @@ export function isMonthlyApiQuotaExceeded(keyHash: string): boolean {
   return used >= limit;
 }
 
-export function checkQuickSecurityOriginOnly(input: {
+function verifyHmacSignatureValue(input: {
+  secret: string;
+  signatureHeader: string;
+  timestampHeader?: string | null;
+  rawBody: string;
+}): boolean {
+  const rawSig = input.signatureHeader.trim();
+  if (!rawSig || !input.secret) return false;
+
+  const extractedHex = rawSig.toLowerCase().startsWith('sha256=')
+    ? rawSig.slice(7).trim().toLowerCase()
+    : rawSig.toLowerCase();
+  if (!/^[0-9a-f]{64}$/.test(extractedHex)) {
+    return false;
+  }
+
+  const timestamp = (input.timestampHeader || '').trim();
+  let signedPayload = input.rawBody;
+  if (timestamp) {
+    const parsedTs = Number(timestamp);
+    if (!Number.isFinite(parsedTs)) return false;
+    const nowSec = Math.floor(Date.now() / 1000);
+    if (Math.abs(nowSec - parsedTs) > 300) {
+      return false;
+    }
+    signedPayload = `${timestamp}.${input.rawBody}`;
+  }
+
+  const expectedHex = crypto
+    .createHmac('sha256', input.secret)
+    .update(signedPayload, 'utf8')
+    .digest('hex');
+
+  const a = Buffer.from(extractedHex, 'hex');
+  const b = Buffer.from(expectedHex, 'hex');
+  if (a.length !== b.length) return false;
+  return crypto.timingSafeEqual(a, b);
+}
+
+export function verifyQuickSecuritySignature(input: {
   keyHash: string;
-  requestOrigin?: string | null;
+  httpMethod?: string;
+  signatureHeader?: string | null;
+  timestampHeader?: string | null;
+  rawBody?: string;
   enforceTrafficRules?: boolean;
-}): { allowed: true } | { allowed: false; status: 403; error: string } {
+}):
+  | { allowed: true; shouldArm?: boolean; serviceId?: string }
+  | { allowed: false; status: 403; error: string } {
   if (!input.enforceTrafficRules) return { allowed: true };
+
   const scopeId = keyHashToServiceScope.get(input.keyHash);
   if (!scopeId) return { allowed: true };
 
   const rule = serviceTrafficRuleMemory.get(scopeId);
-  if (!rule || rule.allowedOrigins.length === 0) {
+  if (!rule || !rule.quickSecuritySecret) {
     return { allowed: true };
   }
 
-  const normalizedReqOrigin = input.requestOrigin
-    ? normalizeAllowedOriginInput(input.requestOrigin)
-    : null;
-  if (!normalizedReqOrigin || !rule.allowedOrigins.includes(normalizedReqOrigin)) {
+  const method = (input.httpMethod || 'GET').toUpperCase();
+  const sigHeader = (input.signatureHeader || '').trim();
+  const rawBody = input.rawBody ?? '';
+
+  if (rule.quickSecurityEnabled) {
+    if (method !== 'POST') {
+      return {
+        allowed: false,
+        status: 403,
+        error:
+          'Acceso bloqueado por Seguridad rápida: este servicio solo responde peticiones POST firmadas.',
+      };
+    }
+    if (!sigHeader) {
+      return {
+        allowed: false,
+        status: 403,
+        error:
+          'Acceso bloqueado por Seguridad rápida: falta la cabecera X-SearchLink-Signature.',
+      };
+    }
+    const valid = verifyHmacSignatureValue({
+      secret: rule.quickSecuritySecret,
+      signatureHeader: sigHeader,
+      timestampHeader: input.timestampHeader,
+      rawBody,
+    });
+    if (!valid) {
+      return {
+        allowed: false,
+        status: 403,
+        error:
+          'Acceso bloqueado por Seguridad rápida: la firma X-SearchLink-Signature es inválida.',
+      };
+    }
+    return { allowed: true, serviceId: scopeId };
+  }
+
+  // Todavía no se ha activado Seguridad rápida: si llega una firma en X-SearchLink-Signature,
+  // validamos estrictamente que sea POST con firma HMAC-SHA256 válida para activarla automáticamente.
+  if (!sigHeader) {
+    return { allowed: true };
+  }
+  if (method !== 'POST') {
     return {
       allowed: false,
       status: 403,
       error:
-        'Acceso bloqueado por Seguridad rápida: el origen de esta petición no está autorizado.',
+        'Acceso bloqueado por Seguridad rápida: la firma X-SearchLink-Signature solo se valida por método POST.',
     };
   }
-  return { allowed: true };
+  const valid = verifyHmacSignatureValue({
+    secret: rule.quickSecuritySecret,
+    signatureHeader: sigHeader,
+    timestampHeader: input.timestampHeader,
+    rawBody,
+  });
+  if (!valid) {
+    return {
+      allowed: false,
+      status: 403,
+      error:
+        'Acceso bloqueado por Seguridad rápida: la firma X-SearchLink-Signature es inválida.',
+    };
+  }
+  return { allowed: true, shouldArm: true, serviceId: scopeId };
 }
 
 export function syncWindowCountersFromDb(input: {
@@ -1460,7 +1588,10 @@ export function readInMemoryServiceTrafficSnapshot(serviceId: string): {
 
 export function checkPreResolutionServiceTraffic(input: {
   keyHash: string;
-  requestOrigin?: string | null;
+  httpMethod?: string;
+  signatureHeader?: string | null;
+  timestampHeader?: string | null;
+  rawBody?: string;
   enforceTrafficRules?: boolean;
 }): { allowed: true } | { allowed: false; status: 403 | 429; error: string } {
   const scopeId = keyHashToServiceScope.get(input.keyHash);
@@ -1470,9 +1601,9 @@ export function checkPreResolutionServiceTraffic(input: {
   const tierLimits = getPlanLimitsForTier(tier);
   const rule = serviceTrafficRuleMemory.get(scopeId);
 
-  const originCheck = checkQuickSecurityOriginOnly(input);
-  if (!originCheck.allowed) {
-    return originCheck;
+  const sigCheck = verifyQuickSecuritySignature(input);
+  if (!sigCheck.allowed) {
+    return sigCheck;
   }
 
   const perMinuteCap = rule
@@ -1526,7 +1657,10 @@ export function checkAndConsumeServiceTraffic(input: {
   scopeId: string;
   keyHash: string;
   dbMonthlyRequestsHint?: number;
-  requestOrigin?: string | null;
+  httpMethod?: string;
+  signatureHeader?: string | null;
+  timestampHeader?: string | null;
+  rawBody?: string;
   enforceTrafficRules?: boolean;
 }):
   | { allowed: true; used: number; limit: number }
@@ -1542,24 +1676,22 @@ export function checkAndConsumeServiceTraffic(input: {
   const tierLimits = getPlanLimitsForTier(tier);
   const rule = serviceTrafficRuleMemory.get(scopeId);
 
-  if (
-    input.enforceTrafficRules &&
-    rule &&
-    rule.allowedOrigins.length > 0
-  ) {
-    const normalizedReqOrigin = input.requestOrigin
-      ? normalizeAllowedOriginInput(input.requestOrigin)
-      : null;
-    if (!normalizedReqOrigin || !rule.allowedOrigins.includes(normalizedReqOrigin)) {
-      return {
-        allowed: false,
-        status: 403,
-        error:
-          'Acceso bloqueado por Seguridad rápida: el origen de esta petición no está autorizado.',
-        used: 0,
-        limit: tierLimits.maxApiRequestsMonthly,
-      };
-    }
+  const sigCheck = verifyQuickSecuritySignature({
+    keyHash,
+    httpMethod: input.httpMethod,
+    signatureHeader: input.signatureHeader,
+    timestampHeader: input.timestampHeader,
+    rawBody: input.rawBody,
+    enforceTrafficRules: input.enforceTrafficRules,
+  });
+  if (!sigCheck.allowed) {
+    return {
+      allowed: false,
+      status: sigCheck.status,
+      error: sigCheck.error,
+      used: 0,
+      limit: tierLimits.maxApiRequestsMonthly,
+    };
   }
 
   const perMinuteCap = rule

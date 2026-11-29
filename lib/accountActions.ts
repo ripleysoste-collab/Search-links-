@@ -6,6 +6,7 @@ import {
   fetchUserActiveDbImageCount,
   fetchUserFreeUsageLedger,
   FREE_PLAN_MAX_IMAGES,
+  generateQuickSecuritySecret,
   getCurrentMonthKey,
   getMonthlyApiRequestsForServiceScope,
   getPlanLimitsForTier,
@@ -17,7 +18,6 @@ import {
   invalidateServiceTrafficLimitRuleMemory,
   invalidateUserImageQuotaCache,
   isAdminTestEmail,
-  normalizeAllowedOriginInput,
   type PlanLimitsSpec,
   type PlanTier,
   readInMemoryServiceTrafficSnapshot,
@@ -888,13 +888,18 @@ function isMissingServicioLimitesError(
   return msg.includes('servicio_limites') && msg.includes('does not exist');
 }
 
-function isMissingAntiBurstColumnError(
+function isMissingTrafficRuleColumnError(
   error: { code?: string; message?: string } | null | undefined,
 ): boolean {
   if (!error) return false;
   if (error.code === '42703' || error.code === 'PGRST204') return true;
   const msg = (error.message || '').toLowerCase();
-  return msg.includes('anti_burst_enabled');
+  return (
+    msg.includes('anti_burst_enabled') ||
+    msg.includes('quick_security_secret') ||
+    msg.includes('quick_security_enabled') ||
+    msg.includes('allowed_origins')
+  );
 }
 
 export async function getServiceTrafficLimitsForUser(
@@ -924,26 +929,31 @@ export async function getServiceTrafficLimitsForUser(
     const userClient = createAuthenticatedUserClient(authUser.accessToken);
     if (userClient) {
       try {
+        let missingQuickSecColumns = false;
         let { data, error } = await userClient
           .from('servicio_limites')
           .select(
-            'per_minute_limit, per_hour_limit, daily_limit, anti_burst_enabled, allowed_origins, updated_at',
+            'per_minute_limit, per_hour_limit, daily_limit, anti_burst_enabled, quick_security_secret, quick_security_enabled, updated_at',
           )
           .eq('servicio_id', cleanId)
           .eq('user_id', authUser.userId)
           .maybeSingle();
 
-        if (error && isMissingAntiBurstColumnError(error)) {
+        if (error && isMissingTrafficRuleColumnError(error)) {
+          missingQuickSecColumns = true;
           const legacyRes = await userClient
             .from('servicio_limites')
-            .select(
-              'per_minute_limit, per_hour_limit, daily_limit, allowed_origins, updated_at',
-            )
+            .select('per_minute_limit, per_hour_limit, daily_limit, updated_at')
             .eq('servicio_id', cleanId)
             .eq('user_id', authUser.userId)
             .maybeSingle();
           data = legacyRes.data
-            ? { ...legacyRes.data, anti_burst_enabled: false }
+            ? {
+                ...legacyRes.data,
+                anti_burst_enabled: false,
+                quick_security_secret: '',
+                quick_security_enabled: false,
+              }
             : null;
           error = legacyRes.error;
         }
@@ -957,6 +967,28 @@ export async function getServiceTrafficLimitsForUser(
             };
           }
         } else if (data) {
+          let secret =
+            typeof data.quick_security_secret === 'string'
+              ? data.quick_security_secret.trim()
+              : '';
+          let updatedAt =
+            typeof data.updated_at === 'string' ? data.updated_at : '';
+
+          if (!secret && !missingQuickSecColumns) {
+            secret = generateQuickSecuritySecret();
+            const { data: patched } = await userClient
+              .from('servicio_limites')
+              .update({ quick_security_secret: secret })
+              .eq('servicio_id', cleanId)
+              .eq('user_id', authUser.userId)
+              .select('updated_at')
+              .maybeSingle();
+            if (patched && typeof patched.updated_at === 'string') {
+              updatedAt = patched.updated_at;
+            }
+            invalidateServiceLimitHydrationCache(cleanId);
+          }
+
           const rule = hydrateServiceTrafficLimitRuleFromDb({
             serviceId: cleanId,
             userId: authUser.userId,
@@ -965,13 +997,9 @@ export async function getServiceTrafficLimitsForUser(
             perHourLimit: Number(data.per_hour_limit),
             dailyLimit: Number(data.daily_limit),
             antiBurstEnabled: data.anti_burst_enabled === true,
-            allowedOrigins: Array.isArray(data.allowed_origins)
-              ? data.allowed_origins.filter(
-                  (entry): entry is string => typeof entry === 'string',
-                )
-              : [],
-            updatedAt:
-              typeof data.updated_at === 'string' ? data.updated_at : '',
+            quickSecuritySecret: secret || undefined,
+            quickSecurityEnabled: data.quick_security_enabled === true,
+            updatedAt,
           });
           return {
             ok: true,
@@ -979,6 +1007,60 @@ export async function getServiceTrafficLimitsForUser(
             planLimits,
             rule,
           };
+        } else if (!missingQuickSecColumns) {
+          // Aún no existe fila en servicio_limites: la creamos de una vez con la clave secreta automática
+          // para que el servidor del cliente pueda firmar desde la primera prueba.
+          const existingRule = getServiceTrafficLimitRule(
+            cleanId,
+            authUser.userId,
+            planTier,
+          );
+          const { data: insertedRow } = await userClient
+            .from('servicio_limites')
+            .upsert(
+              {
+                servicio_id: cleanId,
+                user_id: authUser.userId,
+                per_minute_limit: existingRule.perMinuteLimit,
+                per_hour_limit: existingRule.perHourLimit,
+                daily_limit: existingRule.dailyLimit,
+                anti_burst_enabled: false,
+                quick_security_secret: existingRule.quickSecuritySecret,
+                quick_security_enabled: false,
+              },
+              { onConflict: 'servicio_id' },
+            )
+            .select(
+              'per_minute_limit, per_hour_limit, daily_limit, anti_burst_enabled, quick_security_secret, quick_security_enabled, updated_at',
+            )
+            .maybeSingle();
+
+          if (insertedRow) {
+            const rule = hydrateServiceTrafficLimitRuleFromDb({
+              serviceId: cleanId,
+              userId: authUser.userId,
+              planTier,
+              perMinuteLimit: Number(insertedRow.per_minute_limit),
+              perHourLimit: Number(insertedRow.per_hour_limit),
+              dailyLimit: Number(insertedRow.daily_limit),
+              antiBurstEnabled: insertedRow.anti_burst_enabled === true,
+              quickSecuritySecret:
+                typeof insertedRow.quick_security_secret === 'string'
+                  ? insertedRow.quick_security_secret
+                  : existingRule.quickSecuritySecret,
+              quickSecurityEnabled: insertedRow.quick_security_enabled === true,
+              updatedAt:
+                typeof insertedRow.updated_at === 'string'
+                  ? insertedRow.updated_at
+                  : '',
+            });
+            return {
+              ok: true,
+              planTier,
+              planLimits,
+              rule,
+            };
+          }
         }
       } catch {
         // Fall through to in-memory/default rule if transient failure
@@ -1003,7 +1085,6 @@ export async function saveServiceTrafficLimitsForUser(
     perHourLimit: number;
     dailyLimit: number;
     antiBurstEnabled?: boolean;
-    allowedOrigins: string[];
   },
 ): Promise<
   | {
@@ -1021,24 +1102,6 @@ export async function saveServiceTrafficLimitsForUser(
   const owned = await verifyOwnedServiceId(authUser, cleanId);
   if (!owned) {
     return { ok: false, status: 404, error: 'Servicio no encontrado.' };
-  }
-
-  const normalizedOrigins: string[] = [];
-  for (const rawEntry of input.allowedOrigins) {
-    const trimmed = typeof rawEntry === 'string' ? rawEntry.trim() : '';
-    if (!trimmed) continue;
-    const normalized = normalizeAllowedOriginInput(trimmed);
-    if (!normalized) {
-      return {
-        ok: false,
-        status: 400,
-        error:
-          'Ingresa URLs válidas con http:// o https:// en Seguridad rápida.',
-      };
-    }
-    if (!normalizedOrigins.includes(normalized)) {
-      normalizedOrigins.push(normalized);
-    }
   }
 
   const planTier = resolveUserPlanTier(authUser.email, authUser.appMetadata);
@@ -1073,6 +1136,13 @@ export async function saveServiceTrafficLimitsForUser(
   );
   const antiBurstEnabled = input.antiBurstEnabled === true;
 
+  const existingMemoryRule = getServiceTrafficLimitRule(
+    cleanId,
+    authUser.userId,
+    planTier,
+  );
+  let resolvedSecret = existingMemoryRule.quickSecuritySecret;
+  let resolvedQuickSecurityEnabled = existingMemoryRule.quickSecurityEnabled;
   let persistedUpdatedAt: string | undefined;
 
   if (UUID_REGEX.test(cleanId)) {
@@ -1085,6 +1155,25 @@ export async function saveServiceTrafficLimitsForUser(
       };
     }
 
+    const { data: currentDbRow, error: currentDbErr } = await userClient
+      .from('servicio_limites')
+      .select('quick_security_secret, quick_security_enabled')
+      .eq('servicio_id', cleanId)
+      .eq('user_id', authUser.userId)
+      .maybeSingle();
+
+    if (!currentDbErr && currentDbRow) {
+      if (
+        typeof currentDbRow.quick_security_secret === 'string' &&
+        currentDbRow.quick_security_secret.trim()
+      ) {
+        resolvedSecret = currentDbRow.quick_security_secret.trim();
+      }
+      if (typeof currentDbRow.quick_security_enabled === 'boolean') {
+        resolvedQuickSecurityEnabled = currentDbRow.quick_security_enabled;
+      }
+    }
+
     let { data: upsertedRow, error: upsertErr } = await userClient
       .from('servicio_limites')
       .upsert(
@@ -1095,16 +1184,17 @@ export async function saveServiceTrafficLimitsForUser(
           per_hour_limit: clampedHour,
           daily_limit: clampedDay,
           anti_burst_enabled: antiBurstEnabled,
-          allowed_origins: normalizedOrigins,
+          quick_security_secret: resolvedSecret,
+          quick_security_enabled: resolvedQuickSecurityEnabled,
         },
         { onConflict: 'servicio_id' },
       )
       .select(
-        'per_minute_limit, per_hour_limit, daily_limit, anti_burst_enabled, allowed_origins, updated_at',
+        'per_minute_limit, per_hour_limit, daily_limit, anti_burst_enabled, quick_security_secret, quick_security_enabled, updated_at',
       )
       .maybeSingle();
 
-    if (upsertErr && isMissingAntiBurstColumnError(upsertErr)) {
+    if (upsertErr && isMissingTrafficRuleColumnError(upsertErr)) {
       const legacyRes = await userClient
         .from('servicio_limites')
         .upsert(
@@ -1114,16 +1204,18 @@ export async function saveServiceTrafficLimitsForUser(
             per_minute_limit: clampedMinute,
             per_hour_limit: clampedHour,
             daily_limit: clampedDay,
-            allowed_origins: normalizedOrigins,
           },
           { onConflict: 'servicio_id' },
         )
-        .select(
-          'per_minute_limit, per_hour_limit, daily_limit, allowed_origins, updated_at',
-        )
+        .select('per_minute_limit, per_hour_limit, daily_limit, updated_at')
         .maybeSingle();
       upsertedRow = legacyRes.data
-        ? { ...legacyRes.data, anti_burst_enabled: antiBurstEnabled }
+        ? {
+            ...legacyRes.data,
+            anti_burst_enabled: antiBurstEnabled,
+            quick_security_secret: resolvedSecret,
+            quick_security_enabled: resolvedQuickSecurityEnabled,
+          }
         : null;
       upsertErr = legacyRes.error;
     }
@@ -1137,8 +1229,19 @@ export async function saveServiceTrafficLimitsForUser(
         };
       }
       // Graceful fallback to RAM if servicio_limites.sql hasn't been executed yet
-    } else if (upsertedRow && typeof upsertedRow.updated_at === 'string') {
-      persistedUpdatedAt = upsertedRow.updated_at;
+    } else if (upsertedRow) {
+      if (typeof upsertedRow.updated_at === 'string') {
+        persistedUpdatedAt = upsertedRow.updated_at;
+      }
+      if (
+        typeof upsertedRow.quick_security_secret === 'string' &&
+        upsertedRow.quick_security_secret.trim()
+      ) {
+        resolvedSecret = upsertedRow.quick_security_secret.trim();
+      }
+      if (typeof upsertedRow.quick_security_enabled === 'boolean') {
+        resolvedQuickSecurityEnabled = upsertedRow.quick_security_enabled;
+      }
     }
   }
 
@@ -1151,7 +1254,8 @@ export async function saveServiceTrafficLimitsForUser(
         perHourLimit: clampedHour,
         dailyLimit: clampedDay,
         antiBurstEnabled,
-        allowedOrigins: normalizedOrigins,
+        quickSecuritySecret: resolvedSecret,
+        quickSecurityEnabled: resolvedQuickSecurityEnabled,
         updatedAt: persistedUpdatedAt,
       })
     : saveServiceTrafficLimitRule({
@@ -1162,7 +1266,8 @@ export async function saveServiceTrafficLimitsForUser(
         perHourLimit: clampedHour,
         dailyLimit: clampedDay,
         antiBurstEnabled,
-        allowedOrigins: normalizedOrigins,
+        quickSecuritySecret: resolvedSecret,
+        quickSecurityEnabled: resolvedQuickSecurityEnabled,
       });
 
   invalidateServiceLimitHydrationCache(cleanId);
