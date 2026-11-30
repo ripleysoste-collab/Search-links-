@@ -25,6 +25,7 @@ import { ServiceEndpointTestView } from './ServiceEndpointTestView';
 import { ServiceTrafficView } from './ServiceTrafficView';
 import { ServiceTrafficLimitView } from './ServiceTrafficLimitView';
 import { QuickSecuritySchemaView } from './QuickSecuritySchemaView';
+import { QuickSecurityRotateView } from './QuickSecurityRotateView';
 import type { PlanTier } from '../lib/accountActionsClient';
 import { AdvancedSettingsView } from './AdvancedSettingsView';
 import { LIGHT_TOKEN_CLASSES, tokenizeJsonLine } from './MobileJsonEditorModal';
@@ -92,7 +93,8 @@ interface DesktopAccountMenuProps {
       | 'agency'
       | 'agency-guide'
       | 'agency-liability'
-      | 'liability',
+      | 'liability'
+      | 'traffic',
   ) => void;
   onClose: () => void;
   onSignOut: () => Promise<void>;
@@ -182,6 +184,11 @@ export function DesktopAccountMenu({
   const [isHelpingSecret, setIsHelpingSecret] = useState(false);
   const [isHelpingApiKey, setIsHelpingApiKey] = useState(false);
   const [isHelpingQuickSecurity, setIsHelpingQuickSecurity] = useState(false);
+  const [isRotatingQuickSecurity, setIsRotatingQuickSecurity] = useState(false);
+  const [quickSecurityInitialSecret, setQuickSecurityInitialSecret] = useState('');
+  const [quickSecurityRotatedSecret, setQuickSecurityRotatedSecret] = useState<
+    { serviceId: string; secret: string } | null
+  >(null);
   const [quickSecuritySchemaCopied, setQuickSecuritySchemaCopied] = useState(false);
   const [trafficActionsMenuOpen, setTrafficActionsMenuOpen] = useState(false);
   const [isViewingServerUpdates, setIsViewingServerUpdates] = useState(false);
@@ -246,6 +253,9 @@ export function DesktopAccountMenu({
     }
     if (!open || view !== 'traffic-limit') {
       setIsHelpingQuickSecurity(false);
+      setIsRotatingQuickSecurity(false);
+      setQuickSecurityInitialSecret('');
+      setQuickSecurityRotatedSecret(null);
       setQuickSecuritySchemaCopied(false);
     }
     if (!open || view !== 'traffic') {
@@ -422,6 +432,10 @@ export function DesktopAccountMenu({
   const isDesktopApiHelpActive = view === 'api-key' && isHelpingApiKey;
   const isDesktopQuickSecuritySchemaActive =
     view === 'traffic-limit' && isHelpingQuickSecurity;
+  const isDesktopQuickSecurityRotateActive =
+    view === 'traffic-limit' &&
+    isRotatingQuickSecurity &&
+    !isDesktopQuickSecuritySchemaActive;
   const isConnectSplitView =
     view === 'connect-server' &&
     !isServerConnected &&
@@ -603,6 +617,7 @@ export function DesktopAccountMenu({
                     !isDesktopSecretHelpActive &&
                     !isDesktopApiHelpActive &&
                     !isDesktopQuickSecuritySchemaActive &&
+                    !isDesktopQuickSecurityRotateActive &&
                     !isDesktopSecretKeyActive &&
                     (!isDesktopServerUpdatesActive || Boolean(selectedDesktopUpdate)) && (
                       <button
@@ -675,7 +690,9 @@ export function DesktopAccountMenu({
                                 ? t.org.apiHelpTitle
                                 : isDesktopQuickSecuritySchemaActive
                                   ? t.org.trafficLimitQuickSecuritySchemaTitle
-                                  : topTitle}
+                                  : isDesktopQuickSecurityRotateActive
+                                    ? t.org.quickSecurityRotateTitle
+                                    : topTitle}
                     </span>
                   )}
                 </div>
@@ -826,6 +843,8 @@ export function DesktopAccountMenu({
                         setIsHelpingApiKey(false);
                       } else if (isDesktopQuickSecuritySchemaActive) {
                         setIsHelpingQuickSecurity(false);
+                      } else if (isDesktopQuickSecurityRotateActive) {
+                        setIsRotatingQuickSecurity(false);
                       } else {
                         onClose();
                       }
@@ -843,7 +862,9 @@ export function DesktopAccountMenu({
                                 ? t.org.apiHelpCloseAria
                                 : isDesktopQuickSecuritySchemaActive
                                   ? t.org.trafficLimitQuickSecuritySchemaCloseAria
-                                  : t.menu.closeMenuAria
+                                  : isDesktopQuickSecurityRotateActive
+                                    ? t.org.quickSecurityRotateCloseAria
+                                    : t.menu.closeMenuAria
                     }
                     className="w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-900 hover:bg-slate-100/90 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 cursor-pointer shrink-0"
                   >
@@ -1017,19 +1038,31 @@ export function DesktopAccountMenu({
                                   {t.menu.agencyModeLiability}
                                 </button>
                               </li>
-                              <li>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    onClose();
-                                    onOpenDocumentation('liability');
-                                  }}
-                                  className="w-full py-1.5 px-2 text-left text-[13px] font-medium text-slate-900 hover:text-black hover:bg-slate-100/75 rounded-lg transition-colors cursor-pointer"
-                                >
-                                  {t.menu.intellectualPropertyAndLiability}
-                                </button>
-                              </li>
-                            </ul>
+                                <li>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      onClose();
+                                      onOpenDocumentation('liability');
+                                    }}
+                                    className="w-full py-1.5 px-2 text-left text-[13px] font-medium text-slate-900 hover:text-black hover:bg-slate-100/75 rounded-lg transition-colors cursor-pointer"
+                                  >
+                                    {t.menu.intellectualPropertyAndLiability}
+                                  </button>
+                                </li>
+                                <li>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      onClose();
+                                      onOpenDocumentation('traffic');
+                                    }}
+                                    className="w-full py-1.5 px-2 text-left text-[13px] font-medium text-slate-900 hover:text-black hover:bg-slate-100/75 rounded-lg transition-colors cursor-pointer"
+                                  >
+                                    {t.menu.trafficDocumentation}
+                                  </button>
+                                </li>
+                              </ul>
                           </motion.div>
                         )}
                       </AnimatePresence>
@@ -1260,7 +1293,9 @@ export function DesktopAccountMenu({
                   key={
                     isDesktopQuickSecuritySchemaActive
                       ? 'desktop-quick-security-schema-view'
-                      : 'desktop-traffic-limit-view'
+                      : isDesktopQuickSecurityRotateActive
+                        ? 'desktop-quick-security-rotate-view'
+                        : 'desktop-traffic-limit-view'
                   }
                   initial={shouldReduceMotion ? undefined : { opacity: 0, x: 16 }}
                   animate={{ opacity: 1, x: 0 }}
@@ -1273,13 +1308,48 @@ export function DesktopAccountMenu({
                       service={selectedTrafficLimitService}
                       variant="desktop"
                     />
+                  ) : isDesktopQuickSecurityRotateActive ? (
+                    <QuickSecurityRotateView
+                      service={selectedTrafficLimitService}
+                      initialSecret={
+                        quickSecurityRotatedSecret?.serviceId ===
+                        selectedTrafficLimitService.id
+                          ? quickSecurityRotatedSecret.secret
+                          : quickSecurityInitialSecret
+                      }
+                      variant="desktop"
+                      onSecretRotated={(nextSecret) => {
+                        setQuickSecurityRotatedSecret({
+                          serviceId: selectedTrafficLimitService.id,
+                          secret: nextSecret,
+                        });
+                      }}
+                    />
                   ) : (
                     <ServiceTrafficLimitView
                       service={selectedTrafficLimitService}
                       totalAccountRequests={totalAccountRequests}
                       planTier={planTier}
                       variant="desktop"
-                      onOpenQuickSecuritySchema={() => setIsHelpingQuickSecurity(true)}
+                      syncedQuickSecuritySecret={
+                        quickSecurityRotatedSecret?.serviceId ===
+                        selectedTrafficLimitService.id
+                          ? quickSecurityRotatedSecret.secret
+                          : undefined
+                      }
+                      onOpenQuickSecuritySchema={() => {
+                        setIsRotatingQuickSecurity(false);
+                        setIsHelpingQuickSecurity(true);
+                      }}
+                      onOpenQuickSecurityRotate={(currentSecret) => {
+                        setIsHelpingQuickSecurity(false);
+                        setQuickSecurityInitialSecret(currentSecret);
+                        setIsRotatingQuickSecurity(true);
+                      }}
+                      onOpenTrafficDocumentation={() => {
+                        onClose();
+                        onOpenDocumentation('traffic');
+                      }}
                     />
                   )}
                 </motion.div>

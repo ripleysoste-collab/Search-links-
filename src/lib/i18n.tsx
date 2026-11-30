@@ -201,6 +201,7 @@ export interface TranslationDictionary {
     agencyModeGuide: string;
     agencyModeLiability: string;
     intellectualPropertyAndLiability: string;
+    trafficDocumentation: string;
     comingSoon: string;
     connectServer: string;
     closeConnectServerAria: string;
@@ -378,9 +379,17 @@ export interface TranslationDictionary {
     trafficLimitSavingBtn: string;
     trafficLimitSaveError: string;
     trafficLimitQuickSecuritySchemaLink: string;
+    trafficLimitQuickSecurityRotateLink: string;
+    trafficLimitTrafficDocLink: string;
     trafficLimitQuickSecuritySchemaTitle: string;
     trafficLimitQuickSecuritySchemaCloseAria: string;
     trafficLimitQuickSecuritySchemaCopyAria: string;
+    quickSecurityRotateTitle: string;
+    quickSecurityRotateCloseAria: string;
+    quickSecurityRotateBtn: string;
+    quickSecurityRotatingBtn: string;
+    quickSecurityRotateSuccess: string;
+    quickSecurityRotateError: string;
     quickSecurityGuideIntroTitle: string;
     quickSecurityGuideSteps: Array<{
       title: string;
@@ -909,6 +918,7 @@ const ES_DICTIONARY: TranslationDictionary = {
     agencyModeGuide: 'Cosas a tener en cuenta en Modo Agencia',
     agencyModeLiability: 'Responsabilidad y propiedad en Modo Agencia',
     intellectualPropertyAndLiability: 'Propiedad intelectual y responsabilidad',
+    trafficDocumentation: 'Documentación de tráfico',
     comingSoon: 'Próximamente',
     connectServer: 'Conecta tu servidor',
     closeConnectServerAria: 'Cerrar Conecta tu servidor',
@@ -1089,10 +1099,19 @@ const ES_DICTIONARY: TranslationDictionary = {
     trafficLimitSaveBtn: 'Guardar',
     trafficLimitSavingBtn: 'Guardando…',
     trafficLimitSaveError: 'No se pudieron guardar los límites.',
-    trafficLimitQuickSecuritySchemaLink: 'Esquema de Seguridad rápida',
+    trafficLimitQuickSecuritySchemaLink: 'Esquema',
+    trafficLimitQuickSecurityRotateLink: 'Rotar',
+    trafficLimitTrafficDocLink: 'Documentación de tráfico',
     trafficLimitQuickSecuritySchemaTitle: 'Esquema de Seguridad rápida',
     trafficLimitQuickSecuritySchemaCloseAria: 'Cerrar esquema de Seguridad rápida',
     trafficLimitQuickSecuritySchemaCopyAria: 'Copiar esquema de Seguridad rápida',
+    quickSecurityRotateTitle: 'Rotar clave secreta',
+    quickSecurityRotateCloseAria: 'Cerrar rotación de clave secreta',
+    quickSecurityRotateBtn: 'Rotar',
+    quickSecurityRotatingBtn: 'Rotando…',
+    quickSecurityRotateSuccess:
+      'Nueva clave secreta lista y Seguridad rápida desconectada hasta que tu servidor envíe la primera firma nueva.',
+    quickSecurityRotateError: 'No se pudo rotar la clave secreta. Intenta de nuevo.',
     quickSecurityGuideIntroTitle: 'Cómo funciona para conectarlo fácil',
     quickSecurityGuideSteps: [
       {
@@ -1775,6 +1794,7 @@ const EN_DICTIONARY: TranslationDictionary = {
     agencyModeGuide: 'Things to Keep in Mind in Agency Mode',
     agencyModeLiability: 'Agency Mode Liability and Intellectual Property',
     intellectualPropertyAndLiability: 'Intellectual Property and Liability',
+    trafficDocumentation: 'Traffic documentation',
     comingSoon: 'Coming soon',
     connectServer: 'Connect your server',
     closeConnectServerAria: 'Close Connect your server',
@@ -1956,10 +1976,19 @@ const EN_DICTIONARY: TranslationDictionary = {
     trafficLimitSaveBtn: 'Save',
     trafficLimitSavingBtn: 'Saving…',
     trafficLimitSaveError: 'Could not save limits.',
-    trafficLimitQuickSecuritySchemaLink: 'Quick security schema',
+    trafficLimitQuickSecuritySchemaLink: 'Schema',
+    trafficLimitQuickSecurityRotateLink: 'Rotate',
+    trafficLimitTrafficDocLink: 'Traffic documentation',
     trafficLimitQuickSecuritySchemaTitle: 'Quick security schema',
     trafficLimitQuickSecuritySchemaCloseAria: 'Close quick security schema',
     trafficLimitQuickSecuritySchemaCopyAria: 'Copy quick security schema',
+    quickSecurityRotateTitle: 'Rotate secret key',
+    quickSecurityRotateCloseAria: 'Close secret key rotation',
+    quickSecurityRotateBtn: 'Rotate',
+    quickSecurityRotatingBtn: 'Rotating…',
+    quickSecurityRotateSuccess:
+      'New secret key ready and Quick security paused until your server sends the first request signed with it.',
+    quickSecurityRotateError: 'Could not rotate the secret key. Please try again.',
     quickSecurityGuideIntroTitle: 'How to connect it step by step',
     quickSecurityGuideSteps: [
       {
@@ -2641,6 +2670,7 @@ const PT_DICTIONARY: TranslationDictionary = {
     agencyModeGuide: 'O que considerar no Modo Agência',
     agencyModeLiability: 'Responsabilidade e propriedade no Modo Agência',
     intellectualPropertyAndLiability: 'Propriedade intelectual e responsabilidade',
+    trafficDocumentation: 'Documentação de tráfego',
     comingSoon: 'Em breve',
     connectServer: 'Conecte seu servidor',
     closeConnectServerAria: 'Fechar Conecte seu servidor',
@@ -2823,10 +2853,19 @@ const PT_DICTIONARY: TranslationDictionary = {
     trafficLimitSaveBtn: 'Salvar',
     trafficLimitSavingBtn: 'Salvando…',
     trafficLimitSaveError: 'Não foi possível salvar os limites.',
-    trafficLimitQuickSecuritySchemaLink: 'Esquema de Segurança rápida',
+    trafficLimitQuickSecuritySchemaLink: 'Esquema',
+    trafficLimitQuickSecurityRotateLink: 'Rotar',
+    trafficLimitTrafficDocLink: 'Documentação de tráfego',
     trafficLimitQuickSecuritySchemaTitle: 'Esquema de Segurança rápida',
     trafficLimitQuickSecuritySchemaCloseAria: 'Fechar esquema de Segurança rápida',
     trafficLimitQuickSecuritySchemaCopyAria: 'Copiar esquema de Segurança rápida',
+    quickSecurityRotateTitle: 'Rotacionar chave secreta',
+    quickSecurityRotateCloseAria: 'Fechar rotação da chave secreta',
+    quickSecurityRotateBtn: 'Rotar',
+    quickSecurityRotatingBtn: 'Rotacionando…',
+    quickSecurityRotateSuccess:
+      'Nova chave secreta pronta e Segurança rápida desconectada até seu servidor enviar a primeira assinatura nova.',
+    quickSecurityRotateError: 'Não foi possível rotacionar a chave secreta. Tente novamente.',
     quickSecurityGuideIntroTitle: 'Como conectar passo a passo',
     quickSecurityGuideSteps: [
       {

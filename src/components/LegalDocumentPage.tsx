@@ -8,6 +8,7 @@ import { COOKIE_POLICY_CONTENT } from '../data/cookiePolicyContent';
 import { INTELLECTUAL_PROPERTY_DOC_CONTENT } from '../data/intellectualPropertyDocContent';
 import { PRIVACY_POLICY_CONTENT } from '../data/privacyPolicyContent';
 import { TERMS_AND_CONDITIONS_CONTENT } from '../data/termsContent';
+import { TRAFFIC_DOC_CONTENT } from '../data/trafficDocContent';
 import { useI18n, type SupportedLocale } from '../lib/i18n';
 import { SearchLinkLogo } from './SearchLinkLogo';
 
@@ -19,7 +20,8 @@ export type LegalDocId =
   | 'agency'
   | 'agency-guide'
   | 'agency-liability'
-  | 'liability';
+  | 'liability'
+  | 'traffic';
 
 interface LegalDocumentPageProps {
   docId: LegalDocId;
@@ -68,6 +70,9 @@ const DOC_LINK_PHRASES: Array<{ phrase: string; docId: LegalDocId }> = [
   { phrase: 'Modo Agencia', docId: 'agency' },
   { phrase: 'Agency Mode', docId: 'agency' },
   { phrase: 'Modo Agência', docId: 'agency' },
+  { phrase: 'Documentación de tráfico', docId: 'traffic' },
+  { phrase: 'Traffic documentation', docId: 'traffic' },
+  { phrase: 'Documentação de tráfego', docId: 'traffic' },
 ];
 
 function escapeRegExp(value: string): string {
@@ -119,7 +124,9 @@ export function LegalDocumentPage({
                 ? AGENCY_LIABILITY_DOC_CONTENT[locale]
                 : docId === 'liability'
                   ? INTELLECTUAL_PROPERTY_DOC_CONTENT[locale]
-                  : PRIVACY_POLICY_CONTENT[locale];
+                  : docId === 'traffic'
+                    ? TRAFFIC_DOC_CONTENT[locale]
+                    : PRIVACY_POLICY_CONTENT[locale];
 
   const [activeSectionId, setActiveSectionId] = useState<string>(
     doc.sections[0]?.id ?? '',
@@ -192,6 +199,7 @@ export function LegalDocumentPage({
     { id: 'agency-guide', label: t.menu.agencyModeGuide },
     { id: 'agency-liability', label: t.menu.agencyModeLiability },
     { id: 'liability', label: t.menu.intellectualPropertyAndLiability },
+    { id: 'traffic', label: t.menu.trafficDocumentation },
   ];
 
   const footerTexts = FOOTER_TEXT_BY_LOCALE[locale];

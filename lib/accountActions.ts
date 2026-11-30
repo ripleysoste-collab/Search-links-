@@ -1290,6 +1290,173 @@ export async function saveServiceTrafficLimitsForUser(
   };
 }
 
+export async function rotateQuickSecuritySecretForUser(
+  authUser: AuthenticatedRequestUser,
+  serviceId: string,
+): Promise<
+  | {
+      ok: true;
+      planTier: PlanTier;
+      planLimits: PlanLimitsSpec;
+      rule: ServiceTrafficLimitRule;
+    }
+  | { ok: false; status: number; error: string }
+> {
+  const cleanId = serviceId.trim();
+  if (!cleanId) {
+    return { ok: false, status: 400, error: 'Falta el identificador del servicio.' };
+  }
+  const owned = await verifyOwnedServiceId(authUser, cleanId);
+  if (!owned) {
+    return { ok: false, status: 404, error: 'Servicio no encontrado.' };
+  }
+
+  const planTier = resolveUserPlanTier(authUser.email, authUser.appMetadata);
+  const planLimits = getPlanLimitsForTier(planTier);
+  const existingMemoryRule = getServiceTrafficLimitRule(
+    cleanId,
+    authUser.userId,
+    planTier,
+  );
+  const nextSecret = generateQuickSecuritySecret();
+  let persistedRow: Record<string, unknown> | null = null;
+
+  if (UUID_REGEX.test(cleanId)) {
+    const userClient = createAuthenticatedUserClient(authUser.accessToken);
+    if (!userClient) {
+      return {
+        ok: false,
+        status: 500,
+        error: 'Configuración de Supabase no disponible en el servidor.',
+      };
+    }
+
+    const { data: existingRow, error: fetchErr } = await userClient
+      .from('servicio_limites')
+      .select('per_minute_limit, per_hour_limit, daily_limit, anti_burst_enabled')
+      .eq('servicio_id', cleanId)
+      .eq('user_id', authUser.userId)
+      .maybeSingle();
+
+    if (fetchErr && isMissingTrafficRuleColumnError(fetchErr)) {
+      return {
+        ok: false,
+        status: 400,
+        error:
+          'Ejecuta el script servicio_limites.sql actualizado en Supabase para rotar la clave secreta.',
+      };
+    }
+    if (fetchErr && !isMissingServicioLimitesError(fetchErr)) {
+      return {
+        ok: false,
+        status: 500,
+        error: `No se pudo consultar Seguridad rápida en Supabase: ${fetchErr.message}`,
+      };
+    }
+
+    if (existingRow) {
+      const { data: updatedRow, error: updateErr } = await userClient
+        .from('servicio_limites')
+        .update({
+          quick_security_secret: nextSecret,
+          quick_security_enabled: false,
+        })
+        .eq('servicio_id', cleanId)
+        .eq('user_id', authUser.userId)
+        .select(
+          'per_minute_limit, per_hour_limit, daily_limit, anti_burst_enabled, quick_security_secret, quick_security_enabled, updated_at',
+        )
+        .maybeSingle();
+
+      if (updateErr) {
+        if (!isMissingServicioLimitesError(updateErr)) {
+          return {
+            ok: false,
+            status: 500,
+            error: `No se pudo rotar la clave secreta en Supabase: ${updateErr.message}`,
+          };
+        }
+      } else if (updatedRow) {
+        persistedRow = updatedRow as Record<string, unknown>;
+      }
+    } else if (!fetchErr) {
+      const { data: upsertedRow, error: upsertErr } = await userClient
+        .from('servicio_limites')
+        .upsert(
+          {
+            servicio_id: cleanId,
+            user_id: authUser.userId,
+            per_minute_limit: existingMemoryRule.perMinuteLimit,
+            per_hour_limit: existingMemoryRule.perHourLimit,
+            daily_limit: existingMemoryRule.dailyLimit,
+            anti_burst_enabled: existingMemoryRule.antiBurstEnabled,
+            quick_security_secret: nextSecret,
+            quick_security_enabled: false,
+          },
+          { onConflict: 'servicio_id' },
+        )
+        .select(
+          'per_minute_limit, per_hour_limit, daily_limit, anti_burst_enabled, quick_security_secret, quick_security_enabled, updated_at',
+        )
+        .maybeSingle();
+
+      if (upsertErr) {
+        if (!isMissingServicioLimitesError(upsertErr)) {
+          return {
+            ok: false,
+            status: 500,
+            error: `No se pudo rotar la clave secreta en Supabase: ${upsertErr.message}`,
+          };
+        }
+      } else if (upsertedRow) {
+        persistedRow = upsertedRow as Record<string, unknown>;
+      }
+    }
+  }
+
+  const rule = persistedRow
+    ? hydrateServiceTrafficLimitRuleFromDb({
+        serviceId: cleanId,
+        userId: authUser.userId,
+        planTier,
+        perMinuteLimit: Number(persistedRow.per_minute_limit),
+        perHourLimit: Number(persistedRow.per_hour_limit),
+        dailyLimit: Number(persistedRow.daily_limit),
+        antiBurstEnabled: persistedRow.anti_burst_enabled === true,
+        quickSecuritySecret:
+          typeof persistedRow.quick_security_secret === 'string' &&
+          persistedRow.quick_security_secret.trim()
+            ? persistedRow.quick_security_secret.trim()
+            : nextSecret,
+        quickSecurityEnabled: persistedRow.quick_security_enabled === true,
+        updatedAt:
+          typeof persistedRow.updated_at === 'string'
+            ? persistedRow.updated_at
+            : '',
+      })
+    : saveServiceTrafficLimitRule({
+        serviceId: cleanId,
+        userId: authUser.userId,
+        planTier,
+        perMinuteLimit: existingMemoryRule.perMinuteLimit,
+        perHourLimit: existingMemoryRule.perHourLimit,
+        dailyLimit: existingMemoryRule.dailyLimit,
+        antiBurstEnabled: existingMemoryRule.antiBurstEnabled,
+        quickSecuritySecret: nextSecret,
+        quickSecurityEnabled: false,
+      });
+
+  invalidateServiceLimitHydrationCache(cleanId);
+  invalidateCoreCatalogCache();
+
+  return {
+    ok: true,
+    planTier,
+    planLimits,
+    rule,
+  };
+}
+
 export interface ServiceTrafficMetrics {
   serviceId: string;
   totalRequests: number;

@@ -39,6 +39,7 @@ import {
   pauseAllUserApis,
   permanentlyDeleteUserAccount,
   purgeAllUserR2Images,
+  rotateQuickSecuritySecretForUser,
   saveServiceTrafficLimitsForUser,
   unfreezeAllUserApis,
 } from './lib/accountActions.ts';
@@ -1191,6 +1192,25 @@ async function startServer() {
         dailyLimit,
         antiBurstEnabled,
       });
+      if (!result.ok) {
+        return res.status(result.status).json({ error: result.error });
+      }
+      return res.json(result);
+    },
+  );
+
+  app.post(
+    '/api/account/services/traffic-limits/rotate-secret',
+    express.json({ limit: '16kb' }),
+    async (req, res) => {
+      res.setHeader('Cache-Control', 'no-store');
+      const authUser = await verifySupabaseBearerUser(req.headers);
+      if (!authUser) {
+        return res.status(401).json({ error: 'No autorizado.' });
+      }
+      const rawServiceId =
+        typeof req.body?.serviceId === 'string' ? req.body.serviceId.trim() : '';
+      const result = await rotateQuickSecuritySecretForUser(authUser, rawServiceId);
       if (!result.ok) {
         return res.status(result.status).json({ error: result.error });
       }

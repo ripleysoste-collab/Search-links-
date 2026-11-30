@@ -8,6 +8,7 @@ export const AGENCY_MODE_PATH = '/modo-agencia';
 export const AGENCY_GUIDE_PATH = '/cosas-a-tener-en-cuenta-modo-agencia';
 export const AGENCY_LIABILITY_PATH = '/responsabilidad-modo-agencia';
 export const INTELLECTUAL_PROPERTY_PATH = '/propiedad-intelectual-y-responsabilidad';
+export const TRAFFIC_DOC_PATH = '/documentacion-trafico';
 export const IMAGE_BANK_PATH = '/banco-publico';
 
 export const LOGIN_PATH = '/login';
@@ -118,6 +119,19 @@ const INTELLECTUAL_PROPERTY_ALIASES = new Set([
   '/responsabilidade',
 ]);
 
+const TRAFFIC_DOC_ALIASES = new Set([
+  '/documentacion-trafico',
+  '/documentacion-de-trafico',
+  '/guia-trafico',
+  '/guia-de-trafico',
+  '/traffic-documentation',
+  '/traffic-docs',
+  '/traffic-guide',
+  '/documentacao-de-trafego',
+  '/documentacao-trafego',
+  '/guia-trafego',
+]);
+
 export function normalizePathname(pathname: string): string {
   const trimmed = pathname.replace(/\/+$/, '');
   return trimmed ? trimmed.toLowerCase() : '/';
@@ -141,6 +155,7 @@ export function resolveLegalDocRouteFromPathname(pathname: string): LegalDocId |
   if (AGENCY_GUIDE_ALIASES.has(normalized)) return 'agency-guide';
   if (AGENCY_LIABILITY_ALIASES.has(normalized)) return 'agency-liability';
   if (INTELLECTUAL_PROPERTY_ALIASES.has(normalized)) return 'liability';
+  if (TRAFFIC_DOC_ALIASES.has(normalized)) return 'traffic';
   return null;
 }
 
@@ -152,6 +167,7 @@ export function getCanonicalLegalDocPath(docId: LegalDocId): string {
   if (docId === 'agency-guide') return AGENCY_GUIDE_PATH;
   if (docId === 'agency-liability') return AGENCY_LIABILITY_PATH;
   if (docId === 'liability') return INTELLECTUAL_PROPERTY_PATH;
+  if (docId === 'traffic') return TRAFFIC_DOC_PATH;
   return PRIVACY_POLICY_PATH;
 }
 

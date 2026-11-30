@@ -222,6 +222,31 @@ export async function saveServiceTrafficLimits(input: {
   return data as ServiceTrafficLimitsResponse;
 }
 
+export async function rotateQuickSecuritySecret(
+  serviceId: string,
+): Promise<ServiceTrafficLimitsResponse> {
+  const token = await getRequiredAccessToken();
+  const response = await fetch(
+    resolveApiUrl('/api/account/services/traffic-limits/rotate-secret'),
+    {
+      method: 'POST',
+      credentials: 'include',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ serviceId: serviceId.trim() }),
+    },
+  );
+  const data = (await response.json().catch(() => ({}))) as Partial<ServiceTrafficLimitsResponse> & {
+    error?: string;
+  };
+  if (!response.ok || !data?.ok) {
+    throw new Error(data?.error || 'No se pudo rotar la clave secreta.');
+  }
+  return data as ServiceTrafficLimitsResponse;
+}
+
 export async function requestPurgeAllR2Images(): Promise<R2PurgeResponse> {
   const token = await getRequiredAccessToken();
   const response = await fetch(resolveApiUrl('/api/account/r2-purge'), {

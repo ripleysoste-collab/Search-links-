@@ -18,7 +18,10 @@ interface ServiceTrafficLimitViewProps {
   totalAccountRequests: number;
   planTier: PlanTier;
   variant: 'desktop' | 'mobile';
+  syncedQuickSecuritySecret?: string;
   onOpenQuickSecuritySchema?: () => void;
+  onOpenQuickSecurityRotate?: (currentSecret: string) => void;
+  onOpenTrafficDocumentation?: () => void;
 }
 
 interface LimitInputBoxProps {
@@ -135,7 +138,10 @@ export function ServiceTrafficLimitView({
   totalAccountRequests,
   planTier,
   variant,
+  syncedQuickSecuritySecret,
   onOpenQuickSecuritySchema,
+  onOpenQuickSecurityRotate,
+  onOpenTrafficDocumentation,
 }: ServiceTrafficLimitViewProps) {
   const { t } = useI18n();
   const [activePlanTier, setActivePlanTier] = useState<PlanTier>(planTier);
@@ -201,6 +207,13 @@ export function ServiceTrafficLimitView({
       active = false;
     };
   }, [service.id, planTier]);
+
+  useEffect(() => {
+    if (!syncedQuickSecuritySecret) return;
+    setQuickSecuritySecret(syncedQuickSecuritySecret);
+    setShowSecretKey(false);
+    setSecretCopied(false);
+  }, [syncedQuickSecuritySecret]);
 
   const fallbackAccountUsed = Number.isFinite(totalAccountRequests)
     ? Math.max(0, Math.trunc(totalAccountRequests))
@@ -514,15 +527,49 @@ export function ServiceTrafficLimitView({
           </span>
         </button>
 
-        {onOpenQuickSecuritySchema && (
-          <div className="pt-2.5 text-center">
-            <button
-              type="button"
-              onClick={onOpenQuickSecuritySchema}
-              className="inline-flex items-center justify-center text-xs font-medium text-blue-600 hover:text-blue-700 hover:underline transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600/40 rounded px-2 py-1"
-            >
-              {t.org.trafficLimitQuickSecuritySchemaLink}
-            </button>
+        {(onOpenQuickSecuritySchema ||
+          onOpenQuickSecurityRotate ||
+          onOpenTrafficDocumentation) && (
+          <div className="pt-1.5 flex flex-col items-center">
+            {(onOpenQuickSecuritySchema || onOpenQuickSecurityRotate) && (
+              <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-1">
+                {onOpenQuickSecuritySchema && (
+                  <button
+                    type="button"
+                    onClick={onOpenQuickSecuritySchema}
+                    className={`text-center text-xs font-medium text-blue-600 hover:text-blue-700 hover:underline transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:underline ${
+                      variant === 'mobile' ? 'min-h-[44px] py-2 px-1' : 'py-1.5 px-1'
+                    }`}
+                  >
+                    {t.org.trafficLimitQuickSecuritySchemaLink}
+                  </button>
+                )}
+
+                {onOpenQuickSecurityRotate && (
+                  <button
+                    type="button"
+                    onClick={() => onOpenQuickSecurityRotate(quickSecuritySecret)}
+                    className={`text-center text-xs font-medium text-blue-600 hover:text-blue-700 hover:underline transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:underline ${
+                      variant === 'mobile' ? 'min-h-[44px] py-2 px-1' : 'py-1.5 px-1'
+                    }`}
+                  >
+                    {t.org.trafficLimitQuickSecurityRotateLink}
+                  </button>
+                )}
+              </div>
+            )}
+
+            {onOpenTrafficDocumentation && (
+              <button
+                type="button"
+                onClick={onOpenTrafficDocumentation}
+                className={`text-center text-xs font-medium text-blue-600 hover:text-blue-700 hover:underline transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:underline ${
+                  variant === 'mobile' ? 'min-h-[40px] py-1.5 px-2' : 'py-1 px-2'
+                }`}
+              >
+                {t.org.trafficLimitTrafficDocLink}
+              </button>
+            )}
           </div>
         )}
       </div>

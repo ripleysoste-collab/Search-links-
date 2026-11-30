@@ -32,6 +32,7 @@ import { ServiceEndpointTestView } from './ServiceEndpointTestView';
 import { ServiceTrafficView } from './ServiceTrafficView';
 import { ServiceTrafficLimitView } from './ServiceTrafficLimitView';
 import { QuickSecuritySchemaView } from './QuickSecuritySchemaView';
+import { QuickSecurityRotateView } from './QuickSecurityRotateView';
 import type { PlanTier } from '../lib/accountActionsClient';
 import { AdvancedSettingsView } from './AdvancedSettingsView';
 import { MobileJsonEditorModal } from './MobileJsonEditorModal';
@@ -118,7 +119,8 @@ interface MobileAccountMenuProps {
       | 'agency'
       | 'agency-guide'
       | 'agency-liability'
-      | 'liability',
+      | 'liability'
+      | 'traffic',
   ) => void;
   onSignOut: () => Promise<void>;
   onPurgeAllR2: () => Promise<{ deletedR2Count: number }>;
@@ -233,6 +235,12 @@ export function MobileAccountMenu({
   const [mobileApiHelpOpen, setMobileApiHelpOpen] = useState(false);
   const [mobileQuickSecuritySchemaOpen, setMobileQuickSecuritySchemaOpen] =
     useState(false);
+  const [mobileQuickSecurityRotateOpen, setMobileQuickSecurityRotateOpen] =
+    useState(false);
+  const [mobileQuickSecurityInitialSecret, setMobileQuickSecurityInitialSecret] =
+    useState('');
+  const [mobileQuickSecurityRotatedSecret, setMobileQuickSecurityRotatedSecret] =
+    useState<{ serviceId: string; secret: string } | null>(null);
   const [mobileQuickSecuritySchemaCopied, setMobileQuickSecuritySchemaCopied] =
     useState(false);
   const [mobileTrafficMenuOpen, setMobileTrafficMenuOpen] = useState(false);
@@ -385,6 +393,9 @@ export function MobileAccountMenu({
     }
     if (!panelOpen || panelSubView !== 'traffic-limit') {
       setMobileQuickSecuritySchemaOpen(false);
+      setMobileQuickSecurityRotateOpen(false);
+      setMobileQuickSecurityInitialSecret('');
+      setMobileQuickSecurityRotatedSecret(null);
       setMobileQuickSecuritySchemaCopied(false);
     }
     if (!panelOpen || panelSubView !== 'traffic') {
@@ -729,6 +740,18 @@ export function MobileAccountMenu({
                                 className="w-full py-2 px-1.5 text-left text-[13px] font-medium text-slate-900 hover:text-black hover:bg-slate-100/75 rounded-lg transition-colors cursor-pointer"
                               >
                                 {t.menu.intellectualPropertyAndLiability}
+                              </button>
+                            </li>
+                            <li>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  onCloseMenu();
+                                  onOpenDocumentation('traffic');
+                                }}
+                                className="w-full py-2 px-1.5 text-left text-[13px] font-medium text-slate-900 hover:text-black hover:bg-slate-100/75 rounded-lg transition-colors cursor-pointer"
+                              >
+                                {t.menu.trafficDocumentation}
                               </button>
                             </li>
                           </ul>
@@ -1174,7 +1197,21 @@ export function MobileAccountMenu({
                 totalAccountRequests={totalAccountRequests}
                 planTier={planTier}
                 variant="mobile"
+                syncedQuickSecuritySecret={
+                  mobileQuickSecurityRotatedSecret?.serviceId ===
+                  selectedTrafficLimitService.id
+                    ? mobileQuickSecurityRotatedSecret.secret
+                    : undefined
+                }
                 onOpenQuickSecuritySchema={() => setMobileQuickSecuritySchemaOpen(true)}
+                onOpenQuickSecurityRotate={(currentSecret) => {
+                  setMobileQuickSecurityInitialSecret(currentSecret);
+                  setMobileQuickSecurityRotateOpen(true);
+                }}
+                onOpenTrafficDocumentation={() => {
+                  onClosePanel();
+                  onOpenDocumentation('traffic');
+                }}
               />
             ) : (
               <MobileOrganizationView
@@ -1519,6 +1556,57 @@ export function MobileAccountMenu({
               <QuickSecuritySchemaView
                 service={selectedTrafficLimitService}
                 variant="mobile"
+              />
+            </motion.section>
+          )}
+      </AnimatePresence>
+
+      {/* 3b-ter-quater. Mobile full-screen Quick Security Rotate Secret dialog */}
+      <AnimatePresence>
+        {panelOpen &&
+          panelSubView === 'traffic-limit' &&
+          selectedTrafficLimitService &&
+          mobileQuickSecurityRotateOpen && (
+            <motion.section
+              role="dialog"
+              aria-modal="true"
+              aria-label={t.org.quickSecurityRotateTitle}
+              initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 12 }}
+              animate={shouldReduceMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
+              exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 10 }}
+              transition={{ duration: shouldReduceMotion ? 0 : 0.24, ease: [0.22, 1, 0.36, 1] }}
+              className="fixed inset-0 z-[55] lg:hidden bg-white flex flex-col"
+            >
+              <header className="flex items-center justify-between px-4 pt-3.5 pb-3 border-b border-slate-200/80 bg-white/95 backdrop-blur-sm shrink-0 z-20">
+                <span className="text-[15px] font-semibold tracking-tight text-slate-950 truncate">
+                  {t.org.quickSecurityRotateTitle}
+                </span>
+
+                <button
+                  type="button"
+                  onClick={() => setMobileQuickSecurityRotateOpen(false)}
+                  aria-label={t.org.quickSecurityRotateCloseAria}
+                  className="w-8 h-8 -mr-1 rounded-full flex items-center justify-center text-slate-500 hover:text-slate-900 hover:bg-slate-100/90 transition-colors cursor-pointer shrink-0"
+                >
+                  <X className="w-4.5 h-4.5" aria-hidden="true" />
+                </button>
+              </header>
+
+              <QuickSecurityRotateView
+                service={selectedTrafficLimitService}
+                initialSecret={
+                  mobileQuickSecurityRotatedSecret?.serviceId ===
+                  selectedTrafficLimitService.id
+                    ? mobileQuickSecurityRotatedSecret.secret
+                    : mobileQuickSecurityInitialSecret
+                }
+                variant="mobile"
+                onSecretRotated={(nextSecret) => {
+                  setMobileQuickSecurityRotatedSecret({
+                    serviceId: selectedTrafficLimitService.id,
+                    secret: nextSecret,
+                  });
+                }}
               />
             </motion.section>
           )}
