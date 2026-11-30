@@ -1015,7 +1015,7 @@ export async function getServiceTrafficLimitsForUser(
             authUser.userId,
             planTier,
           );
-          const { data: insertedRow } = await userClient
+          const { data: insertedRow, error: insertErr } = await userClient
             .from('servicio_limites')
             .upsert(
               {
@@ -1035,7 +1035,16 @@ export async function getServiceTrafficLimitsForUser(
             )
             .maybeSingle();
 
+          if (insertErr && !isMissingServicioLimitesError(insertErr) && !isMissingTrafficRuleColumnError(insertErr)) {
+            return {
+              ok: false,
+              status: 500,
+              error: `No se pudo inicializar Seguridad rápida en Supabase: ${insertErr.message}`,
+            };
+          }
+
           if (insertedRow) {
+            invalidateServiceLimitHydrationCache(cleanId);
             const rule = hydrateServiceTrafficLimitRuleFromDb({
               serviceId: cleanId,
               userId: authUser.userId,

@@ -154,13 +154,14 @@ async function startServer() {
     return next();
   });
 
-  // Skip small global JSON parser for routes that define their own larger body limits
+  // Skip global JSON parser for routes that define their own limits or require raw body (HMAC)
   const defaultJsonParser = express.json({ limit: '128kb' });
   app.use((req, res, next) => {
     if (
       req.path === '/api/upload' ||
       req.path === '/api/jobs/map' ||
-      req.path === '/api/chat'
+      req.path === '/api/chat' ||
+      req.path.startsWith('/api/v1/')
     ) {
       return next();
     }
