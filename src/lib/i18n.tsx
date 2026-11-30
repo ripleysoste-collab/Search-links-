@@ -377,6 +377,17 @@ export interface TranslationDictionary {
     trafficLimitSaveBtn: string;
     trafficLimitSavingBtn: string;
     trafficLimitSaveError: string;
+    trafficLimitQuickSecuritySchemaLink: string;
+    trafficLimitQuickSecuritySchemaTitle: string;
+    trafficLimitQuickSecuritySchemaCloseAria: string;
+    trafficLimitQuickSecuritySchemaCopyAria: string;
+    quickSecurityGuideIntroTitle: string;
+    quickSecurityGuideSteps: Array<{
+      title: string;
+      body: string;
+    }>;
+    quickSecurityGuideAutoNote: string;
+    quickSecuritySchemaJsonTitle: string;
   };
   store: {
     emptyDescDesktop: string;
@@ -1078,6 +1089,28 @@ const ES_DICTIONARY: TranslationDictionary = {
     trafficLimitSaveBtn: 'Guardar',
     trafficLimitSavingBtn: 'Guardando…',
     trafficLimitSaveError: 'No se pudieron guardar los límites.',
+    trafficLimitQuickSecuritySchemaLink: 'Esquema de Seguridad rápida',
+    trafficLimitQuickSecuritySchemaTitle: 'Esquema de Seguridad rápida',
+    trafficLimitQuickSecuritySchemaCloseAria: 'Cerrar esquema de Seguridad rápida',
+    trafficLimitQuickSecuritySchemaCopyAria: 'Copiar esquema de Seguridad rápida',
+    quickSecurityGuideIntroTitle: 'Cómo funciona para conectarlo fácil',
+    quickSecurityGuideSteps: [
+      {
+        title: '1. Guarda tu clave secreta solo en tu servidor',
+        body: 'Copia la clave sl_core_... del recuadro de Seguridad rápida y ponla como variable privada en tu servidor o bot (nunca en código público del navegador).',
+      },
+      {
+        title: '2. Haz la petición por método POST en JSON',
+        body: 'En lugar de enviar la búsqueda en la URL con GET, envíala por POST hacia el endpoint de tu servicio con Content-Type: application/json (por ejemplo {"q": "zapatos", "limit": 20}).',
+      },
+      {
+        title: '3. Sella el JSON con HMAC-SHA256 en X-SearchLink-Signature',
+        body: 'Calcula el sello HMAC-SHA256 del texto JSON exacto usando tu clave secreta y envíalo en la cabecera X-SearchLink-Signature con el formato sha256=<resultado_hex>.',
+      },
+    ],
+    quickSecurityGuideAutoNote:
+      'Activación automática: mientras no envíes tu primera petición POST firmada, todo sigue funcionando normal. En cuanto entre el primer POST válido, Seguridad rápida se activa sola y bloquea cualquier GET o POST sin firma (HTTP 403) sin gastar tu plan.',
+    quickSecuritySchemaJsonTitle: 'Esquema técnico listo para copiar',
     menuDeleteService: 'Eliminar',
     deleteServiceConfirmText: (name) =>
       `¿Eliminar "${name}"? Se borrarán su API Key y productos publicados de forma permanente.`,
@@ -1923,6 +1956,28 @@ const EN_DICTIONARY: TranslationDictionary = {
     trafficLimitSaveBtn: 'Save',
     trafficLimitSavingBtn: 'Saving…',
     trafficLimitSaveError: 'Could not save limits.',
+    trafficLimitQuickSecuritySchemaLink: 'Quick security schema',
+    trafficLimitQuickSecuritySchemaTitle: 'Quick security schema',
+    trafficLimitQuickSecuritySchemaCloseAria: 'Close quick security schema',
+    trafficLimitQuickSecuritySchemaCopyAria: 'Copy quick security schema',
+    quickSecurityGuideIntroTitle: 'How to connect it step by step',
+    quickSecurityGuideSteps: [
+      {
+        title: '1. Store your secret key only on your server',
+        body: 'Copy the sl_core_... key from Quick security and save it as a private environment variable on your server or bot (never expose it in client browser code).',
+      },
+      {
+        title: '2. Send searches via HTTP POST with JSON',
+        body: 'Instead of passing parameters in a GET URL, send a POST request to your service endpoint with Content-Type: application/json (for example {"q": "shoes", "limit": 20}).',
+      },
+      {
+        title: '3. Sign the raw JSON body in X-SearchLink-Signature',
+        body: 'Compute an HMAC-SHA256 hex digest of the exact JSON string using your secret key and send it in the X-SearchLink-Signature header as sha256=<hex>.',
+      },
+    ],
+    quickSecurityGuideAutoNote:
+      'Auto-activation: until your first valid signed POST arrives, your service stays open as usual. The moment the first valid signed POST succeeds, Quick security locks in automatically and rejects GET or unsigned calls (HTTP 403) with zero quota spent.',
+    quickSecuritySchemaJsonTitle: 'Technical schema ready to copy',
     menuDeleteService: 'Delete',
     deleteServiceConfirmText: (name) =>
       `Delete "${name}"? Its API Key and published products will be permanently deleted.`,
@@ -2768,6 +2823,28 @@ const PT_DICTIONARY: TranslationDictionary = {
     trafficLimitSaveBtn: 'Salvar',
     trafficLimitSavingBtn: 'Salvando…',
     trafficLimitSaveError: 'Não foi possível salvar os limites.',
+    trafficLimitQuickSecuritySchemaLink: 'Esquema de Segurança rápida',
+    trafficLimitQuickSecuritySchemaTitle: 'Esquema de Segurança rápida',
+    trafficLimitQuickSecuritySchemaCloseAria: 'Fechar esquema de Segurança rápida',
+    trafficLimitQuickSecuritySchemaCopyAria: 'Copiar esquema de Segurança rápida',
+    quickSecurityGuideIntroTitle: 'Como conectar passo a passo',
+    quickSecurityGuideSteps: [
+      {
+        title: '1. Salve a chave secreta apenas no seu servidor',
+        body: 'Copie a chave sl_core_... do campo de Segurança rápida e salve como variável privada no seu servidor ou bot (nunca no código público do navegador).',
+      },
+      {
+        title: '2. Envie as buscas por método POST em JSON',
+        body: 'Em vez de enviar os filtros na URL com GET, envie um POST para o endpoint do serviço com Content-Type: application/json (por exemplo {"q": "tenis", "limit": 20}).',
+      },
+      {
+        title: '3. Assine o JSON em X-SearchLink-Signature',
+        body: 'Calcule o HMAC-SHA256 em hexadecimal do texto JSON exato usando sua chave secreta e envie no cabeçalho X-SearchLink-Signature como sha256=<hex>.',
+      },
+    ],
+    quickSecurityGuideAutoNote:
+      'Ativação automática: até você enviar o primeiro POST assinado válido, tudo continua funcionando normal. Assim que entrar o primeiro POST válido, a Segurança rápida liga sozinha e bloqueia GET ou requisições sem assinatura (HTTP 403) sem gastar sua cota.',
+    quickSecuritySchemaJsonTitle: 'Esquema técnico pronto para copiar',
     menuDeleteService: 'Excluir',
     deleteServiceConfirmText: (name) =>
       `Excluir "${name}"? Sua API Key e produtos publicados serão excluídos permanentemente.`,

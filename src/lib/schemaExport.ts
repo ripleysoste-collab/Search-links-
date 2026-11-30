@@ -421,6 +421,256 @@ export function buildServiceOpenApiSchemaJson(input: SchemaExportInput): string 
   return JSON.stringify(buildServiceOpenApiSchemaObject(input), null, 2);
 }
 
+export function buildQuickSecuritySchemaJson(input: SchemaExportInput): string {
+  const { endpointUrl, slug } = resolveSlugAndEndpoint(input);
+  const serviceName = (input.serviceName || '').trim() || 'Catálogo Search Link';
+  const locale = input.locale || 'es';
+
+  if (locale === 'en') {
+    return JSON.stringify(
+      {
+        feature: 'Quick Security · Search Link Core',
+        version: '1.0',
+        service: {
+          name: serviceName,
+          slug,
+        },
+        human_summary: [
+          '1. Send catalog searches using HTTP POST with JSON body.',
+          '2. Sign the exact raw JSON body string using HMAC-SHA256 and your Quick Security secret key (sl_core_...).',
+          '3. Put the resulting signature in the X-SearchLink-Signature header as sha256=<64_hex_chars>.',
+          'Auto-activation: Once the first valid signed POST arrives, Quick Security turns ON permanently for this service and blocks GET or unsigned calls (HTTP 403) without spending quota.',
+        ],
+        request: {
+          method: 'POST',
+          url: endpointUrl,
+          headers: {
+            Authorization: 'Bearer <YOUR_SL_CORE_API_KEY>',
+            'Content-Type': 'application/json',
+            'X-SearchLink-Signature': 'sha256=<HMAC_SHA256_HEX_OF_RAW_BODY>',
+          },
+          body_json: {
+            q: 'shoes',
+            categoria: '',
+            limit: 20,
+            offset: 0,
+          },
+          empty_body_note:
+            'If sending no filters, send "{}" (and sign "{}") or send an empty body "" (and sign "").',
+        },
+        signature_specification: {
+          algorithm: 'HMAC-SHA256',
+          secret_key_source: 'Limit -> Quick security (46-char key sl_core_...)',
+          payload_to_sign:
+            'Exact UTF-8 raw string of the POST request body (do not reformat whitespace after signing)',
+          digest_encoding: 'hexadecimal lowercase (64 characters)',
+          header_name: 'X-SearchLink-Signature',
+          header_value_format: 'sha256=<hmac_hex>',
+          optional_replay_header: {
+            header: 'X-SearchLink-Timestamp',
+            format: 'Unix seconds (max 300s skew)',
+            signed_payload_when_present: '<timestamp>.<raw_body>',
+          },
+        },
+        examples: {
+          nodejs: [
+            "import crypto from 'node:crypto';",
+            '',
+            "const body = JSON.stringify({ q: 'shoes', limit: 20 });",
+            "const signature = 'sha256=' + crypto.createHmac('sha256', process.env.QUICK_SECURITY_SECRET).update(body, 'utf8').digest('hex');",
+            '',
+            `const res = await fetch('${endpointUrl}', {`,
+            "  method: 'POST',",
+            '  headers: {',
+            "    'Authorization': `Bearer ${process.env.SEARCHLINK_API_KEY}`,",
+            "    'Content-Type': 'application/json',",
+            "    'X-SearchLink-Signature': signature,",
+            '  },',
+            '  body,',
+            '});',
+          ].join('\n'),
+          python: [
+            'import hmac, hashlib, json, os, requests',
+            '',
+            "body = json.dumps({'q': 'shoes', 'limit': 20}, separators=(',', ':'))",
+            "sig = 'sha256=' + hmac.new(os.environ['QUICK_SECURITY_SECRET'].encode(), body.encode(), hashlib.sha256).hexdigest()",
+            '',
+            `res = requests.post('${endpointUrl}', data=body, headers={`,
+            "    'Authorization': f\"Bearer {os.environ['SEARCHLINK_API_KEY']}\",",
+            "    'Content-Type': 'application/json',",
+            "    'X-SearchLink-Signature': sig,",
+            '})',
+          ].join('\n'),
+        },
+      },
+      null,
+      2,
+    );
+  }
+
+  if (locale === 'pt') {
+    return JSON.stringify(
+      {
+        feature: 'Segurança rápida · Search Link Core',
+        version: '1.0',
+        service: {
+          name: serviceName,
+          slug,
+        },
+        resumo_para_humanos: [
+          '1. Envie as consultas do catálogo usando o método HTTP POST com corpo JSON.',
+          '2. Assine exatamente a string JSON enviada usando HMAC-SHA256 com sua chave secreta de Segurança rápida (sl_core_...).',
+          '3. Envie o resultado no cabeçalho X-SearchLink-Signature no formato sha256=<64_caracteres_hex>.',
+          'Ativação automática: Ao receber o primeiro POST assinado válido, a Segurança rápida é ativada e bloqueia GET ou requisições sem assinatura (HTTP 403) sem gastar sua cota.',
+        ],
+        request: {
+          method: 'POST',
+          url: endpointUrl,
+          headers: {
+            Authorization: 'Bearer <SUA_API_KEY_SL_CORE>',
+            'Content-Type': 'application/json',
+            'X-SearchLink-Signature': 'sha256=<HMAC_SHA256_HEX_DO_BODY_EXATO>',
+          },
+          body_json: {
+            q: 'tenis',
+            categoria: '',
+            limit: 20,
+            offset: 0,
+          },
+          nota_body_vazio:
+            'Se consultar sem filtros, envie "{}" (e assine "{}") ou envie corpo vazio "" (e assine "").',
+        },
+        signature_specification: {
+          algorithm: 'HMAC-SHA256',
+          secret_key_source: 'Limitar -> Segurança rápida (chave sl_core_... de 46 caracteres)',
+          payload_to_sign:
+            'Texto UTF-8 exato do corpo JSON enviado no POST (não altere espaços após assinar)',
+          digest_encoding: 'hexadecimal minúsculo (64 caracteres)',
+          header_name: 'X-SearchLink-Signature',
+          header_value_format: 'sha256=<hmac_hex>',
+          optional_replay_header: {
+            header: 'X-SearchLink-Timestamp',
+            format: 'Segundos Unix (tolerância máxima de 300s)',
+            signed_payload_when_present: '<timestamp>.<raw_body>',
+          },
+        },
+        examples: {
+          nodejs: [
+            "import crypto from 'node:crypto';",
+            '',
+            "const body = JSON.stringify({ q: 'tenis', limit: 20 });",
+            "const signature = 'sha256=' + crypto.createHmac('sha256', process.env.QUICK_SECURITY_SECRET).update(body, 'utf8').digest('hex');",
+            '',
+            `const res = await fetch('${endpointUrl}', {`,
+            "  method: 'POST',",
+            '  headers: {',
+            "    'Authorization': `Bearer ${process.env.SEARCHLINK_API_KEY}`,",
+            "    'Content-Type': 'application/json',",
+            "    'X-SearchLink-Signature': signature,",
+            '  },',
+            '  body,',
+            '});',
+          ].join('\n'),
+          python: [
+            'import hmac, hashlib, json, os, requests',
+            '',
+            "body = json.dumps({'q': 'tenis', 'limit': 20}, separators=(',', ':'))",
+            "sig = 'sha256=' + hmac.new(os.environ['QUICK_SECURITY_SECRET'].encode(), body.encode(), hashlib.sha256).hexdigest()",
+            '',
+            `res = requests.post('${endpointUrl}', data=body, headers={`,
+            "    'Authorization': f\"Bearer {os.environ['SEARCHLINK_API_KEY']}\",",
+            "    'Content-Type': 'application/json',",
+            "    'X-SearchLink-Signature': sig,",
+            '})',
+          ].join('\n'),
+        },
+      },
+      null,
+      2,
+    );
+  }
+
+  return JSON.stringify(
+    {
+      feature: 'Seguridad rápida · Search Link Core',
+      version: '1.0',
+      servicio: {
+        nombre: serviceName,
+        slug,
+      },
+      resumen_para_humanos: [
+        '1. Envía tus búsquedas por método HTTP POST con un JSON en el body.',
+        '2. Calcula la firma HMAC-SHA256 sobre ese texto JSON exacto usando tu clave secreta de Seguridad rápida (sl_core_...).',
+        '3. Envía la firma en la cabecera X-SearchLink-Signature con el formato sha256=<64_caracteres_hex>.',
+        'Activación automática: En cuanto llegue el primer POST con firma válida, Seguridad rápida se enciende sola y bloquea peticiones GET o sin firma (HTTP 403) sin gastar ni una petición de tu plan.',
+      ],
+      peticion_http: {
+        method: 'POST',
+        url: endpointUrl,
+        headers: {
+          Authorization: 'Bearer <TU_API_KEY_SL_CORE>',
+          'Content-Type': 'application/json',
+          'X-SearchLink-Signature': 'sha256=<HMAC_SHA256_HEX_DEL_BODY_EXACTO>',
+        },
+        body_json: {
+          q: 'zapatos',
+          categoria: '',
+          limit: 20,
+          offset: 0,
+        },
+        nota_body_vacio:
+          'Si consultas sin filtros, envía "{}" (y firma "{}") o envía body vacío "" (y firma "").',
+      },
+      regla_de_firma: {
+        algoritmo: 'HMAC-SHA256',
+        donde_esta_la_clave: 'Limitar -> Seguridad rápida (clave sl_core_... de 46 caracteres)',
+        texto_que_se_firma:
+          'El texto UTF-8 exacto del body JSON enviado en el POST (sin cambiar espacios ni llaves después de firmar)',
+        formato_resultado: 'hexadecimal en minúsculas (64 caracteres)',
+        nombre_cabecera: 'X-SearchLink-Signature',
+        valor_cabecera: 'sha256=<hmac_hex>',
+        cabecera_opcional_antireplay: {
+          header: 'X-SearchLink-Timestamp',
+          formato: 'Segundos Unix (tolerancia máxima 300s)',
+          texto_firmado_si_se_envia: '<timestamp>.<raw_body>',
+        },
+      },
+      ejemplos_listos: {
+        nodejs: [
+          "import crypto from 'node:crypto';",
+          '',
+          "const body = JSON.stringify({ q: 'zapatos', limit: 20 });",
+          "const firma = 'sha256=' + crypto.createHmac('sha256', process.env.QUICK_SECURITY_SECRET).update(body, 'utf8').digest('hex');",
+          '',
+          `const res = await fetch('${endpointUrl}', {`,
+          "  method: 'POST',",
+          '  headers: {',
+          "    'Authorization': `Bearer ${process.env.SEARCHLINK_API_KEY}`,",
+          "    'Content-Type': 'application/json',",
+          "    'X-SearchLink-Signature': firma,",
+          '  },',
+          '  body,',
+          '});',
+        ].join('\n'),
+        python: [
+          'import hmac, hashlib, json, os, requests',
+          '',
+          "body = json.dumps({'q': 'zapatos', 'limit': 20}, separators=(',', ':'))",
+          "firma = 'sha256=' + hmac.new(os.environ['QUICK_SECURITY_SECRET'].encode(), body.encode(), hashlib.sha256).hexdigest()",
+          '',
+          `res = requests.post('${endpointUrl}', data=body, headers={`,
+          "    'Authorization': f\"Bearer {os.environ['SEARCHLINK_API_KEY']}\",",
+          "    'Content-Type': 'application/json',",
+          "    'X-SearchLink-Signature': firma,",
+          '})',
+        ].join('\n'),
+      },
+    },
+    null,
+    2,
+  );
+}
+
 function buildBotSystemPrompt(input: SchemaExportInput): string {
   const { endpointUrl } = resolveSlugAndEndpoint(input);
   const serviceName = (input.serviceName || '').trim() || 'Catálogo';

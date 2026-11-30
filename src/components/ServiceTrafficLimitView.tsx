@@ -18,6 +18,7 @@ interface ServiceTrafficLimitViewProps {
   totalAccountRequests: number;
   planTier: PlanTier;
   variant: 'desktop' | 'mobile';
+  onOpenQuickSecuritySchema?: () => void;
 }
 
 interface LimitInputBoxProps {
@@ -134,6 +135,7 @@ export function ServiceTrafficLimitView({
   totalAccountRequests,
   planTier,
   variant,
+  onOpenQuickSecuritySchema,
 }: ServiceTrafficLimitViewProps) {
   const { t } = useI18n();
   const [activePlanTier, setActivePlanTier] = useState<PlanTier>(planTier);
@@ -511,6 +513,18 @@ export function ServiceTrafficLimitView({
             {saving ? t.org.trafficLimitSavingBtn : t.org.trafficLimitSaveBtn}
           </span>
         </button>
+
+        {onOpenQuickSecuritySchema && (
+          <div className="pt-2.5 text-center">
+            <button
+              type="button"
+              onClick={onOpenQuickSecuritySchema}
+              className="inline-flex items-center justify-center text-xs font-medium text-blue-600 hover:text-blue-700 hover:underline transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600/40 rounded px-2 py-1"
+            >
+              {t.org.trafficLimitQuickSecuritySchemaLink}
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

@@ -31,6 +31,7 @@ import { ServiceApiHelpView } from './ServiceApiHelpView';
 import { ServiceEndpointTestView } from './ServiceEndpointTestView';
 import { ServiceTrafficView } from './ServiceTrafficView';
 import { ServiceTrafficLimitView } from './ServiceTrafficLimitView';
+import { QuickSecuritySchemaView } from './QuickSecuritySchemaView';
 import type { PlanTier } from '../lib/accountActionsClient';
 import { AdvancedSettingsView } from './AdvancedSettingsView';
 import { MobileJsonEditorModal } from './MobileJsonEditorModal';
@@ -45,6 +46,7 @@ import {
   downloadQuickServerZip,
 } from '../lib/quickServerTemplate';
 import {
+  buildQuickSecuritySchemaJson,
   buildSchemaInputFromService,
   buildServiceOpenApiSchemaJson,
   downloadServiceSchemaZip,
@@ -229,6 +231,10 @@ export function MobileAccountMenu({
   const [mobileTestOpen, setMobileTestOpen] = useState(false);
   const [mobileSecretHelpOpen, setMobileSecretHelpOpen] = useState(false);
   const [mobileApiHelpOpen, setMobileApiHelpOpen] = useState(false);
+  const [mobileQuickSecuritySchemaOpen, setMobileQuickSecuritySchemaOpen] =
+    useState(false);
+  const [mobileQuickSecuritySchemaCopied, setMobileQuickSecuritySchemaCopied] =
+    useState(false);
   const [mobileTrafficMenuOpen, setMobileTrafficMenuOpen] = useState(false);
   const [mobileUpdatesOpen, setMobileUpdatesOpen] = useState(false);
   const [mobileSecretKeyOpen, setMobileSecretKeyOpen] = useState(false);
@@ -377,10 +383,38 @@ export function MobileAccountMenu({
     if (!panelOpen || panelSubView !== 'api-key') {
       setMobileApiHelpOpen(false);
     }
+    if (!panelOpen || panelSubView !== 'traffic-limit') {
+      setMobileQuickSecuritySchemaOpen(false);
+      setMobileQuickSecuritySchemaCopied(false);
+    }
     if (!panelOpen || panelSubView !== 'traffic') {
       setMobileTrafficMenuOpen(false);
     }
   }, [panelOpen, panelSubView]);
+
+  const mobileQuickSecuritySchemaJsonText = useMemo(
+    () =>
+      selectedTrafficLimitService
+        ? buildQuickSecuritySchemaJson({
+            serviceName: selectedTrafficLimitService.name,
+            serviceSlug: selectedTrafficLimitService.slug,
+            endpointUrl: selectedTrafficLimitService.endpointUrl,
+            locale,
+          })
+        : '',
+    [selectedTrafficLimitService, locale],
+  );
+
+  const handleCopyMobileQuickSecuritySchema = async () => {
+    if (!mobileQuickSecuritySchemaJsonText) return;
+    try {
+      await navigator.clipboard.writeText(mobileQuickSecuritySchemaJsonText);
+      setMobileQuickSecuritySchemaCopied(true);
+      window.setTimeout(() => setMobileQuickSecuritySchemaCopied(false), 1600);
+    } catch {
+      setMobileQuickSecuritySchemaCopied(false);
+    }
+  };
 
   useEffect(() => {
     if (!mobileTrafficMenuOpen) return;
@@ -1140,6 +1174,7 @@ export function MobileAccountMenu({
                 totalAccountRequests={totalAccountRequests}
                 planTier={planTier}
                 variant="mobile"
+                onOpenQuickSecuritySchema={() => setMobileQuickSecuritySchemaOpen(true)}
               />
             ) : (
               <MobileOrganizationView
@@ -1426,6 +1461,64 @@ export function MobileAccountMenu({
                 service={selectedApiKeyService}
                 variant="mobile"
                 onToggleServiceActive={onToggleServiceActive}
+              />
+            </motion.section>
+          )}
+      </AnimatePresence>
+
+      {/* 3b-ter-ter. Mobile full-screen Quick Security Schema dialog */}
+      <AnimatePresence>
+        {panelOpen &&
+          panelSubView === 'traffic-limit' &&
+          selectedTrafficLimitService &&
+          mobileQuickSecuritySchemaOpen && (
+            <motion.section
+              role="dialog"
+              aria-modal="true"
+              aria-label={t.org.trafficLimitQuickSecuritySchemaTitle}
+              initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 12 }}
+              animate={shouldReduceMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
+              exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 10 }}
+              transition={{ duration: shouldReduceMotion ? 0 : 0.24, ease: [0.22, 1, 0.36, 1] }}
+              className="fixed inset-0 z-[55] lg:hidden bg-white flex flex-col"
+            >
+              <header className="flex items-center justify-between px-4 pt-3.5 pb-3 border-b border-slate-200/80 bg-white/95 backdrop-blur-sm shrink-0 z-20">
+                <span className="text-[15px] font-semibold tracking-tight text-slate-950 truncate">
+                  {t.org.trafficLimitQuickSecuritySchemaTitle}
+                </span>
+
+                <div className="flex items-center gap-1 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => void handleCopyMobileQuickSecuritySchema()}
+                    aria-label={t.org.trafficLimitQuickSecuritySchemaCopyAria}
+                    title={mobileQuickSecuritySchemaCopied ? t.common.copied : t.common.copy}
+                    className="w-8 h-8 rounded-full flex items-center justify-center text-slate-500 hover:text-slate-900 hover:bg-slate-100/90 transition-colors cursor-pointer shrink-0"
+                  >
+                    {mobileQuickSecuritySchemaCopied ? (
+                      <Check
+                        className="w-4 h-4 text-emerald-600 stroke-[2.5]"
+                        aria-hidden="true"
+                      />
+                    ) : (
+                      <Copy className="w-4 h-4" aria-hidden="true" />
+                    )}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setMobileQuickSecuritySchemaOpen(false)}
+                    aria-label={t.org.trafficLimitQuickSecuritySchemaCloseAria}
+                    className="w-8 h-8 -mr-1 rounded-full flex items-center justify-center text-slate-500 hover:text-slate-900 hover:bg-slate-100/90 transition-colors cursor-pointer shrink-0"
+                  >
+                    <X className="w-4.5 h-4.5" aria-hidden="true" />
+                  </button>
+                </div>
+              </header>
+
+              <QuickSecuritySchemaView
+                service={selectedTrafficLimitService}
+                variant="mobile"
               />
             </motion.section>
           )}

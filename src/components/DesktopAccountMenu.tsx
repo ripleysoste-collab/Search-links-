@@ -24,6 +24,7 @@ import { ServiceApiHelpView } from './ServiceApiHelpView';
 import { ServiceEndpointTestView } from './ServiceEndpointTestView';
 import { ServiceTrafficView } from './ServiceTrafficView';
 import { ServiceTrafficLimitView } from './ServiceTrafficLimitView';
+import { QuickSecuritySchemaView } from './QuickSecuritySchemaView';
 import type { PlanTier } from '../lib/accountActionsClient';
 import { AdvancedSettingsView } from './AdvancedSettingsView';
 import { LIGHT_TOKEN_CLASSES, tokenizeJsonLine } from './MobileJsonEditorModal';
@@ -35,6 +36,7 @@ import {
   type AgencyServerUpdateRecord,
 } from '../lib/agencySyncClient';
 import {
+  buildQuickSecuritySchemaJson,
   buildSchemaInputFromService,
   buildServiceOpenApiSchemaJson,
   downloadServiceSchemaZip,
@@ -179,6 +181,8 @@ export function DesktopAccountMenu({
   const [isTestingServer, setIsTestingServer] = useState(false);
   const [isHelpingSecret, setIsHelpingSecret] = useState(false);
   const [isHelpingApiKey, setIsHelpingApiKey] = useState(false);
+  const [isHelpingQuickSecurity, setIsHelpingQuickSecurity] = useState(false);
+  const [quickSecuritySchemaCopied, setQuickSecuritySchemaCopied] = useState(false);
   const [trafficActionsMenuOpen, setTrafficActionsMenuOpen] = useState(false);
   const [isViewingServerUpdates, setIsViewingServerUpdates] = useState(false);
   const [isViewingSecretKey, setIsViewingSecretKey] = useState(false);
@@ -239,6 +243,10 @@ export function DesktopAccountMenu({
     }
     if (!open || view !== 'api-key') {
       setIsHelpingApiKey(false);
+    }
+    if (!open || view !== 'traffic-limit') {
+      setIsHelpingQuickSecurity(false);
+      setQuickSecuritySchemaCopied(false);
     }
     if (!open || view !== 'traffic') {
       setTrafficActionsMenuOpen(false);
@@ -357,6 +365,30 @@ export function DesktopAccountMenu({
     }
   };
 
+  const quickSecuritySchemaJsonText = useMemo(
+    () =>
+      selectedTrafficLimitService
+        ? buildQuickSecuritySchemaJson({
+            serviceName: selectedTrafficLimitService.name,
+            serviceSlug: selectedTrafficLimitService.slug,
+            endpointUrl: selectedTrafficLimitService.endpointUrl,
+            locale,
+          })
+        : '',
+    [selectedTrafficLimitService, locale],
+  );
+
+  const handleCopyQuickSecuritySchema = async () => {
+    if (!quickSecuritySchemaJsonText) return;
+    try {
+      await navigator.clipboard.writeText(quickSecuritySchemaJsonText);
+      setQuickSecuritySchemaCopied(true);
+      window.setTimeout(() => setQuickSecuritySchemaCopied(false), 1600);
+    } catch {
+      setQuickSecuritySchemaCopied(false);
+    }
+  };
+
   const isExpandedPanelView =
     view === 'google-account' ||
     view === 'advanced-settings' ||
@@ -388,6 +420,8 @@ export function DesktopAccountMenu({
     !isDesktopServerUpdatesActive &&
     !isDesktopSecretKeyActive;
   const isDesktopApiHelpActive = view === 'api-key' && isHelpingApiKey;
+  const isDesktopQuickSecuritySchemaActive =
+    view === 'traffic-limit' && isHelpingQuickSecurity;
   const isConnectSplitView =
     view === 'connect-server' &&
     !isServerConnected &&
@@ -568,6 +602,7 @@ export function DesktopAccountMenu({
                     !isDesktopServerTestActive &&
                     !isDesktopSecretHelpActive &&
                     !isDesktopApiHelpActive &&
+                    !isDesktopQuickSecuritySchemaActive &&
                     !isDesktopSecretKeyActive &&
                     (!isDesktopServerUpdatesActive || Boolean(selectedDesktopUpdate)) && (
                       <button
@@ -638,7 +673,9 @@ export function DesktopAccountMenu({
                               ? t.connectServer.secretHelpTitle
                               : isDesktopApiHelpActive
                                 ? t.org.apiHelpTitle
-                                : topTitle}
+                                : isDesktopQuickSecuritySchemaActive
+                                  ? t.org.trafficLimitQuickSecuritySchemaTitle
+                                  : topTitle}
                     </span>
                   )}
                 </div>
@@ -753,6 +790,25 @@ export function DesktopAccountMenu({
                     </button>
                   )}
 
+                  {isDesktopQuickSecuritySchemaActive && (
+                    <button
+                      type="button"
+                      onClick={() => void handleCopyQuickSecuritySchema()}
+                      aria-label={t.org.trafficLimitQuickSecuritySchemaCopyAria}
+                      title={quickSecuritySchemaCopied ? t.common.copied : t.common.copy}
+                      className="w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-900 hover:bg-slate-100/90 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 cursor-pointer"
+                    >
+                      {quickSecuritySchemaCopied ? (
+                        <Check
+                          className="w-4 h-4 text-emerald-600 stroke-[2.5]"
+                          aria-hidden="true"
+                        />
+                      ) : (
+                        <Copy className="w-4 h-4" aria-hidden="true" />
+                      )}
+                    </button>
+                  )}
+
                   <button
                     type="button"
                     onClick={() => {
@@ -768,6 +824,8 @@ export function DesktopAccountMenu({
                         setIsHelpingSecret(false);
                       } else if (isDesktopApiHelpActive) {
                         setIsHelpingApiKey(false);
+                      } else if (isDesktopQuickSecuritySchemaActive) {
+                        setIsHelpingQuickSecurity(false);
                       } else {
                         onClose();
                       }
@@ -783,7 +841,9 @@ export function DesktopAccountMenu({
                               ? t.connectServer.secretHelpCloseAria
                               : isDesktopApiHelpActive
                                 ? t.org.apiHelpCloseAria
-                                : t.menu.closeMenuAria
+                                : isDesktopQuickSecuritySchemaActive
+                                  ? t.org.trafficLimitQuickSecuritySchemaCloseAria
+                                  : t.menu.closeMenuAria
                     }
                     className="w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-900 hover:bg-slate-100/90 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 cursor-pointer shrink-0"
                   >
@@ -1197,19 +1257,31 @@ export function DesktopAccountMenu({
                 </motion.div>
               ) : view === 'traffic-limit' && selectedTrafficLimitService ? (
                 <motion.div
-                  key="desktop-traffic-limit-view"
+                  key={
+                    isDesktopQuickSecuritySchemaActive
+                      ? 'desktop-quick-security-schema-view'
+                      : 'desktop-traffic-limit-view'
+                  }
                   initial={shouldReduceMotion ? undefined : { opacity: 0, x: 16 }}
                   animate={{ opacity: 1, x: 0 }}
                   exit={shouldReduceMotion ? undefined : { opacity: 0, x: 16 }}
                   transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
                   className="flex-1 min-h-0 bg-white flex flex-col"
                 >
-                  <ServiceTrafficLimitView
-                    service={selectedTrafficLimitService}
-                    totalAccountRequests={totalAccountRequests}
-                    planTier={planTier}
-                    variant="desktop"
-                  />
+                  {isDesktopQuickSecuritySchemaActive ? (
+                    <QuickSecuritySchemaView
+                      service={selectedTrafficLimitService}
+                      variant="desktop"
+                    />
+                  ) : (
+                    <ServiceTrafficLimitView
+                      service={selectedTrafficLimitService}
+                      totalAccountRequests={totalAccountRequests}
+                      planTier={planTier}
+                      variant="desktop"
+                      onOpenQuickSecuritySchema={() => setIsHelpingQuickSecurity(true)}
+                    />
+                  )}
                 </motion.div>
               ) : view === 'schema' && selectedSchemaService ? (
                 <motion.div
