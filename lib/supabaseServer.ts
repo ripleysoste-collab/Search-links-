@@ -2,8 +2,10 @@ import crypto from 'node:crypto';
 import type { IncomingHttpHeaders } from 'node:http';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import {
+  buildAntiBurstQuerySignature,
   checkAndConsumeServiceTraffic,
   checkAndRecordAntiBurstProtection,
+  checkAntiBurstCooldownOnly,
   checkPreResolutionServiceTraffic,
   checkUnauthorizedIpBlock,
   hasFreshKeyHashTrafficHydration,
@@ -18,6 +20,8 @@ import {
   registerServicePlanTier,
   resolveServicePlanTier,
   resolveUserPlanTier,
+  syncAntiBurstCooldownFromDb,
+  syncAntiBurstEnabledFromDb,
   syncWindowCountersFromDb,
   verifyQuickSecuritySignature,
 } from './planLimits.ts';
@@ -505,6 +509,8 @@ export function extractCoreRequestParams(
   };
 }
 
+const inFlightRuleHydrations = new Map<string, Promise<void>>();
+
 async function ensureServiceTrafficRuleHydrated(
   supabase: SupabaseClient,
   keyHash: string,
@@ -513,11 +519,18 @@ async function ensureServiceTrafficRuleHydrated(
     return;
   }
 
-  try {
-    const { data, error } = await supabase.rpc(
-      'get_service_traffic_limits_by_key_hash',
-      { p_key_hash: keyHash },
-    );
+  const existingPromise = inFlightRuleHydrations.get(keyHash);
+  if (existingPromise) {
+    await existingPromise;
+    return;
+  }
+
+  const hydrationPromise = (async () => {
+    try {
+      const { data, error } = await supabase.rpc(
+        'get_service_traffic_limits_by_key_hash',
+        { p_key_hash: keyHash },
+      );
 
     if (!error) {
       if (data && typeof data === 'object') {
@@ -634,10 +647,16 @@ async function ensureServiceTrafficRuleHydrated(
       });
     }
 
-    markKeyHashRuleHydrated(keyHash, servicioId);
-  } catch {
-    // Non-fatal fallback if servicio_limites.sql hasn't been executed yet
-  }
+      markKeyHashRuleHydrated(keyHash, servicioId);
+    } catch {
+      // Non-fatal fallback if servicio_limites.sql hasn't been executed yet
+    } finally {
+      inFlightRuleHydrations.delete(keyHash);
+    }
+  })();
+
+  inFlightRuleHydrations.set(keyHash, hydrationPromise);
+  await hydrationPromise;
 }
 
 async function armQuickSecurityInSupabase(
@@ -679,24 +698,64 @@ type DbTrafficConsumeResult =
       validKey: boolean;
       allowed: boolean;
       status?: number;
+      retryAfterSeconds?: number;
       error?: string;
     };
+
+let consumeTrafficSupportsQuerySig: boolean | null = null;
+let consumeTrafficRetryCheckAt = 0;
 
 async function consumeServiceTrafficInSupabase(
   supabase: SupabaseClient,
   keyHash: string,
   enforceLimits: boolean,
+  querySignature = '',
 ): Promise<DbTrafficConsumeResult> {
   try {
-    const { data, error } = await supabase.rpc(
+    const now = Date.now();
+    const shouldTryQuerySig =
+      consumeTrafficSupportsQuerySig !== false || now >= consumeTrafficRetryCheckAt;
+
+    let { data, error } = await supabase.rpc(
       'consume_service_traffic_by_key_hash',
-      {
-        p_key_hash: keyHash,
-        p_enforce_limits: enforceLimits,
-      },
+      shouldTryQuerySig
+        ? {
+            p_key_hash: keyHash,
+            p_enforce_limits: enforceLimits,
+            p_query_signature: querySignature,
+          }
+        : {
+            p_key_hash: keyHash,
+            p_enforce_limits: enforceLimits,
+          },
     );
 
+    if (
+      error &&
+      shouldTryQuerySig &&
+      (error.code === 'PGRST202' ||
+        error.message?.includes('consume_service_traffic_by_key_hash'))
+    ) {
+      consumeTrafficSupportsQuerySig = false;
+      consumeTrafficRetryCheckAt = now + 60_000;
+      const legacyRes = await supabase.rpc('consume_service_traffic_by_key_hash', {
+        p_key_hash: keyHash,
+        p_enforce_limits: enforceLimits,
+      });
+      data = legacyRes.data;
+      error = legacyRes.error;
+    } else if (!error && shouldTryQuerySig) {
+      consumeTrafficSupportsQuerySig = true;
+    }
+
     if (error || !data || typeof data !== 'object') {
+      if (error) {
+        console.error(
+          '[SearchLink] consume_service_traffic_by_key_hash error:',
+          error.code || 'unknown',
+          error.message,
+        );
+      }
       return { handled: false };
     }
 
@@ -715,6 +774,9 @@ async function consumeServiceTrafficInSupabase(
       if (rawPlan === 'free' || rawPlan === 'plus' || rawPlan === 'plus_max') {
         registerServicePlanTier(servicioId, rawPlan);
       }
+      if (typeof row.anti_burst_enabled === 'boolean') {
+        syncAntiBurstEnabledFromDb(servicioId, row.anti_burst_enabled);
+      }
       syncWindowCountersFromDb({
         serviceId: servicioId,
         usedMinute:
@@ -727,11 +789,21 @@ async function consumeServiceTrafficInSupabase(
     }
 
     if (row.allowed === false) {
+      const retryAfter =
+        typeof row.retry_after_seconds === 'number' &&
+        Number.isFinite(row.retry_after_seconds) &&
+        row.retry_after_seconds > 0
+          ? Math.trunc(row.retry_after_seconds)
+          : undefined;
+      if (servicioId && retryAfter && retryAfter >= 10) {
+        syncAntiBurstCooldownFromDb(servicioId, retryAfter);
+      }
       return {
         handled: true,
         validKey: true,
         allowed: false,
         status: typeof row.status === 'number' ? row.status : 429,
+        retryAfterSeconds: retryAfter,
         error:
           typeof row.error === 'string' && row.error.trim()
             ? row.error
@@ -744,8 +816,27 @@ async function consumeServiceTrafficInSupabase(
       validKey: true,
       allowed: true,
     };
-  } catch {
+  } catch (err) {
+    console.error('[SearchLink] consumeServiceTrafficInSupabase exception:', err);
     return { handled: false };
+  }
+}
+
+async function recordServiceApiKeyCacheHitInSupabase(
+  supabase: SupabaseClient,
+  keyHash: string,
+): Promise<void> {
+  if (!keyHash) return;
+  try {
+    const { data, error } = await supabase.rpc(
+      'record_service_api_key_hit_by_key_hash',
+      { p_key_hash: keyHash },
+    );
+    if (!error && data === false) {
+      invalidateCoreCatalogCache({ keyHash });
+    }
+  } catch {
+    // Gracefully ignore if SQL migration has not been applied yet
   }
 }
 
@@ -834,19 +925,13 @@ export async function resolveSearchLinkCoreEndpoint(
       await armQuickSecurityInSupabase(supabase, keyHash, sigCheck.serviceId);
     }
 
-    const antiBurst = checkAndRecordAntiBurstProtection({
-      keyHash,
-      slug: params.slug,
-      query: params.query,
-      categoria: params.categoria,
-      enforceTrafficRules: true,
-    });
-    if (!antiBurst.allowed) {
+    const activeCooldown = checkAntiBurstCooldownOnly(keyHash);
+    if (activeCooldown.blocked) {
       return {
         ok: false,
-        status: antiBurst.status,
-        retryAfterSeconds: antiBurst.retryAfterSeconds,
-        error: antiBurst.error,
+        status: activeCooldown.status,
+        retryAfterSeconds: activeCooldown.retryAfterSeconds,
+        error: activeCooldown.error,
       };
     }
 
@@ -854,6 +939,11 @@ export async function resolveSearchLinkCoreEndpoint(
       supabase,
       keyHash,
       true,
+      buildAntiBurstQuerySignature({
+        slug: params.slug,
+        query: params.query,
+        categoria: params.categoria,
+      }),
     );
     if (dbTraffic.handled) {
       if (!dbTraffic.allowed) {
@@ -861,6 +951,7 @@ export async function resolveSearchLinkCoreEndpoint(
         return {
           ok: false,
           status: dbTraffic.status ?? 429,
+          retryAfterSeconds: dbTraffic.retryAfterSeconds,
           error: dbTraffic.error || 'Límite de tráfico alcanzado.',
         };
       }
@@ -868,6 +959,22 @@ export async function resolveSearchLinkCoreEndpoint(
         trafficConsumedByDbRpc = true;
       }
     } else {
+      const antiBurst = checkAndRecordAntiBurstProtection({
+        keyHash,
+        slug: params.slug,
+        query: params.query,
+        categoria: params.categoria,
+        enforceTrafficRules: true,
+      });
+      if (!antiBurst.allowed) {
+        return {
+          ok: false,
+          status: antiBurst.status,
+          retryAfterSeconds: antiBurst.retryAfterSeconds,
+          error: antiBurst.error,
+        };
+      }
+
       const preCheck = checkPreResolutionServiceTraffic({
         keyHash,
         httpMethod: params.httpMethod,
@@ -921,6 +1028,7 @@ export async function resolveSearchLinkCoreEndpoint(
         };
       }
     }
+    await recordServiceApiKeyCacheHitInSupabase(supabase, keyHash);
     return {
       ok: true,
       data: cached.data,

@@ -52,7 +52,7 @@ export const TRAFFIC_DOC_CONTENT: Record<SupportedLocale, PrivacyPolicyDocument>
           'Incluso si un límite por minuto es bajo, un atacante o un script en bucle puede disparar decenas de peticiones en cuestión de un segundo. Para frenar ese comportamiento antes de que impacte tu límite, Limitar incluye el interruptor «Bloqueo anti-ráfagas», compuesto por tres capas automáticas:',
         ],
         bullets: [
-          'Capa 1 — Control de velocidad instantánea: detiene ráfagas que superen 8 peticiones por segundo o 12 en una ventana de 2 segundos en Plan gratuito y Plan Plus (y más de 25 por segundo o 40 cada 2 segundos en Plan Plus+).',
+          'Capa 1 — Control de velocidad instantánea: detiene ráfagas que superen 8 peticiones por segundo o 12 en una ventana de 3 segundos en Plan gratuito y Plan Plus (y más de 25 por segundo o 40 cada 3 segundos en Plan Plus+).',
           'Capa 2 — Detector de bucles idénticos: si alguien envía 5 o más peticiones seguidas exactamente iguales (mismo servicio, misma búsqueda y misma categoría) en un lapso de 5 segundos, la petición repetida se bloquea con HTTP 429 y encabezado Retry-After.',
           'Capa 3 — Enfriamiento por insistencia: si un cliente ignora los avisos HTTP 429 y vuelve a insistir 3 o más veces dentro de 15 segundos, el servicio entra en un enfriamiento temporal de 30 segundos para cortar la saturación en seco.',
         ],
@@ -181,7 +181,7 @@ export const TRAFFIC_DOC_CONTENT: Record<SupportedLocale, PrivacyPolicyDocument>
           'Even with a modest per-minute cap, an attacker or broken script loop can fire dozens of requests inside a single second. To stop that spike before it hits your quotas, Limit includes the "Anti-burst protection" toggle with three automatic layers:',
         ],
         bullets: [
-          'Layer 1 — Instant velocity guard: blocks bursts exceeding 8 requests per second or 12 within 2 seconds on Free and Plus plans (or 25/second and 40 within 2 seconds on Plus+).',
+          'Layer 1 — Instant velocity guard: blocks bursts exceeding 8 requests per second or 12 within 3 seconds on Free and Plus plans (or 25/second and 40 within 3 seconds on Plus+).',
           'Layer 2 — Identical loop detector: if a client sends 5 or more identical requests in a row (same service, query, and category) within 5 seconds, repeated calls are blocked with HTTP 429 and a Retry-After header.',
           'Layer 3 — Insistence cooldown: if a caller ignores HTTP 429 responses and keeps retrying 3 or more times within 15 seconds, the service triggers a 30-second cooldown to stop saturation cold.',
         ],
@@ -310,7 +310,7 @@ export const TRAFFIC_DOC_CONTENT: Record<SupportedLocale, PrivacyPolicyDocument>
           'Mesmo com um limite por minuto baixo, um atacante ou script em loop pode disparar dezenas de chamadas dentro de um único segundo. Para conter esse pico antes que ele afete sua cota, Limitar conta com a chave «Bloqueio anti-rajadas» em três camadas automáticas:',
         ],
         bullets: [
-          'Camada 1 — Controle instantâneo por segundo: bloqueia rajadas acima de 8 requisições por segundo ou 12 em 2 segundos nos planos Gratuito e Plus (ou acima de 25 por segundo e 40 em 2 segundos no Plus+).',
+          'Camada 1 — Controle instantâneo por segundo: bloqueia rajadas acima de 8 requisições por segundo ou 12 em 3 segundos nos planos Gratuito e Plus (ou acima de 25 por segundo e 40 em 3 segundos no Plus+).',
           'Camada 2 — Detector de loops idênticos: se um cliente enviar 5 ou mais chamadas exatamente iguais (mesmo serviço, busca e categoria) em 5 segundos, as repetições são bloqueadas com HTTP 429 e cabeçalho Retry-After.',
           'Camada 3 — Resfriamento por insistência: se um cliente ignorar os retornos HTTP 429 e insistir 3 ou mais vezes em 15 segundos, o serviço aplica um resfriamento automático de 30 segundos para cortar a saturação.',
         ],

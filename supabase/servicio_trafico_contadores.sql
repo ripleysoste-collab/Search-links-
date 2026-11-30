@@ -50,11 +50,30 @@ CREATE POLICY "servicio_trafico_contadores_select_own"
   TO authenticated
   USING ((select auth.uid()) = user_id);
 
--- 1. RPC atómica para validar límites (minuto, hora, día, mes) y sumar tráfico en un solo paso.
---    Usa pg_advisory_xact_lock por cuenta para evitar condiciones de carrera en ráfagas concurrentes.
+-- Estado persistente y atómico del Bloqueo anti-ráfagas (3 capas) compartido entre instancias.
+-- Sin acceso directo desde clientes anon/authenticated; solo lectura/escritura vía RPC SECURITY DEFINER.
+CREATE TABLE IF NOT EXISTS public.servicio_rafagas_estado (
+  servicio_id uuid PRIMARY KEY REFERENCES public.servicios(id) ON DELETE CASCADE,
+  user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  burst_timestamps timestamptz[] NOT NULL DEFAULT '{}'::timestamptz[],
+  recent_signatures jsonb NOT NULL DEFAULT '[]'::jsonb,
+  strike_timestamps timestamptz[] NOT NULL DEFAULT '{}'::timestamptz[],
+  cooldown_until timestamptz NULL,
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+ALTER TABLE public.servicio_rafagas_estado ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.servicio_rafagas_estado FORCE ROW LEVEL SECURITY;
+
+REVOKE ALL ON public.servicio_rafagas_estado FROM PUBLIC, anon, authenticated;
+
+-- 1. RPC atómica para validar anti-ráfagas + límites (minuto, hora, día, mes) y sumar tráfico en un solo paso.
+--    Usa pg_advisory_xact_lock por cuenta para evitar condiciones de carrera en ráfagas simultáneas.
+DROP FUNCTION IF EXISTS public.consume_service_traffic_by_key_hash(text, boolean);
 CREATE OR REPLACE FUNCTION public.consume_service_traffic_by_key_hash(
   p_key_hash text,
-  p_enforce_limits boolean DEFAULT true
+  p_enforce_limits boolean DEFAULT true,
+  p_query_signature text DEFAULT ''
 )
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -63,10 +82,10 @@ SET search_path = public, auth
 AS $$
 DECLARE
   v_now timestamptz := now();
-  v_minute_key text := to_char(v_now AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI');
-  v_hour_key text := to_char(v_now AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24');
-  v_day_key text := to_char(v_now AT TIME ZONE 'UTC', 'YYYY-MM-DD');
-  v_month_key text := to_char(v_now AT TIME ZONE 'UTC', 'YYYY-MM');
+  v_minute_key text;
+  v_hour_key text;
+  v_day_key text;
+  v_month_key text;
 
   v_servicio_id uuid;
   v_user_id uuid;
@@ -86,6 +105,25 @@ DECLARE
   v_rule_minute integer;
   v_rule_hour integer;
   v_rule_day integer;
+  v_anti_burst_enabled boolean := false;
+
+  v_burst_max_1s integer := 8;
+  v_burst_max_3s integer := 12;
+  v_identical_max_5s integer := 5;
+  v_cooldown_seconds integer := 30;
+  v_query_sig text := lower(trim(coalesce(p_query_signature, '')));
+
+  v_burst_raw timestamptz[];
+  v_sig_raw jsonb;
+  v_strikes_raw timestamptz[];
+  v_cooldown_until timestamptz;
+
+  v_burst_recent timestamptz[] := '{}'::timestamptz[];
+  v_sig_recent jsonb := '[]'::jsonb;
+  v_strikes_recent timestamptz[] := '{}'::timestamptz[];
+  v_in_last_1s integer := 0;
+  v_in_last_3s integer := 0;
+  v_identical_5s integer := 0;
 
   v_account_month_used integer := 0;
   v_carried_month_used integer := 0;
@@ -94,6 +132,8 @@ DECLARE
   v_service_minute_used integer := 0;
 
   v_reject_error text;
+  v_retry_after integer := 0;
+  v_is_anti_burst_strike boolean := false;
 BEGIN
   IF coalesce(trim(p_key_hash), '') = '' THEN
     RETURN jsonb_build_object('valid_key', false, 'allowed', true);
@@ -112,8 +152,15 @@ BEGIN
     RETURN jsonb_build_object('valid_key', false, 'allowed', true);
   END IF;
 
-  -- Serializa peticiones concurrentes de la misma cuenta para evitar fugas sobre el límite
+  -- Serializa peticiones concurrentes de la misma cuenta para evitar fugas en ráfagas y límites
   PERFORM pg_advisory_xact_lock(hashtextextended(v_user_id::text, 77));
+
+  -- Toma reloj real dentro de la sección serializada para medir con precisión incluso ráfagas en cola
+  v_now := clock_timestamp();
+  v_minute_key := to_char(v_now AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI');
+  v_hour_key := to_char(v_now AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24');
+  v_day_key := to_char(v_now AT TIME ZONE 'UTC', 'YYYY-MM-DD');
+  v_month_key := to_char(v_now AT TIME ZONE 'UTC', 'YYYY-MM');
 
   SELECT
     lower(trim(coalesce(u.email, ''))),
@@ -130,26 +177,37 @@ BEGIN
     v_plan_minute := 120;
     v_plan_hour := 1500;
     v_plan_day := 5000;
+    v_burst_max_1s := 25;
+    v_burst_max_3s := 40;
   ELSIF v_raw_plan = 'plus' THEN
     v_plan_tier := 'plus';
     v_plan_monthly := 1000;
     v_plan_minute := 20;
     v_plan_hour := 150;
     v_plan_day := 400;
+    v_burst_max_1s := 8;
+    v_burst_max_3s := 12;
   ELSE
     v_plan_tier := 'free';
     v_plan_monthly := 1000;
     v_plan_minute := 20;
     v_plan_hour := 150;
     v_plan_day := 400;
+    v_burst_max_1s := 8;
+    v_burst_max_3s := 12;
   END IF;
 
-  SELECT sl.per_minute_limit, sl.per_hour_limit, sl.daily_limit
-    INTO v_rule_minute, v_rule_hour, v_rule_day
+  SELECT
+    sl.per_minute_limit,
+    sl.per_hour_limit,
+    sl.daily_limit,
+    COALESCE(sl.anti_burst_enabled, false)
+    INTO v_rule_minute, v_rule_hour, v_rule_day, v_anti_burst_enabled
   FROM public.servicio_limites sl
   WHERE sl.servicio_id = v_servicio_id
   LIMIT 1;
 
+  v_anti_burst_enabled := COALESCE(v_anti_burst_enabled, false);
   v_cap_minute := LEAST(GREATEST(coalesce(v_rule_minute, v_plan_minute), 1), v_plan_minute);
   v_cap_hour := LEAST(GREATEST(coalesce(v_rule_hour, v_plan_hour), 1), v_plan_hour);
   v_cap_day := LEAST(GREATEST(coalesce(v_rule_day, v_plan_day), 1), v_plan_day);
@@ -200,21 +258,120 @@ BEGIN
   v_service_hour_used := COALESCE(v_service_hour_used, 0);
   v_service_minute_used := COALESCE(v_service_minute_used, 0);
 
-  IF coalesce(p_enforce_limits, true) THEN
-    IF v_account_month_used >= v_plan_monthly THEN
+  IF coalesce(p_enforce_limits, true) AND v_anti_burst_enabled THEN
+    SELECT
+      r.burst_timestamps,
+      r.recent_signatures,
+      r.strike_timestamps,
+      r.cooldown_until
+      INTO v_burst_raw, v_sig_raw, v_strikes_raw, v_cooldown_until
+    FROM public.servicio_rafagas_estado r
+    WHERE r.servicio_id = v_servicio_id;
+
+    IF v_burst_raw IS NOT NULL THEN
+      SELECT COALESCE(array_agg(t ORDER BY t), '{}'::timestamptz[])
+        INTO v_burst_recent
+      FROM unnest(v_burst_raw) AS t
+      WHERE t > (v_now - interval '3 seconds');
+    END IF;
+
+    SELECT COUNT(*)::integer
+      INTO v_in_last_1s
+    FROM unnest(v_burst_recent) AS t
+    WHERE t > (v_now - interval '1 second');
+
+    v_in_last_3s := COALESCE(array_length(v_burst_recent, 1), 0);
+
+    IF v_sig_raw IS NOT NULL AND jsonb_typeof(v_sig_raw) = 'array' THEN
+      SELECT COALESCE(jsonb_agg(elem), '[]'::jsonb)
+        INTO v_sig_recent
+      FROM jsonb_array_elements(v_sig_raw) AS elem
+      WHERE NULLIF(trim(coalesce(elem ->> 'ts', '')), '') IS NOT NULL
+        AND (elem ->> 'ts')::timestamptz > (v_now - interval '5 seconds');
+    END IF;
+
+    SELECT COUNT(*)::integer
+      INTO v_identical_5s
+    FROM jsonb_array_elements(v_sig_recent) AS elem
+    WHERE COALESCE(elem ->> 'sig', '') = v_query_sig;
+
+    IF v_strikes_raw IS NOT NULL THEN
+      SELECT COALESCE(array_agg(t ORDER BY t), '{}'::timestamptz[])
+        INTO v_strikes_recent
+      FROM unnest(v_strikes_raw) AS t
+      WHERE t > (v_now - interval '15 seconds');
+    END IF;
+
+    IF v_cooldown_until IS NOT NULL AND v_cooldown_until > v_now THEN
+      v_retry_after := GREATEST(1, ceil(extract(epoch FROM (v_cooldown_until - v_now)))::integer);
       v_reject_error := format(
-        'Límite mensual alcanzado: tu plan incluye hasta %s peticiones API por mes.',
-        v_plan_monthly
+        'Bloqueo anti-ráfagas en enfriamiento (%ss) por peticiones insistentes.',
+        v_retry_after
       );
-    ELSIF v_service_day_used >= v_cap_day THEN
-      v_reject_error := format('Límite diario alcanzado (%s peticiones/día).', v_cap_day);
-    ELSIF v_service_hour_used >= v_cap_hour THEN
-      v_reject_error := format('Límite por hora alcanzado (%s peticiones/h).', v_cap_hour);
-    ELSIF v_service_minute_used >= v_cap_minute THEN
-      v_reject_error := format('Límite por minuto alcanzado (%s peticiones/min).', v_cap_minute);
+    ELSE
+      v_cooldown_until := NULL;
+      IF v_in_last_1s >= v_burst_max_1s OR v_in_last_3s >= v_burst_max_3s THEN
+        v_retry_after := 3;
+        v_reject_error := format(
+          'Bloqueo anti-ráfagas activado: máximo %s peticiones por segundo (%s cada 3s) en tu plan.',
+          v_burst_max_1s,
+          v_burst_max_3s
+        );
+        v_is_anti_burst_strike := true;
+      ELSIF v_identical_5s >= v_identical_max_5s THEN
+        v_retry_after := 5;
+        v_reject_error := 'Bloqueo anti-ráfagas: se detectó un bucle de peticiones idénticas repetidas.';
+        v_is_anti_burst_strike := true;
+      END IF;
+    END IF;
+  END IF;
+
+  IF coalesce(p_enforce_limits, true) THEN
+    IF v_reject_error IS NULL THEN
+      IF v_account_month_used >= v_plan_monthly THEN
+        v_reject_error := format(
+          'Límite mensual alcanzado: tu plan incluye hasta %s peticiones API por mes.',
+          v_plan_monthly
+        );
+      ELSIF v_service_day_used >= v_cap_day THEN
+        v_reject_error := format('Límite diario alcanzado (%s peticiones/día).', v_cap_day);
+      ELSIF v_service_hour_used >= v_cap_hour THEN
+        v_reject_error := format('Límite por hora alcanzado (%s peticiones/h).', v_cap_hour);
+      ELSIF v_service_minute_used >= v_cap_minute THEN
+        v_reject_error := format('Límite por minuto alcanzado (%s peticiones/min).', v_cap_minute);
+      END IF;
+
+      IF v_reject_error IS NOT NULL AND v_anti_burst_enabled THEN
+        v_is_anti_burst_strike := true;
+      END IF;
     END IF;
 
     IF v_reject_error IS NOT NULL THEN
+      IF v_anti_burst_enabled THEN
+        IF v_is_anti_burst_strike THEN
+          v_strikes_recent := array_append(v_strikes_recent, v_now);
+          IF COALESCE(array_length(v_strikes_recent, 1), 0) >= 3 THEN
+            v_cooldown_until := v_now + make_interval(secs => v_cooldown_seconds);
+            v_strikes_recent := '{}'::timestamptz[];
+          END IF;
+        END IF;
+
+        INSERT INTO public.servicio_rafagas_estado (
+          servicio_id, user_id, burst_timestamps, recent_signatures, strike_timestamps, cooldown_until, updated_at
+        )
+        VALUES (
+          v_servicio_id, v_user_id, v_burst_recent, v_sig_recent, v_strikes_recent, v_cooldown_until, v_now
+        )
+        ON CONFLICT (servicio_id) DO UPDATE
+          SET
+            user_id = EXCLUDED.user_id,
+            burst_timestamps = EXCLUDED.burst_timestamps,
+            recent_signatures = EXCLUDED.recent_signatures,
+            strike_timestamps = EXCLUDED.strike_timestamps,
+            cooldown_until = EXCLUDED.cooldown_until,
+            updated_at = EXCLUDED.updated_at;
+      END IF;
+
       INSERT INTO public.servicio_trafico_contadores (
         servicio_id, user_id, window_type, window_key, requests_count, blocked_count
       )
@@ -230,9 +387,11 @@ BEGIN
         'valid_key', true,
         'allowed', false,
         'status', 429,
+        'retry_after_seconds', CASE WHEN v_retry_after > 0 THEN v_retry_after ELSE NULL END,
         'error', v_reject_error,
         'servicio_id', v_servicio_id,
         'plan_tier', v_plan_tier,
+        'anti_burst_enabled', v_anti_burst_enabled,
         'used_minute', v_service_minute_used,
         'used_hour', v_service_hour_used,
         'used_day', v_service_day_used,
@@ -240,6 +399,28 @@ BEGIN
         'limit_month', v_plan_monthly
       );
     END IF;
+  END IF;
+
+  IF coalesce(p_enforce_limits, true) AND v_anti_burst_enabled THEN
+    v_burst_recent := array_append(v_burst_recent, v_now);
+    v_sig_recent := v_sig_recent || jsonb_build_array(
+      jsonb_build_object('sig', v_query_sig, 'ts', v_now)
+    );
+
+    INSERT INTO public.servicio_rafagas_estado (
+      servicio_id, user_id, burst_timestamps, recent_signatures, strike_timestamps, cooldown_until, updated_at
+    )
+    VALUES (
+      v_servicio_id, v_user_id, v_burst_recent, v_sig_recent, v_strikes_recent, NULL, v_now
+    )
+    ON CONFLICT (servicio_id) DO UPDATE
+      SET
+        user_id = EXCLUDED.user_id,
+        burst_timestamps = EXCLUDED.burst_timestamps,
+        recent_signatures = EXCLUDED.recent_signatures,
+        strike_timestamps = EXCLUDED.strike_timestamps,
+        cooldown_until = EXCLUDED.cooldown_until,
+        updated_at = EXCLUDED.updated_at;
   END IF;
 
   INSERT INTO public.servicio_trafico_contadores (
@@ -258,6 +439,7 @@ BEGIN
     'allowed', true,
     'servicio_id', v_servicio_id,
     'plan_tier', v_plan_tier,
+    'anti_burst_enabled', v_anti_burst_enabled,
     'used_minute', v_service_minute_used + 1,
     'used_hour', v_service_hour_used + 1,
     'used_day', v_service_day_used + 1,
@@ -267,8 +449,8 @@ BEGIN
 END;
 $$;
 
-REVOKE ALL ON FUNCTION public.consume_service_traffic_by_key_hash(text, boolean) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.consume_service_traffic_by_key_hash(text, boolean) TO anon, authenticated;
+REVOKE ALL ON FUNCTION public.consume_service_traffic_by_key_hash(text, boolean, text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.consume_service_traffic_by_key_hash(text, boolean, text) TO anon, authenticated;
 
 -- 2. RPC para que el panel autenticado lea las métricas reales (En total, Por hora, En el día, Mes).
 CREATE OR REPLACE FUNCTION public.get_service_traffic_metrics(p_servicio_id uuid)
@@ -396,3 +578,36 @@ $$;
 
 REVOKE ALL ON FUNCTION public.get_service_traffic_metrics(uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.get_service_traffic_metrics(uuid) TO authenticated;
+
+-- 3. RPC atómica para incrementar requests_count y last_used_at cuando responde coreCatalogCache en servidor.
+CREATE OR REPLACE FUNCTION public.record_service_api_key_hit_by_key_hash(p_key_hash text)
+RETURNS boolean
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_updated integer := 0;
+BEGIN
+  IF coalesce(trim(p_key_hash), '') = '' THEN
+    RETURN false;
+  END IF;
+
+  UPDATE public.servicio_api_keys k
+  SET
+    requests_count = COALESCE(k.requests_count, 0) + 1,
+    last_used_at = now()
+  FROM public.servicios s
+  WHERE k.servicio_id = s.id
+    AND k.key_hash = p_key_hash
+    AND k.is_active = true
+    AND s.is_active = true;
+
+  GET DIAGNOSTICS v_updated = ROW_COUNT;
+  RETURN v_updated > 0;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.record_service_api_key_hit_by_key_hash(text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.record_service_api_key_hit_by_key_hash(text) TO anon, authenticated;
+

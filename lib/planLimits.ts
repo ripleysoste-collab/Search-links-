@@ -68,7 +68,7 @@ export interface ServiceTrafficLimitRule {
 
 export interface AntiBurstSpec {
   maxPerSecond: number;
-  maxIn2Seconds: number;
+  maxIn3Seconds: number;
   identicalMaxIn5Seconds: number;
   cooldownSeconds: number;
 }
@@ -76,19 +76,19 @@ export interface AntiBurstSpec {
 export const ANTI_BURST_BY_TIER: Record<PlanTier, AntiBurstSpec> = {
   free: {
     maxPerSecond: 8,
-    maxIn2Seconds: 12,
+    maxIn3Seconds: 12,
     identicalMaxIn5Seconds: 5,
     cooldownSeconds: 30,
   },
   plus: {
     maxPerSecond: 8,
-    maxIn2Seconds: 12,
+    maxIn3Seconds: 12,
     identicalMaxIn5Seconds: 5,
     cooldownSeconds: 30,
   },
   plus_max: {
     maxPerSecond: 25,
-    maxIn2Seconds: 40,
+    maxIn3Seconds: 40,
     identicalMaxIn5Seconds: 5,
     cooldownSeconds: 30,
   },
@@ -1149,6 +1149,92 @@ export function markQuickSecurityEnabledForKeyHash(keyHash: string): string | nu
   return scopeId;
 }
 
+export function syncAntiBurstEnabledFromDb(
+  serviceId: string,
+  antiBurstEnabled: boolean,
+): void {
+  const cleanId = serviceId.trim();
+  if (!cleanId) return;
+  const existing = serviceTrafficRuleMemory.get(cleanId);
+  if (existing) {
+    if (existing.antiBurstEnabled !== antiBurstEnabled) {
+      serviceTrafficRuleMemory.set(cleanId, {
+        ...existing,
+        antiBurstEnabled,
+      });
+    }
+  } else if (antiBurstEnabled) {
+    const tier = resolveServicePlanTier(cleanId);
+    const limits = getPlanLimitsForTier(tier);
+    serviceTrafficRuleMemory.set(cleanId, {
+      serviceId: cleanId,
+      userId: serviceOwnerUserMemory.get(cleanId) || '',
+      planTier: tier,
+      perMinuteLimit: limits.maxRequestsPerMinute,
+      perHourLimit: limits.maxRequestsPerHour,
+      dailyLimit: limits.maxRequestsPerDay,
+      antiBurstEnabled: true,
+      quickSecuritySecret: '',
+      quickSecurityEnabled: false,
+      updatedAt: '',
+    });
+  }
+  if (!antiBurstEnabled) {
+    serviceAntiBurstCooldownUntil.delete(cleanId);
+    service429StrikeTimestamps.delete(cleanId);
+  }
+}
+
+export function syncAntiBurstCooldownFromDb(
+  serviceId: string,
+  retryAfterSeconds?: number,
+): void {
+  const cleanId = serviceId.trim();
+  if (!cleanId || !retryAfterSeconds || retryAfterSeconds < 10) return;
+  if (serviceAntiBurstCooldownUntil.size >= 5000) {
+    const oldest = serviceAntiBurstCooldownUntil.keys().next().value;
+    if (oldest) serviceAntiBurstCooldownUntil.delete(oldest);
+  }
+  serviceAntiBurstCooldownUntil.set(
+    cleanId,
+    Date.now() + Math.trunc(retryAfterSeconds) * 1000,
+  );
+}
+
+export function checkAntiBurstCooldownOnly(keyHash: string):
+  | { blocked: false }
+  | { blocked: true; status: 429; retryAfterSeconds: number; error: string } {
+  const scopeId = keyHashToServiceScope.get(keyHash);
+  if (!scopeId) return { blocked: false };
+  const rule = serviceTrafficRuleMemory.get(scopeId);
+  if (rule && !rule.antiBurstEnabled) return { blocked: false };
+
+  const cooldownUntil = serviceAntiBurstCooldownUntil.get(scopeId);
+  if (!cooldownUntil) return { blocked: false };
+
+  const now = Date.now();
+  if (cooldownUntil <= now) {
+    serviceAntiBurstCooldownUntil.delete(scopeId);
+    return { blocked: false };
+  }
+
+  const retryAfterSeconds = Math.max(1, Math.ceil((cooldownUntil - now) / 1000));
+  return {
+    blocked: true,
+    status: 429,
+    retryAfterSeconds,
+    error: `Bloqueo anti-ráfagas en enfriamiento (${retryAfterSeconds}s) por peticiones insistentes.`,
+  };
+}
+
+export function buildAntiBurstQuerySignature(input: {
+  slug?: string;
+  query?: string;
+  categoria?: string;
+}): string {
+  return `${(input.slug || '').trim().toLowerCase()}|${(input.query || '').trim().toLowerCase()}|${(input.categoria || '').trim().toLowerCase()}`;
+}
+
 export function invalidateServiceTrafficLimitRuleMemory(
   serviceId?: string,
 ): void {
@@ -1313,28 +1399,28 @@ export function checkAndRecordAntiBurstProtection(input: {
     serviceAntiBurstCooldownUntil.delete(scopeId);
   }
 
-  // Capa 1: Ráfaga por segundo y ventana de 2 segundos
+  // Capa 1: Ráfaga por segundo y ventana de 3 segundos
   const burstRecent = pruneTimestampArray(
     serviceBurstTimestamps,
     scopeId,
-    2000,
+    3000,
     now,
   );
   const oneSecCutoff = now - 1000;
   const inLast1Sec = burstRecent.filter((ts) => ts > oneSecCutoff).length;
 
-  if (inLast1Sec >= spec.maxPerSecond || burstRecent.length >= spec.maxIn2Seconds) {
+  if (inLast1Sec >= spec.maxPerSecond || burstRecent.length >= spec.maxIn3Seconds) {
     recordServiceRateLimitStrike(input.keyHash);
     return {
       allowed: false,
       status: 429,
-      retryAfterSeconds: 2,
-      error: `Bloqueo anti-ráfagas activado: máximo ${spec.maxPerSecond} peticiones por segundo en tu plan.`,
+      retryAfterSeconds: 3,
+      error: `Bloqueo anti-ráfagas activado: máximo ${spec.maxPerSecond} peticiones por segundo (${spec.maxIn3Seconds} cada 3s) en tu plan.`,
     };
   }
 
   // Capa 2: Detector de bucle idéntico (mismo slug + q + categoría >5 veces en 5s)
-  const signature = `${scopeId}|${(input.slug || '').trim().toLowerCase()}|${(input.query || '').trim().toLowerCase()}|${(input.categoria || '').trim().toLowerCase()}`;
+  const signature = `${scopeId}|${buildAntiBurstQuerySignature(input)}`;
   const identicalRecent = pruneTimestampArray(
     serviceIdenticalQueryTimestamps,
     signature,
@@ -1353,7 +1439,7 @@ export function checkAndRecordAntiBurstProtection(input: {
   }
 
   // Registrar marca de tiempo solo cuando supera todas las capas anti-ráfaga
-  appendBoundedTimestamp(serviceBurstTimestamps, scopeId, now, 2000);
+  appendBoundedTimestamp(serviceBurstTimestamps, scopeId, now, 3000);
   appendBoundedTimestamp(serviceIdenticalQueryTimestamps, signature, now, 5000);
 
   return { allowed: true };
