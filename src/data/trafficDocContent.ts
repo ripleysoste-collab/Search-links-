@@ -118,8 +118,8 @@ export const TRAFFIC_DOC_CONTENT: Record<SupportedLocale, PrivacyPolicyDocument>
         ],
         bullets: [
           'Pausa inmediata con HTTP 503 Service Unavailable: toda petición que llegue al servicio detenido recibe de inmediato estado HTTP 503 antes de ejecutar búsquedas, evaluar ráfagas o descontar una sola petición de tu cuota mensual. Cuando quieras reanudar manualmente, pulsa «Despausar».',
-          'Tiempo de activación automática (temporizador sin UTC): si enciendes este interruptor, puedes ingresar cuántas Horas, Minutos y Segundos durará la suspensión y pulsar «Aplicar». Al trabajar por cuenta regresiva pura en lugar de fechas de calendario, la reactivación nunca depende de la zona horaria ni de ajustes UTC; además, cada respuesta 503 envía la cabecera Retry-After con los segundos restantes y la pausa se levanta sola al llegar a cero.',
-          'Mensaje personalizado en el 503: si enciendes el segundo interruptor, puedes escribir un texto propio (por ejemplo, aviso de mantenimiento o ventana de regreso) y pulsar «Aplicar» para que el endpoint lo devuelva dentro de la respuesta JSON 503 mientras dure la suspensión. Si apagas el interruptor, vuelve al mensaje predeterminado.',
+          'Tiempo de activación automática (temporizador sin UTC): si enciendes este interruptor, ingresas cuántas Horas, Minutos y Segundos durará la suspensión; se guarda automáticamente al tocar fuera (en teléfono) o al salir del campo o pulsar Enter (en escritorio), y puedes editar el tiempo en cualquier momento tocando la cuenta regresiva debajo del interruptor. Al trabajar por cuenta regresiva pura en lugar de fechas de calendario, nunca depende de UTC, incluye Retry-After con los segundos restantes y reactiva el servicio al llegar a cero.',
+          'Mensaje personalizado en el 503: si enciendes el segundo interruptor, puedes escribir un aviso propio que se guarda automáticamente al tocar fuera o salir del campo; para editarlo luego basta con tocar el texto guardado debajo del interruptor. Si apagas el interruptor, vuelve al mensaje predeterminado.',
         ],
       },
       {
@@ -268,8 +268,8 @@ export const TRAFFIC_DOC_CONTENT: Record<SupportedLocale, PrivacyPolicyDocument>
         ],
         bullets: [
           'Immediate pause with HTTP 503 Service Unavailable: every request hitting the paused service immediately receives HTTP 503 before running catalog queries, triggering burst rules, or consuming any monthly quota. Click "Resume" whenever you want to bring the service back manually.',
-          'Automatic reactivation timer (UTC-free countdown): toggling this switch on reveals clean Hours, Minutes, and Seconds fields with an "Apply" button. Because it counts down by pure duration rather than calendar dates, reactivation never depends on local timezones or UTC offsets; responses also include a Retry-After header with remaining seconds, and the service resumes automatically when the timer reaches zero.',
-          'Custom 503 message: toggling the second switch on lets you set a custom text message (such as a maintenance notice) and click "Apply" so your endpoint returns it in the HTTP 503 JSON response while paused. Turning the switch off restores the default message.',
+          'Automatic reactivation timer (UTC-free countdown): toggling this switch on lets you enter Hours, Minutes, and Seconds; changes save automatically when tapping outside (mobile) or leaving the fields / pressing Enter (desktop), and tapping the countdown below lets you edit it anytime. Because it counts down by pure duration rather than calendar dates, reactivation never depends on UTC, returns a Retry-After header, and resumes automatically at zero.',
+          'Custom 503 message: toggling the second switch on lets you enter a custom notice that saves automatically when tapping outside or leaving the field; tap the saved text below anytime to edit it, or toggle the switch off to restore the default message.',
         ],
       },
       {
@@ -418,8 +418,8 @@ export const TRAFFIC_DOC_CONTENT: Record<SupportedLocale, PrivacyPolicyDocument>
         ],
         bullets: [
           'Pausa imediata com HTTP 503 Service Unavailable: qualquer requisição enviada ao serviço pausado recebe HTTP 503 na hora, antes de consultar o catálogo, acionar anti-rajadas ou descontar qualquer cota mensal. Clique em «Retomar» sempre que quiser reativar manualmente.',
-          'Tempo de ativação automática (temporizador sem UTC): ao ligar esse interruptor, você informa Horas, Minutos e Segundos e clica em «Aplicar». Como funciona por contagem regressiva pura em vez de datas de calendário, a reativação nunca depende de fuso horário ou UTC; o retorno 503 ainda envia o cabeçalho Retry-After com os segundos restantes e o serviço volta sozinho ao zerar.',
-          'Mensagem personalizada no 503: ao ligar o segundo interruptor, você pode digitar um aviso próprio e clicar em «Aplicar» para retorná-lo no JSON HTTP 503 enquanto a pausa estiver ativa. Desligando o interruptor, volta a mensagem padrão.',
+          'Tempo de ativação automática (temporizador sem UTC): ao ligar esse interruptor, você informa Horas, Minutos e Segundos; as alterações são salvas automaticamente ao tocar fora (no celular) ou sair do campo / pressionar Enter (no computador), e basta tocar na contagem abaixo para editar. Por ser contagem regressiva pura, nunca depende de fuso horário ou UTC, envia o cabeçalho Retry-After e reativa sozinho ao zerar.',
+          'Mensagem personalizada no 503: ao ligar o segundo interruptor, você digita seu aviso e ele salva automaticamente ao tocar fora ou sair do campo; para editar depois, toque no texto exibido abaixo do interruptor. Desligando o interruptor, volta a mensagem padrão.',
         ],
       },
       {

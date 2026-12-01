@@ -449,6 +449,7 @@ export function DesktopAccountMenu({
     !isServerConnected &&
     !isDesktopServerUpdatesActive &&
     !isDesktopSecretKeyActive;
+  const isFullWorkspaceView = isConnectSplitView || view === 'traffic-suspend';
   const topTitle =
     view === 'google-account'
       ? t.menu.googleAccount
@@ -531,18 +532,18 @@ export function DesktopAccountMenu({
             shouldReduceMotion
               ? { opacity: 1 }
               : {
-                  width: isConnectSplitView
+                  width: isFullWorkspaceView
                     ? '100%'
                     : isExpandedPanelView
                       ? '50%'
                       : '25%',
                   opacity: 1,
-                  borderTopLeftRadius: isConnectSplitView
+                  borderTopLeftRadius: isFullWorkspaceView
                     ? 0
                     : isExpandedPanelView
                       ? 28
                       : 0,
-                  borderBottomLeftRadius: isConnectSplitView
+                  borderBottomLeftRadius: isFullWorkspaceView
                     ? 0
                     : isExpandedPanelView
                       ? 28

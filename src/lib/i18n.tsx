@@ -416,6 +416,8 @@ export interface TranslationDictionary {
     trafficSuspendNeedDurationError: string;
     trafficSuspendError: string;
     trafficSuspendSavedOk: string;
+    trafficSuspendTapOutsideSaveHint: string;
+    trafficSuspendDesktopAutoSaveHint: string;
   };
   store: {
     emptyDescDesktop: string;
@@ -1173,6 +1175,8 @@ const ES_DICTIONARY: TranslationDictionary = {
       'Indica al menos 1 hora, minuto o segundo para el temporizador.',
     trafficSuspendError: 'No se pudo actualizar la suspensión del servicio.',
     trafficSuspendSavedOk: 'Guardado',
+    trafficSuspendTapOutsideSaveHint: 'Toca fuera para guardar',
+    trafficSuspendDesktopAutoSaveHint: 'Se guarda automáticamente al salir',
     menuDeleteService: 'Eliminar',
     deleteServiceConfirmText: (name) =>
       `¿Eliminar "${name}"? Se borrarán su API Key y productos publicados de forma permanente.`,
@@ -2074,6 +2078,8 @@ const EN_DICTIONARY: TranslationDictionary = {
       'Enter at least 1 hour, minute, or second for the timer.',
     trafficSuspendError: 'Could not update service suspension.',
     trafficSuspendSavedOk: 'Saved',
+    trafficSuspendTapOutsideSaveHint: 'Tap outside to save',
+    trafficSuspendDesktopAutoSaveHint: 'Saves automatically when you leave the field',
     menuDeleteService: 'Delete',
     deleteServiceConfirmText: (name) =>
       `Delete "${name}"? Its API Key and published products will be permanently deleted.`,
@@ -2975,6 +2981,8 @@ const PT_DICTIONARY: TranslationDictionary = {
       'Informe pelo menos 1 hora, minuto ou segundo para o temporizador.',
     trafficSuspendError: 'Não foi possível atualizar a suspensão do serviço.',
     trafficSuspendSavedOk: 'Salvo',
+    trafficSuspendTapOutsideSaveHint: 'Toque fora para salvar',
+    trafficSuspendDesktopAutoSaveHint: 'Salva automaticamente ao sair do campo',
     menuDeleteService: 'Excluir',
     deleteServiceConfirmText: (name) =>
       `Excluir "${name}"? Sua API Key e produtos publicados serão excluídos permanentemente.`,
