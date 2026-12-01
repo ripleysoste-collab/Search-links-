@@ -51,6 +51,7 @@ import {
   useI18n,
   type SupportedLocale,
 } from '../lib/i18n';
+import { downloadServiceTrafficReportPdf } from '../lib/trafficPdfExport';
 
 export type DesktopMenuView =
   | 'menu'
@@ -208,6 +209,7 @@ export function DesktopAccountMenu({
   const [quickSecuritySchemaCopied, setQuickSecuritySchemaCopied] = useState(false);
   const [trafficActionsMenuOpen, setTrafficActionsMenuOpen] = useState(false);
   const [trafficFilterSubmenuOpen, setTrafficFilterSubmenuOpen] = useState(false);
+  const [downloadingTrafficPdf, setDownloadingTrafficPdf] = useState(false);
   const [isViewingServerUpdates, setIsViewingServerUpdates] = useState(false);
   const [isViewingSecretKey, setIsViewingSecretKey] = useState(false);
   const [selectedDesktopUpdate, setSelectedDesktopUpdate] =
@@ -423,6 +425,25 @@ export function DesktopAccountMenu({
       window.setTimeout(() => setQuickSecuritySchemaCopied(false), 1600);
     } catch {
       setQuickSecuritySchemaCopied(false);
+    }
+  };
+
+  const handleDownloadTrafficPdf = async () => {
+    if (!selectedTrafficService || downloadingTrafficPdf) return;
+    setDownloadingTrafficPdf(true);
+    try {
+      await downloadServiceTrafficReportPdf({
+        service: selectedTrafficService,
+        organizationName: orgProfile.name,
+        totalAccountRequests,
+        planTier,
+        locale,
+      });
+    } catch {
+      // Keep UI clean if download fails transiently
+    } finally {
+      setDownloadingTrafficPdf(false);
+      setTrafficActionsMenuOpen(false);
     }
   };
 
@@ -904,10 +925,17 @@ export function DesktopAccountMenu({
                                   <button
                                     type="button"
                                     role="menuitem"
-                                    onClick={() => setTrafficActionsMenuOpen(false)}
-                                    className="w-full px-3 py-2 rounded-xl text-left text-xs font-medium text-slate-800 hover:bg-slate-50 hover:text-slate-950 transition-colors cursor-pointer whitespace-nowrap"
+                                    disabled={downloadingTrafficPdf}
+                                    onClick={() => void handleDownloadTrafficPdf()}
+                                    className="w-full px-3 py-2 rounded-xl text-left text-xs font-medium text-slate-800 hover:bg-slate-50 hover:text-slate-950 transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-wait flex items-center justify-between gap-2 whitespace-nowrap"
                                   >
-                                    {t.org.trafficMenuDownload}
+                                    <span>{t.org.trafficMenuDownload}</span>
+                                    {downloadingTrafficPdf && (
+                                      <Loader2
+                                        className="w-3.5 h-3.5 animate-spin shrink-0 text-slate-400"
+                                        aria-hidden="true"
+                                      />
+                                    )}
                                   </button>
                                 </li>
                               </ul>
