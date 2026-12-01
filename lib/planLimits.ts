@@ -53,6 +53,9 @@ export const PLAN_LIMITS_BY_TIER: Record<PlanTier, PlanLimitsSpec> = {
   },
 };
 
+export const DEFAULT_SUSPEND_MESSAGE =
+  'Servicio suspendido temporalmente por el propietario.';
+
 export interface ServiceTrafficLimitRule {
   serviceId: string;
   userId: string;
@@ -63,6 +66,9 @@ export interface ServiceTrafficLimitRule {
   antiBurstEnabled: boolean;
   quickSecuritySecret: string;
   quickSecurityEnabled: boolean;
+  isSuspended: boolean;
+  suspendedUntil: string | null;
+  suspendMessage: string;
   updatedAt: string;
 }
 
@@ -894,6 +900,46 @@ function clampRuleLimit(value: number, maxLimit: number, fallback: number): numb
   return Math.min(truncated, maxLimit);
 }
 
+export function normalizeSuspensionState(
+  isSuspended?: boolean,
+  suspendedUntil?: string | null,
+  suspendMessage?: string | null,
+): {
+  isSuspended: boolean;
+  suspendedUntil: string | null;
+  suspendMessage: string;
+} {
+  if (!isSuspended) {
+    return {
+      isSuspended: false,
+      suspendedUntil: null,
+      suspendMessage: '',
+    };
+  }
+  const cleanMsg = (suspendMessage || '').trim();
+  const rawUntil = (suspendedUntil || '').trim();
+  if (!rawUntil) {
+    return {
+      isSuspended: true,
+      suspendedUntil: null,
+      suspendMessage: cleanMsg,
+    };
+  }
+  const parsedMs = Date.parse(rawUntil);
+  if (!Number.isFinite(parsedMs) || parsedMs <= Date.now()) {
+    return {
+      isSuspended: false,
+      suspendedUntil: null,
+      suspendMessage: '',
+    };
+  }
+  return {
+    isSuspended: true,
+    suspendedUntil: new Date(parsedMs).toISOString(),
+    suspendMessage: cleanMsg,
+  };
+}
+
 export function getServiceTrafficLimitRule(
   serviceId: string,
   userId: string,
@@ -913,6 +959,9 @@ export function getServiceTrafficLimitRule(
       antiBurstEnabled: false,
       quickSecuritySecret: generateQuickSecuritySecret(),
       quickSecurityEnabled: false,
+      isSuspended: false,
+      suspendedUntil: null,
+      suspendMessage: '',
       updatedAt: '',
     };
     if (serviceTrafficRuleMemory.size >= 10000) {
@@ -923,10 +972,20 @@ export function getServiceTrafficLimitRule(
     return generatedRule;
   }
   const secret = existing.quickSecuritySecret || generateQuickSecuritySecret();
-  if (!existing.quickSecuritySecret) {
+  const normalizedSuspend = normalizeSuspensionState(
+    existing.isSuspended,
+    existing.suspendedUntil,
+    existing.suspendMessage,
+  );
+  if (
+    !existing.quickSecuritySecret ||
+    normalizedSuspend.isSuspended !== existing.isSuspended ||
+    normalizedSuspend.suspendedUntil !== existing.suspendedUntil
+  ) {
     serviceTrafficRuleMemory.set(serviceId, {
       ...existing,
       quickSecuritySecret: secret,
+      ...normalizedSuspend,
     });
   }
   return {
@@ -951,6 +1010,7 @@ export function getServiceTrafficLimitRule(
     antiBurstEnabled: Boolean(existing.antiBurstEnabled),
     quickSecuritySecret: secret,
     quickSecurityEnabled: Boolean(existing.quickSecurityEnabled),
+    ...normalizedSuspend,
     updatedAt: existing.updatedAt,
   };
 }
@@ -965,6 +1025,9 @@ export function saveServiceTrafficLimitRule(input: {
   antiBurstEnabled?: boolean;
   quickSecuritySecret?: string;
   quickSecurityEnabled?: boolean;
+  isSuspended?: boolean;
+  suspendedUntil?: string | null;
+  suspendMessage?: string;
 }): ServiceTrafficLimitRule {
   registerServicePlanTier(input.serviceId, input.planTier, input.userId);
   const limits = getPlanLimitsForTier(input.planTier);
@@ -973,6 +1036,17 @@ export function saveServiceTrafficLimitRule(input: {
     (input.quickSecuritySecret || '').trim() ||
     existing?.quickSecuritySecret ||
     generateQuickSecuritySecret();
+  const normalizedSuspend = normalizeSuspensionState(
+    typeof input.isSuspended === 'boolean'
+      ? input.isSuspended
+      : existing?.isSuspended,
+    input.suspendedUntil !== undefined
+      ? input.suspendedUntil
+      : existing?.suspendedUntil,
+    input.suspendMessage !== undefined
+      ? input.suspendMessage
+      : existing?.suspendMessage,
+  );
   const rule: ServiceTrafficLimitRule = {
     serviceId: input.serviceId,
     userId: input.userId,
@@ -1001,6 +1075,7 @@ export function saveServiceTrafficLimitRule(input: {
       typeof input.quickSecurityEnabled === 'boolean'
         ? input.quickSecurityEnabled
         : Boolean(existing?.quickSecurityEnabled),
+    ...normalizedSuspend,
     updatedAt: new Date().toISOString(),
   };
 
@@ -1082,6 +1157,9 @@ export function hydrateServiceTrafficLimitRuleFromDb(input: {
   antiBurstEnabled?: boolean;
   quickSecuritySecret?: string;
   quickSecurityEnabled?: boolean;
+  isSuspended?: boolean;
+  suspendedUntil?: string | null;
+  suspendMessage?: string;
   updatedAt?: string;
 }): ServiceTrafficLimitRule {
   const resolvedTier = input.planTier ?? resolveServicePlanTier(input.serviceId);
@@ -1092,6 +1170,17 @@ export function hydrateServiceTrafficLimitRuleFromDb(input: {
     (input.quickSecuritySecret || '').trim() ||
     existing?.quickSecuritySecret ||
     generateQuickSecuritySecret();
+  const normalizedSuspend = normalizeSuspensionState(
+    typeof input.isSuspended === 'boolean'
+      ? input.isSuspended
+      : existing?.isSuspended,
+    input.suspendedUntil !== undefined
+      ? input.suspendedUntil
+      : existing?.suspendedUntil,
+    input.suspendMessage !== undefined
+      ? input.suspendMessage
+      : existing?.suspendMessage,
+  );
 
   const rule: ServiceTrafficLimitRule = {
     serviceId: input.serviceId,
@@ -1121,6 +1210,7 @@ export function hydrateServiceTrafficLimitRuleFromDb(input: {
       typeof input.quickSecurityEnabled === 'boolean'
         ? input.quickSecurityEnabled
         : Boolean(existing?.quickSecurityEnabled),
+    ...normalizedSuspend,
     updatedAt: input.updatedAt || existing?.updatedAt || '',
   };
 
@@ -1147,6 +1237,87 @@ export function markQuickSecurityEnabledForKeyHash(keyHash: string): string | nu
     });
   }
   return scopeId;
+}
+
+export function syncServiceSuspensionFromDb(input: {
+  serviceId: string;
+  isSuspended: boolean;
+  suspendedUntil?: string | null;
+  suspendMessage?: string | null;
+}): void {
+  const cleanId = input.serviceId.trim();
+  if (!cleanId) return;
+  const normalized = normalizeSuspensionState(
+    input.isSuspended,
+    input.suspendedUntil,
+    input.suspendMessage,
+  );
+  const existing = serviceTrafficRuleMemory.get(cleanId);
+  if (existing) {
+    serviceTrafficRuleMemory.set(cleanId, {
+      ...existing,
+      ...normalized,
+    });
+    return;
+  }
+  if (!normalized.isSuspended) return;
+
+  const tier = resolveServicePlanTier(cleanId);
+  const limits = getPlanLimitsForTier(tier);
+  if (serviceTrafficRuleMemory.size >= 10000) {
+    const oldest = serviceTrafficRuleMemory.keys().next().value;
+    if (oldest) serviceTrafficRuleMemory.delete(oldest);
+  }
+  serviceTrafficRuleMemory.set(cleanId, {
+    serviceId: cleanId,
+    userId: serviceOwnerUserMemory.get(cleanId) || '',
+    planTier: tier,
+    perMinuteLimit: limits.maxRequestsPerMinute,
+    perHourLimit: limits.maxRequestsPerHour,
+    dailyLimit: limits.maxRequestsPerDay,
+    antiBurstEnabled: false,
+    quickSecuritySecret: '',
+    quickSecurityEnabled: false,
+    ...normalized,
+    updatedAt: '',
+  });
+}
+
+export function checkServiceSuspensionInMemory(keyHash: string):
+  | { suspended: false }
+  | { suspended: true; status: 503; retryAfterSeconds?: number; error: string } {
+  const scopeId = keyHashToServiceScope.get(keyHash.trim());
+  if (!scopeId) return { suspended: false };
+  const rule = serviceTrafficRuleMemory.get(scopeId);
+  if (!rule || !rule.isSuspended) return { suspended: false };
+
+  const normalized = normalizeSuspensionState(
+    rule.isSuspended,
+    rule.suspendedUntil,
+    rule.suspendMessage,
+  );
+  if (!normalized.isSuspended) {
+    serviceTrafficRuleMemory.set(scopeId, {
+      ...rule,
+      ...normalized,
+    });
+    return { suspended: false };
+  }
+
+  let retryAfterSeconds: number | undefined;
+  if (normalized.suspendedUntil) {
+    const untilMs = Date.parse(normalized.suspendedUntil);
+    if (Number.isFinite(untilMs) && untilMs > Date.now()) {
+      retryAfterSeconds = Math.max(1, Math.ceil((untilMs - Date.now()) / 1000));
+    }
+  }
+
+  return {
+    suspended: true,
+    status: 503,
+    retryAfterSeconds,
+    error: normalized.suspendMessage || DEFAULT_SUSPEND_MESSAGE,
+  };
 }
 
 export function syncAntiBurstEnabledFromDb(
@@ -1176,6 +1347,9 @@ export function syncAntiBurstEnabledFromDb(
       antiBurstEnabled: true,
       quickSecuritySecret: '',
       quickSecurityEnabled: false,
+      isSuspended: false,
+      suspendedUntil: null,
+      suspendMessage: '',
       updatedAt: '',
     });
   }
@@ -1679,9 +1853,23 @@ export function checkPreResolutionServiceTraffic(input: {
   timestampHeader?: string | null;
   rawBody?: string;
   enforceTrafficRules?: boolean;
-}): { allowed: true } | { allowed: false; status: 403 | 429; error: string } {
+}):
+  | { allowed: true }
+  | { allowed: false; status: 403 | 429 | 503; retryAfterSeconds?: number; error: string } {
   const scopeId = keyHashToServiceScope.get(input.keyHash);
   if (!scopeId) return { allowed: true };
+
+  if (input.enforceTrafficRules) {
+    const suspended = checkServiceSuspensionInMemory(input.keyHash);
+    if (suspended.suspended) {
+      return {
+        allowed: false,
+        status: 503,
+        retryAfterSeconds: suspended.retryAfterSeconds,
+        error: suspended.error,
+      };
+    }
+  }
 
   const tier = resolveServicePlanTier(scopeId);
   const tierLimits = getPlanLimitsForTier(tier);
@@ -1750,7 +1938,14 @@ export function checkAndConsumeServiceTraffic(input: {
   enforceTrafficRules?: boolean;
 }):
   | { allowed: true; used: number; limit: number }
-  | { allowed: false; status: 403 | 429; error: string; used: number; limit: number } {
+  | {
+      allowed: false;
+      status: 403 | 429 | 503;
+      retryAfterSeconds?: number;
+      error: string;
+      used: number;
+      limit: number;
+    } {
   const { scopeId, keyHash } = input;
   if (keyHashToServiceScope.size >= 10000) {
     const oldestKey = keyHashToServiceScope.keys().next().value;
@@ -1761,6 +1956,20 @@ export function checkAndConsumeServiceTraffic(input: {
   const tier = resolveServicePlanTier(scopeId);
   const tierLimits = getPlanLimitsForTier(tier);
   const rule = serviceTrafficRuleMemory.get(scopeId);
+
+  if (input.enforceTrafficRules) {
+    const suspended = checkServiceSuspensionInMemory(keyHash);
+    if (suspended.suspended) {
+      return {
+        allowed: false,
+        status: 503,
+        retryAfterSeconds: suspended.retryAfterSeconds,
+        error: suspended.error,
+        used: 0,
+        limit: tierLimits.maxApiRequestsMonthly,
+      };
+    }
+  }
 
   const sigCheck = verifyQuickSecuritySignature({
     keyHash,

@@ -5,19 +5,19 @@ export const TRAFFIC_DOC_CONTENT: Record<SupportedLocale, PrivacyPolicyDocument>
   es: {
     documentTitle: 'Documentación de tráfico',
     documentCategory:
-      'Guía operativa de monitoreo de consumo, límites, bloqueo anti-ráfagas y Seguridad rápida',
+      'Guía operativa de monitoreo de consumo, límites, bloqueo anti-ráfagas, Suspender y Seguridad rápida',
     effectiveLabel: 'Última actualización',
-    effectiveDate: '30 de noviembre de 2026',
+    effectiveDate: '1 de diciembre de 2026',
     versionLabel: 'Versión',
-    version: '1.0',
+    version: '1.1',
     appliesToLabel: 'Ámbito',
     appliesTo:
-      'Tráfico · Supervisión por servicio, Limitar, Bloqueo anti-ráfagas y Seguridad rápida',
+      'Tráfico · Supervisión por servicio, Limitar, Bloqueo anti-ráfagas, Suspender y Seguridad rápida',
     backLabel: 'Cerrar',
     tocHeading: 'Contenido del documento',
     mobileTocToggleLabel: 'Índice de secciones',
     leadSummary:
-      'Esta documentación explica cómo funciona el módulo de Tráfico de Search Link para supervisar las peticiones de cada servicio, configurar topes por minuto, hora y día, activar el Bloqueo anti-ráfagas, proteger tus endpoints mediante Seguridad rápida por firma POST y actuar con rapidez ante un ciberataque o tráfico anómalo.',
+      'Esta documentación explica cómo funciona el módulo de Tráfico de Search Link para supervisar las peticiones de cada servicio, configurar topes por minuto, hora y día, activar el Bloqueo anti-ráfagas, pausar el tráfico de emergencia con Suspender (HTTP 503), proteger tus endpoints mediante Seguridad rápida por firma POST y actuar con rapidez ante un ciberataque o tráfico anómalo.',
     sections: [
       {
         id: 'para-que-sirve-trafico',
@@ -99,27 +99,48 @@ export const TRAFFIC_DOC_CONTENT: Record<SupportedLocale, PrivacyPolicyDocument>
               processor: 'Invalida la clave anterior y desarma la firma hasta el nuevo POST válido',
               retention: 'Sin impacto; mantiene la continuidad operativa',
             },
+            {
+              category: 'Suspender',
+              collectedData: 'Disponibilidad inmediata del servicio',
+              processor: 'Pausa todo el tráfico con HTTP 503 y temporizador o mensaje opcional',
+              retention: 'Cero gasto de cuota mensual durante la pausa',
+            },
           ],
         },
       },
       {
-        id: 'que-hacer-ante-ciberataque',
+        id: 'suspender-trafico-503',
         number: '05',
+        title: 'Suspender tráfico de emergencia (HTTP 503)',
+        paragraphs: [
+          'Cuando necesitas cortar de inmediato todas las consultas hacia un servicio —por ejemplo, mientras contienes un ataque masivo, ajustas tus bots o dejas una integración en mantenimiento fuera de servicio—, entra a Tráfico → Suspender.',
+          'Al abrir Suspender ves el nombre del servicio, su API Key con botones para mostrar u ocultar y copiar, y un botón azul «Suspender». Mientras la pausa no esté activa, las opciones avanzadas permanecen ocultas para mantener una vista limpia. En el instante en que pulsas «Suspender», el botón cambia a rojo con el texto «Despausar» y aparecen los dos interruptores de configuración:',
+        ],
+        bullets: [
+          'Pausa inmediata con HTTP 503 Service Unavailable: toda petición que llegue al servicio detenido recibe de inmediato estado HTTP 503 antes de ejecutar búsquedas, evaluar ráfagas o descontar una sola petición de tu cuota mensual. Cuando quieras reanudar manualmente, pulsa «Despausar».',
+          'Tiempo de activación automática (temporizador sin UTC): si enciendes este interruptor, puedes ingresar cuántas Horas, Minutos y Segundos durará la suspensión y pulsar «Aplicar». Al trabajar por cuenta regresiva pura en lugar de fechas de calendario, la reactivación nunca depende de la zona horaria ni de ajustes UTC; además, cada respuesta 503 envía la cabecera Retry-After con los segundos restantes y la pausa se levanta sola al llegar a cero.',
+          'Mensaje personalizado en el 503: si enciendes el segundo interruptor, puedes escribir un texto propio (por ejemplo, aviso de mantenimiento o ventana de regreso) y pulsar «Aplicar» para que el endpoint lo devuelva dentro de la respuesta JSON 503 mientras dure la suspensión. Si apagas el interruptor, vuelve al mensaje predeterminado.',
+        ],
+      },
+      {
+        id: 'que-hacer-ante-ciberataque',
+        number: '06',
         title: 'Qué hacer ante un ciberataque o tráfico anormal',
         paragraphs: [
           'Si notas que los contadores «Por hora» o «En el día» suben de forma inusual, o sospechas que un bot externo está atacando tu endpoint, sigue este orden de respuesta rápida para contener el incidente sin perder el control:',
         ],
         bullets: [
-          '1. Verifica el origen en Tráfico: confirma qué servicio específico está recibiendo el exceso de peticiones mirando sus tarjetas «Por hora» y «En el día».',
-          '2. Activa el Bloqueo anti-ráfagas y ajusta Limitar: entra a Limitar, enciende «Bloqueo anti-ráfagas» si estaba apagado, baja temporalmente los límites por minuto, hora y día al mínimo que necesite tu operación real y pulsa «Guardar».',
-          '3. Arma Seguridad rápida desde tu servidor: si el servicio aún operaba con peticiones abiertas y quieres bloquear de raíz cualquier cliente externo que haya copiado tu API Key, configura tu backend privado para enviar las búsquedas por POST firmadas con la clave de Seguridad rápida y X-SearchLink-Signature. Desde la primera firma válida, cualquier atacante sin esa clave privada recibirá HTTP 403 sin gastar una sola petición de tu plan.',
-          '4. Rota tus credenciales si hubo exposición: si sospechas que la clave secreta de Seguridad rápida se filtró en un repositorio o registro, entra a «Rotar» para invalidarla al instante y actualiza el secreto en tu servidor para rearmar la firma. Si la que se expuso fue tu API Key pública, rótala también desde Ver API.',
-          '5. Defensa automática adicional por IP: Search Link bloquea de forma automática durante 10 minutos (HTTP 429) cualquier IP que acumule 6 o más intentos no autorizados (401 o 403) dentro de 60 segundos.',
+          '1. Frena en seco con Suspender si el ataque es masivo: si necesitas detener el consumo al instante mientras investigas el origen o implementas firmas en tu servidor, entra a Tráfico → Suspender y pulsa «Suspender» para devolver HTTP 503 con gasto cero de tu cuota (y fija un temporizador de reactivación si quieres que vuelva solo tras unos minutos u horas).',
+          '2. Verifica el servicio afectado en Tráfico: confirma qué servicio específico está recibiendo el exceso de peticiones mirando sus tarjetas «Por hora» y «En el día».',
+          '3. Activa el Bloqueo anti-ráfagas y ajusta Limitar: entra a Limitar, enciende «Bloqueo anti-ráfagas» si estaba apagado, baja temporalmente los límites por minuto, hora y día al mínimo que necesite tu operación real y pulsa «Guardar».',
+          '4. Arma Seguridad rápida desde tu servidor: si el servicio aún operaba con peticiones abiertas y quieres bloquear de raíz cualquier cliente externo que haya copiado tu API Key, configura tu backend privado para enviar las búsquedas por POST firmadas con la clave de Seguridad rápida y X-SearchLink-Signature. Desde la primera firma válida, cualquier atacante sin esa clave privada recibirá HTTP 403 sin gastar una sola petición de tu plan.',
+          '5. Rota tus credenciales si hubo exposición: si sospechas que la clave secreta de Seguridad rápida se filtró en un repositorio o registro, entra a «Rotar» para invalidarla al instante y actualiza el secreto en tu servidor para rearmar la firma. Si la que se expuso fue tu API Key pública, rótala también desde Ver API.',
+          '6. Defensa automática adicional por IP: Search Link bloquea de forma automática durante 10 minutos (HTTP 429) cualquier IP que acumule 6 o más intentos no autorizados (401 o 403) dentro de 60 segundos.',
         ],
       },
       {
         id: 'relacion-con-otras-politicas',
-        number: '06',
+        number: '07',
         title: 'Relación con planes, Modo Agencia y otras documentaciones',
         paragraphs: [
           'Las reglas configuradas en Tráfico se aplican exclusivamente sobre los endpoints operados en Search Link Core. Si conectaste tu propia infraestructura mediante Modo Agencia, las peticiones de catálogo pasan a correr directamente contra tu servidor externo y debes aplicar límites y validación de tráfico equivalentes en tu propio entorno.',
@@ -128,25 +149,25 @@ export const TRAFFIC_DOC_CONTENT: Record<SupportedLocale, PrivacyPolicyDocument>
       },
     ],
     footerNote:
-      'Search Link · Documentación oficial de Tráfico, límites, Bloqueo anti-ráfagas y Seguridad rápida.',
+      'Search Link · Documentación oficial de Tráfico, límites, Bloqueo anti-ráfagas, Suspender y Seguridad rápida.',
   },
 
   en: {
     documentTitle: 'Traffic documentation',
     documentCategory:
-      'Operational Guide on Usage Monitoring, Rate Limits, Anti-Burst Protection, and Quick Security',
+      'Operational Guide on Usage Monitoring, Rate Limits, Anti-Burst Protection, Suspend, and Quick Security',
     effectiveLabel: 'Last updated',
-    effectiveDate: 'November 30, 2026',
+    effectiveDate: 'December 1, 2026',
     versionLabel: 'Version',
-    version: '1.0',
+    version: '1.1',
     appliesToLabel: 'Scope',
     appliesTo:
-      'Traffic · Per-service monitoring, Limit, Anti-burst protection, and Quick security',
+      'Traffic · Per-service monitoring, Limit, Anti-burst protection, Suspend, and Quick security',
     backLabel: 'Close',
     tocHeading: 'Document contents',
     mobileTocToggleLabel: 'Section index',
     leadSummary:
-      'This documentation explains how the Search Link Traffic module works to monitor requests per service, configure per-minute, per-hour, and daily limits, enable Anti-burst protection, lock down endpoints with signed POST Quick security, and respond quickly during a cyberattack or traffic spike.',
+      'This documentation explains how the Search Link Traffic module works to monitor requests per service, configure per-minute, per-hour, and daily limits, enable Anti-burst protection, pause endpoint traffic in emergencies with Suspend (HTTP 503), lock down endpoints with signed POST Quick security, and respond quickly during a cyberattack or traffic spike.',
     sections: [
       {
         id: 'what-traffic-is-for',
@@ -228,27 +249,48 @@ export const TRAFFIC_DOC_CONTENT: Record<SupportedLocale, PrivacyPolicyDocument>
               processor: 'Invalidates old secret and disarms signature until next valid POST',
               retention: 'No quota impact; preserves service continuity',
             },
+            {
+              category: 'Suspend',
+              collectedData: 'Immediate service availability',
+              processor: 'Pauses all traffic with HTTP 503 and optional timer or custom message',
+              retention: 'Zero monthly quota consumed while paused',
+            },
           ],
         },
       },
       {
-        id: 'cyberattack-response',
+        id: 'suspend-traffic-503',
         number: '05',
+        title: 'Suspending endpoint traffic (HTTP 503)',
+        paragraphs: [
+          'When you need to immediately pause all incoming requests to a service—for example while containing a large attack, working on your bots, or taking an unused integration offline—open Traffic → Suspend.',
+          'Inside Suspend you see the service name, its API Key with show/hide and copy controls, and a blue "Suspend" button. While traffic is active, the advanced switches stay hidden to keep the view uncluttered. The moment you click "Suspend", the button turns red ("Resume") and two configuration switches appear:',
+        ],
+        bullets: [
+          'Immediate pause with HTTP 503 Service Unavailable: every request hitting the paused service immediately receives HTTP 503 before running catalog queries, triggering burst rules, or consuming any monthly quota. Click "Resume" whenever you want to bring the service back manually.',
+          'Automatic reactivation timer (UTC-free countdown): toggling this switch on reveals clean Hours, Minutes, and Seconds fields with an "Apply" button. Because it counts down by pure duration rather than calendar dates, reactivation never depends on local timezones or UTC offsets; responses also include a Retry-After header with remaining seconds, and the service resumes automatically when the timer reaches zero.',
+          'Custom 503 message: toggling the second switch on lets you set a custom text message (such as a maintenance notice) and click "Apply" so your endpoint returns it in the HTTP 503 JSON response while paused. Turning the switch off restores the default message.',
+        ],
+      },
+      {
+        id: 'cyberattack-response',
+        number: '06',
         title: 'What to do during a cyberattack or abnormal traffic',
         paragraphs: [
           'If you see your "Per hour" or "Today" counters spiking unexpectedly, or suspect an external bot is hammering your endpoint, follow this response sequence to contain the incident right away:',
         ],
         bullets: [
-          '1. Confirm the affected service in Traffic: check "Per hour" and "Today" to identify which service is taking the spike.',
-          '2. Enable Anti-burst protection and tighten Limit: open Limit, turn on "Anti-burst protection" if it is off, temporarily lower your per-minute, per-hour, and daily limits to the minimum your real traffic requires, and click "Save".',
-          '3. Arm Quick security from your server: if the service was still accepting unsigned requests and you want to immediately lock out anyone who copied your API Key, update your private backend to send JSON POST requests signed with your Quick security secret and X-SearchLink-Signature. From the very first valid signature, unauthorized callers receive HTTP 403 without spending any quota.',
-          '4. Rotate exposed credentials: if you suspect your Quick security secret leaked in logs or code, use "Rotate" to invalidate it immediately, update your server environment variable, and send a fresh signed POST to re-arm. If your public API Key was exposed, rotate it from View API as well.',
-          '5. Built-in IP abuse protection: Search Link automatically blocks any IP address for 10 minutes (HTTP 429) if it triggers 6 or more unauthorized responses (401 or 403) within 60 seconds.',
+          '1. Stop the bleed with Suspend during a heavy attack: if you need an instant zero-quota halt while you investigate or deploy server signatures, open Traffic → Suspend and click "Suspend" to return HTTP 503 (optionally adding a countdown timer to auto-resume later).',
+          '2. Confirm the affected service in Traffic: check "Per hour" and "Today" to identify which service is taking the spike.',
+          '3. Enable Anti-burst protection and tighten Limit: open Limit, turn on "Anti-burst protection" if it is off, temporarily lower your per-minute, per-hour, and daily limits to the minimum your real traffic requires, and click "Save".',
+          '4. Arm Quick security from your server: if the service was still accepting unsigned requests and you want to immediately lock out anyone who copied your API Key, update your private backend to send JSON POST requests signed with your Quick security secret and X-SearchLink-Signature. From the very first valid signature, unauthorized callers receive HTTP 403 without spending any quota.',
+          '5. Rotate exposed credentials: if you suspect your Quick security secret leaked in logs or code, use "Rotate" to invalidate it immediately, update your server environment variable, and send a fresh signed POST to re-arm. If your public API Key was exposed, rotate it from View API as well.',
+          '6. Built-in IP abuse protection: Search Link automatically blocks any IP address for 10 minutes (HTTP 429) if it triggers 6 or more unauthorized responses (401 or 403) within 60 seconds.',
         ],
       },
       {
         id: 'relation-to-other-docs',
-        number: '06',
+        number: '07',
         title: 'Plans, Agency Mode, and related documentation',
         paragraphs: [
           'Traffic controls apply specifically to endpoints served by Search Link Core. When you connect your own external infrastructure through Agency Mode, catalog queries route directly to your own server, where you should enforce equivalent rate limits and request validation.',
@@ -257,25 +299,25 @@ export const TRAFFIC_DOC_CONTENT: Record<SupportedLocale, PrivacyPolicyDocument>
       },
     ],
     footerNote:
-      'Search Link · Official documentation for Traffic, rate limits, Anti-burst protection, and Quick security.',
+      'Search Link · Official documentation for Traffic, rate limits, Anti-burst protection, Suspend, and Quick security.',
   },
 
   pt: {
     documentTitle: 'Documentação de tráfego',
     documentCategory:
-      'Guia operacional de monitoramento de consumo, limites, bloqueio anti-rajadas e Segurança rápida',
+      'Guia operacional de monitoramento de consumo, limites, bloqueio anti-rajadas, Suspender e Segurança rápida',
     effectiveLabel: 'Última atualização',
-    effectiveDate: '30 de novembro de 2026',
+    effectiveDate: '1 de dezembro de 2026',
     versionLabel: 'Versão',
-    version: '1.0',
+    version: '1.1',
     appliesToLabel: 'Escopo',
     appliesTo:
-      'Tráfego · Monitoramento por serviço, Limitar, Bloqueio anti-rajadas e Segurança rápida',
+      'Tráfego · Monitoramento por serviço, Limitar, Bloqueio anti-rajadas, Suspender e Segurança rápida',
     backLabel: 'Fechar',
     tocHeading: 'Conteúdo do documento',
     mobileTocToggleLabel: 'Índice de seções',
     leadSummary:
-      'Esta documentação explica como funciona o módulo de Tráfego do Search Link para acompanhar requisições por serviço, definir limites por minuto, hora e dia, ativar o Bloqueio anti-rajadas, proteger endpoints com assinatura POST em Segurança rápida e agir rapidamente diante de um ciberataque ou pico incomum.',
+      'Esta documentação explica como funciona o módulo de Tráfego do Search Link para acompanhar requisições por serviço, definir limites por minuto, hora e dia, ativar o Bloqueio anti-rajadas, pausar o tráfego em emergências com Suspender (HTTP 503), proteger endpoints com assinatura POST em Segurança rápida e agir rapidamente diante de um ciberataque ou pico incomum.',
     sections: [
       {
         id: 'para-que-serve-trafego',
@@ -357,27 +399,48 @@ export const TRAFFIC_DOC_CONTENT: Record<SupportedLocale, PrivacyPolicyDocument>
               processor: 'Invalida a chave antiga e desarma a assinatura até novo POST válido',
               retention: 'Sem impacto; mantém a continuidade operacional',
             },
+            {
+              category: 'Suspender',
+              collectedData: 'Disponibilidade imediata do serviço',
+              processor: 'Pausa todo o tráfego com HTTP 503 e temporizador ou mensagem opcional',
+              retention: 'Zero consumo de cota mensal durante a pausa',
+            },
           ],
         },
       },
       {
-        id: 'o-que-fazer-em-ciberataque',
+        id: 'suspender-trafego-503',
         number: '05',
+        title: 'Suspender tráfego de emergência (HTTP 503)',
+        paragraphs: [
+          'Quando você precisa interromper imediatamente todas as consultas de um serviço — seja para conter um ataque em massa, ajustar seus bots ou deixar uma integração inativa em manutenção —, acesse Tráfego → Suspender.',
+          'Ao abrir Suspender, você vê o nome do serviço, sua API Key com botões para mostrar/ocultar e copiar, e um botão azul «Suspender». Enquanto o serviço estiver ativo, as chaves extras ficam ocultas para manter a tela limpa. Assim que você clica em «Suspender», o botão fica vermelho com o texto «Retomar» e os dois interruptores opcionais são exibidos:',
+        ],
+        bullets: [
+          'Pausa imediata com HTTP 503 Service Unavailable: qualquer requisição enviada ao serviço pausado recebe HTTP 503 na hora, antes de consultar o catálogo, acionar anti-rajadas ou descontar qualquer cota mensal. Clique em «Retomar» sempre que quiser reativar manualmente.',
+          'Tempo de ativação automática (temporizador sem UTC): ao ligar esse interruptor, você informa Horas, Minutos e Segundos e clica em «Aplicar». Como funciona por contagem regressiva pura em vez de datas de calendário, a reativação nunca depende de fuso horário ou UTC; o retorno 503 ainda envia o cabeçalho Retry-After com os segundos restantes e o serviço volta sozinho ao zerar.',
+          'Mensagem personalizada no 503: ao ligar o segundo interruptor, você pode digitar um aviso próprio e clicar em «Aplicar» para retorná-lo no JSON HTTP 503 enquanto a pausa estiver ativa. Desligando o interruptor, volta a mensagem padrão.',
+        ],
+      },
+      {
+        id: 'o-que-fazer-em-ciberataque',
+        number: '06',
         title: 'O que fazer diante de um ciberataque ou tráfego anormal',
         paragraphs: [
           'Se você perceber um aumento incomum em «Por hora» ou «No dia», ou suspeitar que um bot externo está atacando seu endpoint, siga esta sequência para conter o problema imediatamente:',
         ],
         bullets: [
-          '1. Confirme o serviço afetado em Tráfego: observe os cartões «Por hora» e «No dia» para identificar qual serviço concentra o pico.',
-          '2. Ative o Bloqueio anti-rajadas e ajuste Limitar: abra Limitar, ligue «Bloqueio anti-rajadas» caso esteja desligado, reduza temporariamente os tetos por minuto, hora e dia ao mínimo necessário para sua operação real e clique em «Salvar».',
-          '3. Arme a Segurança rápida a partir do seu servidor: se o serviço ainda aceitava requisições abertas e você precisa bloquear na hora quem copiou sua API Key, configure seu backend privado para enviar buscas via POST assinadas com a chave de Segurança rápida e X-SearchLink-Signature. A partir da primeira assinatura válida, qualquer invasor sem essa chave privada recebe HTTP 403 sem gastar sua cota.',
-          '4. Rotacione credenciais expostas: se suspeitar que a chave secreta vazou em logs ou repositórios, use «Rotar» para invalidá-la na hora, atualize a variável no seu servidor e envie um novo POST assinado. Se a API Key pública também foi exposta, rotacione em Ver API.',
-          '5. Proteção automática adicional por IP: o Search Link bloqueia automaticamente por 10 minutos (HTTP 429) qualquer IP que acumule 6 ou mais respostas não autorizadas (401 ou 403) em 60 segundos.',
+          '1. Corte o ataque na hora com Suspender se for massivo: se precisar pausar tudo sem gastar cota enquanto investiga ou ajusta assinaturas no servidor, entre em Tráfego → Suspender e clique em «Suspender» para devolver HTTP 503 (com ou sem temporizador automático).',
+          '2. Confirme o serviço afetado em Tráfego: observe os cartões «Por hora» e «No dia» para identificar qual serviço concentra o pico.',
+          '3. Ative o Bloqueio anti-rajadas e ajuste Limitar: abra Limitar, ligue «Bloqueio anti-rajadas» caso esteja desligado, reduza temporariamente os tetos por minuto, hora e dia ao mínimo necessário para sua operação real e clique em «Salvar».',
+          '4. Arme a Segurança rápida a partir do seu servidor: se o serviço ainda aceitava requisições abertas e você precisa bloquear na hora quem copiou sua API Key, configure seu backend privado para enviar buscas via POST assinadas com a chave de Segurança rápida e X-SearchLink-Signature. A partir da primeira assinatura válida, qualquer invasor sem essa chave privada recebe HTTP 403 sem gastar sua cota.',
+          '5. Rotacione credenciais expostas: se suspeitar que a chave secreta vazou em logs ou repositórios, use «Rotar» para invalidá-la na hora, atualize a variável no seu servidor e envie um novo POST assinado. Se a API Key pública também foi exposta, rotacione em Ver API.',
+          '6. Proteção automática adicional por IP: o Search Link bloqueia automaticamente por 10 minutos (HTTP 429) qualquer IP que acumule 6 ou mais respostas não autorizadas (401 ou 403) em 60 segundos.',
         ],
       },
       {
         id: 'relacao-com-outras-documentacoes',
-        number: '06',
+        number: '07',
         title: 'Planos, Modo Agência e documentações relacionadas',
         paragraphs: [
           'As regras configuradas em Tráfego valem especificamente para os endpoints servidos pelo Search Link Core. Caso tenha conectado sua própria infraestrutura no Modo Agência, as consultas de catálogo passam a rodar diretamente no seu servidor externo, onde você deve manter limites e validações equivalentes.',
@@ -386,6 +449,6 @@ export const TRAFFIC_DOC_CONTENT: Record<SupportedLocale, PrivacyPolicyDocument>
       },
     ],
     footerNote:
-      'Search Link · Documentação oficial de Tráfego, limites, Bloqueio anti-rajadas e Segurança rápida.',
+      'Search Link · Documentação oficial de Tráfego, limites, Bloqueio anti-rajadas, Suspender e Segurança rápida.',
   },
 };

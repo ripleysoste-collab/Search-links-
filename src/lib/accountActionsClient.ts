@@ -73,6 +73,21 @@ export interface ServiceTrafficMetricsResponse {
   metrics: ServiceTrafficMetrics;
 }
 
+export interface ServiceTrafficSuspendState {
+  serviceId: string;
+  isSuspended: boolean;
+  suspendedUntil: string | null;
+  remainingSeconds: number | null;
+  suspendMessage: string;
+  defaultMessage: string;
+  sqlMigrationMissing?: boolean;
+}
+
+export interface ServiceTrafficSuspendResponse {
+  ok: true;
+  suspend: ServiceTrafficSuspendState;
+}
+
 export interface AccountQuotaSummary {
   ok: boolean;
   isAdmin: boolean;
@@ -245,6 +260,67 @@ export async function rotateQuickSecuritySecret(
     throw new Error(data?.error || 'No se pudo rotar la clave secreta.');
   }
   return data as ServiceTrafficLimitsResponse;
+}
+
+export async function fetchServiceTrafficSuspend(
+  serviceId: string,
+): Promise<ServiceTrafficSuspendResponse | null> {
+  try {
+    const token = await getSupabaseAccessToken();
+    if (!token || !serviceId.trim()) return null;
+    const response = await fetch(
+      resolveApiUrl(
+        `/api/account/services/traffic-suspend?serviceId=${encodeURIComponent(serviceId.trim())}`,
+      ),
+      {
+        method: 'GET',
+        credentials: 'include',
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+        cache: 'no-store',
+      },
+    );
+    if (!response.ok) return null;
+    const data = (await response.json()) as ServiceTrafficSuspendResponse;
+    return data?.ok ? data : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function saveServiceTrafficSuspend(input: {
+  serviceId: string;
+  isSuspended: boolean;
+  autoResumeEnabled?: boolean;
+  durationSeconds?: number | null;
+  customMessageEnabled?: boolean;
+  suspendMessage?: string;
+  preserveTimer?: boolean;
+  preserveMessage?: boolean;
+}): Promise<ServiceTrafficSuspendResponse> {
+  const token = await getRequiredAccessToken();
+  const response = await fetch(
+    resolveApiUrl('/api/account/services/traffic-suspend'),
+    {
+      method: 'POST',
+      credentials: 'include',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(input),
+    },
+  );
+  const data = (await response.json().catch(() => ({}))) as Partial<ServiceTrafficSuspendResponse> & {
+    error?: string;
+  };
+  if (!response.ok || !data?.ok) {
+    throw new Error(
+      data?.error || 'No se pudo actualizar la suspensión del servicio.',
+    );
+  }
+  return data as ServiceTrafficSuspendResponse;
 }
 
 export async function requestPurgeAllR2Images(): Promise<R2PurgeResponse> {

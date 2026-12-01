@@ -3,6 +3,7 @@ import { createClient } from '@supabase/supabase-js';
 import { hasImageBankPlusAccess } from './imageBank.ts';
 import {
   clearUserVerificationCacheByUserId,
+  DEFAULT_SUSPEND_MESSAGE,
   fetchUserActiveDbImageCount,
   fetchUserFreeUsageLedger,
   FREE_PLAN_MAX_IMAGES,
@@ -18,6 +19,7 @@ import {
   invalidateServiceTrafficLimitRuleMemory,
   invalidateUserImageQuotaCache,
   isAdminTestEmail,
+  normalizeSuspensionState,
   type PlanLimitsSpec,
   type PlanTier,
   readInMemoryServiceTrafficSnapshot,
@@ -27,6 +29,7 @@ import {
   resolveUserPlanTier,
   saveServiceTrafficLimitRule,
   type ServiceTrafficLimitRule,
+  syncServiceSuspensionFromDb,
   type AuthenticatedRequestUser,
 } from './planLimits.ts';
 import { deleteImagesFromR2, isValidMediaKey } from './r2Storage.ts';
@@ -898,6 +901,9 @@ function isMissingTrafficRuleColumnError(
     msg.includes('anti_burst_enabled') ||
     msg.includes('quick_security_secret') ||
     msg.includes('quick_security_enabled') ||
+    msg.includes('is_suspended') ||
+    msg.includes('suspended_until') ||
+    msg.includes('suspend_message') ||
     msg.includes('allowed_origins')
   );
 }
@@ -1586,6 +1592,357 @@ export async function getServiceTrafficMetricsForUser(
       accountMonthlyRequests: snapshot.monthlyServiceRequests,
       hasMonthCounter: false,
       hasCountersTable: false,
+    },
+  };
+}
+
+export interface ServiceTrafficSuspendState {
+  serviceId: string;
+  isSuspended: boolean;
+  suspendedUntil: string | null;
+  remainingSeconds: number | null;
+  suspendMessage: string;
+  defaultMessage: string;
+  sqlMigrationMissing?: boolean;
+}
+
+const MAX_SUSPEND_DURATION_SECONDS = 365 * 24 * 3600;
+
+function computeRemainingSeconds(suspendedUntil: string | null): number | null {
+  if (!suspendedUntil) return null;
+  const untilMs = Date.parse(suspendedUntil);
+  if (!Number.isFinite(untilMs)) return null;
+  const diff = Math.ceil((untilMs - Date.now()) / 1000);
+  return diff > 0 ? diff : null;
+}
+
+export async function getServiceTrafficSuspendForUser(
+  authUser: AuthenticatedRequestUser,
+  serviceId: string,
+): Promise<
+  | { ok: true; suspend: ServiceTrafficSuspendState }
+  | { ok: false; status: number; error: string }
+> {
+  const cleanId = serviceId.trim();
+  if (!cleanId) {
+    return { ok: false, status: 400, error: 'Falta el identificador del servicio.' };
+  }
+  const owned = await verifyOwnedServiceId(authUser, cleanId);
+  if (!owned) {
+    return { ok: false, status: 404, error: 'Servicio no encontrado.' };
+  }
+
+  const planTier = resolveUserPlanTier(authUser.email, authUser.appMetadata);
+  let sqlMigrationMissing = false;
+
+  if (UUID_REGEX.test(cleanId)) {
+    const userClient = createAuthenticatedUserClient(authUser.accessToken);
+    if (userClient) {
+      try {
+        const { data, error } = await userClient
+          .from('servicio_limites')
+          .select('is_suspended, suspended_until, suspend_message')
+          .eq('servicio_id', cleanId)
+          .eq('user_id', authUser.userId)
+          .maybeSingle();
+
+        if (error) {
+          if (
+            isMissingTrafficRuleColumnError(error) ||
+            isMissingServicioLimitesError(error)
+          ) {
+            sqlMigrationMissing = true;
+          } else {
+            return {
+              ok: false,
+              status: 500,
+              error: 'No se pudo consultar el estado de suspensión en Supabase.',
+            };
+          }
+        } else {
+          const rawSuspended = data?.is_suspended === true;
+          const rawUntil =
+            typeof data?.suspended_until === 'string' ? data.suspended_until : null;
+          const rawMsg =
+            typeof data?.suspend_message === 'string' ? data.suspend_message : '';
+
+          const normalized = normalizeSuspensionState(
+            rawSuspended,
+            rawUntil,
+            rawMsg,
+          );
+
+          if (rawSuspended && !normalized.isSuspended) {
+            await userClient
+              .from('servicio_limites')
+              .update({
+                is_suspended: false,
+                suspended_until: null,
+                suspend_message: '',
+              })
+              .eq('servicio_id', cleanId)
+              .eq('user_id', authUser.userId);
+            invalidateServiceLimitHydrationCache(cleanId);
+          }
+
+          syncServiceSuspensionFromDb({
+            serviceId: cleanId,
+            ...normalized,
+          });
+
+          return {
+            ok: true,
+            suspend: {
+              serviceId: cleanId,
+              isSuspended: normalized.isSuspended,
+              suspendedUntil: normalized.suspendedUntil,
+              remainingSeconds: computeRemainingSeconds(normalized.suspendedUntil),
+              suspendMessage: normalized.suspendMessage,
+              defaultMessage: DEFAULT_SUSPEND_MESSAGE,
+            },
+          };
+        }
+      } catch {
+        // Fall through to in-memory rule below
+      }
+    }
+  }
+
+  const memRule = getServiceTrafficLimitRule(cleanId, authUser.userId, planTier);
+  return {
+    ok: true,
+    suspend: {
+      serviceId: cleanId,
+      isSuspended: memRule.isSuspended,
+      suspendedUntil: memRule.suspendedUntil,
+      remainingSeconds: computeRemainingSeconds(memRule.suspendedUntil),
+      suspendMessage: memRule.suspendMessage,
+      defaultMessage: DEFAULT_SUSPEND_MESSAGE,
+      ...(sqlMigrationMissing ? { sqlMigrationMissing: true } : {}),
+    },
+  };
+}
+
+export async function saveServiceTrafficSuspendForUser(
+  authUser: AuthenticatedRequestUser,
+  input: {
+    serviceId: string;
+    isSuspended: boolean;
+    autoResumeEnabled?: boolean;
+    durationSeconds?: number | null;
+    customMessageEnabled?: boolean;
+    suspendMessage?: string;
+    preserveTimer?: boolean;
+    preserveMessage?: boolean;
+  },
+): Promise<
+  | { ok: true; suspend: ServiceTrafficSuspendState }
+  | { ok: false; status: number; error: string }
+> {
+  const cleanId = input.serviceId.trim();
+  if (!cleanId) {
+    return { ok: false, status: 400, error: 'Falta el identificador del servicio.' };
+  }
+  const owned = await verifyOwnedServiceId(authUser, cleanId);
+  if (!owned) {
+    return { ok: false, status: 404, error: 'Servicio no encontrado.' };
+  }
+
+  const planTier = resolveUserPlanTier(authUser.email, authUser.appMetadata);
+  const existingMemoryRule = getServiceTrafficLimitRule(
+    cleanId,
+    authUser.userId,
+    planTier,
+  );
+
+  let validDurationSeconds: number | null = null;
+  if (input.isSuspended && input.autoResumeEnabled === true) {
+    const rawDur =
+      typeof input.durationSeconds === 'number'
+        ? input.durationSeconds
+        : Number(input.durationSeconds);
+    if (!Number.isFinite(rawDur) || Math.trunc(rawDur) < 1) {
+      return {
+        ok: false,
+        status: 400,
+        error: 'Indica una duración válida mayor a 0 segundos para la reactivación automática.',
+      };
+    }
+    validDurationSeconds = Math.min(
+      MAX_SUSPEND_DURATION_SECONDS,
+      Math.trunc(rawDur),
+    );
+  }
+
+  let currentDbNormalized = normalizeSuspensionState(
+    existingMemoryRule.isSuspended,
+    existingMemoryRule.suspendedUntil,
+    existingMemoryRule.suspendMessage,
+  );
+  let resolvedMinute = existingMemoryRule.perMinuteLimit;
+  let resolvedHour = existingMemoryRule.perHourLimit;
+  let resolvedDay = existingMemoryRule.dailyLimit;
+  let resolvedAntiBurst = existingMemoryRule.antiBurstEnabled;
+  let resolvedSecret = existingMemoryRule.quickSecuritySecret;
+  let resolvedQuickSecurityEnabled = existingMemoryRule.quickSecurityEnabled;
+  let sqlMigrationMissing = false;
+
+  const userClient = UUID_REGEX.test(cleanId)
+    ? createAuthenticatedUserClient(authUser.accessToken)
+    : null;
+
+  if (userClient) {
+    const { data: existingRow, error: fetchErr } = await userClient
+      .from('servicio_limites')
+      .select(
+        'per_minute_limit, per_hour_limit, daily_limit, anti_burst_enabled, quick_security_secret, quick_security_enabled, is_suspended, suspended_until, suspend_message',
+      )
+      .eq('servicio_id', cleanId)
+      .eq('user_id', authUser.userId)
+      .maybeSingle();
+
+    if (fetchErr) {
+      if (
+        isMissingTrafficRuleColumnError(fetchErr) ||
+        isMissingServicioLimitesError(fetchErr)
+      ) {
+        sqlMigrationMissing = true;
+      } else {
+        return {
+          ok: false,
+          status: 500,
+          error: `No se pudo consultar la configuración en Supabase: ${fetchErr.message}`,
+        };
+      }
+    } else if (existingRow) {
+      if (typeof existingRow.per_minute_limit === 'number') {
+        resolvedMinute = existingRow.per_minute_limit;
+      }
+      if (typeof existingRow.per_hour_limit === 'number') {
+        resolvedHour = existingRow.per_hour_limit;
+      }
+      if (typeof existingRow.daily_limit === 'number') {
+        resolvedDay = existingRow.daily_limit;
+      }
+      if (typeof existingRow.anti_burst_enabled === 'boolean') {
+        resolvedAntiBurst = existingRow.anti_burst_enabled;
+      }
+      if (
+        typeof existingRow.quick_security_secret === 'string' &&
+        existingRow.quick_security_secret.trim()
+      ) {
+        resolvedSecret = existingRow.quick_security_secret.trim();
+      }
+      if (typeof existingRow.quick_security_enabled === 'boolean') {
+        resolvedQuickSecurityEnabled = existingRow.quick_security_enabled;
+      }
+      currentDbNormalized = normalizeSuspensionState(
+        existingRow.is_suspended === true,
+        typeof existingRow.suspended_until === 'string'
+          ? existingRow.suspended_until
+          : null,
+        typeof existingRow.suspend_message === 'string'
+          ? existingRow.suspend_message
+          : '',
+      );
+    }
+  }
+
+  let nextIsSuspended = false;
+  let nextSuspendedUntil: string | null = null;
+  let nextSuspendMessage = '';
+
+  if (input.isSuspended) {
+    nextIsSuspended = true;
+    if (input.autoResumeEnabled === true && validDurationSeconds !== null) {
+      nextSuspendedUntil = new Date(
+        Date.now() + validDurationSeconds * 1000,
+      ).toISOString();
+    } else if (input.autoResumeEnabled === false) {
+      nextSuspendedUntil = null;
+    } else if (input.preserveTimer) {
+      nextSuspendedUntil = currentDbNormalized.suspendedUntil;
+    }
+
+    if (input.customMessageEnabled === true) {
+      nextSuspendMessage = (input.suspendMessage || '').trim().slice(0, 280);
+    } else if (input.customMessageEnabled === false) {
+      nextSuspendMessage = '';
+    } else if (input.preserveMessage) {
+      nextSuspendMessage = currentDbNormalized.suspendMessage;
+    }
+  }
+
+  if (userClient && !sqlMigrationMissing) {
+    const { error: upsertErr } = await userClient
+      .from('servicio_limites')
+      .upsert(
+        {
+          servicio_id: cleanId,
+          user_id: authUser.userId,
+          per_minute_limit: resolvedMinute,
+          per_hour_limit: resolvedHour,
+          daily_limit: resolvedDay,
+          anti_burst_enabled: resolvedAntiBurst,
+          quick_security_secret: resolvedSecret,
+          quick_security_enabled: resolvedQuickSecurityEnabled,
+          is_suspended: nextIsSuspended,
+          suspended_until: nextSuspendedUntil,
+          suspend_message: nextSuspendMessage,
+        },
+        { onConflict: 'servicio_id' },
+      );
+
+    if (upsertErr) {
+      if (
+        isMissingTrafficRuleColumnError(upsertErr) ||
+        isMissingServicioLimitesError(upsertErr)
+      ) {
+        sqlMigrationMissing = true;
+      } else {
+        return {
+          ok: false,
+          status: 500,
+          error: `No se pudo actualizar la suspensión en Supabase: ${upsertErr.message}`,
+        };
+      }
+    }
+  }
+
+  saveServiceTrafficLimitRule({
+    serviceId: cleanId,
+    userId: authUser.userId,
+    planTier,
+    perMinuteLimit: resolvedMinute,
+    perHourLimit: resolvedHour,
+    dailyLimit: resolvedDay,
+    antiBurstEnabled: resolvedAntiBurst,
+    quickSecuritySecret: resolvedSecret,
+    quickSecurityEnabled: resolvedQuickSecurityEnabled,
+    isSuspended: nextIsSuspended,
+    suspendedUntil: nextSuspendedUntil,
+    suspendMessage: nextSuspendMessage,
+  });
+  syncServiceSuspensionFromDb({
+    serviceId: cleanId,
+    isSuspended: nextIsSuspended,
+    suspendedUntil: nextSuspendedUntil,
+    suspendMessage: nextSuspendMessage,
+  });
+
+  invalidateServiceLimitHydrationCache(cleanId);
+  invalidateCoreCatalogCache();
+
+  return {
+    ok: true,
+    suspend: {
+      serviceId: cleanId,
+      isSuspended: nextIsSuspended,
+      suspendedUntil: nextSuspendedUntil,
+      remainingSeconds: computeRemainingSeconds(nextSuspendedUntil),
+      suspendMessage: nextSuspendMessage,
+      defaultMessage: DEFAULT_SUSPEND_MESSAGE,
+      ...(sqlMigrationMissing ? { sqlMigrationMissing: true } : {}),
     },
   };
 }

@@ -35,12 +35,14 @@ import {
   deleteUserCoreService,
   getServiceTrafficLimitsForUser,
   getServiceTrafficMetricsForUser,
+  getServiceTrafficSuspendForUser,
   getUserQuotaSummary,
   pauseAllUserApis,
   permanentlyDeleteUserAccount,
   purgeAllUserR2Images,
   rotateQuickSecuritySecretForUser,
   saveServiceTrafficLimitsForUser,
+  saveServiceTrafficSuspendForUser,
   unfreezeAllUserApis,
 } from './lib/accountActions.ts';
 import {
@@ -1211,6 +1213,73 @@ async function startServer() {
       const rawServiceId =
         typeof req.body?.serviceId === 'string' ? req.body.serviceId.trim() : '';
       const result = await rotateQuickSecuritySecretForUser(authUser, rawServiceId);
+      if (!result.ok) {
+        return res.status(result.status).json({ error: result.error });
+      }
+      return res.json(result);
+    },
+  );
+
+  app.get('/api/account/services/traffic-suspend', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const authUser = await verifySupabaseBearerUser(req.headers);
+    if (!authUser) {
+      return res.status(401).json({ error: 'No autorizado.' });
+    }
+    const rawServiceId =
+      typeof req.query?.serviceId === 'string' ? req.query.serviceId.trim() : '';
+    const result = await getServiceTrafficSuspendForUser(authUser, rawServiceId);
+    if (!result.ok) {
+      return res.status(result.status).json({ error: result.error });
+    }
+    return res.json(result);
+  });
+
+  app.post(
+    '/api/account/services/traffic-suspend',
+    express.json({ limit: '16kb' }),
+    async (req, res) => {
+      res.setHeader('Cache-Control', 'no-store');
+      const authUser = await verifySupabaseBearerUser(req.headers);
+      if (!authUser) {
+        return res.status(401).json({ error: 'No autorizado.' });
+      }
+      const body = (req.body || {}) as {
+        serviceId?: unknown;
+        isSuspended?: unknown;
+        autoResumeEnabled?: unknown;
+        durationSeconds?: unknown;
+        customMessageEnabled?: unknown;
+        suspendMessage?: unknown;
+        preserveTimer?: unknown;
+        preserveMessage?: unknown;
+      };
+      const serviceId =
+        typeof body.serviceId === 'string' ? body.serviceId.trim() : '';
+      const result = await saveServiceTrafficSuspendForUser(authUser, {
+        serviceId,
+        isSuspended: body.isSuspended === true,
+        autoResumeEnabled:
+          typeof body.autoResumeEnabled === 'boolean'
+            ? body.autoResumeEnabled
+            : undefined,
+        durationSeconds:
+          typeof body.durationSeconds === 'number'
+            ? body.durationSeconds
+            : body.durationSeconds === null
+              ? null
+              : undefined,
+        customMessageEnabled:
+          typeof body.customMessageEnabled === 'boolean'
+            ? body.customMessageEnabled
+            : undefined,
+        suspendMessage:
+          typeof body.suspendMessage === 'string'
+            ? body.suspendMessage
+            : undefined,
+        preserveTimer: body.preserveTimer === true,
+        preserveMessage: body.preserveMessage === true,
+      });
       if (!result.ok) {
         return res.status(result.status).json({ error: result.error });
       }

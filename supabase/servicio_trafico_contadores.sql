@@ -106,6 +106,9 @@ DECLARE
   v_rule_hour integer;
   v_rule_day integer;
   v_anti_burst_enabled boolean := false;
+  v_is_suspended boolean := false;
+  v_suspended_until timestamptz;
+  v_suspend_message text := '';
 
   v_burst_max_1s integer := 8;
   v_burst_max_3s integer := 12;
@@ -201,13 +204,77 @@ BEGIN
     sl.per_minute_limit,
     sl.per_hour_limit,
     sl.daily_limit,
-    COALESCE(sl.anti_burst_enabled, false)
-    INTO v_rule_minute, v_rule_hour, v_rule_day, v_anti_burst_enabled
+    COALESCE(sl.anti_burst_enabled, false),
+    COALESCE(sl.is_suspended, false),
+    sl.suspended_until,
+    COALESCE(sl.suspend_message, '')
+    INTO
+      v_rule_minute,
+      v_rule_hour,
+      v_rule_day,
+      v_anti_burst_enabled,
+      v_is_suspended,
+      v_suspended_until,
+      v_suspend_message
   FROM public.servicio_limites sl
   WHERE sl.servicio_id = v_servicio_id
   LIMIT 1;
 
   v_anti_burst_enabled := COALESCE(v_anti_burst_enabled, false);
+  v_is_suspended := COALESCE(v_is_suspended, false);
+  v_suspend_message := COALESCE(v_suspend_message, '');
+
+  -- Levantar automáticamente la suspensión si el temporizador ya expiró
+  IF v_is_suspended AND v_suspended_until IS NOT NULL AND v_suspended_until <= v_now THEN
+    UPDATE public.servicio_limites
+    SET
+      is_suspended = false,
+      suspended_until = NULL,
+      suspend_message = ''
+    WHERE servicio_id = v_servicio_id;
+
+    v_is_suspended := false;
+    v_suspended_until := NULL;
+    v_suspend_message := '';
+  END IF;
+
+  -- Suspensión activa: devolver 503 de inmediato sin descontar cuota ni disparar ráfagas
+  IF coalesce(p_enforce_limits, true) AND v_is_suspended THEN
+    IF v_suspended_until IS NOT NULL AND v_suspended_until > v_now THEN
+      v_retry_after := GREATEST(1, ceil(extract(epoch FROM (v_suspended_until - v_now)))::integer);
+    ELSE
+      v_retry_after := 0;
+    END IF;
+
+    INSERT INTO public.servicio_trafico_contadores (
+      servicio_id, user_id, window_type, window_key, requests_count, blocked_count
+    )
+    VALUES
+      (v_servicio_id, v_user_id, 'minute', v_minute_key, 0, 1),
+      (v_servicio_id, v_user_id, 'hour', v_hour_key, 0, 1),
+      (v_servicio_id, v_user_id, 'day', v_day_key, 0, 1),
+      (v_servicio_id, v_user_id, 'month', v_month_key, 0, 1)
+    ON CONFLICT (servicio_id, window_type, window_key) DO UPDATE
+      SET blocked_count = public.servicio_trafico_contadores.blocked_count + 1;
+
+    RETURN jsonb_build_object(
+      'valid_key', true,
+      'allowed', false,
+      'status', 503,
+      'is_suspended', true,
+      'suspended_until', v_suspended_until,
+      'suspend_message', v_suspend_message,
+      'retry_after_seconds', CASE WHEN v_retry_after > 0 THEN v_retry_after ELSE NULL END,
+      'error', COALESCE(
+        NULLIF(trim(v_suspend_message), ''),
+        'Servicio suspendido temporalmente por el propietario.'
+      ),
+      'servicio_id', v_servicio_id,
+      'plan_tier', v_plan_tier,
+      'anti_burst_enabled', v_anti_burst_enabled
+    );
+  END IF;
+
   v_cap_minute := LEAST(GREATEST(coalesce(v_rule_minute, v_plan_minute), 1), v_plan_minute);
   v_cap_hour := LEAST(GREATEST(coalesce(v_rule_hour, v_plan_hour), 1), v_plan_hour);
   v_cap_day := LEAST(GREATEST(coalesce(v_rule_day, v_plan_day), 1), v_plan_day);
@@ -387,6 +454,9 @@ BEGIN
         'valid_key', true,
         'allowed', false,
         'status', 429,
+        'is_suspended', false,
+        'suspended_until', NULL,
+        'suspend_message', '',
         'retry_after_seconds', CASE WHEN v_retry_after > 0 THEN v_retry_after ELSE NULL END,
         'error', v_reject_error,
         'servicio_id', v_servicio_id,
@@ -437,6 +507,9 @@ BEGIN
   RETURN jsonb_build_object(
     'valid_key', true,
     'allowed', true,
+    'is_suspended', false,
+    'suspended_until', NULL,
+    'suspend_message', '',
     'servicio_id', v_servicio_id,
     'plan_tier', v_plan_tier,
     'anti_burst_enabled', v_anti_burst_enabled,

@@ -7,6 +7,7 @@ import {
   checkAndRecordAntiBurstProtection,
   checkAntiBurstCooldownOnly,
   checkPreResolutionServiceTraffic,
+  checkServiceSuspensionInMemory,
   checkUnauthorizedIpBlock,
   hasFreshKeyHashTrafficHydration,
   hydrateServiceTrafficLimitRuleFromDb,
@@ -22,6 +23,7 @@ import {
   resolveUserPlanTier,
   syncAntiBurstCooldownFromDb,
   syncAntiBurstEnabledFromDb,
+  syncServiceSuspensionFromDb,
   syncWindowCountersFromDb,
   verifyQuickSecuritySignature,
 } from './planLimits.ts';
@@ -563,8 +565,30 @@ async function ensureServiceTrafficRuleHydrated(
                   ? row.quick_security_secret
                   : undefined,
               quickSecurityEnabled: row.quick_security_enabled === true,
+              isSuspended: row.is_suspended === true,
+              suspendedUntil:
+                typeof row.suspended_until === 'string'
+                  ? row.suspended_until
+                  : null,
+              suspendMessage:
+                typeof row.suspend_message === 'string'
+                  ? row.suspend_message
+                  : '',
               updatedAt:
                 typeof row.updated_at === 'string' ? row.updated_at : '',
+            });
+          } else {
+            syncServiceSuspensionFromDb({
+              serviceId: servicioId,
+              isSuspended: row.is_suspended === true,
+              suspendedUntil:
+                typeof row.suspended_until === 'string'
+                  ? row.suspended_until
+                  : null,
+              suspendMessage:
+                typeof row.suspend_message === 'string'
+                  ? row.suspend_message
+                  : '',
             });
           }
 
@@ -602,7 +626,7 @@ async function ensureServiceTrafficRuleHydrated(
       admin
         .from('servicio_limites')
         .select(
-          'user_id, per_minute_limit, per_hour_limit, daily_limit, anti_burst_enabled, quick_security_secret, quick_security_enabled, updated_at',
+          'user_id, per_minute_limit, per_hour_limit, daily_limit, anti_burst_enabled, quick_security_secret, quick_security_enabled, is_suspended, suspended_until, suspend_message, updated_at',
         )
         .eq('servicio_id', servicioId)
         .maybeSingle(),
@@ -642,6 +666,15 @@ async function ensureServiceTrafficRuleHydrated(
             ? limitRow.quick_security_secret
             : undefined,
         quickSecurityEnabled: limitRow.quick_security_enabled === true,
+        isSuspended: limitRow.is_suspended === true,
+        suspendedUntil:
+          typeof limitRow.suspended_until === 'string'
+            ? limitRow.suspended_until
+            : null,
+        suspendMessage:
+          typeof limitRow.suspend_message === 'string'
+            ? limitRow.suspend_message
+            : '',
         updatedAt:
           typeof limitRow.updated_at === 'string' ? limitRow.updated_at : '',
       });
@@ -777,6 +810,16 @@ async function consumeServiceTrafficInSupabase(
       if (typeof row.anti_burst_enabled === 'boolean') {
         syncAntiBurstEnabledFromDb(servicioId, row.anti_burst_enabled);
       }
+      if (typeof row.is_suspended === 'boolean') {
+        syncServiceSuspensionFromDb({
+          serviceId: servicioId,
+          isSuspended: row.is_suspended,
+          suspendedUntil:
+            typeof row.suspended_until === 'string' ? row.suspended_until : null,
+          suspendMessage:
+            typeof row.suspend_message === 'string' ? row.suspend_message : '',
+        });
+      }
       syncWindowCountersFromDb({
         serviceId: servicioId,
         usedMinute:
@@ -789,25 +832,28 @@ async function consumeServiceTrafficInSupabase(
     }
 
     if (row.allowed === false) {
+      const status = typeof row.status === 'number' ? row.status : 429;
       const retryAfter =
         typeof row.retry_after_seconds === 'number' &&
         Number.isFinite(row.retry_after_seconds) &&
         row.retry_after_seconds > 0
           ? Math.trunc(row.retry_after_seconds)
           : undefined;
-      if (servicioId && retryAfter && retryAfter >= 10) {
+      if (servicioId && status !== 503 && retryAfter && retryAfter >= 10) {
         syncAntiBurstCooldownFromDb(servicioId, retryAfter);
       }
       return {
         handled: true,
         validKey: true,
         allowed: false,
-        status: typeof row.status === 'number' ? row.status : 429,
+        status,
         retryAfterSeconds: retryAfter,
         error:
           typeof row.error === 'string' && row.error.trim()
             ? row.error
-            : 'Límite de tráfico alcanzado.',
+            : status === 503
+              ? 'Servicio suspendido temporalmente por el propietario.'
+              : 'Límite de tráfico alcanzado.',
       };
     }
 
@@ -905,6 +951,16 @@ export async function resolveSearchLinkCoreEndpoint(
   if (params.enforceTrafficRules) {
     await ensureServiceTrafficRuleHydrated(supabase, keyHash);
 
+    const suspendedCheck = checkServiceSuspensionInMemory(keyHash);
+    if (suspendedCheck.suspended) {
+      return {
+        ok: false,
+        status: 503,
+        retryAfterSeconds: suspendedCheck.retryAfterSeconds,
+        error: suspendedCheck.error,
+      };
+    }
+
     const sigCheck = verifyQuickSecuritySignature({
       keyHash,
       httpMethod: params.httpMethod,
@@ -947,10 +1003,13 @@ export async function resolveSearchLinkCoreEndpoint(
     );
     if (dbTraffic.handled) {
       if (!dbTraffic.allowed) {
-        recordServiceRateLimitStrike(keyHash);
+        const dbStatus = dbTraffic.status ?? 429;
+        if (dbStatus !== 503) {
+          recordServiceRateLimitStrike(keyHash);
+        }
         return {
           ok: false,
-          status: dbTraffic.status ?? 429,
+          status: dbStatus,
           retryAfterSeconds: dbTraffic.retryAfterSeconds,
           error: dbTraffic.error || 'Límite de tráfico alcanzado.',
         };
@@ -984,10 +1043,13 @@ export async function resolveSearchLinkCoreEndpoint(
         enforceTrafficRules: params.enforceTrafficRules,
       });
       if (!preCheck.allowed) {
-        recordServiceRateLimitStrike(keyHash);
+        if (preCheck.status !== 503) {
+          recordServiceRateLimitStrike(keyHash);
+        }
         return {
           ok: false,
           status: preCheck.status,
+          retryAfterSeconds: preCheck.retryAfterSeconds,
           error: preCheck.error,
         };
       }
@@ -1024,6 +1086,7 @@ export async function resolveSearchLinkCoreEndpoint(
         return {
           ok: false,
           status: traffic.status,
+          retryAfterSeconds: traffic.retryAfterSeconds,
           error: traffic.error,
         };
       }
@@ -1179,6 +1242,7 @@ export async function resolveSearchLinkCoreEndpoint(
       return {
         ok: false,
         status: traffic.status,
+        retryAfterSeconds: traffic.retryAfterSeconds,
         error: traffic.error,
       };
     }

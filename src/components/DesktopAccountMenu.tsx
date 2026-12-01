@@ -24,6 +24,7 @@ import { ServiceApiHelpView } from './ServiceApiHelpView';
 import { ServiceEndpointTestView } from './ServiceEndpointTestView';
 import { ServiceTrafficView } from './ServiceTrafficView';
 import { ServiceTrafficLimitView } from './ServiceTrafficLimitView';
+import { ServiceTrafficSuspendView } from './ServiceTrafficSuspendView';
 import { QuickSecuritySchemaView } from './QuickSecuritySchemaView';
 import { QuickSecurityRotateView } from './QuickSecurityRotateView';
 import type { PlanTier } from '../lib/accountActionsClient';
@@ -61,6 +62,7 @@ export type DesktopMenuView =
   | 'endpoint-test'
   | 'traffic'
   | 'traffic-limit'
+  | 'traffic-suspend'
   | 'language';
 
 interface DesktopAccountMenuProps {
@@ -72,6 +74,7 @@ interface DesktopAccountMenuProps {
   selectedEndpointTestServiceId: string | null;
   selectedTrafficServiceId: string | null;
   selectedTrafficLimitServiceId: string | null;
+  selectedTrafficSuspendServiceId: string | null;
   onViewChange: (nextView: DesktopMenuView, service?: OrganizationServiceItem) => void;
   user: User;
   orgProfile: OrganizationProfile;
@@ -144,6 +147,7 @@ export function DesktopAccountMenu({
   selectedEndpointTestServiceId,
   selectedTrafficServiceId,
   selectedTrafficLimitServiceId,
+  selectedTrafficSuspendServiceId,
   onViewChange,
   user,
   orgProfile,
@@ -318,6 +322,9 @@ export function DesktopAccountMenu({
   const selectedTrafficLimitService =
     services.find((srv) => srv.id === selectedTrafficLimitServiceId) ?? services[0] ?? null;
 
+  const selectedTrafficSuspendService =
+    services.find((srv) => srv.id === selectedTrafficSuspendServiceId) ?? services[0] ?? null;
+
   const totalAccountRequests = useMemo(
     () =>
       services.reduce(
@@ -410,6 +417,7 @@ export function DesktopAccountMenu({
     view === 'endpoint-test' ||
     view === 'traffic' ||
     view === 'traffic-limit' ||
+    view === 'traffic-suspend' ||
     view === 'language';
   const isServerConnected = serverConnState.autoSyncEnabled;
   const isDesktopServerTestActive =
@@ -462,9 +470,11 @@ export function DesktopAccountMenu({
                       ? t.org.menuTraffic
                       : view === 'traffic-limit'
                         ? t.org.trafficLimitTitle
-                        : view === 'language'
-                          ? t.menu.language
-                          : t.menu.account;
+                        : view === 'traffic-suspend'
+                          ? t.org.trafficSuspendTitle
+                          : view === 'language'
+                            ? t.menu.language
+                            : t.menu.account;
 
   const handleConfirmSignOut = async () => {
     if (signingOut) return;
@@ -501,9 +511,11 @@ export function DesktopAccountMenu({
                             ? t.org.menuTraffic
                             : view === 'traffic-limit'
                               ? t.org.trafficLimitTitle
-                              : view === 'language'
-                                ? t.menu.languagesTitle
-                                : t.menu.accountMenuAria
+                              : view === 'traffic-suspend'
+                                ? t.org.trafficSuspendTitle
+                                : view === 'language'
+                                  ? t.menu.languagesTitle
+                                  : t.menu.accountMenuAria
           }
           initial={
             shouldReduceMotion
@@ -637,6 +649,13 @@ export function DesktopAccountMenu({
                             );
                             return;
                           }
+                          if (view === 'traffic-suspend') {
+                            onViewChange(
+                              'traffic',
+                              selectedTrafficSuspendService ?? undefined,
+                            );
+                            return;
+                          }
                           onViewChange(
                             view === 'store' ||
                               view === 'api-key' ||
@@ -651,7 +670,7 @@ export function DesktopAccountMenu({
                         aria-label={
                           isDesktopServerUpdatesActive && selectedDesktopUpdate
                             ? t.connectServer.updatesBackToListAria
-                            : view === 'traffic-limit'
+                            : view === 'traffic-limit' || view === 'traffic-suspend'
                               ? t.org.backToTrafficAria
                               : view === 'store' ||
                                   view === 'api-key' ||
@@ -765,7 +784,13 @@ export function DesktopAccountMenu({
                                 <button
                                   type="button"
                                   role="menuitem"
-                                  onClick={() => setTrafficActionsMenuOpen(false)}
+                                  onClick={() => {
+                                    setTrafficActionsMenuOpen(false);
+                                    onViewChange(
+                                      'traffic-suspend',
+                                      selectedTrafficService ?? undefined,
+                                    );
+                                  }}
                                   className="w-full px-3 py-2 rounded-xl text-left text-xs font-medium text-slate-800 hover:bg-slate-50 hover:text-slate-950 transition-colors cursor-pointer whitespace-nowrap"
                                 >
                                   {t.org.trafficMenuSuspend}
@@ -1352,6 +1377,24 @@ export function DesktopAccountMenu({
                       }}
                     />
                   )}
+                </motion.div>
+              ) : view === 'traffic-suspend' && selectedTrafficSuspendService ? (
+                <motion.div
+                  key="desktop-traffic-suspend-view"
+                  initial={shouldReduceMotion ? undefined : { opacity: 0, x: 16 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={shouldReduceMotion ? undefined : { opacity: 0, x: 16 }}
+                  transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+                  className="flex-1 min-h-0 bg-white flex flex-col"
+                >
+                  <ServiceTrafficSuspendView
+                    service={selectedTrafficSuspendService}
+                    variant="desktop"
+                    onOpenTrafficDocumentation={() => {
+                      onClose();
+                      onOpenDocumentation('traffic');
+                    }}
+                  />
                 </motion.div>
               ) : view === 'schema' && selectedSchemaService ? (
                 <motion.div

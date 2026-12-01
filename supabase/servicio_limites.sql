@@ -19,6 +19,9 @@ CREATE TABLE IF NOT EXISTS public.servicio_limites (
     )
   ),
   quick_security_enabled boolean NOT NULL DEFAULT false,
+  is_suspended boolean NOT NULL DEFAULT false,
+  suspended_until timestamptz NULL,
+  suspend_message text NOT NULL DEFAULT '',
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()
 );
@@ -31,6 +34,15 @@ ALTER TABLE public.servicio_limites
 
 ALTER TABLE public.servicio_limites
   ADD COLUMN IF NOT EXISTS quick_security_enabled boolean NOT NULL DEFAULT false;
+
+ALTER TABLE public.servicio_limites
+  ADD COLUMN IF NOT EXISTS is_suspended boolean NOT NULL DEFAULT false;
+
+ALTER TABLE public.servicio_limites
+  ADD COLUMN IF NOT EXISTS suspended_until timestamptz NULL;
+
+ALTER TABLE public.servicio_limites
+  ADD COLUMN IF NOT EXISTS suspend_message text NOT NULL DEFAULT '';
 
 UPDATE public.servicio_limites
 SET quick_security_secret = (
@@ -147,6 +159,23 @@ AS $$
     'anti_burst_enabled', COALESCE(sl.anti_burst_enabled, false),
     'quick_security_secret', COALESCE(sl.quick_security_secret, ''),
     'quick_security_enabled', COALESCE(sl.quick_security_enabled, false),
+    'is_suspended', (
+      COALESCE(sl.is_suspended, false)
+      AND (sl.suspended_until IS NULL OR sl.suspended_until > now())
+    ),
+    'suspended_until',
+      CASE
+        WHEN COALESCE(sl.is_suspended, false) AND sl.suspended_until > now()
+          THEN sl.suspended_until
+        ELSE NULL
+      END,
+    'suspend_message',
+      CASE
+        WHEN COALESCE(sl.is_suspended, false)
+          AND (sl.suspended_until IS NULL OR sl.suspended_until > now())
+          THEN COALESCE(sl.suspend_message, '')
+        ELSE ''
+      END,
     'updated_at', sl.updated_at,
     'plan_tier',
       CASE

@@ -397,6 +397,25 @@ export interface TranslationDictionary {
     }>;
     quickSecurityGuideAutoNote: string;
     quickSecuritySchemaJsonTitle: string;
+    trafficSuspendTitle: string;
+    trafficSuspendBtn: string;
+    trafficResumeBtn: string;
+    trafficSuspendAutoResumeLabel: string;
+    trafficSuspendAutoResumeDesc: string;
+    trafficSuspendHoursLabel: string;
+    trafficSuspendMinutesLabel: string;
+    trafficSuspendSecondsLabel: string;
+    trafficSuspendCustomMsgLabel: string;
+    trafficSuspendCustomMsgDesc: string;
+    trafficSuspendCustomMsgPlaceholder: string;
+    trafficSuspendApplyBtn: string;
+    trafficSuspendSavingBtn: string;
+    trafficSuspendStatusActive: string;
+    trafficSuspendStatusIndefinite: string;
+    trafficSuspendStatusCountdown: (formatted: string) => string;
+    trafficSuspendNeedDurationError: string;
+    trafficSuspendError: string;
+    trafficSuspendSavedOk: string;
   };
   store: {
     emptyDescDesktop: string;
@@ -1130,6 +1149,30 @@ const ES_DICTIONARY: TranslationDictionary = {
     quickSecurityGuideAutoNote:
       'Activación automática: mientras no envíes tu primera petición POST firmada, todo sigue funcionando normal. En cuanto entre el primer POST válido, Seguridad rápida se activa sola y bloquea cualquier GET o POST sin firma (HTTP 403) sin gastar tu plan.',
     quickSecuritySchemaJsonTitle: 'Esquema técnico listo para copiar',
+    trafficSuspendTitle: 'Suspender',
+    trafficSuspendBtn: 'Suspender',
+    trafficResumeBtn: 'Despausar',
+    trafficSuspendAutoResumeLabel: 'Tiempo de activación automática',
+    trafficSuspendAutoResumeDesc:
+      'Levanta la pausa 503 al llegar a cero sin depender de zonas horarias.',
+    trafficSuspendHoursLabel: 'Horas',
+    trafficSuspendMinutesLabel: 'Minutos',
+    trafficSuspendSecondsLabel: 'Segundos',
+    trafficSuspendCustomMsgLabel: 'Mensaje personalizado',
+    trafficSuspendCustomMsgDesc:
+      'Texto devuelto junto con el estado HTTP 503 mientras dure la pausa.',
+    trafficSuspendCustomMsgPlaceholder:
+      'Servicio suspendido temporalmente. Intenta más tarde.',
+    trafficSuspendApplyBtn: 'Aplicar',
+    trafficSuspendSavingBtn: 'Guardando…',
+    trafficSuspendStatusActive: 'Tráfico pausado (HTTP 503)',
+    trafficSuspendStatusIndefinite: 'Activo hasta que pulses Despausar',
+    trafficSuspendStatusCountdown: (formatted) =>
+      `Se reactiva automáticamente en ${formatted}`,
+    trafficSuspendNeedDurationError:
+      'Indica al menos 1 hora, minuto o segundo para el temporizador.',
+    trafficSuspendError: 'No se pudo actualizar la suspensión del servicio.',
+    trafficSuspendSavedOk: 'Guardado',
     menuDeleteService: 'Eliminar',
     deleteServiceConfirmText: (name) =>
       `¿Eliminar "${name}"? Se borrarán su API Key y productos publicados de forma permanente.`,
@@ -2007,6 +2050,30 @@ const EN_DICTIONARY: TranslationDictionary = {
     quickSecurityGuideAutoNote:
       'Auto-activation: until your first valid signed POST arrives, your service stays open as usual. The moment the first valid signed POST succeeds, Quick security locks in automatically and rejects GET or unsigned calls (HTTP 403) with zero quota spent.',
     quickSecuritySchemaJsonTitle: 'Technical schema ready to copy',
+    trafficSuspendTitle: 'Suspend',
+    trafficSuspendBtn: 'Suspend',
+    trafficResumeBtn: 'Resume',
+    trafficSuspendAutoResumeLabel: 'Automatic reactivation timer',
+    trafficSuspendAutoResumeDesc:
+      'Lifts the HTTP 503 pause at zero without depending on timezones.',
+    trafficSuspendHoursLabel: 'Hours',
+    trafficSuspendMinutesLabel: 'Minutes',
+    trafficSuspendSecondsLabel: 'Seconds',
+    trafficSuspendCustomMsgLabel: 'Custom message',
+    trafficSuspendCustomMsgDesc:
+      'Message returned together with HTTP 503 while traffic is paused.',
+    trafficSuspendCustomMsgPlaceholder:
+      'Service temporarily suspended. Please try again later.',
+    trafficSuspendApplyBtn: 'Apply',
+    trafficSuspendSavingBtn: 'Saving…',
+    trafficSuspendStatusActive: 'Traffic paused (HTTP 503)',
+    trafficSuspendStatusIndefinite: 'Paused until you click Resume',
+    trafficSuspendStatusCountdown: (formatted) =>
+      `Automatically resumes in ${formatted}`,
+    trafficSuspendNeedDurationError:
+      'Enter at least 1 hour, minute, or second for the timer.',
+    trafficSuspendError: 'Could not update service suspension.',
+    trafficSuspendSavedOk: 'Saved',
     menuDeleteService: 'Delete',
     deleteServiceConfirmText: (name) =>
       `Delete "${name}"? Its API Key and published products will be permanently deleted.`,
@@ -2884,6 +2951,30 @@ const PT_DICTIONARY: TranslationDictionary = {
     quickSecurityGuideAutoNote:
       'Ativação automática: até você enviar o primeiro POST assinado válido, tudo continua funcionando normal. Assim que entrar o primeiro POST válido, a Segurança rápida liga sozinha e bloqueia GET ou requisições sem assinatura (HTTP 403) sem gastar sua cota.',
     quickSecuritySchemaJsonTitle: 'Esquema técnico pronto para copiar',
+    trafficSuspendTitle: 'Suspender',
+    trafficSuspendBtn: 'Suspender',
+    trafficResumeBtn: 'Retomar',
+    trafficSuspendAutoResumeLabel: 'Tempo de ativação automática',
+    trafficSuspendAutoResumeDesc:
+      'Remove a pausa 503 ao chegar a zero sem depender de fuso horário.',
+    trafficSuspendHoursLabel: 'Horas',
+    trafficSuspendMinutesLabel: 'Minutos',
+    trafficSuspendSecondsLabel: 'Segundos',
+    trafficSuspendCustomMsgLabel: 'Mensagem personalizada',
+    trafficSuspendCustomMsgDesc:
+      'Texto retornado junto com o HTTP 503 enquanto a pausa estiver ativa.',
+    trafficSuspendCustomMsgPlaceholder:
+      'Serviço suspenso temporariamente. Tente novamente mais tarde.',
+    trafficSuspendApplyBtn: 'Aplicar',
+    trafficSuspendSavingBtn: 'Salvando…',
+    trafficSuspendStatusActive: 'Tráfego pausado (HTTP 503)',
+    trafficSuspendStatusIndefinite: 'Ativo até você clicar em Retomar',
+    trafficSuspendStatusCountdown: (formatted) =>
+      `Reativação automática em ${formatted}`,
+    trafficSuspendNeedDurationError:
+      'Informe pelo menos 1 hora, minuto ou segundo para o temporizador.',
+    trafficSuspendError: 'Não foi possível atualizar a suspensão do serviço.',
+    trafficSuspendSavedOk: 'Salvo',
     menuDeleteService: 'Excluir',
     deleteServiceConfirmText: (name) =>
       `Excluir "${name}"? Sua API Key e produtos publicados serão excluídos permanentemente.`,

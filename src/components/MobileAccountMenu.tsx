@@ -31,6 +31,7 @@ import { ServiceApiHelpView } from './ServiceApiHelpView';
 import { ServiceEndpointTestView } from './ServiceEndpointTestView';
 import { ServiceTrafficView } from './ServiceTrafficView';
 import { ServiceTrafficLimitView } from './ServiceTrafficLimitView';
+import { ServiceTrafficSuspendView } from './ServiceTrafficSuspendView';
 import { QuickSecuritySchemaView } from './QuickSecuritySchemaView';
 import { QuickSecurityRotateView } from './QuickSecurityRotateView';
 import type { PlanTier } from '../lib/accountActionsClient';
@@ -72,13 +73,15 @@ interface MobileAccountMenuProps {
     | 'api-key'
     | 'endpoint-test'
     | 'traffic'
-    | 'traffic-limit';
+    | 'traffic-limit'
+    | 'traffic-suspend';
   selectedStoreServiceId: string | null;
   selectedSchemaServiceId: string | null;
   selectedApiKeyServiceId: string | null;
   selectedEndpointTestServiceId: string | null;
   selectedTrafficServiceId: string | null;
   selectedTrafficLimitServiceId: string | null;
+  selectedTrafficSuspendServiceId: string | null;
   user: User;
   orgProfile: OrganizationProfile;
   services: OrganizationServiceItem[];
@@ -107,6 +110,7 @@ interface MobileAccountMenuProps {
   onOpenEndpointTest: (service: OrganizationServiceItem) => void;
   onOpenTraffic: (service: OrganizationServiceItem) => void;
   onOpenTrafficLimit: (service: OrganizationServiceItem) => void;
+  onOpenTrafficSuspend: (service: OrganizationServiceItem) => void;
   onBackToOrganization: () => void;
   onOpenSchema: (service: OrganizationServiceItem) => void;
   onCloseSchema: () => void;
@@ -174,6 +178,7 @@ export function MobileAccountMenu({
   selectedEndpointTestServiceId,
   selectedTrafficServiceId,
   selectedTrafficLimitServiceId,
+  selectedTrafficSuspendServiceId,
   user,
   orgProfile,
   services,
@@ -202,6 +207,7 @@ export function MobileAccountMenu({
   onOpenEndpointTest,
   onOpenTraffic,
   onOpenTrafficLimit,
+  onOpenTrafficSuspend,
   onBackToOrganization,
   onOpenSchema,
   onCloseSchema,
@@ -276,6 +282,9 @@ export function MobileAccountMenu({
 
   const selectedTrafficLimitService =
     services.find((srv) => srv.id === selectedTrafficLimitServiceId) ?? services[0] ?? null;
+
+  const selectedTrafficSuspendService =
+    services.find((srv) => srv.id === selectedTrafficSuspendServiceId) ?? services[0] ?? null;
 
   const totalAccountRequests = useMemo(
     () =>
@@ -1009,7 +1018,9 @@ export function MobileAccountMenu({
                       ? t.org.menuTraffic
                       : panelSubView === 'traffic-limit'
                         ? t.org.trafficLimitTitle
-                        : t.menu.organization
+                        : panelSubView === 'traffic-suspend'
+                          ? t.org.trafficSuspendTitle
+                          : t.menu.organization
             }
             initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 12 }}
             animate={shouldReduceMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
@@ -1023,7 +1034,8 @@ export function MobileAccountMenu({
                   panelSubView === 'api-key' ||
                   panelSubView === 'endpoint-test' ||
                   panelSubView === 'traffic' ||
-                  panelSubView === 'traffic-limit') && (
+                  panelSubView === 'traffic-limit' ||
+                  panelSubView === 'traffic-suspend') && (
                   <button
                     type="button"
                     onClick={() => {
@@ -1034,10 +1046,18 @@ export function MobileAccountMenu({
                         onOpenTraffic(selectedTrafficLimitService);
                         return;
                       }
+                      if (
+                        panelSubView === 'traffic-suspend' &&
+                        selectedTrafficSuspendService
+                      ) {
+                        onOpenTraffic(selectedTrafficSuspendService);
+                        return;
+                      }
                       onBackToOrganization();
                     }}
                     aria-label={
-                      panelSubView === 'traffic-limit'
+                      panelSubView === 'traffic-limit' ||
+                      panelSubView === 'traffic-suspend'
                         ? t.org.backToTrafficAria
                         : t.menu.backToOrgAria
                     }
@@ -1057,7 +1077,9 @@ export function MobileAccountMenu({
                           ? t.org.menuTraffic
                           : panelSubView === 'traffic-limit'
                             ? t.org.trafficLimitTitle
-                            : t.menu.organization}
+                            : panelSubView === 'traffic-suspend'
+                              ? t.org.trafficSuspendTitle
+                              : t.menu.organization}
                 </span>
               </div>
 
@@ -1128,7 +1150,12 @@ export function MobileAccountMenu({
                               <button
                                 type="button"
                                 role="menuitem"
-                                onClick={() => setMobileTrafficMenuOpen(false)}
+                                onClick={() => {
+                                  setMobileTrafficMenuOpen(false);
+                                  if (selectedTrafficService) {
+                                    onOpenTrafficSuspend(selectedTrafficService);
+                                  }
+                                }}
                                 className="w-full px-3 py-2.5 rounded-xl text-left text-xs font-medium text-slate-800 active:bg-slate-50 cursor-pointer whitespace-nowrap"
                               >
                                 {t.org.trafficMenuSuspend}
@@ -1208,6 +1235,15 @@ export function MobileAccountMenu({
                   setMobileQuickSecurityInitialSecret(currentSecret);
                   setMobileQuickSecurityRotateOpen(true);
                 }}
+                onOpenTrafficDocumentation={() => {
+                  onClosePanel();
+                  onOpenDocumentation('traffic');
+                }}
+              />
+            ) : panelSubView === 'traffic-suspend' && selectedTrafficSuspendService ? (
+              <ServiceTrafficSuspendView
+                service={selectedTrafficSuspendService}
+                variant="mobile"
                 onOpenTrafficDocumentation={() => {
                   onClosePanel();
                   onOpenDocumentation('traffic');

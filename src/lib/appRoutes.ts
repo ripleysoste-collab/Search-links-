@@ -23,6 +23,7 @@ export const VIEW_API_PATH = '/ver-api';
 export const TEST_ENDPOINT_PATH = '/probar-endpoint';
 export const TRAFFIC_PATH = '/trafico';
 export const TRAFFIC_LIMIT_PATH = '/limitar';
+export const TRAFFIC_SUSPEND_PATH = '/suspender';
 export const SEARCH_IA_PATH = '/search-ia';
 
 export type AppRoute =
@@ -41,6 +42,7 @@ export type AppRoute =
   | { kind: 'endpoint-test'; slug?: string }
   | { kind: 'traffic'; slug?: string }
   | { kind: 'traffic-limit'; slug?: string }
+  | { kind: 'traffic-suspend'; slug?: string }
   | { kind: 'search-ia'; slug?: string };
 
 const PRIVACY_POLICY_ALIASES = new Set([
@@ -237,6 +239,15 @@ export function parseAppRoute(pathname: string): AppRoute {
     return { kind: 'traffic-limit', slug: decodeSlugSegment(firstSeg) };
   }
 
+  if (
+    normalized === TRAFFIC_SUSPEND_PATH ||
+    normalized.startsWith(`${TRAFFIC_SUSPEND_PATH}/`)
+  ) {
+    const rest = normalized.slice(TRAFFIC_SUSPEND_PATH.length).replace(/^\/+/, '');
+    const firstSeg = rest.split('/')[0];
+    return { kind: 'traffic-suspend', slug: decodeSlugSegment(firstSeg) };
+  }
+
   if (normalized === SEARCH_IA_PATH || normalized.startsWith(`${SEARCH_IA_PATH}/`)) {
     const rest = normalized.slice(SEARCH_IA_PATH.length).replace(/^\/+/, '');
     const firstSeg = rest.split('/')[0];
@@ -290,6 +301,10 @@ export function buildAppRoutePath(route: AppRoute): string {
       return route.slug
         ? `${TRAFFIC_LIMIT_PATH}/${encodeURIComponent(route.slug)}`
         : TRAFFIC_LIMIT_PATH;
+    case 'traffic-suspend':
+      return route.slug
+        ? `${TRAFFIC_SUSPEND_PATH}/${encodeURIComponent(route.slug)}`
+        : TRAFFIC_SUSPEND_PATH;
     case 'search-ia':
       return route.slug
         ? `${SEARCH_IA_PATH}/${encodeURIComponent(route.slug)}`
@@ -310,6 +325,7 @@ export function isProtectedAppRoute(route: AppRoute): boolean {
     route.kind === 'endpoint-test' ||
     route.kind === 'traffic' ||
     route.kind === 'traffic-limit' ||
+    route.kind === 'traffic-suspend' ||
     route.kind === 'search-ia'
   );
 }
