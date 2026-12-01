@@ -26,6 +26,7 @@ import { PlansSection } from './components/PlansSection';
 import {
   IMAGE_BANK_PATH,
   type AppRoute,
+  type TrafficFilterPeriod,
   buildAppRoutePath,
   isAuthCallbackPathname,
   isImageBankPathname,
@@ -188,6 +189,7 @@ export default function App() {
     | 'endpoint-test'
     | 'traffic'
     | 'traffic-limit'
+    | 'traffic-filter'
     | 'traffic-suspend'
   >('organization');
   const [selectedStoreServiceId, setSelectedStoreServiceId] = useState<string | null>(
@@ -208,6 +210,13 @@ export default function App() {
   const [selectedTrafficLimitServiceId, setSelectedTrafficLimitServiceId] = useState<
     string | null
   >(null);
+  const [selectedTrafficFilterServiceId, setSelectedTrafficFilterServiceId] = useState<
+    string | null
+  >(null);
+  const [trafficFilterPeriod, setTrafficFilterPeriod] =
+    useState<TrafficFilterPeriod>(() =>
+      initialRoute.kind === 'traffic-filter' ? initialRoute.period : 'minute',
+    );
   const [selectedTrafficSuspendServiceId, setSelectedTrafficSuspendServiceId] = useState<
     string | null
   >(null);
@@ -281,6 +290,7 @@ export default function App() {
       | 'endpoint-test'
       | 'traffic'
       | 'traffic-limit'
+      | 'traffic-filter'
       | 'traffic-suspend'
       | 'search-ia';
     slug?: string;
@@ -291,6 +301,7 @@ export default function App() {
       initialRoute.kind === 'endpoint-test' ||
       initialRoute.kind === 'traffic' ||
       initialRoute.kind === 'traffic-limit' ||
+      initialRoute.kind === 'traffic-filter' ||
       initialRoute.kind === 'traffic-suspend' ||
       initialRoute.kind === 'search-ia'
       ? { kind: initialRoute.kind, slug: initialRoute.slug }
@@ -1511,6 +1522,7 @@ export default function App() {
       setSelectedEndpointTestServiceId(null);
       setSelectedTrafficServiceId(null);
       setSelectedTrafficLimitServiceId(null);
+      setSelectedTrafficFilterServiceId(null);
       setSelectedTrafficSuspendServiceId(null);
       if (isDesktop) {
         setIsDesktopMenuOpen(true);
@@ -1540,6 +1552,7 @@ export default function App() {
       setSelectedEndpointTestServiceId(null);
       setSelectedTrafficServiceId(null);
       setSelectedTrafficLimitServiceId(null);
+      setSelectedTrafficFilterServiceId(null);
       setSelectedTrafficSuspendServiceId(null);
       if (isDesktop) {
         setIsDesktopMenuOpen(true);
@@ -1569,6 +1582,7 @@ export default function App() {
       setSelectedEndpointTestServiceId(null);
       setSelectedTrafficServiceId(null);
       setSelectedTrafficLimitServiceId(null);
+      setSelectedTrafficFilterServiceId(null);
       setSelectedTrafficSuspendServiceId(null);
       if (isDesktop) {
         setIsDesktopMenuOpen(true);
@@ -1598,6 +1612,7 @@ export default function App() {
       setSelectedApiKeyServiceId(null);
       setSelectedTrafficServiceId(null);
       setSelectedTrafficLimitServiceId(null);
+      setSelectedTrafficFilterServiceId(null);
       setSelectedTrafficSuspendServiceId(null);
       if (isDesktop) {
         setIsDesktopMenuOpen(true);
@@ -1627,6 +1642,7 @@ export default function App() {
       setSelectedApiKeyServiceId(null);
       setSelectedEndpointTestServiceId(null);
       setSelectedTrafficLimitServiceId(null);
+      setSelectedTrafficFilterServiceId(null);
       setSelectedTrafficSuspendServiceId(null);
       if (isDesktop) {
         setIsDesktopMenuOpen(true);
@@ -1656,6 +1672,7 @@ export default function App() {
       setSelectedApiKeyServiceId(null);
       setSelectedEndpointTestServiceId(null);
       setSelectedTrafficServiceId(null);
+      setSelectedTrafficFilterServiceId(null);
       setSelectedTrafficSuspendServiceId(null);
       if (isDesktop) {
         setIsDesktopMenuOpen(true);
@@ -1667,6 +1684,37 @@ export default function App() {
         setIsMobileAdvancedSettingsOpen(false);
         setIsMobilePanelOpen(true);
         setMobilePanelSubView('traffic-limit');
+      }
+      return;
+    }
+
+    if (route.kind === 'traffic-filter') {
+      const matched = resolveServiceBySlug(route.slug, servicesList);
+      if (matched) {
+        pendingServiceSlugRef.current = null;
+        setSelectedTrafficFilterServiceId(matched.id);
+      } else {
+        pendingServiceSlugRef.current = { kind: 'traffic-filter', slug: route.slug };
+        setSelectedTrafficFilterServiceId(null);
+      }
+      setTrafficFilterPeriod(route.period);
+      setSelectedStoreServiceId(null);
+      setSelectedSchemaServiceId(null);
+      setSelectedApiKeyServiceId(null);
+      setSelectedEndpointTestServiceId(null);
+      setSelectedTrafficServiceId(null);
+      setSelectedTrafficLimitServiceId(null);
+      setSelectedTrafficSuspendServiceId(null);
+      if (isDesktop) {
+        setIsDesktopMenuOpen(true);
+        setDesktopMenuView('traffic-filter');
+      } else {
+        setIsMobileAccountModalOpen(false);
+        setIsMobileLanguageModalOpen(false);
+        setIsMobileConnectServerOpen(false);
+        setIsMobileAdvancedSettingsOpen(false);
+        setIsMobilePanelOpen(true);
+        setMobilePanelSubView('traffic-filter');
       }
       return;
     }
@@ -1686,6 +1734,7 @@ export default function App() {
       setSelectedEndpointTestServiceId(null);
       setSelectedTrafficServiceId(null);
       setSelectedTrafficLimitServiceId(null);
+      setSelectedTrafficFilterServiceId(null);
       if (isDesktop) {
         setIsDesktopMenuOpen(true);
         setDesktopMenuView('traffic-suspend');
@@ -1707,6 +1756,7 @@ export default function App() {
     setSelectedEndpointTestServiceId(null);
     setSelectedTrafficServiceId(null);
     setSelectedTrafficLimitServiceId(null);
+    setSelectedTrafficFilterServiceId(null);
     setSelectedTrafficSuspendServiceId(null);
     setMobilePanelSubView('organization');
 
@@ -1764,6 +1814,12 @@ export default function App() {
         );
         return { kind: 'traffic-limit', slug: srv?.slug };
       }
+      if (desktopMenuView === 'traffic-filter') {
+        const srv = orgServicesRef.current.find(
+          (s) => s.id === selectedTrafficFilterServiceId,
+        );
+        return { kind: 'traffic-filter', period: trafficFilterPeriod, slug: srv?.slug };
+      }
       if (desktopMenuView === 'traffic-suspend') {
         const srv = orgServicesRef.current.find(
           (s) => s.id === selectedTrafficSuspendServiceId,
@@ -1802,6 +1858,12 @@ export default function App() {
           (s) => s.id === selectedTrafficLimitServiceId,
         );
         return { kind: 'traffic-limit', slug: srv?.slug };
+      }
+      if (mobilePanelSubView === 'traffic-filter') {
+        const srv = orgServicesRef.current.find(
+          (s) => s.id === selectedTrafficFilterServiceId,
+        );
+        return { kind: 'traffic-filter', period: trafficFilterPeriod, slug: srv?.slug };
       }
       if (mobilePanelSubView === 'traffic-suspend') {
         const srv = orgServicesRef.current.find(
@@ -2074,6 +2136,8 @@ export default function App() {
           setSelectedTrafficServiceId(matched.id);
         } else if (pending.kind === 'traffic-limit') {
           setSelectedTrafficLimitServiceId(matched.id);
+        } else if (pending.kind === 'traffic-filter') {
+          setSelectedTrafficFilterServiceId(matched.id);
         } else if (pending.kind === 'traffic-suspend') {
           setSelectedTrafficSuspendServiceId(matched.id);
         } else if (pending.kind === 'search-ia') {
@@ -2424,6 +2488,11 @@ export default function App() {
           navigateToAppRoute({ kind: 'traffic', slug: srv?.slug });
           return;
         }
+        if (isDesktopMenuOpen && desktopMenuView === 'traffic-filter') {
+          const srv = orgServices.find((s) => s.id === selectedTrafficFilterServiceId);
+          navigateToAppRoute({ kind: 'traffic', slug: srv?.slug });
+          return;
+        }
         if (isDesktopMenuOpen && desktopMenuView === 'traffic-suspend') {
           const srv = orgServices.find((s) => s.id === selectedTrafficSuspendServiceId);
           navigateToAppRoute({ kind: 'traffic', slug: srv?.slug });
@@ -2431,6 +2500,11 @@ export default function App() {
         }
         if (isMobilePanelOpen && mobilePanelSubView === 'traffic-limit') {
           const srv = orgServices.find((s) => s.id === selectedTrafficLimitServiceId);
+          navigateToAppRoute({ kind: 'traffic', slug: srv?.slug });
+          return;
+        }
+        if (isMobilePanelOpen && mobilePanelSubView === 'traffic-filter') {
+          const srv = orgServices.find((s) => s.id === selectedTrafficFilterServiceId);
           navigateToAppRoute({ kind: 'traffic', slug: srv?.slug });
           return;
         }
@@ -3914,7 +3988,16 @@ export default function App() {
           selectedEndpointTestServiceId={selectedEndpointTestServiceId}
           selectedTrafficServiceId={selectedTrafficServiceId}
           selectedTrafficLimitServiceId={selectedTrafficLimitServiceId}
+          selectedTrafficFilterServiceId={selectedTrafficFilterServiceId}
+          trafficFilterPeriod={trafficFilterPeriod}
           selectedTrafficSuspendServiceId={selectedTrafficSuspendServiceId}
+          onSelectTrafficFilter={(service, period) =>
+            navigateToAppRoute({
+              kind: 'traffic-filter',
+              period,
+              slug: service.slug,
+            })
+          }
           onViewChange={(nextView, service) => {
             if (nextView === 'menu') {
               setDesktopMenuView('menu');
@@ -3924,6 +4007,7 @@ export default function App() {
               setSelectedEndpointTestServiceId(null);
               setSelectedTrafficServiceId(null);
               setSelectedTrafficLimitServiceId(null);
+              setSelectedTrafficFilterServiceId(null);
               setSelectedTrafficSuspendServiceId(null);
               pushRouteUrl({ kind: 'home' });
               return;
@@ -3939,6 +4023,7 @@ export default function App() {
               setSelectedEndpointTestServiceId(null);
               setSelectedTrafficServiceId(null);
               setSelectedTrafficLimitServiceId(null);
+              setSelectedTrafficFilterServiceId(null);
               setSelectedTrafficSuspendServiceId(null);
               setDesktopMenuView('store');
               pushRouteUrl({ kind: 'store', slug: target?.slug });
@@ -3955,6 +4040,7 @@ export default function App() {
               setSelectedEndpointTestServiceId(null);
               setSelectedTrafficServiceId(null);
               setSelectedTrafficLimitServiceId(null);
+              setSelectedTrafficFilterServiceId(null);
               setSelectedTrafficSuspendServiceId(null);
               setDesktopMenuView('schema');
               pushRouteUrl({ kind: 'schema', slug: target?.slug });
@@ -3971,6 +4057,7 @@ export default function App() {
               setSelectedEndpointTestServiceId(null);
               setSelectedTrafficServiceId(null);
               setSelectedTrafficLimitServiceId(null);
+              setSelectedTrafficFilterServiceId(null);
               setSelectedTrafficSuspendServiceId(null);
               setDesktopMenuView('api-key');
               pushRouteUrl({ kind: 'api-key', slug: target?.slug });
@@ -3987,6 +4074,7 @@ export default function App() {
               setSelectedApiKeyServiceId(null);
               setSelectedTrafficServiceId(null);
               setSelectedTrafficLimitServiceId(null);
+              setSelectedTrafficFilterServiceId(null);
               setSelectedTrafficSuspendServiceId(null);
               setDesktopMenuView('endpoint-test');
               pushRouteUrl({ kind: 'endpoint-test', slug: target?.slug });
@@ -4003,6 +4091,7 @@ export default function App() {
               setSelectedApiKeyServiceId(null);
               setSelectedEndpointTestServiceId(null);
               setSelectedTrafficLimitServiceId(null);
+              setSelectedTrafficFilterServiceId(null);
               setSelectedTrafficSuspendServiceId(null);
               setDesktopMenuView('traffic');
               pushRouteUrl({ kind: 'traffic', slug: target?.slug });
@@ -4019,9 +4108,31 @@ export default function App() {
               setSelectedApiKeyServiceId(null);
               setSelectedEndpointTestServiceId(null);
               setSelectedTrafficServiceId(null);
+              setSelectedTrafficFilterServiceId(null);
               setSelectedTrafficSuspendServiceId(null);
               setDesktopMenuView('traffic-limit');
               pushRouteUrl({ kind: 'traffic-limit', slug: target?.slug });
+              return;
+            }
+            if (nextView === 'traffic-filter') {
+              const target =
+                service ??
+                orgServices.find((srv) => srv.id === selectedTrafficFilterServiceId) ??
+                orgServices[0];
+              setSelectedTrafficFilterServiceId(target?.id ?? null);
+              setSelectedStoreServiceId(null);
+              setSelectedSchemaServiceId(null);
+              setSelectedApiKeyServiceId(null);
+              setSelectedEndpointTestServiceId(null);
+              setSelectedTrafficServiceId(null);
+              setSelectedTrafficLimitServiceId(null);
+              setSelectedTrafficSuspendServiceId(null);
+              setDesktopMenuView('traffic-filter');
+              pushRouteUrl({
+                kind: 'traffic-filter',
+                period: trafficFilterPeriod,
+                slug: target?.slug,
+              });
               return;
             }
             if (nextView === 'traffic-suspend') {
@@ -4036,6 +4147,7 @@ export default function App() {
               setSelectedEndpointTestServiceId(null);
               setSelectedTrafficServiceId(null);
               setSelectedTrafficLimitServiceId(null);
+              setSelectedTrafficFilterServiceId(null);
               setDesktopMenuView('traffic-suspend');
               pushRouteUrl({ kind: 'traffic-suspend', slug: target?.slug });
               return;
@@ -4046,6 +4158,7 @@ export default function App() {
             setSelectedEndpointTestServiceId(null);
             setSelectedTrafficServiceId(null);
             setSelectedTrafficLimitServiceId(null);
+            setSelectedTrafficFilterServiceId(null);
             setSelectedTrafficSuspendServiceId(null);
             setDesktopMenuView(nextView);
             pushRouteUrl({ kind: nextView });
@@ -4092,6 +4205,8 @@ export default function App() {
           selectedEndpointTestServiceId={selectedEndpointTestServiceId}
           selectedTrafficServiceId={selectedTrafficServiceId}
           selectedTrafficLimitServiceId={selectedTrafficLimitServiceId}
+          selectedTrafficFilterServiceId={selectedTrafficFilterServiceId}
+          trafficFilterPeriod={trafficFilterPeriod}
           selectedTrafficSuspendServiceId={selectedTrafficSuspendServiceId}
           user={authUser}
           orgProfile={orgProfile}
@@ -4134,6 +4249,13 @@ export default function App() {
           }
           onOpenTrafficLimit={(service) =>
             navigateToAppRoute({ kind: 'traffic-limit', slug: service.slug })
+          }
+          onOpenTrafficFilter={(service, period) =>
+            navigateToAppRoute({
+              kind: 'traffic-filter',
+              period,
+              slug: service.slug,
+            })
           }
           onOpenTrafficSuspend={(service) =>
             navigateToAppRoute({ kind: 'traffic-suspend', slug: service.slug })

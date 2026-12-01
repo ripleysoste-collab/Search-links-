@@ -537,6 +537,7 @@ DECLARE
   v_uid uuid := auth.uid();
   v_email text := lower(trim(coalesce(auth.jwt() ->> 'email', '')));
   v_now timestamptz := now();
+  v_minute_key text := to_char(v_now AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI');
   v_hour_key text := to_char(v_now AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24');
   v_day_key text := to_char(v_now AT TIME ZONE 'UTC', 'YYYY-MM-DD');
   v_month_key text := to_char(v_now AT TIME ZONE 'UTC', 'YYYY-MM');
@@ -544,6 +545,7 @@ DECLARE
   v_exists boolean := false;
   v_total_keys integer := 0;
   v_total_counters integer := 0;
+  v_minute integer := 0;
   v_hourly integer := 0;
   v_daily integer := 0;
   v_monthly_service integer := 0;
@@ -578,6 +580,14 @@ BEGIN
   WHERE c.servicio_id = p_servicio_id
     AND c.user_id = v_uid
     AND c.window_type = 'month';
+
+  SELECT COALESCE(c.requests_count, 0)::integer
+    INTO v_minute
+  FROM public.servicio_trafico_contadores c
+  WHERE c.servicio_id = p_servicio_id
+    AND c.user_id = v_uid
+    AND c.window_type = 'minute'
+    AND c.window_key = v_minute_key;
 
   SELECT COALESCE(c.requests_count, 0)::integer
     INTO v_hourly
@@ -637,11 +647,13 @@ BEGIN
   RETURN jsonb_build_object(
     'servicio_id', p_servicio_id,
     'total_requests', GREATEST(COALESCE(v_total_keys, 0), COALESCE(v_total_counters, 0)),
+    'minute_requests', COALESCE(v_minute, 0),
     'hourly_requests', COALESCE(v_hourly, 0),
     'daily_requests', COALESCE(v_daily, 0),
     'monthly_service_requests', COALESCE(v_monthly_service, 0),
     'account_monthly_requests', COALESCE(v_account_monthly, 0),
     'has_month_counter', COALESCE(v_has_month_counter, false),
+    'minute_key', v_minute_key,
     'hour_key', v_hour_key,
     'day_key', v_day_key,
     'month_key', v_month_key

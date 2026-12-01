@@ -418,6 +418,16 @@ export interface TranslationDictionary {
     trafficSuspendSavedOk: string;
     trafficSuspendTapOutsideSaveHint: string;
     trafficSuspendDesktopAutoSaveHint: string;
+    trafficFilterTitle: string;
+    trafficFilterMenuMinute: string;
+    trafficFilterMenuHour: string;
+    trafficFilterMenuDay: string;
+    trafficFilterMenuTotal: string;
+    trafficFilterBackToMenuAria: string;
+    trafficFilterCardMinuteTitle: string;
+    trafficFilterCardHourTitle: string;
+    trafficFilterCardDayTitle: string;
+    trafficFilterCardTotalTitle: string;
   };
   store: {
     emptyDescDesktop: string;
@@ -1177,6 +1187,16 @@ const ES_DICTIONARY: TranslationDictionary = {
     trafficSuspendSavedOk: 'Guardado',
     trafficSuspendTapOutsideSaveHint: 'Toca fuera para guardar',
     trafficSuspendDesktopAutoSaveHint: 'Se guarda automáticamente al salir',
+    trafficFilterTitle: 'Filtrar',
+    trafficFilterMenuMinute: 'Por minuto',
+    trafficFilterMenuHour: 'Por hora',
+    trafficFilterMenuDay: 'Por día',
+    trafficFilterMenuTotal: 'En total',
+    trafficFilterBackToMenuAria: 'Volver a funciones de tráfico',
+    trafficFilterCardMinuteTitle: 'Peticiones por minuto',
+    trafficFilterCardHourTitle: 'Peticiones por hora',
+    trafficFilterCardDayTitle: 'Peticiones por día',
+    trafficFilterCardTotalTitle: 'Peticiones en total',
     menuDeleteService: 'Eliminar',
     deleteServiceConfirmText: (name) =>
       `¿Eliminar "${name}"? Se borrarán su API Key y productos publicados de forma permanente.`,
@@ -2080,6 +2100,16 @@ const EN_DICTIONARY: TranslationDictionary = {
     trafficSuspendSavedOk: 'Saved',
     trafficSuspendTapOutsideSaveHint: 'Tap outside to save',
     trafficSuspendDesktopAutoSaveHint: 'Saves automatically when you leave the field',
+    trafficFilterTitle: 'Filter',
+    trafficFilterMenuMinute: 'Per minute',
+    trafficFilterMenuHour: 'Per hour',
+    trafficFilterMenuDay: 'Per day',
+    trafficFilterMenuTotal: 'Total',
+    trafficFilterBackToMenuAria: 'Back to traffic options',
+    trafficFilterCardMinuteTitle: 'Requests per minute',
+    trafficFilterCardHourTitle: 'Requests per hour',
+    trafficFilterCardDayTitle: 'Requests per day',
+    trafficFilterCardTotalTitle: 'Total requests',
     menuDeleteService: 'Delete',
     deleteServiceConfirmText: (name) =>
       `Delete "${name}"? Its API Key and published products will be permanently deleted.`,
@@ -2983,6 +3013,16 @@ const PT_DICTIONARY: TranslationDictionary = {
     trafficSuspendSavedOk: 'Salvo',
     trafficSuspendTapOutsideSaveHint: 'Toque fora para salvar',
     trafficSuspendDesktopAutoSaveHint: 'Salva automaticamente ao sair do campo',
+    trafficFilterTitle: 'Filtrar',
+    trafficFilterMenuMinute: 'Por minuto',
+    trafficFilterMenuHour: 'Por hora',
+    trafficFilterMenuDay: 'Por dia',
+    trafficFilterMenuTotal: 'No total',
+    trafficFilterBackToMenuAria: 'Voltar para opções de tráfego',
+    trafficFilterCardMinuteTitle: 'Requisições por minuto',
+    trafficFilterCardHourTitle: 'Requisições por hora',
+    trafficFilterCardDayTitle: 'Requisições por dia',
+    trafficFilterCardTotalTitle: 'Requisições no total',
     menuDeleteService: 'Excluir',
     deleteServiceConfirmText: (name) =>
       `Excluir "${name}"? Sua API Key e produtos publicados serão excluídos permanentemente.`,

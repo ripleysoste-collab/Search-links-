@@ -23,8 +23,11 @@ export const VIEW_API_PATH = '/ver-api';
 export const TEST_ENDPOINT_PATH = '/probar-endpoint';
 export const TRAFFIC_PATH = '/trafico';
 export const TRAFFIC_LIMIT_PATH = '/limitar';
+export const TRAFFIC_FILTER_PATH = '/filtrar';
 export const TRAFFIC_SUSPEND_PATH = '/suspender';
 export const SEARCH_IA_PATH = '/search-ia';
+
+export type TrafficFilterPeriod = 'minute' | 'hour' | 'day' | 'total';
 
 export type AppRoute =
   | { kind: 'home' }
@@ -42,6 +45,7 @@ export type AppRoute =
   | { kind: 'endpoint-test'; slug?: string }
   | { kind: 'traffic'; slug?: string }
   | { kind: 'traffic-limit'; slug?: string }
+  | { kind: 'traffic-filter'; period: TrafficFilterPeriod; slug?: string }
   | { kind: 'traffic-suspend'; slug?: string }
   | { kind: 'search-ia'; slug?: string };
 
@@ -183,6 +187,27 @@ function decodeSlugSegment(segment: string | undefined): string | undefined {
   }
 }
 
+const FILTER_PERIOD_SEGMENT_TO_PERIOD: Record<string, TrafficFilterPeriod> = {
+  minuto: 'minute',
+  'por-minuto': 'minute',
+  minute: 'minute',
+  hora: 'hour',
+  'por-hora': 'hour',
+  hour: 'hour',
+  dia: 'day',
+  'por-dia': 'day',
+  day: 'day',
+  total: 'total',
+  'en-total': 'total',
+};
+
+const FILTER_PERIOD_TO_CANONICAL_SEGMENT: Record<TrafficFilterPeriod, string> = {
+  minute: 'minuto',
+  hour: 'hora',
+  day: 'dia',
+  total: 'total',
+};
+
 export function parseAppRoute(pathname: string): AppRoute {
   const normalized = normalizePathname(pathname);
 
@@ -237,6 +262,32 @@ export function parseAppRoute(pathname: string): AppRoute {
     const rest = normalized.slice(TRAFFIC_LIMIT_PATH.length).replace(/^\/+/, '');
     const firstSeg = rest.split('/')[0];
     return { kind: 'traffic-limit', slug: decodeSlugSegment(firstSeg) };
+  }
+
+  if (
+    normalized === TRAFFIC_FILTER_PATH ||
+    normalized.startsWith(`${TRAFFIC_FILTER_PATH}/`)
+  ) {
+    const rest = normalized.slice(TRAFFIC_FILTER_PATH.length).replace(/^\/+/, '');
+    const segments = rest ? rest.split('/').filter(Boolean) : [];
+    const firstDecoded = decodeSlugSegment(segments[0]);
+    const matchedPeriod = firstDecoded
+      ? FILTER_PERIOD_SEGMENT_TO_PERIOD[firstDecoded.toLowerCase()]
+      : undefined;
+
+    if (matchedPeriod) {
+      return {
+        kind: 'traffic-filter',
+        period: matchedPeriod,
+        slug: decodeSlugSegment(segments[1]),
+      };
+    }
+
+    return {
+      kind: 'traffic-filter',
+      period: 'minute',
+      slug: firstDecoded,
+    };
   }
 
   if (
@@ -301,6 +352,12 @@ export function buildAppRoutePath(route: AppRoute): string {
       return route.slug
         ? `${TRAFFIC_LIMIT_PATH}/${encodeURIComponent(route.slug)}`
         : TRAFFIC_LIMIT_PATH;
+    case 'traffic-filter': {
+      const periodSeg = FILTER_PERIOD_TO_CANONICAL_SEGMENT[route.period];
+      return route.slug
+        ? `${TRAFFIC_FILTER_PATH}/${periodSeg}/${encodeURIComponent(route.slug)}`
+        : `${TRAFFIC_FILTER_PATH}/${periodSeg}`;
+    }
     case 'traffic-suspend':
       return route.slug
         ? `${TRAFFIC_SUSPEND_PATH}/${encodeURIComponent(route.slug)}`
@@ -325,6 +382,7 @@ export function isProtectedAppRoute(route: AppRoute): boolean {
     route.kind === 'endpoint-test' ||
     route.kind === 'traffic' ||
     route.kind === 'traffic-limit' ||
+    route.kind === 'traffic-filter' ||
     route.kind === 'traffic-suspend' ||
     route.kind === 'search-ia'
   );

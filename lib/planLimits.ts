@@ -1823,6 +1823,7 @@ export function syncWindowCountersFromDb(input: {
 }
 
 export function readInMemoryServiceTrafficSnapshot(serviceId: string): {
+  minuteRequests: number;
   hourlyRequests: number;
   dailyRequests: number;
   monthlyServiceRequests: number;
@@ -1830,6 +1831,7 @@ export function readInMemoryServiceTrafficSnapshot(serviceId: string): {
   const scopeId = serviceId.trim();
   if (!scopeId) {
     return {
+      minuteRequests: 0,
       hourlyRequests: 0,
       dailyRequests: 0,
       monthlyServiceRequests: 0,
@@ -1838,8 +1840,10 @@ export function readInMemoryServiceTrafficSnapshot(serviceId: string): {
   const month = getCurrentMonthKey();
   const day = getCurrentDayKey();
   const hour = getCurrentHourKey();
+  const minute = getCurrentMinuteKey();
 
   return {
+    minuteRequests: minuteApiCounterMemory.get(`${minute}:${scopeId}`) ?? 0,
     hourlyRequests: hourApiCounterMemory.get(`${hour}:${scopeId}`) ?? 0,
     dailyRequests: dayApiCounterMemory.get(`${day}:${scopeId}`) ?? 0,
     monthlyServiceRequests: monthlyApiCounterMemory.get(`${month}:${scopeId}`) ?? 0,

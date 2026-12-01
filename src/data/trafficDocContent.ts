@@ -12,20 +12,21 @@ export const TRAFFIC_DOC_CONTENT: Record<SupportedLocale, PrivacyPolicyDocument>
     version: '1.1',
     appliesToLabel: 'Ámbito',
     appliesTo:
-      'Tráfico · Supervisión por servicio, Limitar, Bloqueo anti-ráfagas, Suspender y Seguridad rápida',
+      'Tráfico · Supervisión por servicio, Limitar, Filtrar, Bloqueo anti-ráfagas, Suspender y Seguridad rápida',
     backLabel: 'Cerrar',
     tocHeading: 'Contenido del documento',
     mobileTocToggleLabel: 'Índice de secciones',
     leadSummary:
-      'Esta documentación explica cómo funciona el módulo de Tráfico de Search Link para supervisar las peticiones de cada servicio, configurar topes por minuto, hora y día, activar el Bloqueo anti-ráfagas, pausar el tráfico de emergencia con Suspender (HTTP 503), proteger tus endpoints mediante Seguridad rápida por firma POST y actuar con rapidez ante un ciberataque o tráfico anómalo.',
+      'Esta documentación explica cómo funciona el módulo de Tráfico de Search Link para supervisar las peticiones de cada servicio, enfocar una sola métrica en tiempo real con Filtrar, configurar topes por minuto, hora y día, activar el Bloqueo anti-ráfagas, pausar el tráfico de emergencia con Suspender (HTTP 503), proteger tus endpoints mediante Seguridad rápida por firma POST y actuar con rapidez ante un ciberataque o tráfico anómalo.',
     sections: [
       {
         id: 'para-que-sirve-trafico',
         number: '01',
-        title: 'Qué es Tráfico y para qué sirve',
+        title: 'Qué es Tráfico, Filtrar y para qué sirve',
         paragraphs: [
           'Dentro de Organización, cada servicio cuenta con su propio panel de Tráfico. Su propósito es darte visibilidad inmediata sobre cuántas peticiones recibe tu endpoint y ofrecerte herramientas directas para proteger tanto el servicio puntual como el saldo mensual compartido de toda tu cuenta.',
-          'Al abrir Tráfico ves tres indicadores clave del servicio seleccionado: «En total» (peticiones acumuladas del servicio), «Por hora» (peticiones registradas en la hora UTC en curso) y «En el día» (peticiones acumuladas durante el día UTC actual). Desde esa misma vista puedes entrar a Limitar para definir reglas de protección.',
+          'Al abrir Tráfico ves los indicadores clave del servicio seleccionado: «En total» (peticiones acumuladas del servicio), «Por hora» (peticiones registradas en la hora UTC en curso), «En el día» (peticiones acumuladas durante el día UTC actual) y el saldo mensual restante de tu plan. Desde el menú de opciones puedes abrir Limitar, Filtrar o Suspender.',
+          'Con Filtrar puedes elegir una vista enfocada («Por minuto», «Por hora», «Por día» o «En total») con un solo recuadro grande actualizado en tiempo real y su propia URL independiente (/filtrar/minuto, /filtrar/hora, /filtrar/dia y /filtrar/total) para vigilar una métrica puntual sin distracciones.',
           'Mantener estos contadores bajo vigilancia te permite detectar a tiempo bots mal configurados, bucles en un chatbot o intentos de abuso externo antes de que consuman tu cuota mensual o degraden la respuesta para tus usuarios legítimos.',
         ],
       },
@@ -162,20 +163,21 @@ export const TRAFFIC_DOC_CONTENT: Record<SupportedLocale, PrivacyPolicyDocument>
     version: '1.1',
     appliesToLabel: 'Scope',
     appliesTo:
-      'Traffic · Per-service monitoring, Limit, Anti-burst protection, Suspend, and Quick security',
+      'Traffic · Per-service monitoring, Limit, Filter, Anti-burst protection, Suspend, and Quick security',
     backLabel: 'Close',
     tocHeading: 'Document contents',
     mobileTocToggleLabel: 'Section index',
     leadSummary:
-      'This documentation explains how the Search Link Traffic module works to monitor requests per service, configure per-minute, per-hour, and daily limits, enable Anti-burst protection, pause endpoint traffic in emergencies with Suspend (HTTP 503), lock down endpoints with signed POST Quick security, and respond quickly during a cyberattack or traffic spike.',
+      'This documentation explains how the Search Link Traffic module works to monitor requests per service, focus on a single live metric with Filter, configure per-minute, per-hour, and daily limits, enable Anti-burst protection, pause endpoint traffic in emergencies with Suspend (HTTP 503), lock down endpoints with signed POST Quick security, and respond quickly during a cyberattack or traffic spike.',
     sections: [
       {
         id: 'what-traffic-is-for',
         number: '01',
-        title: 'What Traffic is and what it is for',
+        title: 'What Traffic and Filter are for',
         paragraphs: [
           'Inside Organization, each service has its own Traffic panel. Its purpose is to give you immediate visibility into how many requests your endpoint receives and provide direct controls to protect both an individual service and your account’s shared monthly allowance.',
-          'When you open Traffic, you see three key counters for the selected service: "Total" (cumulative requests for that service), "Per hour" (requests during the current UTC hour), and "Today" (requests during the current UTC day). From that same view you can open Limit to configure protection rules.',
+          'When you open Traffic, you see key counters for the selected service: "Total" (cumulative requests for that service), "Per hour" (requests during the current UTC hour), "Today" (requests during the current UTC day), and your remaining monthly plan allowance. From the options menu you can open Limit, Filter, or Suspend.',
+          'With Filter, you can pick a single focused period ("Per minute", "Per hour", "Per day", or "Total") displayed in one large live card with its own dedicated URL (/filtrar/minuto, /filtrar/hora, /filtrar/dia, and /filtrar/total) to watch one metric clearly without distractions.',
           'Keeping an eye on these counters lets you spot misconfigured bots, infinite chatbot loops, or external abuse early before they burn through your monthly allowance or degrade performance for legitimate users.',
         ],
       },
@@ -312,20 +314,21 @@ export const TRAFFIC_DOC_CONTENT: Record<SupportedLocale, PrivacyPolicyDocument>
     version: '1.1',
     appliesToLabel: 'Escopo',
     appliesTo:
-      'Tráfego · Monitoramento por serviço, Limitar, Bloqueio anti-rajadas, Suspender e Segurança rápida',
+      'Tráfego · Monitoramento por serviço, Limitar, Filtrar, Bloqueio anti-rajadas, Suspender e Segurança rápida',
     backLabel: 'Fechar',
     tocHeading: 'Conteúdo do documento',
     mobileTocToggleLabel: 'Índice de seções',
     leadSummary:
-      'Esta documentação explica como funciona o módulo de Tráfego do Search Link para acompanhar requisições por serviço, definir limites por minuto, hora e dia, ativar o Bloqueio anti-rajadas, pausar o tráfego em emergências com Suspender (HTTP 503), proteger endpoints com assinatura POST em Segurança rápida e agir rapidamente diante de um ciberataque ou pico incomum.',
+      'Esta documentação explica como funciona o módulo de Tráfego do Search Link para acompanhar requisições por serviço, focar em uma métrica ao vivo com Filtrar, definir limites por minuto, hora e dia, ativar o Bloqueio anti-rajadas, pausar o tráfego em emergências com Suspender (HTTP 503), proteger endpoints com assinatura POST em Segurança rápida e agir rapidamente diante de um ciberataque ou pico incomum.',
     sections: [
       {
         id: 'para-que-serve-trafego',
         number: '01',
-        title: 'O que é Tráfego e para que serve',
+        title: 'O que é Tráfego, Filtrar e para que serve',
         paragraphs: [
           'Dentro de Organização, cada serviço possui seu próprio painel de Tráfego. O objetivo é dar visibilidade imediata sobre quantas requisições o seu endpoint recebe e oferecer controles diretos para proteger tanto o serviço específico quanto o saldo mensal compartilhado da sua conta.',
-          'Ao abrir Tráfego, você acompanha três indicadores principais do serviço selecionado: «No total» (requisições acumuladas do serviço), «Por hora» (requisições registradas na hora UTC atual) e «No dia» (requisições do dia UTC atual). A partir dessa mesma tela, você acessa Limitar para configurar regras de proteção.',
+          'Ao abrir Tráfego, você acompanha os indicadores principais do serviço selecionado: «No total» (requisições acumuladas do serviço), «Por hora» (requisições registradas na hora UTC atual), «No dia» (requisições do dia UTC atual) e o saldo restante do plano. Pelo menu de opções você acessa Limitar, Filtrar ou Suspender.',
+          'Com Filtrar, você escolhe uma visão focada («Por minuto», «Por hora», «Por dia» ou «No total») exibida em um único cartão grande em tempo real com URL própria independente (/filtrar/minuto, /filtrar/hora, /filtrar/dia e /filtrar/total) para acompanhar uma métrica sem ruído.',
           'Monitorar esses contadores permite identificar rapidamente bots mal configurados, loops em chatbots ou abuso externo antes que consumam sua cota mensal ou prejudiquem usuários legítimos.',
         ],
       },

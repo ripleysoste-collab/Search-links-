@@ -24,10 +24,12 @@ import { ServiceApiHelpView } from './ServiceApiHelpView';
 import { ServiceEndpointTestView } from './ServiceEndpointTestView';
 import { ServiceTrafficView } from './ServiceTrafficView';
 import { ServiceTrafficLimitView } from './ServiceTrafficLimitView';
+import { ServiceTrafficFilterView } from './ServiceTrafficFilterView';
 import { ServiceTrafficSuspendView } from './ServiceTrafficSuspendView';
 import { QuickSecuritySchemaView } from './QuickSecuritySchemaView';
 import { QuickSecurityRotateView } from './QuickSecurityRotateView';
 import type { PlanTier } from '../lib/accountActionsClient';
+import type { TrafficFilterPeriod } from '../lib/appRoutes';
 import { AdvancedSettingsView } from './AdvancedSettingsView';
 import { LIGHT_TOKEN_CLASSES, tokenizeJsonLine } from './MobileJsonEditorModal';
 import {
@@ -62,6 +64,7 @@ export type DesktopMenuView =
   | 'endpoint-test'
   | 'traffic'
   | 'traffic-limit'
+  | 'traffic-filter'
   | 'traffic-suspend'
   | 'language';
 
@@ -74,8 +77,14 @@ interface DesktopAccountMenuProps {
   selectedEndpointTestServiceId: string | null;
   selectedTrafficServiceId: string | null;
   selectedTrafficLimitServiceId: string | null;
+  selectedTrafficFilterServiceId: string | null;
+  trafficFilterPeriod: TrafficFilterPeriod;
   selectedTrafficSuspendServiceId: string | null;
   onViewChange: (nextView: DesktopMenuView, service?: OrganizationServiceItem) => void;
+  onSelectTrafficFilter: (
+    service: OrganizationServiceItem,
+    period: TrafficFilterPeriod,
+  ) => void;
   user: User;
   orgProfile: OrganizationProfile;
   services: OrganizationServiceItem[];
@@ -147,8 +156,11 @@ export function DesktopAccountMenu({
   selectedEndpointTestServiceId,
   selectedTrafficServiceId,
   selectedTrafficLimitServiceId,
+  selectedTrafficFilterServiceId,
+  trafficFilterPeriod,
   selectedTrafficSuspendServiceId,
   onViewChange,
+  onSelectTrafficFilter,
   user,
   orgProfile,
   services,
@@ -195,6 +207,7 @@ export function DesktopAccountMenu({
   >(null);
   const [quickSecuritySchemaCopied, setQuickSecuritySchemaCopied] = useState(false);
   const [trafficActionsMenuOpen, setTrafficActionsMenuOpen] = useState(false);
+  const [trafficFilterSubmenuOpen, setTrafficFilterSubmenuOpen] = useState(false);
   const [isViewingServerUpdates, setIsViewingServerUpdates] = useState(false);
   const [isViewingSecretKey, setIsViewingSecretKey] = useState(false);
   const [selectedDesktopUpdate, setSelectedDesktopUpdate] =
@@ -262,13 +275,17 @@ export function DesktopAccountMenu({
       setQuickSecurityRotatedSecret(null);
       setQuickSecuritySchemaCopied(false);
     }
-    if (!open || view !== 'traffic') {
+    if (!open || (view !== 'traffic' && view !== 'traffic-filter')) {
       setTrafficActionsMenuOpen(false);
+      setTrafficFilterSubmenuOpen(false);
     }
   }, [open, view, serverConnState.autoSyncEnabled]);
 
   useEffect(() => {
-    if (!trafficActionsMenuOpen) return;
+    if (!trafficActionsMenuOpen) {
+      setTrafficFilterSubmenuOpen(false);
+      return;
+    }
     const handleOutside = (event: MouseEvent) => {
       const target = event.target as HTMLElement | null;
       if (!target?.closest('[data-desktop-traffic-menu]')) {
@@ -321,6 +338,9 @@ export function DesktopAccountMenu({
 
   const selectedTrafficLimitService =
     services.find((srv) => srv.id === selectedTrafficLimitServiceId) ?? services[0] ?? null;
+
+  const selectedTrafficFilterService =
+    services.find((srv) => srv.id === selectedTrafficFilterServiceId) ?? services[0] ?? null;
 
   const selectedTrafficSuspendService =
     services.find((srv) => srv.id === selectedTrafficSuspendServiceId) ?? services[0] ?? null;
@@ -417,6 +437,7 @@ export function DesktopAccountMenu({
     view === 'endpoint-test' ||
     view === 'traffic' ||
     view === 'traffic-limit' ||
+    view === 'traffic-filter' ||
     view === 'traffic-suspend' ||
     view === 'language';
   const isServerConnected = serverConnState.autoSyncEnabled;
@@ -471,11 +492,13 @@ export function DesktopAccountMenu({
                       ? t.org.menuTraffic
                       : view === 'traffic-limit'
                         ? t.org.trafficLimitTitle
-                        : view === 'traffic-suspend'
-                          ? t.org.trafficSuspendTitle
-                          : view === 'language'
-                            ? t.menu.language
-                            : t.menu.account;
+                        : view === 'traffic-filter'
+                          ? t.org.trafficFilterTitle
+                          : view === 'traffic-suspend'
+                            ? t.org.trafficSuspendTitle
+                            : view === 'language'
+                              ? t.menu.language
+                              : t.menu.account;
 
   const handleConfirmSignOut = async () => {
     if (signingOut) return;
@@ -512,11 +535,13 @@ export function DesktopAccountMenu({
                             ? t.org.menuTraffic
                             : view === 'traffic-limit'
                               ? t.org.trafficLimitTitle
-                              : view === 'traffic-suspend'
-                                ? t.org.trafficSuspendTitle
-                                : view === 'language'
-                                  ? t.menu.languagesTitle
-                                  : t.menu.accountMenuAria
+                              : view === 'traffic-filter'
+                                ? t.org.trafficFilterTitle
+                                : view === 'traffic-suspend'
+                                  ? t.org.trafficSuspendTitle
+                                  : view === 'language'
+                                    ? t.menu.languagesTitle
+                                    : t.menu.accountMenuAria
           }
           initial={
             shouldReduceMotion
@@ -650,6 +675,13 @@ export function DesktopAccountMenu({
                             );
                             return;
                           }
+                          if (view === 'traffic-filter') {
+                            onViewChange(
+                              'traffic',
+                              selectedTrafficFilterService ?? undefined,
+                            );
+                            return;
+                          }
                           if (view === 'traffic-suspend') {
                             onViewChange(
                               'traffic',
@@ -671,7 +703,9 @@ export function DesktopAccountMenu({
                         aria-label={
                           isDesktopServerUpdatesActive && selectedDesktopUpdate
                             ? t.connectServer.updatesBackToListAria
-                            : view === 'traffic-limit' || view === 'traffic-suspend'
+                            : view === 'traffic-limit' ||
+                                view === 'traffic-filter' ||
+                                view === 'traffic-suspend'
                               ? t.org.backToTrafficAria
                               : view === 'store' ||
                                   view === 'api-key' ||
@@ -718,11 +752,19 @@ export function DesktopAccountMenu({
                 </div>
 
                 <div className="flex items-center gap-1.5 shrink-0">
-                  {view === 'traffic' && (
+                  {(view === 'traffic' || view === 'traffic-filter') && (
                     <div data-desktop-traffic-menu className="relative shrink-0">
                       <button
                         type="button"
-                        onClick={() => setTrafficActionsMenuOpen((prev) => !prev)}
+                        onClick={() => {
+                          setTrafficActionsMenuOpen((prev) => {
+                            const next = !prev;
+                            if (next) {
+                              setTrafficFilterSubmenuOpen(view === 'traffic-filter');
+                            }
+                            return next;
+                          });
+                        }}
                         aria-haspopup="menu"
                         aria-expanded={trafficActionsMenuOpen}
                         aria-label={t.org.trafficActionsAria}
@@ -754,60 +796,122 @@ export function DesktopAccountMenu({
                             transition={{ duration: 0.14, ease: [0.22, 1, 0.36, 1] }}
                             className="absolute right-0 top-full mt-2 w-44 rounded-2xl border border-slate-200/95 bg-white shadow-[0_18px_44px_-12px_rgba(15,23,42,0.24)] p-1 z-30"
                           >
-                            <ul className="divide-y divide-slate-100">
-                              <li>
-                                <button
-                                  type="button"
-                                  role="menuitem"
-                                  onClick={() => {
-                                    setTrafficActionsMenuOpen(false);
-                                    onViewChange(
-                                      'traffic-limit',
-                                      selectedTrafficService ?? undefined,
-                                    );
-                                  }}
-                                  className="w-full px-3 py-2 rounded-xl text-left text-xs font-medium text-slate-800 hover:bg-slate-50 hover:text-slate-950 transition-colors cursor-pointer whitespace-nowrap"
-                                >
-                                  {t.org.trafficMenuLimit}
-                                </button>
-                              </li>
-                              <li>
-                                <button
-                                  type="button"
-                                  role="menuitem"
-                                  onClick={() => setTrafficActionsMenuOpen(false)}
-                                  className="w-full px-3 py-2 rounded-xl text-left text-xs font-medium text-slate-800 hover:bg-slate-50 hover:text-slate-950 transition-colors cursor-pointer whitespace-nowrap"
-                                >
-                                  {t.org.trafficMenuFilter}
-                                </button>
-                              </li>
-                              <li>
-                                <button
-                                  type="button"
-                                  role="menuitem"
-                                  onClick={() => {
-                                    setTrafficActionsMenuOpen(false);
-                                    onViewChange(
-                                      'traffic-suspend',
-                                      selectedTrafficService ?? undefined,
-                                    );
-                                  }}
-                                  className="w-full px-3 py-2 rounded-xl text-left text-xs font-medium text-slate-800 hover:bg-slate-50 hover:text-slate-950 transition-colors cursor-pointer whitespace-nowrap"
-                                >
-                                  {t.org.trafficMenuSuspend}
-                                </button>
-                              </li>
-                              <li>
-                                <button
-                                  type="button"
-                                  role="menuitem"
-                                  onClick={() => setTrafficActionsMenuOpen(false)}
-                                  className="w-full px-3 py-2 rounded-xl text-left text-xs font-medium text-slate-800 hover:bg-slate-50 hover:text-slate-950 transition-colors cursor-pointer whitespace-nowrap"
-                                >
-                                  {t.org.trafficMenuDownload}
-                                </button>
-                              </li>
-                            </ul>
+                            {trafficFilterSubmenuOpen || view === 'traffic-filter' ? (
+                              <ul className="divide-y divide-slate-100">
+                                {view === 'traffic' && (
+                                  <li>
+                                    <button
+                                      type="button"
+                                      onClick={() => setTrafficFilterSubmenuOpen(false)}
+                                      aria-label={t.org.trafficFilterBackToMenuAria}
+                                      className="w-full px-3 py-2 rounded-xl text-left text-xs font-semibold text-slate-500 hover:bg-slate-50 hover:text-slate-900 transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
+                                    >
+                                      <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+                                      <span>{t.org.trafficMenuFilter}</span>
+                                    </button>
+                                  </li>
+                                )}
+                                {(
+                                  [
+                                    { period: 'minute', label: t.org.trafficFilterMenuMinute },
+                                    { period: 'hour', label: t.org.trafficFilterMenuHour },
+                                    { period: 'day', label: t.org.trafficFilterMenuDay },
+                                    { period: 'total', label: t.org.trafficFilterMenuTotal },
+                                  ] as const
+                                ).map((item) => {
+                                  const isCurrent =
+                                    view === 'traffic-filter' &&
+                                    trafficFilterPeriod === item.period;
+                                  return (
+                                    <li key={item.period}>
+                                      <button
+                                        type="button"
+                                        role="menuitem"
+                                        onClick={() => {
+                                          setTrafficActionsMenuOpen(false);
+                                          setTrafficFilterSubmenuOpen(false);
+                                          const target =
+                                            view === 'traffic-filter'
+                                              ? selectedTrafficFilterService
+                                              : selectedTrafficService;
+                                          if (target) {
+                                            onSelectTrafficFilter(target, item.period);
+                                          }
+                                        }}
+                                        className={`w-full px-3 py-2 rounded-xl text-left text-xs font-medium transition-colors cursor-pointer flex items-center justify-between gap-2 whitespace-nowrap ${
+                                          isCurrent
+                                            ? 'bg-slate-100/90 text-slate-950 font-semibold'
+                                            : 'text-slate-800 hover:bg-slate-50 hover:text-slate-950'
+                                        }`}
+                                      >
+                                        <span>{item.label}</span>
+                                        {isCurrent && (
+                                          <Check
+                                            className="w-3.5 h-3.5 text-blue-600 stroke-[2.5] shrink-0"
+                                            aria-hidden="true"
+                                          />
+                                        )}
+                                      </button>
+                                    </li>
+                                  );
+                                })}
+                              </ul>
+                            ) : (
+                              <ul className="divide-y divide-slate-100">
+                                <li>
+                                  <button
+                                    type="button"
+                                    role="menuitem"
+                                    onClick={() => {
+                                      setTrafficActionsMenuOpen(false);
+                                      onViewChange(
+                                        'traffic-limit',
+                                        selectedTrafficService ?? undefined,
+                                      );
+                                    }}
+                                    className="w-full px-3 py-2 rounded-xl text-left text-xs font-medium text-slate-800 hover:bg-slate-50 hover:text-slate-950 transition-colors cursor-pointer whitespace-nowrap"
+                                  >
+                                    {t.org.trafficMenuLimit}
+                                  </button>
+                                </li>
+                                <li>
+                                  <button
+                                    type="button"
+                                    role="menuitem"
+                                    onClick={() => setTrafficFilterSubmenuOpen(true)}
+                                    className="w-full px-3 py-2 rounded-xl text-left text-xs font-medium text-slate-800 hover:bg-slate-50 hover:text-slate-950 transition-colors cursor-pointer whitespace-nowrap"
+                                  >
+                                    {t.org.trafficMenuFilter}
+                                  </button>
+                                </li>
+                                <li>
+                                  <button
+                                    type="button"
+                                    role="menuitem"
+                                    onClick={() => {
+                                      setTrafficActionsMenuOpen(false);
+                                      onViewChange(
+                                        'traffic-suspend',
+                                        selectedTrafficService ?? undefined,
+                                      );
+                                    }}
+                                    className="w-full px-3 py-2 rounded-xl text-left text-xs font-medium text-slate-800 hover:bg-slate-50 hover:text-slate-950 transition-colors cursor-pointer whitespace-nowrap"
+                                  >
+                                    {t.org.trafficMenuSuspend}
+                                  </button>
+                                </li>
+                                <li>
+                                  <button
+                                    type="button"
+                                    role="menuitem"
+                                    onClick={() => setTrafficActionsMenuOpen(false)}
+                                    className="w-full px-3 py-2 rounded-xl text-left text-xs font-medium text-slate-800 hover:bg-slate-50 hover:text-slate-950 transition-colors cursor-pointer whitespace-nowrap"
+                                  >
+                                    {t.org.trafficMenuDownload}
+                                  </button>
+                                </li>
+                              </ul>
+                            )}
                           </motion.div>
                         )}
                       </AnimatePresence>
@@ -1378,6 +1482,21 @@ export function DesktopAccountMenu({
                       }}
                     />
                   )}
+                </motion.div>
+              ) : view === 'traffic-filter' && selectedTrafficFilterService ? (
+                <motion.div
+                  key={`desktop-traffic-filter-view-${trafficFilterPeriod}`}
+                  initial={shouldReduceMotion ? undefined : { opacity: 0, x: 16 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={shouldReduceMotion ? undefined : { opacity: 0, x: 16 }}
+                  transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+                  className="flex-1 min-h-0 bg-white flex flex-col"
+                >
+                  <ServiceTrafficFilterView
+                    service={selectedTrafficFilterService}
+                    period={trafficFilterPeriod}
+                    variant="desktop"
+                  />
                 </motion.div>
               ) : view === 'traffic-suspend' && selectedTrafficSuspendService ? (
                 <motion.div

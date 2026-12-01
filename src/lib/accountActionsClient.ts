@@ -58,6 +58,7 @@ export interface ServiceTrafficLimitsResponse {
 export interface ServiceTrafficMetrics {
   serviceId: string;
   totalRequests: number;
+  minuteRequests: number;
   hourlyRequests: number;
   dailyRequests: number;
   monthlyServiceRequests: number;

@@ -1466,6 +1466,7 @@ export async function rotateQuickSecuritySecretForUser(
 export interface ServiceTrafficMetrics {
   serviceId: string;
   totalRequests: number;
+  minuteRequests: number;
   hourlyRequests: number;
   dailyRequests: number;
   monthlyServiceRequests: number;
@@ -1521,13 +1522,37 @@ export async function getServiceTrafficMetricsForUser(
     const userClient = createAuthenticatedUserClient(authUser.accessToken);
     if (userClient) {
       try {
-        const { data, error } = await userClient.rpc(
-          'get_service_traffic_metrics',
-          { p_servicio_id: cleanId },
-        );
+        const utcMinuteKey = new Date().toISOString().slice(0, 16);
+        const [rpcResult, minuteResult] = await Promise.all([
+          userClient.rpc('get_service_traffic_metrics', {
+            p_servicio_id: cleanId,
+          }),
+          userClient
+            .from('servicio_trafico_contadores')
+            .select('requests_count')
+            .eq('servicio_id', cleanId)
+            .eq('user_id', authUser.userId)
+            .eq('window_type', 'minute')
+            .eq('window_key', utcMinuteKey)
+            .maybeSingle(),
+        ]);
+
+        const { data, error } = rpcResult;
 
         if (!error && data && typeof data === 'object') {
           const row = data as Record<string, unknown>;
+          const minuteRowCount =
+            !minuteResult.error &&
+            typeof minuteResult.data?.requests_count === 'number' &&
+            Number.isFinite(minuteResult.data.requests_count)
+              ? Math.max(0, Math.trunc(minuteResult.data.requests_count))
+              : 0;
+          const rpcMinuteCount =
+            typeof row.minute_requests === 'number' &&
+            Number.isFinite(row.minute_requests)
+              ? Math.max(0, Math.trunc(row.minute_requests))
+              : minuteRowCount;
+
           return {
             ok: true,
             planTier,
@@ -1539,6 +1564,7 @@ export async function getServiceTrafficMetricsForUser(
                 Number.isFinite(row.total_requests)
                   ? Math.max(0, Math.trunc(row.total_requests))
                   : 0,
+              minuteRequests: rpcMinuteCount,
               hourlyRequests:
                 typeof row.hourly_requests === 'number' &&
                 Number.isFinite(row.hourly_requests)
@@ -1586,6 +1612,7 @@ export async function getServiceTrafficMetricsForUser(
     metrics: {
       serviceId: cleanId,
       totalRequests: snapshot.monthlyServiceRequests,
+      minuteRequests: snapshot.minuteRequests,
       hourlyRequests: snapshot.hourlyRequests,
       dailyRequests: snapshot.dailyRequests,
       monthlyServiceRequests: snapshot.monthlyServiceRequests,

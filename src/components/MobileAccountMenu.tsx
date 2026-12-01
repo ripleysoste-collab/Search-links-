@@ -31,10 +31,12 @@ import { ServiceApiHelpView } from './ServiceApiHelpView';
 import { ServiceEndpointTestView } from './ServiceEndpointTestView';
 import { ServiceTrafficView } from './ServiceTrafficView';
 import { ServiceTrafficLimitView } from './ServiceTrafficLimitView';
+import { ServiceTrafficFilterView } from './ServiceTrafficFilterView';
 import { ServiceTrafficSuspendView } from './ServiceTrafficSuspendView';
 import { QuickSecuritySchemaView } from './QuickSecuritySchemaView';
 import { QuickSecurityRotateView } from './QuickSecurityRotateView';
 import type { PlanTier } from '../lib/accountActionsClient';
+import type { TrafficFilterPeriod } from '../lib/appRoutes';
 import { AdvancedSettingsView } from './AdvancedSettingsView';
 import { MobileJsonEditorModal } from './MobileJsonEditorModal';
 import {
@@ -74,6 +76,7 @@ interface MobileAccountMenuProps {
     | 'endpoint-test'
     | 'traffic'
     | 'traffic-limit'
+    | 'traffic-filter'
     | 'traffic-suspend';
   selectedStoreServiceId: string | null;
   selectedSchemaServiceId: string | null;
@@ -81,6 +84,8 @@ interface MobileAccountMenuProps {
   selectedEndpointTestServiceId: string | null;
   selectedTrafficServiceId: string | null;
   selectedTrafficLimitServiceId: string | null;
+  selectedTrafficFilterServiceId: string | null;
+  trafficFilterPeriod: TrafficFilterPeriod;
   selectedTrafficSuspendServiceId: string | null;
   user: User;
   orgProfile: OrganizationProfile;
@@ -110,6 +115,10 @@ interface MobileAccountMenuProps {
   onOpenEndpointTest: (service: OrganizationServiceItem) => void;
   onOpenTraffic: (service: OrganizationServiceItem) => void;
   onOpenTrafficLimit: (service: OrganizationServiceItem) => void;
+  onOpenTrafficFilter: (
+    service: OrganizationServiceItem,
+    period: TrafficFilterPeriod,
+  ) => void;
   onOpenTrafficSuspend: (service: OrganizationServiceItem) => void;
   onBackToOrganization: () => void;
   onOpenSchema: (service: OrganizationServiceItem) => void;
@@ -178,6 +187,8 @@ export function MobileAccountMenu({
   selectedEndpointTestServiceId,
   selectedTrafficServiceId,
   selectedTrafficLimitServiceId,
+  selectedTrafficFilterServiceId,
+  trafficFilterPeriod,
   selectedTrafficSuspendServiceId,
   user,
   orgProfile,
@@ -207,6 +218,7 @@ export function MobileAccountMenu({
   onOpenEndpointTest,
   onOpenTraffic,
   onOpenTrafficLimit,
+  onOpenTrafficFilter,
   onOpenTrafficSuspend,
   onBackToOrganization,
   onOpenSchema,
@@ -250,6 +262,8 @@ export function MobileAccountMenu({
   const [mobileQuickSecuritySchemaCopied, setMobileQuickSecuritySchemaCopied] =
     useState(false);
   const [mobileTrafficMenuOpen, setMobileTrafficMenuOpen] = useState(false);
+  const [mobileTrafficFilterSubmenuOpen, setMobileTrafficFilterSubmenuOpen] =
+    useState(false);
   const [mobileUpdatesOpen, setMobileUpdatesOpen] = useState(false);
   const [mobileSecretKeyOpen, setMobileSecretKeyOpen] = useState(false);
   const swipeTouchRef = useRef<{
@@ -282,6 +296,9 @@ export function MobileAccountMenu({
 
   const selectedTrafficLimitService =
     services.find((srv) => srv.id === selectedTrafficLimitServiceId) ?? services[0] ?? null;
+
+  const selectedTrafficFilterService =
+    services.find((srv) => srv.id === selectedTrafficFilterServiceId) ?? services[0] ?? null;
 
   const selectedTrafficSuspendService =
     services.find((srv) => srv.id === selectedTrafficSuspendServiceId) ?? services[0] ?? null;
@@ -407,8 +424,9 @@ export function MobileAccountMenu({
       setMobileQuickSecurityRotatedSecret(null);
       setMobileQuickSecuritySchemaCopied(false);
     }
-    if (!panelOpen || panelSubView !== 'traffic') {
+    if (!panelOpen || (panelSubView !== 'traffic' && panelSubView !== 'traffic-filter')) {
       setMobileTrafficMenuOpen(false);
+      setMobileTrafficFilterSubmenuOpen(false);
     }
   }, [panelOpen, panelSubView]);
 
@@ -437,7 +455,10 @@ export function MobileAccountMenu({
   };
 
   useEffect(() => {
-    if (!mobileTrafficMenuOpen) return;
+    if (!mobileTrafficMenuOpen) {
+      setMobileTrafficFilterSubmenuOpen(false);
+      return;
+    }
     const handleOutside = (event: MouseEvent | TouchEvent) => {
       const target = event.target as HTMLElement | null;
       if (!target?.closest('[data-mobile-traffic-menu]')) {
@@ -1018,9 +1039,11 @@ export function MobileAccountMenu({
                       ? t.org.menuTraffic
                       : panelSubView === 'traffic-limit'
                         ? t.org.trafficLimitTitle
-                        : panelSubView === 'traffic-suspend'
-                          ? t.org.trafficSuspendTitle
-                          : t.menu.organization
+                        : panelSubView === 'traffic-filter'
+                          ? t.org.trafficFilterTitle
+                          : panelSubView === 'traffic-suspend'
+                            ? t.org.trafficSuspendTitle
+                            : t.menu.organization
             }
             initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 12 }}
             animate={shouldReduceMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
@@ -1035,6 +1058,7 @@ export function MobileAccountMenu({
                   panelSubView === 'endpoint-test' ||
                   panelSubView === 'traffic' ||
                   panelSubView === 'traffic-limit' ||
+                  panelSubView === 'traffic-filter' ||
                   panelSubView === 'traffic-suspend') && (
                   <button
                     type="button"
@@ -1044,6 +1068,13 @@ export function MobileAccountMenu({
                         selectedTrafficLimitService
                       ) {
                         onOpenTraffic(selectedTrafficLimitService);
+                        return;
+                      }
+                      if (
+                        panelSubView === 'traffic-filter' &&
+                        selectedTrafficFilterService
+                      ) {
+                        onOpenTraffic(selectedTrafficFilterService);
                         return;
                       }
                       if (
@@ -1057,6 +1088,7 @@ export function MobileAccountMenu({
                     }}
                     aria-label={
                       panelSubView === 'traffic-limit' ||
+                      panelSubView === 'traffic-filter' ||
                       panelSubView === 'traffic-suspend'
                         ? t.org.backToTrafficAria
                         : t.menu.backToOrgAria
@@ -1077,18 +1109,30 @@ export function MobileAccountMenu({
                           ? t.org.menuTraffic
                           : panelSubView === 'traffic-limit'
                             ? t.org.trafficLimitTitle
-                            : panelSubView === 'traffic-suspend'
-                              ? t.org.trafficSuspendTitle
-                              : t.menu.organization}
+                            : panelSubView === 'traffic-filter'
+                              ? t.org.trafficFilterTitle
+                              : panelSubView === 'traffic-suspend'
+                                ? t.org.trafficSuspendTitle
+                                : t.menu.organization}
                 </span>
               </div>
 
               <div className="flex items-center gap-1 shrink-0">
-                {panelSubView === 'traffic' && (
+                {(panelSubView === 'traffic' || panelSubView === 'traffic-filter') && (
                   <div data-mobile-traffic-menu className="relative shrink-0">
                     <button
                       type="button"
-                      onClick={() => setMobileTrafficMenuOpen((prev) => !prev)}
+                      onClick={() => {
+                        setMobileTrafficMenuOpen((prev) => {
+                          const next = !prev;
+                          if (next) {
+                            setMobileTrafficFilterSubmenuOpen(
+                              panelSubView === 'traffic-filter',
+                            );
+                          }
+                          return next;
+                        });
+                      }}
                       aria-haspopup="menu"
                       aria-expanded={mobileTrafficMenuOpen}
                       aria-label={t.org.trafficActionsAria}
@@ -1120,58 +1164,125 @@ export function MobileAccountMenu({
                           transition={{ duration: 0.14 }}
                           className="absolute right-0 top-full mt-2 w-44 rounded-2xl border border-slate-200/95 bg-white shadow-[0_16px_40px_-12px_rgba(15,23,42,0.24)] p-1 z-30"
                         >
-                          <ul className="divide-y divide-slate-100">
-                            <li>
-                              <button
-                                type="button"
-                                role="menuitem"
-                                onClick={() => {
-                                  setMobileTrafficMenuOpen(false);
-                                  if (selectedTrafficService) {
-                                    onOpenTrafficLimit(selectedTrafficService);
+                          {mobileTrafficFilterSubmenuOpen ||
+                          panelSubView === 'traffic-filter' ? (
+                            <ul className="divide-y divide-slate-100">
+                              {panelSubView === 'traffic' && (
+                                <li>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setMobileTrafficFilterSubmenuOpen(false)
+                                    }
+                                    aria-label={t.org.trafficFilterBackToMenuAria}
+                                    className="w-full px-3 py-2.5 rounded-xl text-left text-xs font-semibold text-slate-500 active:bg-slate-50 cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
+                                  >
+                                    <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+                                    <span>{t.org.trafficMenuFilter}</span>
+                                  </button>
+                                </li>
+                              )}
+                              {(
+                                [
+                                  { period: 'minute', label: t.org.trafficFilterMenuMinute },
+                                  { period: 'hour', label: t.org.trafficFilterMenuHour },
+                                  { period: 'day', label: t.org.trafficFilterMenuDay },
+                                  { period: 'total', label: t.org.trafficFilterMenuTotal },
+                                ] as const
+                              ).map((item) => {
+                                const isCurrent =
+                                  panelSubView === 'traffic-filter' &&
+                                  trafficFilterPeriod === item.period;
+                                return (
+                                  <li key={item.period}>
+                                    <button
+                                      type="button"
+                                      role="menuitem"
+                                      onClick={() => {
+                                        setMobileTrafficMenuOpen(false);
+                                        setMobileTrafficFilterSubmenuOpen(false);
+                                        const target =
+                                          panelSubView === 'traffic-filter'
+                                            ? selectedTrafficFilterService
+                                            : selectedTrafficService;
+                                        if (target) {
+                                          onOpenTrafficFilter(target, item.period);
+                                        }
+                                      }}
+                                      className={`w-full px-3 py-2.5 rounded-xl text-left text-xs font-medium active:bg-slate-50 cursor-pointer flex items-center justify-between gap-2 whitespace-nowrap ${
+                                        isCurrent
+                                          ? 'bg-slate-100/90 text-slate-950 font-semibold'
+                                          : 'text-slate-800'
+                                      }`}
+                                    >
+                                      <span>{item.label}</span>
+                                      {isCurrent && (
+                                        <Check
+                                          className="w-3.5 h-3.5 text-blue-600 stroke-[2.5] shrink-0"
+                                          aria-hidden="true"
+                                        />
+                                      )}
+                                    </button>
+                                  </li>
+                                );
+                              })}
+                            </ul>
+                          ) : (
+                            <ul className="divide-y divide-slate-100">
+                              <li>
+                                <button
+                                  type="button"
+                                  role="menuitem"
+                                  onClick={() => {
+                                    setMobileTrafficMenuOpen(false);
+                                    if (selectedTrafficService) {
+                                      onOpenTrafficLimit(selectedTrafficService);
+                                    }
+                                  }}
+                                  className="w-full px-3 py-2.5 rounded-xl text-left text-xs font-medium text-slate-800 active:bg-slate-50 cursor-pointer whitespace-nowrap"
+                                >
+                                  {t.org.trafficMenuLimit}
+                                </button>
+                              </li>
+                              <li>
+                                <button
+                                  type="button"
+                                  role="menuitem"
+                                  onClick={() =>
+                                    setMobileTrafficFilterSubmenuOpen(true)
                                   }
-                                }}
-                                className="w-full px-3 py-2.5 rounded-xl text-left text-xs font-medium text-slate-800 active:bg-slate-50 cursor-pointer whitespace-nowrap"
-                              >
-                                {t.org.trafficMenuLimit}
-                              </button>
-                            </li>
-                            <li>
-                              <button
-                                type="button"
-                                role="menuitem"
-                                onClick={() => setMobileTrafficMenuOpen(false)}
-                                className="w-full px-3 py-2.5 rounded-xl text-left text-xs font-medium text-slate-800 active:bg-slate-50 cursor-pointer whitespace-nowrap"
-                              >
-                                {t.org.trafficMenuFilter}
-                              </button>
-                            </li>
-                            <li>
-                              <button
-                                type="button"
-                                role="menuitem"
-                                onClick={() => {
-                                  setMobileTrafficMenuOpen(false);
-                                  if (selectedTrafficService) {
-                                    onOpenTrafficSuspend(selectedTrafficService);
-                                  }
-                                }}
-                                className="w-full px-3 py-2.5 rounded-xl text-left text-xs font-medium text-slate-800 active:bg-slate-50 cursor-pointer whitespace-nowrap"
-                              >
-                                {t.org.trafficMenuSuspend}
-                              </button>
-                            </li>
-                            <li>
-                              <button
-                                type="button"
-                                role="menuitem"
-                                onClick={() => setMobileTrafficMenuOpen(false)}
-                                className="w-full px-3 py-2.5 rounded-xl text-left text-xs font-medium text-slate-800 active:bg-slate-50 cursor-pointer whitespace-nowrap"
-                              >
-                                {t.org.trafficMenuDownload}
-                              </button>
-                            </li>
-                          </ul>
+                                  className="w-full px-3 py-2.5 rounded-xl text-left text-xs font-medium text-slate-800 active:bg-slate-50 cursor-pointer whitespace-nowrap"
+                                >
+                                  {t.org.trafficMenuFilter}
+                                </button>
+                              </li>
+                              <li>
+                                <button
+                                  type="button"
+                                  role="menuitem"
+                                  onClick={() => {
+                                    setMobileTrafficMenuOpen(false);
+                                    if (selectedTrafficService) {
+                                      onOpenTrafficSuspend(selectedTrafficService);
+                                    }
+                                  }}
+                                  className="w-full px-3 py-2.5 rounded-xl text-left text-xs font-medium text-slate-800 active:bg-slate-50 cursor-pointer whitespace-nowrap"
+                                >
+                                  {t.org.trafficMenuSuspend}
+                                </button>
+                              </li>
+                              <li>
+                                <button
+                                  type="button"
+                                  role="menuitem"
+                                  onClick={() => setMobileTrafficMenuOpen(false)}
+                                  className="w-full px-3 py-2.5 rounded-xl text-left text-xs font-medium text-slate-800 active:bg-slate-50 cursor-pointer whitespace-nowrap"
+                                >
+                                  {t.org.trafficMenuDownload}
+                                </button>
+                              </li>
+                            </ul>
+                          )}
                         </motion.div>
                       )}
                     </AnimatePresence>
@@ -1239,6 +1350,12 @@ export function MobileAccountMenu({
                   onClosePanel();
                   onOpenDocumentation('traffic');
                 }}
+              />
+            ) : panelSubView === 'traffic-filter' && selectedTrafficFilterService ? (
+              <ServiceTrafficFilterView
+                service={selectedTrafficFilterService}
+                period={trafficFilterPeriod}
+                variant="mobile"
               />
             ) : panelSubView === 'traffic-suspend' && selectedTrafficSuspendService ? (
               <ServiceTrafficSuspendView
