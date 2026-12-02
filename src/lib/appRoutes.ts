@@ -13,6 +13,7 @@ export const IMAGE_EDIT_DOC_PATH = '/documentacion-edicion-de-imagenes';
 export const IMAGE_BANK_PATH = '/banco-publico';
 
 export const LOGIN_PATH = '/login';
+export const NOTIFICATIONS_PATH = '/notificaciones';
 export const GOOGLE_ACCOUNT_PATH = '/cuenta-google';
 export const ADVANCED_SETTINGS_PATH = '/ajustes-avanzados';
 export const ORGANIZATION_PATH = '/organizacion';
@@ -36,6 +37,7 @@ export type AppRoute =
   | { kind: 'login' }
   | { kind: 'image-bank' }
   | { kind: 'doc'; docId: LegalDocId }
+  | { kind: 'notifications' }
   | { kind: 'google-account' }
   | { kind: 'advanced-settings' }
   | { kind: 'organization' }
@@ -232,6 +234,7 @@ export function parseAppRoute(pathname: string): AppRoute {
 
   if (normalized === LOGIN_PATH) return { kind: 'login' };
   if (normalized === IMAGE_BANK_PATH) return { kind: 'image-bank' };
+  if (normalized === NOTIFICATIONS_PATH) return { kind: 'notifications' };
   if (normalized === GOOGLE_ACCOUNT_PATH) return { kind: 'google-account' };
   if (normalized === ADVANCED_SETTINGS_PATH) return { kind: 'advanced-settings' };
   if (normalized === ORGANIZATION_PATH) return { kind: 'organization' };
@@ -343,6 +346,8 @@ export function buildAppRoutePath(route: AppRoute): string {
       return IMAGE_BANK_PATH;
     case 'doc':
       return getCanonicalLegalDocPath(route.docId);
+    case 'notifications':
+      return NOTIFICATIONS_PATH;
     case 'google-account':
       return GOOGLE_ACCOUNT_PATH;
     case 'advanced-settings':
@@ -400,6 +405,7 @@ export function buildAppRoutePath(route: AppRoute): string {
 
 export function isProtectedAppRoute(route: AppRoute): boolean {
   return (
+    route.kind === 'notifications' ||
     route.kind === 'google-account' ||
     route.kind === 'advanced-settings' ||
     route.kind === 'organization' ||

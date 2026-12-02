@@ -250,6 +250,10 @@ export function ServiceEditView({
         const targetJobId = job.id;
         const isRemoteJob = !targetJobId.startsWith('local-');
 
+        if (isRemoteJob && typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('searchlink:notifications-pull-now'));
+        }
+
         seenTimersRef.current[targetJobId] = window.setTimeout(() => {
           delete seenTimersRef.current[targetJobId];
           setDismissedJobIds((prev) => ({
@@ -389,10 +393,11 @@ export function ServiceEditView({
           ? err.message
           : 'No se pudo procesar la nueva imagen.';
 
+      const errJobId = `local-err-${item.id}-${Date.now()}`;
       setJobsByProduct((prev) => ({
         ...prev,
         [item.id]: {
-          id: `local-err-${item.id}-${Date.now()}`,
+          id: errJobId,
           userId: '',
           serviceId: service.id,
           serviceSlug: service.slug || '',
@@ -412,6 +417,19 @@ export function ServiceEditView({
           updatedAt: new Date().toISOString(),
         },
       }));
+
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(
+          new CustomEvent('searchlink:local-image-edit-outcome', {
+            detail: {
+              dedupeId: errJobId,
+              isPolicy,
+              productName: item.alt,
+              reason: errMsg,
+            },
+          }),
+        );
+      }
     }
   };
 

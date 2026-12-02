@@ -33,8 +33,13 @@ import {
 import { QuickSecuritySchemaView } from './QuickSecuritySchemaView';
 import { QuickSecurityRotateView } from './QuickSecurityRotateView';
 import type { PlanTier } from '../lib/accountActionsClient';
-import type { TrafficFilterPeriod } from '../lib/appRoutes';
+import {
+  resolveLegalDocRouteFromPathname,
+  type TrafficFilterPeriod,
+} from '../lib/appRoutes';
 import { AdvancedSettingsView } from './AdvancedSettingsView';
+import { NotificationsView } from './NotificationsView';
+import { useNotifications } from '../lib/notificationsStore';
 import { LIGHT_TOKEN_CLASSES, tokenizeJsonLine } from './MobileJsonEditorModal';
 import {
   AGENCY_SYNC_UPDATED_EVENT,
@@ -59,6 +64,7 @@ import { downloadServiceTrafficReportPdf } from '../lib/trafficPdfExport';
 
 export type DesktopMenuView =
   | 'menu'
+  | 'notifications'
   | 'google-account'
   | 'advanced-settings'
   | 'organization'
@@ -225,6 +231,10 @@ export function DesktopAccountMenu({
   const [selectedDesktopUpdate, setSelectedDesktopUpdate] =
     useState<AgencyServerUpdateRecord | null>(null);
   const [desktopUpdateCopied, setDesktopUpdateCopied] = useState(false);
+  const [selectedNotificationId, setSelectedNotificationId] = useState<string | null>(
+    null,
+  );
+  const { unreadCount: unreadNotificationsCount } = useNotifications(user.id);
 
   const info = getUserDisplayInfo(
     user,
@@ -290,6 +300,9 @@ export function DesktopAccountMenu({
     if (!open || (view !== 'traffic' && view !== 'traffic-filter')) {
       setTrafficActionsMenuOpen(false);
       setTrafficFilterSubmenuOpen(false);
+    }
+    if (!open || view !== 'notifications') {
+      setSelectedNotificationId(null);
     }
   }, [open, view, serverConnState.autoSyncEnabled]);
 
@@ -461,6 +474,7 @@ export function DesktopAccountMenu({
   };
 
   const isExpandedPanelView =
+    view === 'notifications' ||
     view === 'google-account' ||
     view === 'advanced-settings' ||
     view === 'organization' ||
@@ -508,7 +522,9 @@ export function DesktopAccountMenu({
   const isFullWorkspaceView =
     isConnectSplitView || view === 'traffic-suspend' || view === 'service-edit';
   const topTitle =
-    view === 'google-account'
+    view === 'notifications'
+      ? t.notifications.title
+      : view === 'google-account'
       ? t.menu.googleAccount
       : view === 'advanced-settings'
         ? t.menu.advancedSettings
@@ -555,7 +571,9 @@ export function DesktopAccountMenu({
       {open && (
         <motion.aside
           aria-label={
-            view === 'google-account'
+            view === 'notifications'
+              ? t.notifications.title
+              : view === 'google-account'
               ? t.menu.googleAccountDetailsAria
               : view === 'advanced-settings'
                 ? t.menu.advancedSettings
@@ -701,6 +719,10 @@ export function DesktopAccountMenu({
                       <button
                         type="button"
                         onClick={() => {
+                          if (view === 'notifications' && selectedNotificationId) {
+                            setSelectedNotificationId(null);
+                            return;
+                          }
                           if (isDesktopServerUpdatesActive && selectedDesktopUpdate) {
                             setSelectedDesktopUpdate(null);
                             setDesktopUpdateCopied(false);
@@ -742,7 +764,9 @@ export function DesktopAccountMenu({
                           );
                         }}
                         aria-label={
-                          isDesktopServerUpdatesActive && selectedDesktopUpdate
+                          view === 'notifications' && selectedNotificationId
+                            ? t.notifications.backToListAria
+                            : isDesktopServerUpdatesActive && selectedDesktopUpdate
                             ? t.connectServer.updatesBackToListAria
                             : view === 'traffic-limit' ||
                                 view === 'traffic-filter' ||
@@ -1068,6 +1092,27 @@ export function DesktopAccountMenu({
                     <li>
                       <button
                         type="button"
+                        onClick={() => onViewChange('notifications')}
+                        className="w-full py-3 flex items-center justify-between gap-2 text-left text-[14px] font-medium text-slate-800 hover:text-slate-950 transition-colors duration-150 focus-visible:outline-none focus-visible:text-slate-950 cursor-pointer"
+                      >
+                        <span>{t.menu.notifications}</span>
+                        {unreadNotificationsCount > 0 && (
+                          <span
+                            aria-label={t.menu.notificationsUnreadBadgeAria(
+                              unreadNotificationsCount,
+                            )}
+                            className="min-w-[18px] h-[18px] px-1 rounded-full bg-blue-600 text-white text-[10px] font-semibold inline-flex items-center justify-center tabular-nums leading-none shrink-0"
+                          >
+                            {unreadNotificationsCount > 99
+                              ? '99+'
+                              : unreadNotificationsCount}
+                          </span>
+                        )}
+                      </button>
+                    </li>
+                    <li>
+                      <button
+                        type="button"
                         onClick={() => onViewChange('google-account')}
                         className="w-full py-3 text-left text-[14px] font-medium text-slate-800 hover:text-slate-950 transition-colors duration-150 focus-visible:outline-none focus-visible:text-slate-950 cursor-pointer"
                       >
@@ -1288,6 +1333,9 @@ export function DesktopAccountMenu({
                     }}
                     onOpenTraffic={(service) => {
                       onViewChange('traffic', service);
+                    }}
+                    onOpenEdit={(service) => {
+                      onViewChange('service-edit', service);
                     }}
                     onViewServiceHistory={onViewServiceHistory}
                     onOpenSchema={(service) => {
@@ -1710,6 +1758,29 @@ export function DesktopAccountMenu({
                       {t.menu.languageLocalStorageHint}
                     </p>
                   </div>
+                </motion.div>
+              ) : view === 'notifications' ? (
+                <motion.div
+                  key="desktop-notifications-view"
+                  initial={shouldReduceMotion ? undefined : { opacity: 0, x: 14 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={shouldReduceMotion ? undefined : { opacity: 0, x: 14 }}
+                  transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+                  className="flex-1 min-h-0 bg-white flex flex-col"
+                >
+                  <NotificationsView
+                    userId={user.id}
+                    variant="desktop"
+                    selectedId={selectedNotificationId}
+                    onSelectNotification={setSelectedNotificationId}
+                    onOpenActionRoute={(path) => {
+                      const docId = resolveLegalDocRouteFromPathname(path);
+                      if (docId) {
+                        onClose();
+                        onOpenDocumentation(docId);
+                      }
+                    }}
+                  />
                 </motion.div>
               ) : view === 'advanced-settings' ? (
                 <motion.div

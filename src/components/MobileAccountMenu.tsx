@@ -40,8 +40,13 @@ import {
 import { QuickSecuritySchemaView } from './QuickSecuritySchemaView';
 import { QuickSecurityRotateView } from './QuickSecurityRotateView';
 import type { PlanTier } from '../lib/accountActionsClient';
-import type { TrafficFilterPeriod } from '../lib/appRoutes';
+import {
+  resolveLegalDocRouteFromPathname,
+  type TrafficFilterPeriod,
+} from '../lib/appRoutes';
 import { AdvancedSettingsView } from './AdvancedSettingsView';
+import { NotificationsView } from './NotificationsView';
+import { useNotifications } from '../lib/notificationsStore';
 import { MobileJsonEditorModal } from './MobileJsonEditorModal';
 import {
   AGENCY_SYNC_UPDATED_EVENT,
@@ -69,6 +74,7 @@ import { downloadServiceTrafficReportPdf } from '../lib/trafficPdfExport';
 
 interface MobileAccountMenuProps {
   menuOpen: boolean;
+  notificationsModalOpen: boolean;
   accountModalOpen: boolean;
   languageModalOpen: boolean;
   connectServerModalOpen: boolean;
@@ -107,6 +113,8 @@ interface MobileAccountMenuProps {
   onDeleteService?: (serviceId: string) => Promise<void>;
   onProductImageUpdated?: (event: ProductImageUpdatedEvent) => void;
   onCloseMenu: () => void;
+  onOpenNotificationsModal: () => void;
+  onCloseNotificationsModal: () => void;
   onOpenAccountModal: () => void;
   onCloseAccountModal: () => void;
   onOpenLanguageModal: () => void;
@@ -185,6 +193,7 @@ function getUserDisplayInfo(
 
 export function MobileAccountMenu({
   menuOpen,
+  notificationsModalOpen,
   accountModalOpen,
   languageModalOpen,
   connectServerModalOpen,
@@ -214,6 +223,8 @@ export function MobileAccountMenu({
   onDeleteService,
   onProductImageUpdated,
   onCloseMenu,
+  onOpenNotificationsModal,
+  onCloseNotificationsModal,
   onOpenAccountModal,
   onCloseAccountModal,
   onOpenLanguageModal,
@@ -280,12 +291,21 @@ export function MobileAccountMenu({
   const [downloadingTrafficPdf, setDownloadingTrafficPdf] = useState(false);
   const [mobileUpdatesOpen, setMobileUpdatesOpen] = useState(false);
   const [mobileSecretKeyOpen, setMobileSecretKeyOpen] = useState(false);
+  const [selectedMobileNotificationId, setSelectedMobileNotificationId] =
+    useState<string | null>(null);
+  const { unreadCount: unreadNotificationsCount } = useNotifications(user.id);
   const swipeTouchRef = useRef<{
     startX: number;
     startY: number;
     lockedAxis: 'x' | 'y' | null;
     blocked: boolean;
   } | null>(null);
+
+  useEffect(() => {
+    if (!notificationsModalOpen) {
+      setSelectedMobileNotificationId(null);
+    }
+  }, [notificationsModalOpen]);
 
   const isServerConnected = serverConnState.autoSyncEnabled;
 
@@ -632,6 +652,30 @@ export function MobileAccountMenu({
 
               <nav aria-label={t.menu.accountOptionsAria} className="flex-1 overflow-y-auto px-4 py-3">
                 <ul className="divide-y divide-slate-200/75">
+                  <li>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onCloseMenu();
+                        onOpenNotificationsModal();
+                      }}
+                      className="w-full py-3 flex items-center justify-between gap-2 text-left text-[14px] font-medium text-slate-800 hover:text-slate-950 transition-colors cursor-pointer"
+                    >
+                      <span>{t.menu.notifications}</span>
+                      {unreadNotificationsCount > 0 && (
+                        <span
+                          aria-label={t.menu.notificationsUnreadBadgeAria(
+                            unreadNotificationsCount,
+                          )}
+                          className="min-w-[18px] h-[18px] px-1 rounded-full bg-blue-600 text-white text-[10px] font-semibold inline-flex items-center justify-center tabular-nums leading-none shrink-0"
+                        >
+                          {unreadNotificationsCount > 99
+                            ? '99+'
+                            : unreadNotificationsCount}
+                        </span>
+                      )}
+                    </button>
+                  </li>
                   <li>
                     <button
                       type="button"
@@ -1950,6 +1994,63 @@ export function MobileAccountMenu({
               onDeleteAccount={onDeleteAccount}
               onPauseAllApis={onPauseAllApis}
               onUnfreezeAllApis={onUnfreezeAllApis}
+            />
+          </motion.section>
+        )}
+      </AnimatePresence>
+
+      {/* 3c-bis. Mobile full-screen white Notificaciones view */}
+      <AnimatePresence>
+        {notificationsModalOpen && (
+          <motion.section
+            role="dialog"
+            aria-modal="true"
+            aria-label={t.notifications.title}
+            initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 12 }}
+            animate={shouldReduceMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
+            exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 10 }}
+            transition={{ duration: shouldReduceMotion ? 0 : 0.24, ease: [0.22, 1, 0.36, 1] }}
+            className="fixed inset-0 z-50 lg:hidden bg-white flex flex-col"
+          >
+            <header className="flex items-center justify-between px-4 pt-3.5 pb-3 border-b border-slate-200/80 bg-white/95 backdrop-blur-sm shrink-0 z-20">
+              <div className="flex items-center gap-2 min-w-0">
+                {selectedMobileNotificationId && (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedMobileNotificationId(null)}
+                    aria-label={t.notifications.backToListAria}
+                    className="w-8 h-8 -ml-1 rounded-full flex items-center justify-center text-slate-600 hover:text-slate-950 hover:bg-slate-100/90 transition-colors cursor-pointer shrink-0"
+                  >
+                    <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+                  </button>
+                )}
+                <span className="text-[15px] font-semibold tracking-tight text-slate-950 truncate">
+                  {t.notifications.title}
+                </span>
+              </div>
+
+              <button
+                type="button"
+                onClick={onCloseNotificationsModal}
+                aria-label={t.notifications.closeAria}
+                className="w-8 h-8 -mr-1 rounded-full flex items-center justify-center text-slate-500 hover:text-slate-900 hover:bg-slate-100/90 transition-colors cursor-pointer shrink-0"
+              >
+                <X className="w-4.5 h-4.5" aria-hidden="true" />
+              </button>
+            </header>
+
+            <NotificationsView
+              userId={user.id}
+              variant="mobile"
+              selectedId={selectedMobileNotificationId}
+              onSelectNotification={setSelectedMobileNotificationId}
+              onOpenActionRoute={(path) => {
+                const docId = resolveLegalDocRouteFromPathname(path);
+                if (docId) {
+                  onCloseNotificationsModal();
+                  onOpenDocumentation(docId);
+                }
+              }}
             />
           </motion.section>
         )}

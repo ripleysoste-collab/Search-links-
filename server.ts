@@ -19,6 +19,7 @@ import {
   markServiceImageEditJobSeen,
   startServiceImageEditJob,
 } from './lib/imageEditQueue.ts';
+import { pullServerNotifications } from './lib/serverNotificationsFeed.ts';
 import {
   checkAndBlockExhaustedGuestImageBank,
   checkAndConsumeGuestExtractQuota,
@@ -1222,6 +1223,19 @@ async function startServer() {
     }
     const summary = await getUserQuotaSummary(authUser);
     return res.json(summary);
+  });
+
+  app.post('/api/notifications/pull', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const authUser = await verifySupabaseBearerUser(req.headers);
+    if (!authUser) {
+      return res.status(401).json({ error: 'No autorizado.' });
+    }
+    const notifications = pullServerNotifications(authUser.userId);
+    return res.json({
+      ok: true,
+      notifications,
+    });
   });
 
   app.post('/api/account/r2-purge', async (req, res) => {

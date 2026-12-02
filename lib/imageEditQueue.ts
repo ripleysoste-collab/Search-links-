@@ -20,6 +20,7 @@ import {
   invalidateCoreCatalogCache,
 } from './supabaseServer.ts';
 import { detectImageFormat, processAndStoreUploadedImage } from './uploadHandler.ts';
+import { pushServerNotification } from './serverNotificationsFeed.ts';
 
 export type ImageEditStage =
   | 'yellow_uploading_r2'
@@ -302,6 +303,7 @@ async function resolveServiceAndTargetProduct(
 ): Promise<{
   serviceRow: {
     id: string;
+    nombre: string;
     public_slug: string;
     snapshot_json: Record<string, unknown> | null;
   };
@@ -317,7 +319,7 @@ async function resolveServiceAndTargetProduct(
 } | null> {
   const { data: srv, error: srvErr } = await supabase
     .from('servicios')
-    .select('id, public_slug, snapshot_json')
+    .select('id, nombre, public_slug, snapshot_json')
     .eq('id', job.serviceId)
     .eq('user_id', job.userId)
     .maybeSingle();
@@ -349,6 +351,7 @@ async function resolveServiceAndTargetProduct(
   return {
     serviceRow: {
       id: String(srv.id),
+      nombre: typeof srv.nombre === 'string' ? srv.nombre : '',
       public_slug: String(srv.public_slug || ''),
       snapshot_json:
         srv.snapshot_json && typeof srv.snapshot_json === 'object'
@@ -502,6 +505,8 @@ async function runEditImageWorker(options: {
   const { job, authUser, requestOrigin, buffer, savedPercent } = options;
   const activeKey = `${job.userId}:${job.serviceId}:${job.productId}`;
   let uploadedNewR2Key: string | null = null;
+  let resolvedServiceName: string | undefined;
+  let resolvedProductName: string | undefined;
 
   try {
     const supabase = createUserSupabaseClient(authUser.accessToken);
@@ -517,7 +522,9 @@ async function runEditImageWorker(options: {
     }
 
     job.serviceSlug = resolved.serviceRow.public_slug;
+    resolvedServiceName = resolved.serviceRow.nombre || undefined;
     if (resolved.productRow) {
+      resolvedProductName = resolved.productRow.nombre || undefined;
       job.oldImageUrl = resolved.productRow.image_url || job.oldImageUrl;
       job.oldR2Key =
         resolved.productRow.r2_key || extractR2KeyFromMediaUrl(job.oldImageUrl);
@@ -653,6 +660,20 @@ async function runEditImageWorker(options: {
     };
     job.updatedAt = new Date().toISOString();
     await persistEditJobToSupabase(job, authUser.accessToken);
+
+    pushServerNotification({
+      userId: job.userId,
+      category: 'image_edit_success',
+      dedupeKey: `edit_done:${job.id}`,
+      dedupeCooldownMs: 24 * 60 * 60 * 1000,
+      meta: {
+        serviceId: job.serviceId,
+        serviceName: resolvedServiceName,
+        serviceSlug: job.serviceSlug,
+        productName: mapped.nombre || resolvedProductName,
+        jobId: job.id,
+      },
+    });
   } catch (err) {
     // PLAN B SAFETY ROLLBACK: Always delete the temporary new R2 key & preserve old image untouched!
     if (uploadedNewR2Key) {
@@ -676,6 +697,21 @@ async function runEditImageWorker(options: {
     job.mappedProduct = null;
     job.updatedAt = new Date().toISOString();
     await persistEditJobToSupabase(job, authUser.accessToken);
+
+    pushServerNotification({
+      userId: job.userId,
+      category: isPolicy ? 'image_edit_rejected' : 'image_edit_error',
+      dedupeKey: `edit_fail:${job.id}`,
+      dedupeCooldownMs: 24 * 60 * 60 * 1000,
+      meta: {
+        serviceId: job.serviceId,
+        serviceName: resolvedServiceName,
+        serviceSlug: job.serviceSlug,
+        productName: resolvedProductName,
+        reason: isPolicy ? message : undefined,
+        jobId: job.id,
+      },
+    });
   } finally {
     activeJobKeys.delete(activeKey);
   }

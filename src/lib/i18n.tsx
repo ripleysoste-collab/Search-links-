@@ -206,10 +206,61 @@ export interface TranslationDictionary {
     comingSoon: string;
     connectServer: string;
     closeConnectServerAria: string;
+    notifications: string;
+    closeNotificationsAria: string;
+    notificationsUnreadBadgeAria: (count: number) => string;
     goToAdvancedSettings: string;
     advancedSettings: string;
     backToGoogleAccountAria: string;
     closeAdvancedSettingsAria: string;
+  };
+  notifications: {
+    title: string;
+    emptyTitle: string;
+    emptyDesc: string;
+    itemMenuAria: string;
+    markUnread: string;
+    deleteItem: string;
+    backToListAria: string;
+    closeAria: string;
+    viewRelatedLink: string;
+    defaultServiceName: string;
+    welcomeTitle: string;
+    welcomeBody: string;
+    serviceFirstTitle: (serviceName: string) => string;
+    serviceFirstBody: (serviceName: string, productCount: number) => string;
+    serviceCreatedTitle: (serviceName: string) => string;
+    serviceCreatedBody: (serviceName: string, productCount: number) => string;
+    serviceRejectedTitle: string;
+    serviceRejectedBody: (reason?: string) => string;
+    serviceErrorTitle: string;
+    serviceErrorBody: string;
+    imageEditSuccessTitle: (productName: string) => string;
+    imageEditSuccessBody: (productName: string, serviceName: string) => string;
+    imageEditRejectedTitle: (productName: string) => string;
+    imageEditRejectedBody: (productName: string, reason?: string) => string;
+    imageEditErrorTitle: (productName: string) => string;
+    imageEditErrorBody: (productName: string) => string;
+    trafficFirstRequestTitle: (serviceName: string) => string;
+    trafficFirstRequestBody: (serviceName: string) => string;
+    trafficLimitHourTitle: (serviceName: string) => string;
+    trafficLimitHourBody: (serviceName: string, limit?: number) => string;
+    trafficLimitDayTitle: (serviceName: string) => string;
+    trafficLimitDayBody: (serviceName: string, limit?: number) => string;
+    trafficLimitMonthTitle: (serviceName: string) => string;
+    trafficLimitMonthBody: (serviceName: string, limit?: number) => string;
+    trafficQuickSecurityTitle: (serviceName: string) => string;
+    trafficQuickSecurityBody: (serviceName: string) => string;
+    trafficBurstDetectedTitle: (serviceName: string) => string;
+    trafficBurstDetectedBody: (serviceName: string) => string;
+    trafficBurstPersistedTitle: (serviceName: string) => string;
+    trafficBurstPersistedBody: (serviceName: string, cooldownSeconds: number) => string;
+    trafficBurstStoppedTitle: (serviceName: string) => string;
+    trafficBurstStoppedBody: (serviceName: string) => string;
+    serverConnectedTitle: string;
+    serverConnectedBody: (servicesCount: number, productsCount: number) => string;
+    serverUpdatedTitle: string;
+    serverUpdatedBody: (serviceName: string | undefined, servicesCount: number, productsCount: number) => string;
   };
   auth: {
     acceptTermsLabel: string;
@@ -973,6 +1024,10 @@ const ES_DICTIONARY: TranslationDictionary = {
     comingSoon: 'Próximamente',
     connectServer: 'Conecta tu servidor',
     closeConnectServerAria: 'Cerrar Conecta tu servidor',
+    notifications: 'Notificaciones',
+    closeNotificationsAria: 'Cerrar Notificaciones',
+    notificationsUnreadBadgeAria: (count) =>
+      `${count} notificación${count === 1 ? '' : 'es'} pendiente${count === 1 ? '' : 's'}`,
     goToAdvancedSettings: 'Ir a ajustes avanzados',
     advancedSettings: 'Ajustes avanzados',
     backToGoogleAccountAria: 'Volver a Cuenta de Google',
@@ -1623,6 +1678,85 @@ const ES_DICTIONARY: TranslationDictionary = {
       ],
     },
   },
+  notifications: {
+    title: 'Notificaciones',
+    emptyTitle: 'Sin notificaciones por ahora',
+    emptyDesc:
+      'Aquí recibirás los avisos oficiales sobre tus servicios, tráfico, ediciones y novedades de Search Link.',
+    itemMenuAria: 'Opciones de la notificación',
+    markUnread: 'Marcar como no leído',
+    deleteItem: 'Eliminar notificación',
+    backToListAria: 'Volver a Notificaciones',
+    closeAria: 'Cerrar Notificaciones',
+    viewRelatedLink: 'Ver documentación relacionada',
+    defaultServiceName: 'tu servicio',
+    welcomeTitle: '¡Bienvenido a Search Link!',
+    welcomeBody:
+      'Nos alegra tenerte aquí. Puedes convertir tus catálogos en endpoints listos para cualquier IA o bot en segundos. En este espacio recibirás avisos claros sobre tus servicios, tráfico y mejoras. Recuerda que siempre puedes consultar nuestras Políticas de Privacidad en Documentaciones.',
+    serviceFirstTitle: (name) => `¡Felicidades por tu primer servicio (${name})!`,
+    serviceFirstBody: (name, count) =>
+      `Tu primer servicio «${name}» quedó listo con ${count} producto${count === 1 ? '' : 's'} y su API ya está activa para recibir consultas.`,
+    serviceCreatedTitle: (name) => `Nuevo servicio creado: ${name}`,
+    serviceCreatedBody: (name, count) =>
+      `El servicio «${name}» se creó correctamente con ${count} producto${count === 1 ? '' : 's'} mapeado${count === 1 ? '' : 's'} y su endpoint ya está disponible.`,
+    serviceRejectedTitle: 'No pudimos aprobar tu nuevo servicio',
+    serviceRejectedBody: (reason) =>
+      reason?.trim()
+        ? `El catálogo no pudo publicarse porque incumple nuestras políticas de contenido (${reason.trim()}). Si subiste otras imágenes junto a él, el lote se canceló por seguridad.`
+        : 'El catálogo no pudo publicarse porque se detectó contenido no permitido por nuestras políticas de uso.',
+    serviceErrorTitle: 'No pudimos completar tu servicio en este momento',
+    serviceErrorBody:
+      'Ocurrió un inconveniente temporal en nuestra plataforma y tus imágenes fueron protegidas sin publicarse a medias. Disculpa las molestias, estamos mejorando Search Link para ti. Intenta de nuevo en unos instantes.',
+    imageEditSuccessTitle: (prod) => `Imagen actualizada: ${prod}`,
+    imageEditSuccessBody: (prod, srv) =>
+      `La nueva imagen de «${prod}» en ${srv} ya se comprimió, guardó y mapeó correctamente.`,
+    imageEditRejectedTitle: (prod) => `Edición rechazada en «${prod}»`,
+    imageEditRejectedBody: (prod, reason) =>
+      reason?.trim()
+        ? `La nueva imagen para «${prod}» fue rechazada porque no cumple nuestras políticas (${reason.trim()}). Conservamos tu imagen anterior sin cambios.`
+        : `La nueva imagen para «${prod}» fue rechazada por nuestras políticas de contenido. Conservamos tu imagen anterior intacta.`,
+    imageEditErrorTitle: (prod) => `No se pudo editar «${prod}»`,
+    imageEditErrorBody: (prod) =>
+      `Hubo un problema temporal en nuestra plataforma al procesar «${prod}». Tu imagen anterior sigue intacta y segura. Disculpa las molestias, seguimos mejorando el servicio.`,
+    trafficFirstRequestTitle: (srv) => `Primera petición recibida en ${srv}`,
+    trafficFirstRequestBody: (srv) =>
+      `¡Enhorabuena! El servicio «${srv}» acaba de recibir su primera petición real a través de la API.`,
+    trafficLimitHourTitle: (srv) => `Límite por hora alcanzado en ${srv}`,
+    trafficLimitHourBody: (srv, limit) =>
+      limit
+        ? `Tu servicio «${srv}» alcanzó su tope configurado de ${limit.toLocaleString()} peticiones por hora. El tráfico se reanudará automáticamente en la siguiente hora.`
+        : `Tu servicio «${srv}» alcanzó su tope de peticiones por hora. El acceso volverá automáticamente al iniciar la próxima hora.`,
+    trafficLimitDayTitle: (srv) => `Límite diario alcanzado en ${srv}`,
+    trafficLimitDayBody: (srv, limit) =>
+      limit
+        ? `Tu servicio «${srv}» llegó al máximo de ${limit.toLocaleString()} peticiones diarias. Se restablecerá automáticamente mañana.`
+        : `Tu servicio «${srv}» llegó al máximo de peticiones del día. Se restablecerá automáticamente mañana.`,
+    trafficLimitMonthTitle: (srv) => `Tope final del plan alcanzado en ${srv}`,
+    trafficLimitMonthBody: (srv, limit) =>
+      limit
+        ? `Tu cuenta alcanzó el tope final mensual de ${limit.toLocaleString()} peticiones mientras «${srv}» recibía tráfico. Puedes ampliar tu plan o conectar tu propio servidor para continuar sin límites.`
+        : `Tu cuenta alcanzó el tope final mensual de peticiones de tu plan en «${srv}». Puedes conectar tu propio servidor o ampliar tu plan cuando lo necesites.`,
+    trafficQuickSecurityTitle: (srv) => `Seguridad rápida activada en ${srv}`,
+    trafficQuickSecurityBody: (srv) =>
+      `Tu servidor validó correctamente su primera firma HMAC-SHA256 en «${srv}». Desde ahora solo se aceptarán peticiones firmadas con tu clave secreta.`,
+    trafficBurstDetectedTitle: (srv) => `Ráfaga detectada y frenada en ${srv}`,
+    trafficBurstDetectedBody: (srv) =>
+      `El bloqueo anti-ráfagas detectó peticiones masivas o repetitivas hacia «${srv}». El servidor decidió frenarlas de inmediato para proteger tu servicio; estamos observando si el remitente insiste o se detiene.`,
+    trafficBurstPersistedTitle: (srv) => `Bloqueo estricto aplicado en ${srv}`,
+    trafficBurstPersistedBody: (srv, secs) =>
+      `El origen de la ráfaga en «${srv}» insistió tras la primera advertencia. Como medida automática, el servidor activó un bloqueo temporal de ${secs} segundos para proteger tu cuota.`,
+    trafficBurstStoppedTitle: (srv) => `Ráfaga controlada con éxito en ${srv}`,
+    trafficBurstStoppedBody: (srv) =>
+      `Tras la pausa preventiva aplicada en «${srv}», el origen de las peticiones se detuvo y el tráfico volvió a la normalidad sin necesidad de un bloqueo prolongado.`,
+    serverConnectedTitle: 'Servidor propio conectado correctamente',
+    serverConnectedBody: (servicesCount, productsCount) =>
+      `Tu servidor quedó conectado a Search Link y sincronizó ${servicesCount} servicio${servicesCount === 1 ? '' : 's'} con ${productsCount} producto${productsCount === 1 ? '' : 's'}.`,
+    serverUpdatedTitle: 'Actualización enviada a tu servidor',
+    serverUpdatedBody: (serviceName, servicesCount, productsCount) =>
+      serviceName
+        ? `Enviamos la actualización de «${serviceName}» a tu servidor (${servicesCount} servicio${servicesCount === 1 ? '' : 's'}, ${productsCount} producto${productsCount === 1 ? '' : 's'}).`
+        : `Tu servidor recibió una actualización completa con ${servicesCount} servicio${servicesCount === 1 ? '' : 's'} y ${productsCount} producto${productsCount === 1 ? '' : 's'}.`,
+  },
 };
 
 const EN_DICTIONARY: TranslationDictionary = {
@@ -1905,6 +2039,10 @@ const EN_DICTIONARY: TranslationDictionary = {
     comingSoon: 'Coming soon',
     connectServer: 'Connect your server',
     closeConnectServerAria: 'Close Connect your server',
+    notifications: 'Notifications',
+    closeNotificationsAria: 'Close Notifications',
+    notificationsUnreadBadgeAria: (count) =>
+      `${count} pending notification${count === 1 ? '' : 's'}`,
     goToAdvancedSettings: 'Go to advanced settings',
     advancedSettings: 'Advanced settings',
     backToGoogleAccountAria: 'Back to Google Account',
@@ -2555,6 +2693,85 @@ const EN_DICTIONARY: TranslationDictionary = {
       ],
     },
   },
+  notifications: {
+    title: 'Notifications',
+    emptyTitle: 'No notifications yet',
+    emptyDesc:
+      'Official updates about your services, traffic limits, image edits, and Search Link improvements will appear here.',
+    itemMenuAria: 'Notification options',
+    markUnread: 'Mark as unread',
+    deleteItem: 'Delete notification',
+    backToListAria: 'Back to Notifications',
+    closeAria: 'Close Notifications',
+    viewRelatedLink: 'Read related documentation',
+    defaultServiceName: 'your service',
+    welcomeTitle: 'Welcome to Search Link!',
+    welcomeBody:
+      'Glad to have you here. You can turn your catalogs into AI-ready APIs in seconds. This is where we keep you informed about your services, traffic, and platform improvements. You can always review our Privacy Policy inside Documentation.',
+    serviceFirstTitle: (name) => `Congrats on your first service (${name})!`,
+    serviceFirstBody: (name, count) =>
+      `Your first service “${name}” is live with ${count} product${count === 1 ? '' : 's'} and ready to answer API requests.`,
+    serviceCreatedTitle: (name) => `New service created: ${name}`,
+    serviceCreatedBody: (name, count) =>
+      `Your service “${name}” was created with ${count} mapped product${count === 1 ? '' : 's'} and its endpoint is now live.`,
+    serviceRejectedTitle: 'We could not approve your new service',
+    serviceRejectedBody: (reason) =>
+      reason?.trim()
+        ? `The catalog could not be published because it violates our content policies (${reason.trim()}). Any remaining images in that batch were rolled back for safety.`
+        : 'The catalog could not be published because prohibited content was detected under our policies.',
+    serviceErrorTitle: 'We could not finish creating your service',
+    serviceErrorBody:
+      'A temporary issue happened on our platform and your images were safely kept out of partial publication. We apologize for the inconvenience—we are continuously improving Search Link. Please try again shortly.',
+    imageEditSuccessTitle: (prod) => `Image updated: ${prod}`,
+    imageEditSuccessBody: (prod, srv) =>
+      `The new image for “${prod}” in ${srv} was compressed, stored, and mapped successfully.`,
+    imageEditRejectedTitle: (prod) => `Edit rejected for “${prod}”`,
+    imageEditRejectedBody: (prod, reason) =>
+      reason?.trim()
+        ? `The new image for “${prod}” was rejected under our content policies (${reason.trim()}). Your previous image remains unchanged.`
+        : `The new image for “${prod}” was rejected under our content policies. Your previous image remains unchanged.`,
+    imageEditErrorTitle: (prod) => `Could not update “${prod}”`,
+    imageEditErrorBody: (prod) =>
+      `A temporary platform issue prevented updating “${prod}”. Your previous image remains intact and safe. Sorry for the inconvenience—we are working to improve Search Link.`,
+    trafficFirstRequestTitle: (srv) => `First API request received on ${srv}`,
+    trafficFirstRequestBody: (srv) =>
+      `Great news! Your service “${srv}” just received its very first real API request.`,
+    trafficLimitHourTitle: (srv) => `Hourly limit reached on ${srv}`,
+    trafficLimitHourBody: (srv, limit) =>
+      limit
+        ? `Your service “${srv}” reached its ${limit.toLocaleString()} hourly request limit. Access will automatically resume next hour.`
+        : `Your service “${srv}” reached its hourly request limit and will automatically reset next hour.`,
+    trafficLimitDayTitle: (srv) => `Daily limit reached on ${srv}`,
+    trafficLimitDayBody: (srv, limit) =>
+      limit
+        ? `Your service “${srv}” reached its ${limit.toLocaleString()} daily request limit and will reset automatically tomorrow.`
+        : `Your service “${srv}” reached its daily request limit and will reset automatically tomorrow.`,
+    trafficLimitMonthTitle: (srv) => `Monthly plan cap reached on ${srv}`,
+    trafficLimitMonthBody: (srv, limit) =>
+      limit
+        ? `Your account reached its ${limit.toLocaleString()} monthly request cap while “${srv}” was receiving traffic. Upgrade your plan or connect your own server to keep serving without limits.`
+        : `Your account reached your plan's monthly cap while serving “${srv}”. Connect your own server or upgrade your plan anytime.`,
+    trafficQuickSecurityTitle: (srv) => `Quick Security activated on ${srv}`,
+    trafficQuickSecurityBody: (srv) =>
+      `Your server successfully verified its first HMAC-SHA256 signature on “${srv}”. Only signed requests are accepted from now on.`,
+    trafficBurstDetectedTitle: (srv) => `Traffic burst stopped on ${srv}`,
+    trafficBurstDetectedBody: (srv) =>
+      `Anti-burst protection detected excessive or repetitive requests hitting “${srv}” and halted them right away while monitoring whether the sender persists or backs off.`,
+    trafficBurstPersistedTitle: (srv) => `Strict cooldown enforced on ${srv}`,
+    trafficBurstPersistedBody: (srv, secs) =>
+      `The burst source on “${srv}” kept insisting after the warning. The server automatically enforced a ${secs}-second block to protect your quota.`,
+    trafficBurstStoppedTitle: (srv) => `Burst resolved cleanly on ${srv}`,
+    trafficBurstStoppedBody: (srv) =>
+      `After the preventive pause on “${srv}”, the sender backed off and traffic returned to normal without needing an extended block.`,
+    serverConnectedTitle: 'Own server connected successfully',
+    serverConnectedBody: (servicesCount, productsCount) =>
+      `Your server is now connected to Search Link and synced ${servicesCount} service${servicesCount === 1 ? '' : 's'} with ${productsCount} product${productsCount === 1 ? '' : 's'}.`,
+    serverUpdatedTitle: 'Server update delivered',
+    serverUpdatedBody: (serviceName, servicesCount, productsCount) =>
+      serviceName
+        ? `Sent update for “${serviceName}” to your server (${servicesCount} service${servicesCount === 1 ? '' : 's'}, ${productsCount} product${productsCount === 1 ? '' : 's'}).`
+        : `Your server received a full sync with ${servicesCount} service${servicesCount === 1 ? '' : 's'} and ${productsCount} product${productsCount === 1 ? '' : 's'}.`,
+  },
 };
 
 const PT_DICTIONARY: TranslationDictionary = {
@@ -2837,6 +3054,10 @@ const PT_DICTIONARY: TranslationDictionary = {
     comingSoon: 'Em breve',
     connectServer: 'Conecte seu servidor',
     closeConnectServerAria: 'Fechar Conecte seu servidor',
+    notifications: 'Notificações',
+    closeNotificationsAria: 'Fechar Notificações',
+    notificationsUnreadBadgeAria: (count) =>
+      `${count} notificação${count === 1 ? '' : 'ões'} pendente${count === 1 ? '' : 's'}`,
     goToAdvancedSettings: 'Ir para configurações avançadas',
     advancedSettings: 'Configurações avançadas',
     backToGoogleAccountAria: 'Voltar para Conta Google',
@@ -3488,6 +3709,85 @@ const PT_DICTIONARY: TranslationDictionary = {
         'Search IA: 50/dia',
       ],
     },
+  },
+  notifications: {
+    title: 'Notificações',
+    emptyTitle: 'Nenhuma notificação por enquanto',
+    emptyDesc:
+      'Aqui você receberá avisos oficiais sobre seus serviços, limites de tráfego, edições de imagens e novidades do Search Link.',
+    itemMenuAria: 'Opções da notificação',
+    markUnread: 'Marcar como não lida',
+    deleteItem: 'Excluir notificação',
+    backToListAria: 'Voltar para Notificações',
+    closeAria: 'Fechar Notificações',
+    viewRelatedLink: 'Ver documentação relacionada',
+    defaultServiceName: 'seu serviço',
+    welcomeTitle: 'Bem-vindo ao Search Link!',
+    welcomeBody:
+      'Que bom ter você por aqui. Transforme seus catálogos em APIs prontas para qualquer IA ou bot em segundos. Aqui enviaremos avisos claros sobre serviços, tráfego e melhorias. Você pode consultar nossas Políticas de Privacidade em Documentações quando quiser.',
+    serviceFirstTitle: (name) => `Parabéns pelo seu primeiro serviço (${name})!`,
+    serviceFirstBody: (name, count) =>
+      `Seu primeiro serviço “${name}” foi publicado com ${count} produto${count === 1 ? '' : 's'} e já está pronto para receber chamadas.`,
+    serviceCreatedTitle: (name) => `Novo serviço criado: ${name}`,
+    serviceCreatedBody: (name, count) =>
+      `O serviço “${name}” foi criado com ${count} produto${count === 1 ? '' : 's'} mapeado${count === 1 ? '' : 's'} e seu endpoint já está ativo.`,
+    serviceRejectedTitle: 'Não foi possível aprovar seu novo serviço',
+    serviceRejectedBody: (reason) =>
+      reason?.trim()
+        ? `O catálogo não pôde ser publicado por violar nossas políticas de conteúdo (${reason.trim()}). As imagens restantes desse envio foram canceladas por segurança.`
+        : 'O catálogo não pôde ser publicado porque detectamos conteúdo não permitido por nossas políticas.',
+    serviceErrorTitle: 'Não foi possível concluir seu serviço agora',
+    serviceErrorBody:
+      'Ocorreu uma falha temporária na nossa plataforma e suas imagens foram protegidas sem publicação parcial. Pedimos desculpas pelo transtorno — estamos sempre melhorando o Search Link. Tente novamente em instantes.',
+    imageEditSuccessTitle: (prod) => `Imagem atualizada: ${prod}`,
+    imageEditSuccessBody: (prod, srv) =>
+      `A nova imagem de “${prod}” em ${srv} foi comprimida, salva e mapeada com sucesso.`,
+    imageEditRejectedTitle: (prod) => `Edição recusada em “${prod}”`,
+    imageEditRejectedBody: (prod, reason) =>
+      reason?.trim()
+        ? `A nova imagem de “${prod}” foi recusada pelas nossas políticas (${reason.trim()}). Sua imagem anterior foi mantida intacta.`
+        : `A nova imagem de “${prod}” foi recusada pelas nossas políticas de conteúdo. Sua imagem anterior foi mantida intacta.`,
+    imageEditErrorTitle: (prod) => `Não foi possível editar “${prod}”`,
+    imageEditErrorBody: (prod) =>
+      `Houve um problema temporário na plataforma ao processar “${prod}”. Sua imagem anterior continua segura. Desculpe o inconveniente — seguimos aprimorando o serviço.`,
+    trafficFirstRequestTitle: (srv) => `Primeira requisição recebida em ${srv}`,
+    trafficFirstRequestBody: (srv) =>
+      `Parabéns! Seu serviço “${srv}” acabou de receber a primeira chamada real pela API.`,
+    trafficLimitHourTitle: (srv) => `Limite por hora atingido em ${srv}`,
+    trafficLimitHourBody: (srv, limit) =>
+      limit
+        ? `Seu serviço “${srv}” atingiu o limite de ${limit.toLocaleString()} requisições por hora. O acesso voltará automaticamente na próxima hora.`
+        : `Seu serviço “${srv}” atingiu o limite por hora e será liberado automaticamente na próxima hora.`,
+    trafficLimitDayTitle: (srv) => `Limite diário atingido em ${srv}`,
+    trafficLimitDayBody: (srv, limit) =>
+      limit
+        ? `Seu serviço “${srv}” atingiu o máximo de ${limit.toLocaleString()} requisições diárias e será reiniciado amanhã.`
+        : `Seu serviço “${srv}” atingiu o máximo de requisições do dia e será reiniciado amanhã.`,
+    trafficLimitMonthTitle: (srv) => `Teto mensal do plano atingido em ${srv}`,
+    trafficLimitMonthBody: (srv, limit) =>
+      limit
+        ? `Sua conta atingiu o teto mensal de ${limit.toLocaleString()} requisições durante o tráfego em “${srv}”. Conecte seu próprio servidor ou mude de plano para continuar sem limites.`
+        : `Sua conta atingiu o teto mensal do plano ao atender “${srv}”. Conecte seu servidor ou atualize seu plano quando quiser.`,
+    trafficQuickSecurityTitle: (srv) => `Segurança rápida ativada em ${srv}`,
+    trafficQuickSecurityBody: (srv) =>
+      `Seu servidor validou a primeira assinatura HMAC-SHA256 em “${srv}”. A partir de agora apenas requisições assinadas serão aceitas.`,
+    trafficBurstDetectedTitle: (srv) => `Rajada detectada e freada em ${srv}`,
+    trafficBurstDetectedBody: (srv) =>
+      `A proteção anti-rajadas detectou requisições em massa ou repetidas em “${srv}” e as interrompeu imediatamente enquanto monitora se a origem insiste ou para.`,
+    trafficBurstPersistedTitle: (srv) => `Bloqueio rígido aplicado em ${srv}`,
+    trafficBurstPersistedBody: (srv, secs) =>
+      `A origem da rajada em “${srv}” insistiu após o aviso. O servidor aplicou um bloqueio automático de ${secs} segundos para proteger sua cota.`,
+    trafficBurstStoppedTitle: (srv) => `Rajada encerrada com sucesso em ${srv}`,
+    trafficBurstStoppedBody: (srv) =>
+      `Após a pausa preventiva em “${srv}”, a origem parou e o tráfego voltou ao normal sem exigir bloqueio prolongado.`,
+    serverConnectedTitle: 'Servidor próprio conectado com sucesso',
+    serverConnectedBody: (servicesCount, productsCount) =>
+      `Seu servidor foi conectado ao Search Link e sincronizou ${servicesCount} serviço${servicesCount === 1 ? '' : 's'} com ${productsCount} produto${productsCount === 1 ? '' : 's'}.`,
+    serverUpdatedTitle: 'Atualização enviada ao seu servidor',
+    serverUpdatedBody: (serviceName, servicesCount, productsCount) =>
+      serviceName
+        ? `Enviamos a atualização de “${serviceName}” para o seu servidor (${servicesCount} serviço${servicesCount === 1 ? '' : 's'}, ${productsCount} produto${productsCount === 1 ? '' : 's'}).`
+        : `Seu servidor recebeu uma sincronização completa com ${servicesCount} serviço${servicesCount === 1 ? '' : 's'} e ${productsCount} produto${productsCount === 1 ? '' : 's'}.`,
   },
 };
 

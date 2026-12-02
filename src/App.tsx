@@ -107,10 +107,20 @@ import {
   upsertUserOrganization,
 } from './lib/supabaseClient';
 import {
+  AGENCY_SYNC_UPDATED_EVENT,
   hydrateAgencyConnectionFromCloud,
   triggerAgencyAutoSyncIfMatched,
   triggerAgencyAutoSyncOnBulkToggle,
 } from './lib/agencySyncClient';
+import {
+  addNotification,
+  ensureWelcomeNotification,
+  hasHandledJobNotification,
+  markHandledJobNotification,
+  pullAndIngestServerNotifications,
+  syncPlatformReleaseNotifications,
+  useNotifications,
+} from './lib/notificationsStore';
 
 const MAX_FREE_UPLOAD_IMAGES = 20;
 const MAX_GUEST_EXTRACT_IMAGES = 10;
@@ -178,6 +188,7 @@ export default function App() {
     typeof window !== 'undefined' ? window.innerWidth >= 1024 : true,
   );
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [isMobileNotificationsOpen, setIsMobileNotificationsOpen] = useState(false);
   const [isMobileAccountModalOpen, setIsMobileAccountModalOpen] = useState(false);
   const [isMobileLanguageModalOpen, setIsMobileLanguageModalOpen] = useState(false);
   const [isMobileConnectServerOpen, setIsMobileConnectServerOpen] = useState(false);
@@ -327,7 +338,12 @@ export default function App() {
   const objectUrlsRef = useRef<string[]>([]);
   const docReturnToAuthRef = useRef(false);
   const shouldReduceMotion = useReducedMotion();
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  const tRef = useRef(t);
+  tRef.current = t;
+  const localeRef = useRef(locale);
+  localeRef.current = locale;
+  const { unreadCount: unreadNotificationsCount } = useNotifications(authUser?.id ?? null);
 
   const savedImageBankIds = useMemo(
     () => new Set(savedImageBankItems.map((item) => item.id)),
@@ -537,6 +553,73 @@ export default function App() {
   useEffect(() => {
     orgServicesRef.current = orgServices;
   }, [orgServices]);
+
+  useEffect(() => {
+    const uid = authUser?.id;
+    if (!uid) return;
+
+    ensureWelcomeNotification(uid, tRef.current);
+    syncPlatformReleaseNotifications(uid, localeRef.current);
+    void pullAndIngestServerNotifications(uid, tRef.current);
+
+    const handlePullNow = () => {
+      void pullAndIngestServerNotifications(uid, tRef.current);
+    };
+
+    const handleLocalEditOutcome = (event: Event) => {
+      const detail = (
+        event as CustomEvent<{
+          dedupeId?: string;
+          isPolicy?: boolean;
+          productName?: string;
+          reason?: string;
+        }>
+      ).detail;
+      if (!detail) return;
+      const prodName = detail.productName || tRef.current.common.productFallback;
+      if (detail.isPolicy) {
+        addNotification(uid, {
+          dedupeId: detail.dedupeId,
+          category: 'image_edit_rejected',
+          emoji: '⚠️',
+          title: tRef.current.notifications.imageEditRejectedTitle(prodName),
+          body: tRef.current.notifications.imageEditRejectedBody(
+            prodName,
+            detail.reason,
+          ),
+          actionRoute: '/documentacion-edicion-de-imagenes',
+        });
+      } else {
+        addNotification(uid, {
+          dedupeId: detail.dedupeId,
+          category: 'image_edit_error',
+          emoji: '🛠️',
+          title: tRef.current.notifications.imageEditErrorTitle(prodName),
+          body: tRef.current.notifications.imageEditErrorBody(prodName),
+        });
+      }
+    };
+
+    const pollInterval = window.setInterval(handlePullNow, 15_000);
+    window.addEventListener('focus', handlePullNow);
+    window.addEventListener(AGENCY_SYNC_UPDATED_EVENT, handlePullNow);
+    window.addEventListener('searchlink:notifications-pull-now', handlePullNow);
+    window.addEventListener(
+      'searchlink:local-image-edit-outcome',
+      handleLocalEditOutcome,
+    );
+
+    return () => {
+      window.clearInterval(pollInterval);
+      window.removeEventListener('focus', handlePullNow);
+      window.removeEventListener(AGENCY_SYNC_UPDATED_EVENT, handlePullNow);
+      window.removeEventListener('searchlink:notifications-pull-now', handlePullNow);
+      window.removeEventListener(
+        'searchlink:local-image-edit-outcome',
+        handleLocalEditOutcome,
+      );
+    };
+  }, [authUser?.id]);
 
   useEffect(() => {
     if (!authUser) {
@@ -874,19 +957,39 @@ export default function App() {
     applyQueueJobProgress(job);
 
     if (job.status === 'failed_rolled_back' || job.planBRolledBack) {
-      setJobPlanBRolledBack(true);
-      setJobPolicyBlocked(
-        Boolean(
-          job.policyBlocked ||
-            job.items.some((i) => i.errorKind === 'policy'),
-        ),
+      const isPolicy = Boolean(
+        job.policyBlocked || job.items.some((i) => i.errorKind === 'policy'),
       );
+      setJobPlanBRolledBack(true);
+      setJobPolicyBlocked(isPolicy);
       const rollbackReason =
         job.policyReason ||
         job.notice ||
         'Plan B activado: el mapeo falló definitivamente y se eliminaron las imágenes de R2.';
       setJobLifecycleNotice(rollbackReason);
       setBatchNotice(rollbackReason);
+      if (!hasHandledJobNotification(userId, job.id)) {
+        markHandledJobNotification(userId, job.id);
+        if (isPolicy) {
+          addNotification(userId, {
+            dedupeId: `job-reject:${job.id}`,
+            category: 'service_rejected',
+            emoji: '⚠️',
+            title: tRef.current.notifications.serviceRejectedTitle,
+            body: tRef.current.notifications.serviceRejectedBody(
+              job.policyReason || undefined,
+            ),
+          });
+        } else {
+          addNotification(userId, {
+            dedupeId: `job-err:${job.id}`,
+            category: 'service_error',
+            emoji: '🛠️',
+            title: tRef.current.notifications.serviceErrorTitle,
+            body: tRef.current.notifications.serviceErrorBody,
+          });
+        }
+      }
       clearPendingJobTracking(userId, job.id);
       return;
     }
@@ -1026,6 +1129,10 @@ export default function App() {
       snapshot: serviceSnapshot,
     };
 
+    const priorCountBeforeAdd = orgServicesRef.current.filter(
+      (srv) => srv.id !== finalServiceId && srv.slug !== job.serviceSlug,
+    ).length;
+
     const nextServicesList = [
       newService,
       ...orgServicesRef.current.filter(
@@ -1041,6 +1148,46 @@ export default function App() {
       );
     } catch {
       // Ignore storage errors
+    }
+
+    if (!hasHandledJobNotification(userId, job.id)) {
+      markHandledJobNotification(userId, job.id);
+      const firstSrvKey = `searchlink_notif_first_srv_${userId}`;
+      let isFirstService = false;
+      try {
+        isFirstService =
+          priorCountBeforeAdd === 0 &&
+          window.localStorage.getItem(firstSrvKey) !== '1';
+        if (isFirstService) {
+          window.localStorage.setItem(firstSrvKey, '1');
+        }
+      } catch {
+        isFirstService = priorCountBeforeAdd === 0;
+      }
+
+      if (isFirstService) {
+        addNotification(userId, {
+          dedupeId: `job-first:${job.id}`,
+          category: 'service_first',
+          emoji: '🎉',
+          title: tRef.current.notifications.serviceFirstTitle(defaultServiceName),
+          body: tRef.current.notifications.serviceFirstBody(
+            defaultServiceName,
+            mappedItems.length,
+          ),
+        });
+      } else {
+        addNotification(userId, {
+          dedupeId: `job-created:${job.id}`,
+          category: 'service_created',
+          emoji: '✨',
+          title: tRef.current.notifications.serviceCreatedTitle(defaultServiceName),
+          body: tRef.current.notifications.serviceCreatedBody(
+            defaultServiceName,
+            mappedItems.length,
+          ),
+        });
+      }
     }
 
     if (mappedItems.length > 0) {
@@ -1315,6 +1462,7 @@ export default function App() {
       } catch {
         // Ignore storage quota errors
       }
+      void pullAndIngestServerNotifications(authUserRef.current.id, tRef.current);
     }
   };
 
@@ -1324,6 +1472,7 @@ export default function App() {
     setIsDesktopMenuOpen(false);
     setDesktopMenuView('menu');
     setIsMobileMenuOpen(false);
+    setIsMobileNotificationsOpen(false);
     setIsMobileAccountModalOpen(false);
     setIsMobileLanguageModalOpen(false);
     setIsMobileConnectServerOpen(false);
@@ -1429,6 +1578,7 @@ export default function App() {
     setIsDesktopMenuOpen(false);
     setDesktopMenuView('menu');
     setIsMobileMenuOpen(false);
+    setIsMobileNotificationsOpen(false);
     setIsMobileAccountModalOpen(false);
     setIsMobileLanguageModalOpen(false);
     setIsMobileConnectServerOpen(false);
@@ -1526,6 +1676,7 @@ export default function App() {
       setIsDesktopMenuOpen(false);
       setDesktopMenuView('menu');
       setIsMobileMenuOpen(false);
+      setIsMobileNotificationsOpen(false);
       setIsMobileAccountModalOpen(false);
       setIsMobileLanguageModalOpen(false);
       setIsMobileConnectServerOpen(false);
@@ -1554,6 +1705,7 @@ export default function App() {
       setIsDesktopMenuOpen(false);
       setDesktopMenuView('menu');
       setIsMobileMenuOpen(false);
+      setIsMobileNotificationsOpen(false);
       setIsMobileAccountModalOpen(false);
       setIsMobileLanguageModalOpen(false);
       setIsMobileConnectServerOpen(false);
@@ -1865,7 +2017,7 @@ export default function App() {
       return;
     }
 
-    // google-account | advanced-settings | organization | connect-server | language
+    // notifications | google-account | advanced-settings | organization | connect-server | language
     setSelectedStoreServiceId(null);
     setSelectedSchemaServiceId(null);
     setSelectedApiKeyServiceId(null);
@@ -1883,6 +2035,7 @@ export default function App() {
       return;
     }
 
+    setIsMobileNotificationsOpen(route.kind === 'notifications');
     setIsMobileAccountModalOpen(route.kind === 'google-account');
     setIsMobileAdvancedSettingsOpen(route.kind === 'advanced-settings');
     setIsMobilePanelOpen(route.kind === 'organization');
@@ -2002,6 +2155,7 @@ export default function App() {
       }
       return { kind: 'organization' };
     }
+    if (isMobileNotificationsOpen) return { kind: 'notifications' };
     if (isMobileConnectServerOpen) return { kind: 'connect-server' };
     if (isMobileAdvancedSettingsOpen) return { kind: 'advanced-settings' };
     if (isMobileAccountModalOpen) return { kind: 'google-account' };
@@ -2347,6 +2501,7 @@ export default function App() {
         setIsDesktopMenuOpen(false);
         setDesktopMenuView('menu');
         setIsMobileMenuOpen(false);
+        setIsMobileNotificationsOpen(false);
         setIsMobileAccountModalOpen(false);
         setIsMobileLanguageModalOpen(false);
         setIsMobileConnectServerOpen(false);
@@ -2440,6 +2595,7 @@ export default function App() {
     setIsDesktopMenuOpen(false);
     setDesktopMenuView('menu');
     setIsMobileMenuOpen(false);
+    setIsMobileNotificationsOpen(false);
     setIsMobileAccountModalOpen(false);
     setIsMobileLanguageModalOpen(false);
     setIsMobileConnectServerOpen(false);
@@ -2597,6 +2753,7 @@ export default function App() {
       !isAuthOpen &&
       !isDesktopMenuOpen &&
       !isMobileMenuOpen &&
+      !isMobileNotificationsOpen &&
       !isMobileAccountModalOpen &&
       !isMobileLanguageModalOpen &&
       !isMobileConnectServerOpen &&
@@ -2669,6 +2826,7 @@ export default function App() {
         if (isAuthOpen) closeAuthFlow();
         if (
           isDesktopMenuOpen ||
+          isMobileNotificationsOpen ||
           isMobileAccountModalOpen ||
           isMobileLanguageModalOpen ||
           isMobileConnectServerOpen ||
@@ -2701,6 +2859,7 @@ export default function App() {
     isDesktopMenuOpen,
     desktopMenuView,
     isMobileMenuOpen,
+    isMobileNotificationsOpen,
     isMobileAccountModalOpen,
     isMobileLanguageModalOpen,
     isMobileConnectServerOpen,
@@ -3252,6 +3411,17 @@ export default function App() {
           }
           const msg = err instanceof Error ? err.message : t.app.uploadImageError;
           setBatchNotice(msg);
+          const isPolicyErr = /(pol[íi]tica|policy|prohibid|forbidden)/i.test(msg);
+          addNotification(currentUserId, {
+            category: isPolicyErr ? 'service_rejected' : 'service_error',
+            emoji: isPolicyErr ? '⚠️' : '🛠️',
+            title: isPolicyErr
+              ? tRef.current.notifications.serviceRejectedTitle
+              : tRef.current.notifications.serviceErrorTitle,
+            body: isPolicyErr
+              ? tRef.current.notifications.serviceRejectedBody(msg)
+              : tRef.current.notifications.serviceErrorBody,
+          });
           setUploadStatuses((prev) => {
             const next = { ...prev };
             for (const qItem of queueItems) {
@@ -3513,6 +3683,7 @@ export default function App() {
               variant="light"
               expanded={authUser ? isMobileMenuOpen : isAuthOpen}
               user={authUser}
+              unreadCount={unreadNotificationsCount}
               onClick={() => {
                 if (authUser) {
                   setIsMobileMenuOpen((prev) => !prev);
@@ -3976,6 +4147,7 @@ export default function App() {
             variant="dark"
             expanded={authUser ? isDesktopMenuOpen : isAuthOpen}
             user={authUser}
+            unreadCount={unreadNotificationsCount}
             onClick={() => {
               closeImageBank();
               if (authUser) {
@@ -4356,6 +4528,7 @@ export default function App() {
       {authUser && (
         <MobileAccountMenu
           menuOpen={isMobileMenuOpen}
+          notificationsModalOpen={isMobileNotificationsOpen}
           accountModalOpen={isMobileAccountModalOpen}
           languageModalOpen={isMobileLanguageModalOpen}
           connectServerModalOpen={isMobileConnectServerOpen}
@@ -4385,6 +4558,10 @@ export default function App() {
           onDeleteService={handleDeleteService}
           onProductImageUpdated={handleProductImageUpdated}
           onCloseMenu={() => setIsMobileMenuOpen(false)}
+          onOpenNotificationsModal={() =>
+            navigateToAppRoute({ kind: 'notifications' })
+          }
+          onCloseNotificationsModal={() => navigateToAppRoute({ kind: 'home' })}
           onOpenAccountModal={() => navigateToAppRoute({ kind: 'google-account' })}
           onCloseAccountModal={() => navigateToAppRoute({ kind: 'home' })}
           onOpenLanguageModal={() => navigateToAppRoute({ kind: 'language' })}
@@ -4511,6 +4688,7 @@ interface GuestAvatarSketchProps {
   variant: 'light' | 'dark';
   expanded: boolean;
   user: User | null;
+  unreadCount?: number;
   onClick: () => void;
 }
 
@@ -4518,6 +4696,7 @@ function GuestAvatarSketch({
   variant,
   expanded,
   user,
+  unreadCount = 0,
   onClick,
 }: GuestAvatarSketchProps) {
   const { t } = useI18n();
@@ -4558,6 +4737,7 @@ function GuestAvatarSketch({
       variant === 'light'
         ? 'bg-slate-900 text-white'
         : 'bg-white text-slate-950';
+    const badgeRingClass = variant === 'light' ? 'ring-white' : 'ring-slate-900/90';
 
     const avatarContent =
       showGooglePhoto && rawGooglePhoto ? (
@@ -4581,11 +4761,23 @@ function GuestAvatarSketch({
         aria-expanded={expanded}
         aria-label={t.app.openAccountMenuAria(rawName)}
         title={rawName}
-        className={`relative w-8 h-8 sm:w-9 sm:h-9 rounded-full border overflow-hidden flex items-center justify-center select-none cursor-pointer transition-transform duration-150 hover:scale-105 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/85 shrink-0 ${ringClass} ${
-          showGooglePhoto ? 'bg-slate-100' : letterBgClass
-        }`}
+        className="relative inline-flex items-center justify-center shrink-0 cursor-pointer group focus-visible:outline-none"
       >
-        {avatarContent}
+        <span
+          className={`w-8 h-8 sm:w-9 sm:h-9 rounded-full border overflow-hidden flex items-center justify-center select-none transition-transform duration-150 group-hover:scale-105 group-active:scale-95 group-focus-visible:ring-2 group-focus-visible:ring-white/85 ${ringClass} ${
+            showGooglePhoto ? 'bg-slate-100' : letterBgClass
+          }`}
+        >
+          {avatarContent}
+        </span>
+        {unreadCount > 0 && (
+          <span
+            aria-label={t.menu.notificationsUnreadBadgeAria(unreadCount)}
+            className={`absolute -top-1 -right-1 min-w-[16px] h-[16px] px-1 rounded-full bg-blue-600 text-white text-[9.5px] font-semibold inline-flex items-center justify-center tabular-nums leading-none ring-2 pointer-events-none ${badgeRingClass}`}
+          >
+            {unreadCount > 99 ? '99+' : unreadCount}
+          </span>
+        )}
       </button>
     );
   }

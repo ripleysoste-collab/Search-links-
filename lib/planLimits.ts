@@ -5,6 +5,11 @@ import {
   getSupabaseServerClient,
   getSupabaseServerConfig,
 } from './supabaseServer.ts';
+import {
+  pushServerNotification,
+  reportAntiBurstDetected,
+  reportAntiBurstPersisted,
+} from './serverNotificationsFeed.ts';
 
 export const ADMIN_TEST_EMAIL = 'cristiancuerodiaz@gmail.com';
 export const GUEST_EXTRACT_MAX_ATTEMPTS = 3;
@@ -142,6 +147,10 @@ const keyHashToServiceScope = new Map<string, string>();
 const userPlanTierMemory = new Map<string, PlanTier>();
 const servicePlanTierMemory = new Map<string, PlanTier>();
 const serviceOwnerUserMemory = new Map<string, string>();
+const serviceMetadataMemory = new Map<
+  string,
+  { name?: string; slug?: string }
+>();
 const serviceTrafficRuleMemory = new Map<string, ServiceTrafficLimitRule>();
 const keyHashRuleHydrationMemory = new Map<
   string,
@@ -878,6 +887,51 @@ export function registerServicePlanTier(
   }
 }
 
+export function registerServiceMetadata(
+  serviceId: string,
+  meta: { userId?: string; name?: string; slug?: string },
+): void {
+  const cleanId = serviceId.trim();
+  if (!cleanId) return;
+  if (meta.userId && meta.userId.trim()) {
+    if (serviceOwnerUserMemory.size >= 10000) {
+      const oldest = serviceOwnerUserMemory.keys().next().value;
+      if (oldest) serviceOwnerUserMemory.delete(oldest);
+    }
+    serviceOwnerUserMemory.set(cleanId, meta.userId.trim());
+  }
+  const existing = serviceMetadataMemory.get(cleanId) || {};
+  const nextName = meta.name?.trim() || existing.name;
+  const nextSlug = meta.slug?.trim() || existing.slug;
+  if (nextName || nextSlug) {
+    if (serviceMetadataMemory.size >= 10000 && !serviceMetadataMemory.has(cleanId)) {
+      const oldest = serviceMetadataMemory.keys().next().value;
+      if (oldest) serviceMetadataMemory.delete(oldest);
+    }
+    serviceMetadataMemory.set(cleanId, { name: nextName, slug: nextSlug });
+  }
+}
+
+export function resolveServiceOwnerUserId(scopeId: string): string | null {
+  const cleanId = scopeId.trim();
+  if (!cleanId) return null;
+  const direct = serviceOwnerUserMemory.get(cleanId);
+  if (direct) return direct;
+  const rule = serviceTrafficRuleMemory.get(cleanId);
+  return rule?.userId?.trim() || null;
+}
+
+export function resolveServiceMetadata(scopeId: string): {
+  serviceName?: string;
+  serviceSlug?: string;
+} {
+  const meta = serviceMetadataMemory.get(scopeId.trim());
+  return {
+    serviceName: meta?.name,
+    serviceSlug: meta?.slug,
+  };
+}
+
 export function resolveServicePlanTier(scopeId: string): PlanTier {
   const direct = servicePlanTierMemory.get(scopeId);
   if (direct) return direct;
@@ -1393,6 +1447,17 @@ export function checkAntiBurstCooldownOnly(keyHash: string):
   }
 
   const retryAfterSeconds = Math.max(1, Math.ceil((cooldownUntil - now) / 1000));
+  const ownerId = resolveServiceOwnerUserId(scopeId);
+  const meta = resolveServiceMetadata(scopeId);
+  if (ownerId) {
+    reportAntiBurstPersisted({
+      userId: ownerId,
+      serviceId: scopeId,
+      serviceName: meta.serviceName,
+      serviceSlug: meta.serviceSlug,
+      cooldownSeconds: retryAfterSeconds,
+    });
+  }
   return {
     blocked: true,
     status: 429,
@@ -1534,6 +1599,18 @@ export function recordServiceRateLimitStrike(keyHash: string): void {
       now + spec.cooldownSeconds * 1000,
     );
     service429StrikeTimestamps.delete(scopeId);
+
+    const ownerId = resolveServiceOwnerUserId(scopeId);
+    const meta = resolveServiceMetadata(scopeId);
+    if (ownerId) {
+      reportAntiBurstPersisted({
+        userId: ownerId,
+        serviceId: scopeId,
+        serviceName: meta.serviceName,
+        serviceSlug: meta.serviceSlug,
+        cooldownSeconds: spec.cooldownSeconds,
+      });
+    }
   }
 }
 
@@ -1557,11 +1634,22 @@ export function checkAndRecordAntiBurstProtection(input: {
   const tier = resolveServicePlanTier(scopeId);
   const spec = ANTI_BURST_BY_TIER[tier] ?? ANTI_BURST_BY_TIER.free;
   const now = Date.now();
+  const ownerId = resolveServiceOwnerUserId(scopeId);
+  const meta = resolveServiceMetadata(scopeId);
 
   // Capa 3A: Enfriamiento activo por insistencia repetida tras 429
   const cooldownUntil = serviceAntiBurstCooldownUntil.get(scopeId);
   if (cooldownUntil && cooldownUntil > now) {
     const retryAfterSeconds = Math.max(1, Math.ceil((cooldownUntil - now) / 1000));
+    if (ownerId) {
+      reportAntiBurstPersisted({
+        userId: ownerId,
+        serviceId: scopeId,
+        serviceName: meta.serviceName,
+        serviceSlug: meta.serviceSlug,
+        cooldownSeconds: retryAfterSeconds,
+      });
+    }
     return {
       allowed: false,
       status: 429,
@@ -1584,6 +1672,15 @@ export function checkAndRecordAntiBurstProtection(input: {
   const inLast1Sec = burstRecent.filter((ts) => ts > oneSecCutoff).length;
 
   if (inLast1Sec >= spec.maxPerSecond || burstRecent.length >= spec.maxIn3Seconds) {
+    if (ownerId) {
+      reportAntiBurstDetected({
+        userId: ownerId,
+        serviceId: scopeId,
+        serviceName: meta.serviceName,
+        serviceSlug: meta.serviceSlug,
+        decision: 'speed_pause',
+      });
+    }
     recordServiceRateLimitStrike(input.keyHash);
     return {
       allowed: false,
@@ -1602,6 +1699,15 @@ export function checkAndRecordAntiBurstProtection(input: {
     now,
   );
   if (identicalRecent.length >= spec.identicalMaxIn5Seconds) {
+    if (ownerId) {
+      reportAntiBurstDetected({
+        userId: ownerId,
+        serviceId: scopeId,
+        serviceName: meta.serviceName,
+        serviceSlug: meta.serviceSlug,
+        decision: 'identical_loop',
+      });
+    }
     recordServiceRateLimitStrike(input.keyHash);
     return {
       allowed: false,
@@ -1899,7 +2005,24 @@ export function checkPreResolutionServiceTraffic(input: {
   const hour = getCurrentHourKey();
   const minute = getCurrentMinuteKey();
 
+  const ownerId = resolveServiceOwnerUserId(scopeId);
+  const meta = resolveServiceMetadata(scopeId);
+
   if ((monthlyApiCounterMemory.get(`${month}:${scopeId}`) ?? 0) >= tierLimits.maxApiRequestsMonthly) {
+    if (input.enforceTrafficRules && ownerId) {
+      pushServerNotification({
+        userId: ownerId,
+        category: 'traffic_limit_month',
+        dedupeKey: `limit_month:${scopeId}:${month}`,
+        dedupeCooldownMs: 12 * 60 * 60 * 1000,
+        meta: {
+          serviceId: scopeId,
+          serviceName: meta.serviceName,
+          serviceSlug: meta.serviceSlug,
+          limitValue: tierLimits.maxApiRequestsMonthly,
+        },
+      });
+    }
     return {
       allowed: false,
       status: 429,
@@ -1907,6 +2030,20 @@ export function checkPreResolutionServiceTraffic(input: {
     };
   }
   if ((dayApiCounterMemory.get(`${day}:${scopeId}`) ?? 0) >= perDayCap) {
+    if (input.enforceTrafficRules && ownerId) {
+      pushServerNotification({
+        userId: ownerId,
+        category: 'traffic_limit_day',
+        dedupeKey: `limit_day:${scopeId}:${day}`,
+        dedupeCooldownMs: 6 * 60 * 60 * 1000,
+        meta: {
+          serviceId: scopeId,
+          serviceName: meta.serviceName,
+          serviceSlug: meta.serviceSlug,
+          limitValue: perDayCap,
+        },
+      });
+    }
     return {
       allowed: false,
       status: 429,
@@ -1914,6 +2051,20 @@ export function checkPreResolutionServiceTraffic(input: {
     };
   }
   if ((hourApiCounterMemory.get(`${hour}:${scopeId}`) ?? 0) >= perHourCap) {
+    if (input.enforceTrafficRules && ownerId) {
+      pushServerNotification({
+        userId: ownerId,
+        category: 'traffic_limit_hour',
+        dedupeKey: `limit_hour:${scopeId}:${hour}`,
+        dedupeCooldownMs: 55 * 60 * 1000,
+        meta: {
+          serviceId: scopeId,
+          serviceName: meta.serviceName,
+          serviceSlug: meta.serviceSlug,
+          limitValue: perHourCap,
+        },
+      });
+    }
     return {
       allowed: false,
       status: 429,
@@ -2013,12 +2164,29 @@ export function checkAndConsumeServiceTraffic(input: {
   const hourKey = `${hour}:${scopeId}`;
   const minuteKey = `${minute}:${scopeId}`;
 
+  const ownerId = resolveServiceOwnerUserId(scopeId);
+  const meta = resolveServiceMetadata(scopeId);
+
   const currentMonth = Math.max(
     monthlyApiCounterMemory.get(monthKey) ?? 0,
     Math.max(0, Math.trunc(input.dbMonthlyRequestsHint ?? 0)),
   );
   if (currentMonth >= tierLimits.maxApiRequestsMonthly) {
     monthlyApiCounterMemory.set(monthKey, currentMonth);
+    if (input.enforceTrafficRules && ownerId) {
+      pushServerNotification({
+        userId: ownerId,
+        category: 'traffic_limit_month',
+        dedupeKey: `limit_month:${scopeId}:${month}`,
+        dedupeCooldownMs: 12 * 60 * 60 * 1000,
+        meta: {
+          serviceId: scopeId,
+          serviceName: meta.serviceName,
+          serviceSlug: meta.serviceSlug,
+          limitValue: tierLimits.maxApiRequestsMonthly,
+        },
+      });
+    }
     return {
       allowed: false,
       status: 429,
@@ -2030,6 +2198,20 @@ export function checkAndConsumeServiceTraffic(input: {
 
   const currentDay = dayApiCounterMemory.get(dayKey) ?? 0;
   if (currentDay >= perDayCap) {
+    if (input.enforceTrafficRules && ownerId) {
+      pushServerNotification({
+        userId: ownerId,
+        category: 'traffic_limit_day',
+        dedupeKey: `limit_day:${scopeId}:${day}`,
+        dedupeCooldownMs: 6 * 60 * 60 * 1000,
+        meta: {
+          serviceId: scopeId,
+          serviceName: meta.serviceName,
+          serviceSlug: meta.serviceSlug,
+          limitValue: perDayCap,
+        },
+      });
+    }
     return {
       allowed: false,
       status: 429,
@@ -2041,6 +2223,20 @@ export function checkAndConsumeServiceTraffic(input: {
 
   const currentHour = hourApiCounterMemory.get(hourKey) ?? 0;
   if (currentHour >= perHourCap) {
+    if (input.enforceTrafficRules && ownerId) {
+      pushServerNotification({
+        userId: ownerId,
+        category: 'traffic_limit_hour',
+        dedupeKey: `limit_hour:${scopeId}:${hour}`,
+        dedupeCooldownMs: 55 * 60 * 1000,
+        meta: {
+          serviceId: scopeId,
+          serviceName: meta.serviceName,
+          serviceSlug: meta.serviceSlug,
+          limitValue: perHourCap,
+        },
+      });
+    }
     return {
       allowed: false,
       status: 429,

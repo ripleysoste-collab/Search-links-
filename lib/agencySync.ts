@@ -15,6 +15,7 @@ import {
   PolicyBlockedDomainError,
   safeFetch,
 } from './urlSafety.ts';
+import { pushServerNotification } from './serverNotificationsFeed.ts';
 
 export interface AgencySyncFallbackProduct {
   id?: string;
@@ -604,6 +605,23 @@ export async function executeAgencyServerSync(
       sentPayload: payload,
     };
     storeRecentSyncResult(scopedDedupeKey, successResult);
+
+    const isInitialManualConnect = (input.eventType || 'manual') === 'manual';
+    pushServerNotification({
+      userId: authUser.userId,
+      category: isInitialManualConnect ? 'server_connected' : 'server_updated',
+      dedupeKey: scopedDedupeKey
+        ? `agency_notif:${scopedDedupeKey}`
+        : `agency_notif:${input.eventType || 'manual'}:${parsedSafeUrl.hostname}:${Math.floor(Date.now() / 5000)}`,
+      dedupeCooldownMs: 15_000,
+      meta: {
+        serverHost: parsedSafeUrl.hostname,
+        syncedServices: resolvedServices.length,
+        syncedProducts: totalProducts,
+        syncEventType: input.eventType || 'manual',
+      },
+    });
+
     return successResult;
   } catch (err) {
     const durationMs = Math.max(1, Date.now() - startedAt);

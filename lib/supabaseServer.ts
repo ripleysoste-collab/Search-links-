@@ -18,7 +18,10 @@ import {
   recordServiceRateLimitStrike,
   recordUnauthorizedIpAttempt,
   registerKeyHashServiceScope,
+  registerServiceMetadata,
   registerServicePlanTier,
+  resolveServiceMetadata,
+  resolveServiceOwnerUserId,
   resolveServicePlanTier,
   resolveUserPlanTier,
   syncAntiBurstCooldownFromDb,
@@ -27,6 +30,14 @@ import {
   syncWindowCountersFromDb,
   verifyQuickSecuritySignature,
 } from './planLimits.ts';
+import {
+  classifyTrafficRejectionMessage,
+  markServiceAlreadyHadRequests,
+  notifyServiceFirstApiRequestOnce,
+  pushServerNotification,
+  reportAntiBurstDetected,
+  reportAntiBurstPersisted,
+} from './serverNotificationsFeed.ts';
 
 let cachedServerClient: SupabaseClient | null = null;
 
@@ -593,6 +604,49 @@ async function ensureServiceTrafficRuleHydrated(
           }
 
           markKeyHashRuleHydrated(keyHash, servicioId);
+
+          if (!resolveServiceOwnerUserId(servicioId)) {
+            const admin = getSupabaseAdminClient();
+            if (admin) {
+              const [{ data: srvRow }, { data: keyRows }] = await Promise.all([
+                admin
+                  .from('servicios')
+                  .select('user_id, nombre, public_slug')
+                  .eq('id', servicioId)
+                  .maybeSingle(),
+                admin
+                  .from('servicio_api_keys')
+                  .select('requests_count')
+                  .eq('servicio_id', servicioId),
+              ]);
+              const ownerUid =
+                srvRow && typeof srvRow.user_id === 'string'
+                  ? srvRow.user_id.trim()
+                  : '';
+              if (ownerUid || srvRow) {
+                registerServiceMetadata(servicioId, {
+                  userId: ownerUid,
+                  name:
+                    srvRow && typeof srvRow.nombre === 'string'
+                      ? srvRow.nombre
+                      : undefined,
+                  slug:
+                    srvRow && typeof srvRow.public_slug === 'string'
+                      ? srvRow.public_slug
+                      : undefined,
+                });
+              }
+              const priorCount = Array.isArray(keyRows)
+                ? keyRows.reduce(
+                    (sum, k) => sum + (Number(k.requests_count) || 0),
+                    0,
+                  )
+                : 0;
+              if (priorCount > 0) {
+                markServiceAlreadyHadRequests(servicioId);
+              }
+            }
+          }
         }
       }
       return;
@@ -620,7 +674,7 @@ async function ensureServiceTrafficRuleHydrated(
     const [{ data: srvRow }, { data: limitRow }] = await Promise.all([
       admin
         .from('servicios')
-        .select('user_id, is_active')
+        .select('user_id, is_active, nombre, public_slug')
         .eq('id', servicioId)
         .maybeSingle(),
       admin
@@ -638,6 +692,17 @@ async function ensureServiceTrafficRuleHydrated(
       (keyRow && typeof keyRow.user_id === 'string' && keyRow.user_id) ||
       (srvRow && typeof srvRow.user_id === 'string' && srvRow.user_id) ||
       '';
+    if (ownerUserId || srvRow) {
+      registerServiceMetadata(servicioId, {
+        userId: ownerUserId,
+        name:
+          srvRow && typeof srvRow.nombre === 'string' ? srvRow.nombre : undefined,
+        slug:
+          srvRow && typeof srvRow.public_slug === 'string'
+            ? srvRow.public_slug
+            : undefined,
+      });
+    }
 
     let resolvedTier: PlanTier | undefined;
     if (ownerUserId) {
@@ -700,6 +765,21 @@ async function armQuickSecurityInSupabase(
   const armedScope = markQuickSecurityEnabledForKeyHash(keyHash) || serviceId;
   if (armedScope) {
     invalidateServiceLimitHydrationCache(armedScope);
+    const ownerId = resolveServiceOwnerUserId(armedScope);
+    const meta = resolveServiceMetadata(armedScope);
+    if (ownerId) {
+      pushServerNotification({
+        userId: ownerId,
+        category: 'traffic_quick_security',
+        dedupeKey: `quick_sec_armed:${armedScope}`,
+        dedupeCooldownMs: 24 * 60 * 60 * 1000,
+        meta: {
+          serviceId: armedScope,
+          serviceName: meta.serviceName,
+          serviceSlug: meta.serviceSlug,
+        },
+      });
+    }
   }
 
   try {
@@ -842,19 +922,109 @@ async function consumeServiceTrafficInSupabase(
       if (servicioId && status !== 503 && retryAfter && retryAfter >= 10) {
         syncAntiBurstCooldownFromDb(servicioId, retryAfter);
       }
+      const errorMessage =
+        typeof row.error === 'string' && row.error.trim()
+          ? row.error
+          : status === 503
+            ? 'Servicio suspendido temporalmente por el propietario.'
+            : 'Límite de tráfico alcanzado.';
+
+      if (enforceLimits && servicioId) {
+        const ownerId = resolveServiceOwnerUserId(servicioId);
+        const meta = resolveServiceMetadata(servicioId);
+        if (ownerId) {
+          const kind = classifyTrafficRejectionMessage(errorMessage, status);
+          const nowIso = new Date().toISOString();
+          if (kind === 'month') {
+            pushServerNotification({
+              userId: ownerId,
+              category: 'traffic_limit_month',
+              dedupeKey: `limit_month:${servicioId}:${nowIso.slice(0, 7)}`,
+              dedupeCooldownMs: 12 * 60 * 60 * 1000,
+              meta: {
+                serviceId: servicioId,
+                serviceName: meta.serviceName,
+                serviceSlug: meta.serviceSlug,
+                limitValue:
+                  typeof row.limit_month === 'number' ? row.limit_month : undefined,
+              },
+            });
+          } else if (kind === 'day') {
+            pushServerNotification({
+              userId: ownerId,
+              category: 'traffic_limit_day',
+              dedupeKey: `limit_day:${servicioId}:${nowIso.slice(0, 10)}`,
+              dedupeCooldownMs: 6 * 60 * 60 * 1000,
+              meta: {
+                serviceId: servicioId,
+                serviceName: meta.serviceName,
+                serviceSlug: meta.serviceSlug,
+              },
+            });
+          } else if (kind === 'hour') {
+            pushServerNotification({
+              userId: ownerId,
+              category: 'traffic_limit_hour',
+              dedupeKey: `limit_hour:${servicioId}:${nowIso.slice(0, 13)}`,
+              dedupeCooldownMs: 55 * 60 * 1000,
+              meta: {
+                serviceId: servicioId,
+                serviceName: meta.serviceName,
+                serviceSlug: meta.serviceSlug,
+              },
+            });
+          } else if (kind === 'burst_speed' || kind === 'burst_loop') {
+            reportAntiBurstDetected({
+              userId: ownerId,
+              serviceId: servicioId,
+              serviceName: meta.serviceName,
+              serviceSlug: meta.serviceSlug,
+              decision: kind === 'burst_loop' ? 'identical_loop' : 'speed_pause',
+            });
+          } else if (kind === 'burst_cooldown') {
+            reportAntiBurstPersisted({
+              userId: ownerId,
+              serviceId: servicioId,
+              serviceName: meta.serviceName,
+              serviceSlug: meta.serviceSlug,
+              cooldownSeconds: retryAfter,
+            });
+          }
+          // NOTE: kind === 'minute' is intentionally ignored (no per-minute notifications).
+        }
+      }
+
       return {
         handled: true,
         validKey: true,
         allowed: false,
         status,
         retryAfterSeconds: retryAfter,
-        error:
-          typeof row.error === 'string' && row.error.trim()
-            ? row.error
-            : status === 503
-              ? 'Servicio suspendido temporalmente por el propietario.'
-              : 'Límite de tráfico alcanzado.',
+        error: errorMessage,
       };
+    }
+
+    if (enforceLimits && servicioId) {
+      const usedMonth =
+        typeof row.used_month === 'number' ? Math.trunc(row.used_month) : undefined;
+      const usedDay =
+        typeof row.used_day === 'number' ? Math.trunc(row.used_day) : undefined;
+      const usedHour =
+        typeof row.used_hour === 'number' ? Math.trunc(row.used_hour) : undefined;
+      if (usedMonth === 1 && usedDay === 1 && usedHour === 1) {
+        const ownerId = resolveServiceOwnerUserId(servicioId);
+        const meta = resolveServiceMetadata(servicioId);
+        if (ownerId) {
+          notifyServiceFirstApiRequestOnce({
+            userId: ownerId,
+            serviceId: servicioId,
+            serviceName: meta.serviceName,
+            serviceSlug: meta.serviceSlug,
+          });
+        }
+      } else if (usedMonth && usedMonth > 1) {
+        markServiceAlreadyHadRequests(servicioId);
+      }
     }
 
     return {
@@ -1186,6 +1356,10 @@ export async function resolveSearchLinkCoreEndpoint(
     `key:${keyHash.slice(0, 16)}`;
 
   if (record.servicio?.id) {
+    registerServiceMetadata(record.servicio.id, {
+      name: record.servicio.nombre,
+      slug: record.servicio.slug,
+    });
     const admin = getSupabaseAdminClient();
     if (admin) {
       try {
@@ -1195,6 +1369,11 @@ export async function resolveSearchLinkCoreEndpoint(
           .eq('id', record.servicio.id)
           .maybeSingle();
         if (srvOwner && typeof srvOwner.user_id === 'string' && srvOwner.user_id) {
+          registerServiceMetadata(record.servicio.id, {
+            userId: srvOwner.user_id,
+            name: record.servicio.nombre,
+            slug: record.servicio.slug,
+          });
           const { data: userRes } = await admin.auth.admin.getUserById(srvOwner.user_id);
           if (userRes?.user) {
             const resolvedTier = resolveUserPlanTier(
