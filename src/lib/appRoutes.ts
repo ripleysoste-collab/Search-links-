@@ -10,6 +10,12 @@ export const AGENCY_LIABILITY_PATH = '/responsabilidad-modo-agencia';
 export const INTELLECTUAL_PROPERTY_PATH = '/propiedad-intelectual-y-responsabilidad';
 export const TRAFFIC_DOC_PATH = '/documentacion-trafico';
 export const IMAGE_EDIT_DOC_PATH = '/documentacion-edicion-de-imagenes';
+export const SUBSCRIPTIONS_DOC_PATH = '/documentacion-suscripciones';
+export const PLAN_FREE_DOC_PATH = '/documentacion-plan-gratuito';
+export const PLAN_PLUS_DOC_PATH = '/documentacion-plan-plus';
+export const PLAN_PLUS_MAX_DOC_PATH = '/documentacion-plan-plus-max';
+export const PLAN_PRO_DOC_PATH = '/documentacion-plan-pro';
+export const PLAN_PRO_MAX_DOC_PATH = '/documentacion-plan-pro-max';
 export const IMAGE_BANK_PATH = '/banco-publico';
 export const PLANS_PATH = '/planes';
 
@@ -156,6 +162,68 @@ const IMAGE_EDIT_DOC_ALIASES = new Set([
   '/documentacao-de-edicao-de-imagens',
 ]);
 
+const SUBSCRIPTIONS_DOC_ALIASES = new Set([
+  '/documentacion-suscripciones',
+  '/documentacion-de-suscripciones',
+  '/documentacion-planes',
+  '/documentacion-de-planes',
+  '/subscriptions-documentation',
+  '/subscription-documentation',
+  '/documentacao-assinaturas',
+  '/documentacao-de-assinaturas',
+]);
+
+const PLAN_FREE_DOC_ALIASES = new Set([
+  '/documentacion-plan-gratuito',
+  '/documentacion-de-plan-gratuito',
+  '/documentacion-del-plan-gratuito',
+  '/free-plan-documentation',
+  '/documentacao-plano-gratuito',
+  '/documentacao-do-plano-gratuito',
+]);
+
+const PLAN_PLUS_DOC_ALIASES = new Set([
+  '/documentacion-plan-plus',
+  '/documentacion-de-plan-plus',
+  '/documentacion-del-plan-plus',
+  '/plus-plan-documentation',
+  '/documentacao-plano-plus',
+  '/documentacao-do-plano-plus',
+]);
+
+const PLAN_PLUS_MAX_DOC_ALIASES = new Set([
+  '/documentacion-plan-plus-max',
+  '/documentacion-plan-plus-plus',
+  '/documentacion-plan-plus+',
+  '/documentacion-de-plan-plus-max',
+  '/documentacion-de-plan-plus+',
+  '/plus-max-plan-documentation',
+  '/plus-plus-plan-documentation',
+  '/documentacao-plano-plus-max',
+  '/documentacao-do-plano-plus+',
+]);
+
+const PLAN_PRO_DOC_ALIASES = new Set([
+  '/documentacion-plan-pro',
+  '/documentacion-de-plan-pro',
+  '/documentacion-del-plan-pro',
+  '/pro-plan-documentation',
+  '/documentacao-plano-pro',
+  '/documentacao-do-plano-pro',
+]);
+
+const PLAN_PRO_MAX_DOC_ALIASES = new Set([
+  '/documentacion-plan-pro-max',
+  '/documentacion-plan-pro-plus',
+  '/documentacion-plan-pro+',
+  '/documentacion-de-plan-pro-max',
+  '/documentacion-de-plan-pro+',
+  '/pro-max-plan-documentation',
+  '/pro-plus-plan-documentation',
+  '/documentacao-plano-pro-max',
+  '/documentacao-do-plano-pro+',
+]);
+
 const PLANS_ALIASES = new Set([
   '/planes',
   '/planes-search-link',
@@ -166,7 +234,7 @@ const PLANS_ALIASES = new Set([
 ]);
 
 export function normalizePathname(pathname: string): string {
-  const trimmed = pathname.replace(/\/+$/, '');
+  const trimmed = pathname.replace(/\/+$/, '').replace(/%2b/gi, '+');
   return trimmed ? trimmed.toLowerCase() : '/';
 }
 
@@ -194,6 +262,12 @@ export function resolveLegalDocRouteFromPathname(pathname: string): LegalDocId |
   if (INTELLECTUAL_PROPERTY_ALIASES.has(normalized)) return 'liability';
   if (TRAFFIC_DOC_ALIASES.has(normalized)) return 'traffic';
   if (IMAGE_EDIT_DOC_ALIASES.has(normalized)) return 'image-edit';
+  if (SUBSCRIPTIONS_DOC_ALIASES.has(normalized)) return 'subscriptions';
+  if (PLAN_FREE_DOC_ALIASES.has(normalized)) return 'plan-free';
+  if (PLAN_PLUS_MAX_DOC_ALIASES.has(normalized)) return 'plan-plus-max';
+  if (PLAN_PLUS_DOC_ALIASES.has(normalized)) return 'plan-plus';
+  if (PLAN_PRO_MAX_DOC_ALIASES.has(normalized)) return 'plan-pro-max';
+  if (PLAN_PRO_DOC_ALIASES.has(normalized)) return 'plan-pro';
   return null;
 }
 
@@ -207,6 +281,12 @@ export function getCanonicalLegalDocPath(docId: LegalDocId): string {
   if (docId === 'liability') return INTELLECTUAL_PROPERTY_PATH;
   if (docId === 'traffic') return TRAFFIC_DOC_PATH;
   if (docId === 'image-edit') return IMAGE_EDIT_DOC_PATH;
+  if (docId === 'subscriptions') return SUBSCRIPTIONS_DOC_PATH;
+  if (docId === 'plan-free') return PLAN_FREE_DOC_PATH;
+  if (docId === 'plan-plus') return PLAN_PLUS_DOC_PATH;
+  if (docId === 'plan-plus-max') return PLAN_PLUS_MAX_DOC_PATH;
+  if (docId === 'plan-pro') return PLAN_PRO_DOC_PATH;
+  if (docId === 'plan-pro-max') return PLAN_PRO_MAX_DOC_PATH;
   return PRIVACY_POLICY_PATH;
 }
 

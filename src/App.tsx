@@ -343,6 +343,7 @@ export default function App() {
   const jobPollTimerRef = useRef<number | null>(null);
   const objectUrlsRef = useRef<string[]>([]);
   const docReturnToAuthRef = useRef(false);
+  const docReturnToPlansRef = useRef(false);
   const shouldReduceMotion = useReducedMotion();
   const { t, locale } = useI18n();
   const tRef = useRef(t);
@@ -2394,28 +2395,47 @@ export default function App() {
     }
   };
 
-  const openDocumentationRoute = (docId: LegalDocId, fromAuth = false) => {
+  const openDocumentationRoute = (
+    docId: LegalDocId,
+    options?: boolean | { fromAuth?: boolean; fromPlans?: boolean },
+  ) => {
+    const fromAuth = typeof options === 'boolean' ? options : Boolean(options?.fromAuth);
+    const fromPlans = typeof options === 'object' ? Boolean(options?.fromPlans) : false;
     setIsDesktopMenuOpen(false);
     setDesktopMenuView('menu');
     setIsMobileMenuOpen(false);
     docReturnToAuthRef.current = fromAuth;
+    docReturnToPlansRef.current = fromPlans;
     if (!fromAuth) {
       setIsAuthOpen(false);
     }
+    setIsPlansRoute(false);
     const targetPath = buildAppRoutePath({ kind: 'doc', docId });
     if (
       typeof window !== 'undefined' &&
       resolveLegalDocRouteFromPathname(window.location.pathname) !== docId
     ) {
-      window.history.pushState({ docRoute: docId, fromAuth }, '', targetPath);
+      window.history.pushState({ docRoute: docId, fromAuth, fromPlans }, '', targetPath);
     }
     setActiveDocRoute(docId);
   };
 
   const closeDocumentationRoute = () => {
     const returnToAuth = docReturnToAuthRef.current && !authUserRef.current;
+    const returnToPlans = docReturnToPlansRef.current;
     docReturnToAuthRef.current = false;
+    docReturnToPlansRef.current = false;
     setActiveDocRoute(null);
+    if (returnToPlans) {
+      if (
+        typeof window !== 'undefined' &&
+        !resolvePlansRouteFromPathname(window.location.pathname)
+      ) {
+        window.history.pushState({ plansRoute: true }, '', PLANS_PATH);
+      }
+      setIsPlansRoute(true);
+      return;
+    }
     if (typeof window !== 'undefined' && resolveLegalDocRouteFromPathname(window.location.pathname)) {
       if (returnToAuth && window.innerWidth < 1024) {
         window.history.pushState({ authRoute: true }, '', '/login');
@@ -2433,6 +2453,8 @@ export default function App() {
     setDesktopMenuView('menu');
     setIsMobileMenuOpen(false);
     setIsAuthOpen(false);
+    docReturnToAuthRef.current = false;
+    docReturnToPlansRef.current = false;
     setActiveDocRoute(null);
     if (
       typeof window !== 'undefined' &&
@@ -2585,6 +2607,7 @@ export default function App() {
       }
 
       if (nextRoute.kind === 'plans') {
+        docReturnToPlansRef.current = false;
         applyRouteToState(nextRoute);
         return;
       }
@@ -2625,11 +2648,13 @@ export default function App() {
       // Home route
       if (docReturnToAuthRef.current && !authUserRef.current) {
         docReturnToAuthRef.current = false;
+        docReturnToPlansRef.current = false;
         setActiveDocRoute(null);
         setIsAuthOpen(true);
         return;
       }
 
+      docReturnToPlansRef.current = false;
       applyRouteToState({ kind: 'home' });
     };
 
@@ -3598,14 +3623,24 @@ export default function App() {
         docId={activeDocRoute}
         onClose={closeDocumentationRoute}
         onNavigateDoc={(nextDocId) =>
-          openDocumentationRoute(nextDocId, docReturnToAuthRef.current)
+          openDocumentationRoute(nextDocId, {
+            fromAuth: docReturnToAuthRef.current,
+            fromPlans: docReturnToPlansRef.current,
+          })
         }
       />
     );
   }
 
   if (isPlansRoute) {
-    return <PlanesPage onClose={closePlansRoute} />;
+    return (
+      <PlanesPage
+        onClose={closePlansRoute}
+        onOpenDocumentation={(docId) =>
+          openDocumentationRoute(docId, { fromPlans: true })
+        }
+      />
+    );
   }
 
   return (
@@ -4387,6 +4422,7 @@ export default function App() {
           !isExtracting &&
           !isMobileImageBankActive
         }
+        onOpenDocumentation={(docId) => openDocumentationRoute(docId)}
       />
       </div>
 

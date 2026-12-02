@@ -18,6 +18,7 @@ import type {
   OrganizationProfile,
   OrganizationServiceItem,
 } from './DesktopOrganizationView';
+import type { LegalDocId } from './LegalDocumentPage';
 import { MobileOrganizationView } from './MobileOrganizationView';
 import { MobileStoreView } from './MobileStoreView';
 import { ConnectServerView } from './ConnectServerView';
@@ -140,19 +141,7 @@ interface MobileAccountMenuProps {
   onBackToOrganization: () => void;
   onOpenSchema: (service: OrganizationServiceItem) => void;
   onCloseSchema: () => void;
-  onOpenDocumentation: (
-    docId:
-      | 'privacy'
-      | 'terms'
-      | 'content'
-      | 'cookies'
-      | 'agency'
-      | 'agency-guide'
-      | 'agency-liability'
-      | 'liability'
-      | 'traffic'
-      | 'image-edit',
-  ) => void;
+  onOpenDocumentation: (docId: LegalDocId) => void;
   onOpenPlans: () => void;
   onSignOut: () => Promise<void>;
   onPurgeAllR2: () => Promise<{ deletedR2Count: number }>;
@@ -876,6 +865,18 @@ export function MobileAccountMenu({
                                 className="w-full py-2 px-1.5 text-left text-[13px] font-medium text-slate-900 hover:text-black hover:bg-slate-100/75 rounded-lg transition-colors cursor-pointer"
                               >
                                 {t.menu.imageEditDocumentation}
+                              </button>
+                            </li>
+                            <li>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  onCloseMenu();
+                                  onOpenDocumentation('subscriptions');
+                                }}
+                                className="w-full py-2 px-1.5 text-left text-[13px] font-medium text-slate-900 hover:text-black hover:bg-slate-100/75 rounded-lg transition-colors cursor-pointer"
+                              >
+                                {t.menu.subscriptionsDocumentation}
                               </button>
                             </li>
                           </ul>

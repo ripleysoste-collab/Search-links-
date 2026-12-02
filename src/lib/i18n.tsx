@@ -203,6 +203,7 @@ export interface TranslationDictionary {
     intellectualPropertyAndLiability: string;
     trafficDocumentation: string;
     imageEditDocumentation: string;
+    subscriptionsDocumentation: string;
     comingSoon: string;
     connectServer: string;
     closeConnectServerAria: string;
@@ -730,6 +731,15 @@ export interface TranslationDictionary {
     getPlanPendingNotice: (planName: string) => string;
     scrollPrevAria: string;
     scrollNextAria: string;
+    docsSectionAria: string;
+    subscriptionsDocLabel: string;
+    planDocLabels: {
+      free: string;
+      plus: string;
+      plusMax: string;
+      pro: string;
+      proMax: string;
+    };
     free: {
       cardAria: string;
       name: string;
@@ -1044,6 +1054,7 @@ const ES_DICTIONARY: TranslationDictionary = {
     intellectualPropertyAndLiability: 'Propiedad intelectual y responsabilidad',
     trafficDocumentation: 'Documentación de tráfico',
     imageEditDocumentation: 'Documentación de ediciones de imágenes',
+    subscriptionsDocumentation: 'Documentación de suscripciones',
     comingSoon: 'Próximamente',
     connectServer: 'Conecta tu servidor',
     closeConnectServerAria: 'Cerrar Conecta tu servidor',
@@ -1669,6 +1680,15 @@ const ES_DICTIONARY: TranslationDictionary = {
       `La activación de pagos para ${planName} estará disponible cuando finalicemos todos los planes.`,
     scrollPrevAria: 'Ver planes anteriores',
     scrollNextAria: 'Ver siguientes planes',
+    docsSectionAria: 'Documentación de suscripciones y planes',
+    subscriptionsDocLabel: 'Documentación de suscripciones',
+    planDocLabels: {
+      free: 'Documentación de plan gratuito',
+      plus: 'Documentación de plan Plus',
+      plusMax: 'Documentación de plan Plus+',
+      pro: 'Documentación de plan Pro',
+      proMax: 'Documentación de plan Pro+',
+    },
     free: {
       cardAria: 'Plan Gratuito',
       name: 'Gratuito',
@@ -2126,6 +2146,7 @@ const EN_DICTIONARY: TranslationDictionary = {
     intellectualPropertyAndLiability: 'Intellectual Property and Liability',
     trafficDocumentation: 'Traffic documentation',
     imageEditDocumentation: 'Image editing documentation',
+    subscriptionsDocumentation: 'Subscriptions documentation',
     comingSoon: 'Coming soon',
     connectServer: 'Connect your server',
     closeConnectServerAria: 'Close Connect your server',
@@ -2751,6 +2772,15 @@ const EN_DICTIONARY: TranslationDictionary = {
       `Checkout for ${planName} will be enabled once all plan tiers are finalized.`,
     scrollPrevAria: 'Previous plans',
     scrollNextAria: 'Next plans',
+    docsSectionAria: 'Subscriptions and plan documentation',
+    subscriptionsDocLabel: 'Subscriptions documentation',
+    planDocLabels: {
+      free: 'Free plan documentation',
+      plus: 'Plus plan documentation',
+      plusMax: 'Plus+ plan documentation',
+      pro: 'Pro plan documentation',
+      proMax: 'Pro+ plan documentation',
+    },
     free: {
       cardAria: 'Free Plan',
       name: 'Free',
@@ -3208,6 +3238,7 @@ const PT_DICTIONARY: TranslationDictionary = {
     intellectualPropertyAndLiability: 'Propriedade intelectual e responsabilidade',
     trafficDocumentation: 'Documentação de tráfego',
     imageEditDocumentation: 'Documentação de edição de imagens',
+    subscriptionsDocumentation: 'Documentação de assinaturas',
     comingSoon: 'Em breve',
     connectServer: 'Conecte seu servidor',
     closeConnectServerAria: 'Fechar Conecte seu servidor',
@@ -3835,6 +3866,15 @@ const PT_DICTIONARY: TranslationDictionary = {
       `A ativação de pagamento para o ${planName} será liberada quando finalizarmos todos os planos.`,
     scrollPrevAria: 'Ver planos anteriores',
     scrollNextAria: 'Ver próximos planos',
+    docsSectionAria: 'Documentação de assinaturas e planos',
+    subscriptionsDocLabel: 'Documentação de assinaturas',
+    planDocLabels: {
+      free: 'Documentação do plano gratuito',
+      plus: 'Documentação de plano Plus',
+      plusMax: 'Documentação de plano Plus+',
+      pro: 'Documentação de plano Pro',
+      proMax: 'Documentação de plano Pro+',
+    },
     free: {
       cardAria: 'Plano Gratuito',
       name: 'Gratuito',

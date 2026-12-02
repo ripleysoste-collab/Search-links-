@@ -7,7 +7,9 @@ import { CONTENT_POLICY_CONTENT } from '../data/contentPolicyContent';
 import { COOKIE_POLICY_CONTENT } from '../data/cookiePolicyContent';
 import { IMAGE_EDIT_DOC_CONTENT } from '../data/imageEditDocContent';
 import { INTELLECTUAL_PROPERTY_DOC_CONTENT } from '../data/intellectualPropertyDocContent';
+import { PLAN_DOCS_CONTENT, type PlanDocId } from '../data/planDocsContent';
 import { PRIVACY_POLICY_CONTENT } from '../data/privacyPolicyContent';
+import { SUBSCRIPTIONS_DOC_CONTENT } from '../data/subscriptionsDocContent';
 import { TERMS_AND_CONDITIONS_CONTENT } from '../data/termsContent';
 import { TRAFFIC_DOC_CONTENT } from '../data/trafficDocContent';
 import { useI18n, type SupportedLocale } from '../lib/i18n';
@@ -23,7 +25,21 @@ export type LegalDocId =
   | 'agency-liability'
   | 'liability'
   | 'traffic'
-  | 'image-edit';
+  | 'image-edit'
+  | 'subscriptions'
+  | PlanDocId;
+
+const INTERNAL_PLAN_DOC_IDS = new Set<LegalDocId>([
+  'plan-free',
+  'plan-plus',
+  'plan-plus-max',
+  'plan-pro',
+  'plan-pro-max',
+]);
+
+export function isInternalPlanDocId(docId: LegalDocId): docId is PlanDocId {
+  return INTERNAL_PLAN_DOC_IDS.has(docId);
+}
 
 interface LegalDocumentPageProps {
   docId: LegalDocId;
@@ -78,6 +94,24 @@ const DOC_LINK_PHRASES: Array<{ phrase: string; docId: LegalDocId }> = [
   { phrase: 'Documentación de ediciones de imágenes', docId: 'image-edit' },
   { phrase: 'Image editing documentation', docId: 'image-edit' },
   { phrase: 'Documentação de edição de imagens', docId: 'image-edit' },
+  { phrase: 'Documentación de suscripciones', docId: 'subscriptions' },
+  { phrase: 'Subscriptions documentation', docId: 'subscriptions' },
+  { phrase: 'Documentação de assinaturas', docId: 'subscriptions' },
+  { phrase: 'Documentación de plan gratuito', docId: 'plan-free' },
+  { phrase: 'Free plan documentation', docId: 'plan-free' },
+  { phrase: 'Documentação do plano gratuito', docId: 'plan-free' },
+  { phrase: 'Documentación de plan Plus+', docId: 'plan-plus-max' },
+  { phrase: 'Plus+ plan documentation', docId: 'plan-plus-max' },
+  { phrase: 'Documentação do plano Plus+', docId: 'plan-plus-max' },
+  { phrase: 'Documentación de plan Plus', docId: 'plan-plus' },
+  { phrase: 'Plus plan documentation', docId: 'plan-plus' },
+  { phrase: 'Documentação do plano Plus', docId: 'plan-plus' },
+  { phrase: 'Documentación de plan Pro+', docId: 'plan-pro-max' },
+  { phrase: 'Pro+ plan documentation', docId: 'plan-pro-max' },
+  { phrase: 'Documentação do plano Pro+', docId: 'plan-pro-max' },
+  { phrase: 'Documentación de plan Pro', docId: 'plan-pro' },
+  { phrase: 'Pro plan documentation', docId: 'plan-pro' },
+  { phrase: 'Documentação do plano Pro', docId: 'plan-pro' },
 ];
 
 function escapeRegExp(value: string): string {
@@ -89,22 +123,30 @@ const FOOTER_TEXT_BY_LOCALE: Record<
   {
     legalHeading: string;
     contentHeading: string;
+    generalSubsHeading: string;
+    internalPlansHeading: string;
     madeByLine: string;
   }
 > = {
   es: {
     legalHeading: 'Políticas legales',
     contentHeading: 'Contenido y guías',
+    generalSubsHeading: 'Documentación general',
+    internalPlansHeading: 'Documentaciones por plan',
     madeByLine: '2026 · Hecho por Search Link',
   },
   en: {
     legalHeading: 'Legal Policies',
     contentHeading: 'Content & Guides',
+    generalSubsHeading: 'General documentation',
+    internalPlansHeading: 'Per-plan documentation',
     madeByLine: '2026 · Made by Search Link',
   },
   pt: {
     legalHeading: 'Políticas legais',
     contentHeading: 'Conteúdo e guias',
+    generalSubsHeading: 'Documentação geral',
+    internalPlansHeading: 'Documentações por plano',
     madeByLine: '2026 · Feito por Search Link',
   },
 };
@@ -115,26 +157,30 @@ export function LegalDocumentPage({
   onNavigateDoc,
 }: LegalDocumentPageProps) {
   const { locale, setManualLocale, t } = useI18n();
-  const doc =
-    docId === 'terms'
-      ? TERMS_AND_CONDITIONS_CONTENT[locale]
-      : docId === 'content'
-        ? CONTENT_POLICY_CONTENT[locale]
-        : docId === 'cookies'
-          ? COOKIE_POLICY_CONTENT[locale]
-          : docId === 'agency'
-            ? AGENCY_MODE_DOC_CONTENT[locale]
-            : docId === 'agency-guide'
-              ? AGENCY_GUIDE_DOC_CONTENT[locale]
-              : docId === 'agency-liability'
-                ? AGENCY_LIABILITY_DOC_CONTENT[locale]
-                : docId === 'liability'
-                  ? INTELLECTUAL_PROPERTY_DOC_CONTENT[locale]
-                  : docId === 'traffic'
-                    ? TRAFFIC_DOC_CONTENT[locale]
-                    : docId === 'image-edit'
-                      ? IMAGE_EDIT_DOC_CONTENT[locale]
-                      : PRIVACY_POLICY_CONTENT[locale];
+  const isPlanDoc = isInternalPlanDocId(docId);
+  const doc = isPlanDoc
+    ? PLAN_DOCS_CONTENT[docId][locale]
+    : docId === 'subscriptions'
+      ? SUBSCRIPTIONS_DOC_CONTENT[locale]
+      : docId === 'terms'
+        ? TERMS_AND_CONDITIONS_CONTENT[locale]
+        : docId === 'content'
+          ? CONTENT_POLICY_CONTENT[locale]
+          : docId === 'cookies'
+            ? COOKIE_POLICY_CONTENT[locale]
+            : docId === 'agency'
+              ? AGENCY_MODE_DOC_CONTENT[locale]
+              : docId === 'agency-guide'
+                ? AGENCY_GUIDE_DOC_CONTENT[locale]
+                : docId === 'agency-liability'
+                  ? AGENCY_LIABILITY_DOC_CONTENT[locale]
+                  : docId === 'liability'
+                    ? INTELLECTUAL_PROPERTY_DOC_CONTENT[locale]
+                    : docId === 'traffic'
+                      ? TRAFFIC_DOC_CONTENT[locale]
+                      : docId === 'image-edit'
+                        ? IMAGE_EDIT_DOC_CONTENT[locale]
+                        : PRIVACY_POLICY_CONTENT[locale];
 
   const [activeSectionId, setActiveSectionId] = useState<string>(
     doc.sections[0]?.id ?? '',
@@ -166,6 +212,7 @@ export function LegalDocumentPage({
       const matchStart = match.index;
       const targetDocId = lookup.get(matchedPhrase.toLowerCase());
       if (!targetDocId || targetDocId === docId) continue;
+      if (!isPlanDoc && isInternalPlanDocId(targetDocId)) continue;
 
       if (matchStart > lastIndex) {
         nodes.push(
@@ -212,9 +259,29 @@ export function LegalDocumentPage({
     { id: 'agency-guide', label: t.menu.agencyModeGuide },
     { id: 'traffic', label: t.menu.trafficDocumentation },
     { id: 'image-edit', label: t.menu.imageEditDocumentation },
+    { id: 'subscriptions', label: t.menu.subscriptionsDocumentation },
+  ];
+
+  const internalPlanDocuments: Array<{ id: LegalDocId; label: string }> = [
+    { id: 'plan-free', label: t.plans.planDocLabels.free },
+    { id: 'plan-plus', label: t.plans.planDocLabels.plus },
+    { id: 'plan-plus-max', label: t.plans.planDocLabels.plusMax },
+    { id: 'plan-pro', label: t.plans.planDocLabels.pro },
+    { id: 'plan-pro-max', label: t.plans.planDocLabels.proMax },
   ];
 
   const footerTexts = FOOTER_TEXT_BY_LOCALE[locale];
+  const leftFooterDocuments = isPlanDoc
+    ? [{ id: 'subscriptions' as LegalDocId, label: t.plans.subscriptionsDocLabel }]
+    : legalDocuments;
+
+  const rightFooterDocuments = isPlanDoc ? internalPlanDocuments : contentDocuments;
+  const leftFooterHeading = isPlanDoc
+    ? footerTexts.generalSubsHeading
+    : footerTexts.legalHeading;
+  const rightFooterHeading = isPlanDoc
+    ? footerTexts.internalPlansHeading
+    : footerTexts.contentHeading;
 
   useEffect(() => {
     setActiveSectionId(doc.sections[0]?.id ?? '');
@@ -624,7 +691,7 @@ export function LegalDocumentPage({
                 {renderLinkedText(doc.footerNote)}
               </p>
 
-              {/* Minimalist 2-Column Directory of All Search Link Documentations */}
+              {/* Minimalist 2-Column Directory of Search Link Documentations */}
               <div className="pt-6 border-t border-slate-900/[0.08] lg:border-neutral-200/80">
                 <div className="grid grid-cols-2 gap-x-8 items-start">
                   <section aria-labelledby="doc-footer-legal-heading" className="min-w-0">
@@ -632,10 +699,10 @@ export function LegalDocumentPage({
                       id="doc-footer-legal-heading"
                       className="text-[13.5px] font-medium leading-[1.4] tracking-[-0.01em] text-[#171717] mb-3"
                     >
-                      {footerTexts.legalHeading}
+                      {leftFooterHeading}
                     </h2>
                     <ul className="space-y-2">
-                      {legalDocuments.map((item) => {
+                      {leftFooterDocuments.map((item) => {
                         const isCurrent = item.id === docId;
                         return (
                           <li key={item.id}>
@@ -666,10 +733,10 @@ export function LegalDocumentPage({
                       id="doc-footer-content-heading"
                       className="text-[13.5px] font-medium leading-[1.4] tracking-[-0.01em] text-[#171717] mb-3"
                     >
-                      {footerTexts.contentHeading}
+                      {rightFooterHeading}
                     </h2>
                     <ul className="space-y-2">
-                      {contentDocuments.map((item) => {
+                      {rightFooterDocuments.map((item) => {
                         const isCurrent = item.id === docId;
                         return (
                           <li key={item.id}>

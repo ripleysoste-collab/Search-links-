@@ -2,10 +2,12 @@ import { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 import { useI18n, type SupportedLocale } from '../lib/i18n';
 import { PlanCard, usePlanCatalog, type PlanCardId } from './PlanCard';
+import type { LegalDocId } from './LegalDocumentPage';
 import { SearchLinkLogo } from './SearchLinkLogo';
 
 interface PlanesPageProps {
   onClose: () => void;
+  onOpenDocumentation: (docId: LegalDocId) => void;
 }
 
 const LOCALE_SHORT_LABELS: Array<{ code: SupportedLocale; label: string }> = [
@@ -14,7 +16,7 @@ const LOCALE_SHORT_LABELS: Array<{ code: SupportedLocale; label: string }> = [
   { code: 'pt', label: 'PT' },
 ];
 
-export function PlanesPage({ onClose }: PlanesPageProps) {
+export function PlanesPage({ onClose, onOpenDocumentation }: PlanesPageProps) {
   const { locale, setManualLocale, t } = useI18n();
   const plans = usePlanCatalog();
   const [selectedPlanId, setSelectedPlanId] = useState<PlanCardId | null>(null);
@@ -164,6 +166,41 @@ export function PlanesPage({ onClose }: PlanesPageProps) {
             />
           ))}
         </section>
+
+        <nav
+          aria-label={t.plans.docsSectionAria}
+          className="mt-9 pt-6 border-t border-slate-900/[0.08] lg:border-neutral-200/80 flex flex-col items-start"
+        >
+          <button
+            type="button"
+            onClick={() => onOpenDocumentation('subscriptions')}
+            className="text-left text-[13.5px] font-medium text-blue-600 hover:text-blue-700 hover:underline decoration-blue-600/35 underline-offset-2 transition-colors cursor-pointer focus-visible:outline-none focus-visible:underline"
+          >
+            {t.plans.subscriptionsDocLabel}
+          </button>
+
+          <ul className="mt-3 flex flex-col items-start gap-2">
+            {(
+              [
+                { id: 'plan-free', label: t.plans.planDocLabels.free },
+                { id: 'plan-plus', label: t.plans.planDocLabels.plus },
+                { id: 'plan-plus-max', label: t.plans.planDocLabels.plusMax },
+                { id: 'plan-pro', label: t.plans.planDocLabels.pro },
+                { id: 'plan-pro-max', label: t.plans.planDocLabels.proMax },
+              ] as Array<{ id: LegalDocId; label: string }>
+            ).map((item) => (
+              <li key={item.id}>
+                <button
+                  type="button"
+                  onClick={() => onOpenDocumentation(item.id)}
+                  className="text-left text-[13px] font-medium text-blue-600 hover:text-blue-700 hover:underline decoration-blue-600/35 underline-offset-2 transition-colors cursor-pointer focus-visible:outline-none focus-visible:underline"
+                >
+                  {item.label}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </nav>
       </main>
     </div>
   );

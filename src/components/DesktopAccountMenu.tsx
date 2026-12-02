@@ -8,6 +8,7 @@ import {
   type OrganizationProfile,
   type OrganizationServiceItem,
 } from './DesktopOrganizationView';
+import type { LegalDocId } from './LegalDocumentPage';
 import { DesktopStoreView } from './DesktopStoreView';
 import { ConnectServerView } from './ConnectServerView';
 import { QuickServerCodeViewer } from './QuickServerCodeViewer';
@@ -110,19 +111,7 @@ interface DesktopAccountMenuProps {
   onToggleServiceActive?: (serviceId: string, nextActive: boolean) => Promise<void>;
   onDeleteService?: (serviceId: string) => Promise<void>;
   onProductImageUpdated?: (event: ProductImageUpdatedEvent) => void;
-  onOpenDocumentation: (
-    docId:
-      | 'privacy'
-      | 'terms'
-      | 'content'
-      | 'cookies'
-      | 'agency'
-      | 'agency-guide'
-      | 'agency-liability'
-      | 'liability'
-      | 'traffic'
-      | 'image-edit',
-  ) => void;
+  onOpenDocumentation: (docId: LegalDocId) => void;
   onOpenPlans: () => void;
   onClose: () => void;
   onSignOut: () => Promise<void>;
@@ -1298,6 +1287,18 @@ export function DesktopAccountMenu({
                                       className="w-full py-1.5 px-2 text-left text-[13px] font-medium text-slate-900 hover:text-black hover:bg-slate-100/75 rounded-lg transition-colors cursor-pointer"
                                     >
                                       {t.menu.imageEditDocumentation}
+                                    </button>
+                                  </li>
+                                  <li>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        onClose();
+                                        onOpenDocumentation('subscriptions');
+                                      }}
+                                      className="w-full py-1.5 px-2 text-left text-[13px] font-medium text-slate-900 hover:text-black hover:bg-slate-100/75 rounded-lg transition-colors cursor-pointer"
+                                    >
+                                      {t.menu.subscriptionsDocumentation}
                                     </button>
                                   </li>
                                 </ul>
