@@ -742,6 +742,13 @@ export interface TranslationDictionary {
       price: string;
       features: string[];
     };
+    plusMax: {
+      cardAria: string;
+      name: string;
+      subtitle: string;
+      price: string;
+      features: string[];
+    };
   };
 }
 
@@ -1679,6 +1686,25 @@ const ES_DICTIONARY: TranslationDictionary = {
         'Modo Agencia, Mi tienda y seguridad rápida HMAC',
         'Banco público: 20 búsquedas/min · 15 imágenes IA/día',
         'Search IA: 120 consultas/día',
+        'Exportación PDF de tráfico, JSON y ZIP completo',
+      ],
+    },
+    plusMax: {
+      cardAria: 'Plan Plus+',
+      name: 'Plus+',
+      subtitle: 'Ideal para catálogos activos con consultas diarias en la nube o tu servidor',
+      price: '$15',
+      features: [
+        '160 imágenes totales en tu cuenta',
+        'Hasta 10 servicios y APIs activos',
+        '25,000 peticiones/mes en Search Link Core',
+        'Límites: 120/min · 1,500/h · 5,000/día',
+        'Anti-ráfagas hasta 25 req/s (40 en 3s)',
+        '30 ediciones de imagen/mes (5/día)',
+        'Conecta tu servidor incluido (peticiones ilimitadas + sync)',
+        'Modo Agencia, Mi tienda y seguridad rápida HMAC',
+        'Banco público: 15 búsquedas/min · 8 imágenes IA/día',
+        'Search IA: 50 consultas/día',
         'Exportación PDF de tráfico, JSON y ZIP completo',
       ],
     },
@@ -2702,6 +2728,25 @@ const EN_DICTIONARY: TranslationDictionary = {
         'Full PDF traffic reports, JSON & ZIP exports',
       ],
     },
+    plusMax: {
+      cardAria: 'Plus+ Plan',
+      name: 'Plus+',
+      subtitle: 'Great for active catalogs with daily cloud traffic or your own server',
+      price: '$15',
+      features: [
+        '160 total images in your account',
+        'Up to 10 active services & APIs',
+        '25,000 requests/mo on Search Link Core',
+        'Rate limits: 120/min · 1,500/hr · 5,000/day',
+        'Burst protection up to 25 req/s (40 per 3s)',
+        '30 image edits/mo (5/day)',
+        'Connect your server included (unlimited requests + sync)',
+        'Agency Mode, My store & HMAC fast security',
+        'Public bank: 15 searches/min · 8 AI images/day',
+        'Search IA: 50 queries/day',
+        'Full PDF traffic reports, JSON & ZIP exports',
+      ],
+    },
   },
   notifications: {
     title: 'Notifications',
@@ -3721,6 +3766,25 @@ const PT_DICTIONARY: TranslationDictionary = {
         'Modo Agência, Minha loja e segurança rápida HMAC',
         'Banco público: 20 buscas/min · 15 imagens IA/dia',
         'Search IA: 120 consultas/dia',
+        'Exportação PDF de tráfego, JSON e ZIP completo',
+      ],
+    },
+    plusMax: {
+      cardAria: 'Plano Plus+',
+      name: 'Plus+',
+      subtitle: 'Ideal para catálogos ativos com consultas diárias na nuvem ou seu servidor',
+      price: '$15',
+      features: [
+        '160 imagens totais na sua conta',
+        'Até 10 serviços e APIs ativos',
+        '25.000 requisições/mês no Search Link Core',
+        'Limites: 120/min · 1.500/h · 5.000/dia',
+        'Anti-rajadas até 25 req/s (40 em 3s)',
+        '30 edições de imagem/mês (5/dia)',
+        'Conecte seu servidor incluído (ilimitado + sync)',
+        'Modo Agência, Minha loja e segurança rápida HMAC',
+        'Banco público: 15 buscas/min · 8 imagens IA/dia',
+        'Search IA: 50 consultas/dia',
         'Exportação PDF de tráfego, JSON e ZIP completo',
       ],
     },
