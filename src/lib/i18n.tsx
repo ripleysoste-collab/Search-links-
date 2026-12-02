@@ -735,6 +735,13 @@ export interface TranslationDictionary {
       price: string;
       features: string[];
     };
+    pro: {
+      cardAria: string;
+      name: string;
+      subtitle: string;
+      price: string;
+      features: string[];
+    };
   };
 }
 
@@ -1653,6 +1660,25 @@ const ES_DICTIONARY: TranslationDictionary = {
         'Modo Agencia, Mi tienda y seguridad rápida HMAC',
         'Banco público: 30 búsquedas/min · 30 imágenes IA/día',
         'Search IA: 250 consultas/día',
+        'Exportación PDF de tráfico, JSON y ZIP completo',
+      ],
+    },
+    pro: {
+      cardAria: 'Plan Pro',
+      name: 'Pro',
+      subtitle: 'Ideal para negocios con tráfico constante y catálogos amplios',
+      price: '$29',
+      features: [
+        '350 imágenes totales en tu cuenta',
+        'Hasta 20 servicios y APIs activos',
+        '75,000 peticiones/mes en Search Link Core',
+        'Límites: 200/min · 3,000/h · 12,000/día',
+        'Anti-ráfagas hasta 40 req/s (65 en 3s)',
+        '75 ediciones de imagen/mes (10/día)',
+        'Conecta tu servidor incluido (peticiones ilimitadas + sync)',
+        'Modo Agencia, Mi tienda y seguridad rápida HMAC',
+        'Banco público: 20 búsquedas/min · 15 imágenes IA/día',
+        'Search IA: 120 consultas/día',
         'Exportación PDF de tráfico, JSON y ZIP completo',
       ],
     },
@@ -2657,6 +2683,25 @@ const EN_DICTIONARY: TranslationDictionary = {
         'Full PDF traffic reports, JSON & ZIP exports',
       ],
     },
+    pro: {
+      cardAria: 'Pro Plan',
+      name: 'Pro',
+      subtitle: 'Built for growing businesses with steady traffic and larger catalogs',
+      price: '$29',
+      features: [
+        '350 total images in your account',
+        'Up to 20 active services & APIs',
+        '75,000 requests/mo on Search Link Core',
+        'Rate limits: 200/min · 3,000/hr · 12,000/day',
+        'Burst protection up to 40 req/s (65 per 3s)',
+        '75 image edits/mo (10/day)',
+        'Connect your server included (unlimited requests + sync)',
+        'Agency Mode, My store & HMAC fast security',
+        'Public bank: 20 searches/min · 15 AI images/day',
+        'Search IA: 120 queries/day',
+        'Full PDF traffic reports, JSON & ZIP exports',
+      ],
+    },
   },
   notifications: {
     title: 'Notifications',
@@ -3657,6 +3702,25 @@ const PT_DICTIONARY: TranslationDictionary = {
         'Modo Agência, Minha loja e segurança rápida HMAC',
         'Banco público: 30 buscas/min · 30 imagens IA/dia',
         'Search IA: 250 consultas/dia',
+        'Exportação PDF de tráfego, JSON e ZIP completo',
+      ],
+    },
+    pro: {
+      cardAria: 'Plano Pro',
+      name: 'Pro',
+      subtitle: 'Ideal para negócios em crescimento com tráfego constante',
+      price: '$29',
+      features: [
+        '350 imagens totais na sua conta',
+        'Até 20 serviços e APIs ativos',
+        '75.000 requisições/mês no Search Link Core',
+        'Limites: 200/min · 3.000/h · 12.000/dia',
+        'Anti-rajadas até 40 req/s (65 em 3s)',
+        '75 edições de imagem/mês (10/dia)',
+        'Conecte seu servidor incluído (ilimitado + sync)',
+        'Modo Agência, Minha loja e segurança rápida HMAC',
+        'Banco público: 20 buscas/min · 15 imagens IA/dia',
+        'Search IA: 120 consultas/dia',
         'Exportação PDF de tráfego, JSON e ZIP completo',
       ],
     },

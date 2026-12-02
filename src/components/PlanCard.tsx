@@ -1,7 +1,7 @@
 import { Check } from 'lucide-react';
 import { useI18n } from '../lib/i18n';
 
-export type PlanCardId = 'proMax';
+export type PlanCardId = 'proMax' | 'pro';
 
 export interface PlanCardVisualConfig {
   id: PlanCardId;
@@ -42,6 +42,26 @@ export function usePlanCatalog(): PlanCardVisualConfig[] {
       subtitleClass: 'text-slate-500',
       priceClass: 'text-slate-950',
       periodClass: 'text-slate-400',
+      checkClass: 'text-emerald-600',
+      featureTextClass: 'text-slate-700',
+    },
+    {
+      id: 'pro',
+      cardAria: t.plans.pro.cardAria,
+      name: t.plans.pro.name,
+      subtitle: t.plans.pro.subtitle,
+      price: t.plans.pro.price,
+      features: t.plans.pro.features,
+      // Soft bright mint-tinted light surface just below Pro+ (strictly light, non-black)
+      surfaceClass:
+        'bg-gradient-to-br from-[#f6fbf9] via-[#eff8f3] to-[#e7f4ee] border border-emerald-200/75 lg:border-emerald-100/90 shadow-[0_14px_38px_-14px_rgba(15,23,42,0.08),0_3px_12px_-3px_rgba(16,185,129,0.10)]',
+      glowStyle:
+        'radial-gradient(circle at 90% 8%, rgba(16,185,129,0.11) 0%, transparent 54%), radial-gradient(circle at 12% 92%, rgba(59,130,246,0.08) 0%, transparent 54%)',
+      headerBorderClass: 'border-emerald-200/65',
+      titleClass: 'text-slate-950',
+      subtitleClass: 'text-slate-600',
+      priceClass: 'text-slate-950',
+      periodClass: 'text-slate-500',
       checkClass: 'text-emerald-600',
       featureTextClass: 'text-slate-700',
     },
