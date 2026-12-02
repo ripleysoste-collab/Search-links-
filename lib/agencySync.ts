@@ -681,6 +681,58 @@ export async function triggerServerAgencyAutoSyncOnServiceCreated(input: {
   }
 }
 
+export async function triggerServerAgencyAutoSyncOnServiceUpdated(input: {
+  authUser: AuthenticatedRequestUser;
+  serviceId: string | null;
+  dedupeKey?: string;
+}): Promise<void> {
+  if (!input.serviceId || !input.authUser.accessToken) return;
+  const { url: supabaseUrl, key: supabaseKey } = getSupabaseServerConfig();
+  if (!supabaseUrl || !supabaseKey) return;
+
+  try {
+    const userClient = createClient(supabaseUrl, supabaseKey, {
+      auth: {
+        persistSession: false,
+        autoRefreshToken: false,
+      },
+      global: {
+        headers: {
+          Authorization: `Bearer ${input.authUser.accessToken}`,
+        },
+      },
+    });
+
+    const { data, error } = await userClient
+      .from('servidores_externos')
+      .select('server_url, service_scope, secret_key, auto_sync_enabled')
+      .eq('user_id', input.authUser.userId)
+      .maybeSingle();
+
+    if (error || !data) return;
+    if (!data.auto_sync_enabled) return;
+    const scope = typeof data.service_scope === 'string' ? data.service_scope.trim() : '';
+    if (scope !== 'all' && scope !== 'new' && scope !== input.serviceId) return;
+    if (typeof data.server_url !== 'string' || typeof data.secret_key !== 'string') {
+      return;
+    }
+
+    await executeAgencyServerSync(
+      { authorization: `Bearer ${input.authUser.accessToken}` },
+      {
+        serverUrl: data.server_url,
+        serviceScope: data.service_scope,
+        secretKey: data.secret_key,
+        eventType: 'service.updated',
+        changedServiceId: input.serviceId,
+        dedupeKey: input.dedupeKey || `service.updated:${input.serviceId}:${Date.now()}`,
+      },
+    );
+  } catch {
+    // Non-fatal background auto-sync guard
+  }
+}
+
 export type AgencyDisconnectResult =
   | {
       ok: true;

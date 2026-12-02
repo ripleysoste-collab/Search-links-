@@ -153,7 +153,7 @@ const lastJobsPurgeAtByUser = new Map<string, number>();
 
 let globalGeminiQueueTail: Promise<void> = Promise.resolve();
 
-function runWithGlobalGeminiTurn<T>(fn: () => Promise<T>): Promise<T> {
+export function runWithGlobalGeminiTurn<T>(fn: () => Promise<T>): Promise<T> {
   const prev = globalGeminiQueueTail;
   let release!: () => void;
   globalGeminiQueueTail = new Promise<void>((resolve) => {

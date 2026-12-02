@@ -360,6 +360,16 @@ export interface TranslationDictionary {
     editOptionUrl: string;
     editConfirmText: string;
     editDocLink: string;
+    editUrlPlaceholder: string;
+    editUrlInputAria: string;
+    editStageRedAria: string;
+    editStageYellowAria: string;
+    editStageGreenAria: string;
+    editStageBlueAria: string;
+    editStageOrangeAria: string;
+    editStageCompletedAria: string;
+    editStagePolicyAria: string;
+    editStageFailedAria: string;
     trafficActionsAria: string;
     trafficTotalLabel: string;
     trafficHourlyLabel: string;
@@ -1121,6 +1131,16 @@ const ES_DICTIONARY: TranslationDictionary = {
     editConfirmText:
       '¿Seguro que quieres editar esta imagen y eres consciente de lo que causa?',
     editDocLink: 'Documentación de ediciones de imágenes',
+    editUrlPlaceholder: 'https://ejemplo.com/imagen.jpg',
+    editUrlInputAria: 'Pegar URL de la nueva imagen',
+    editStageRedAria: 'Comprimiendo imagen en el navegador',
+    editStageYellowAria: 'Guardando imagen en R2',
+    editStageGreenAria: 'Recibiendo URL de R2',
+    editStageBlueAria: 'Renderizando imagen',
+    editStageOrangeAria: 'Mapeando y verificando políticas con IA',
+    editStageCompletedAria: 'Imagen actualizada correctamente',
+    editStagePolicyAria: 'Imagen rechazada por políticas de contenido',
+    editStageFailedAria: 'No se pudo completar la edición de imagen',
     trafficActionsAria: 'Funciones de tráfico',
     trafficTotalLabel: 'En total',
     trafficHourlyLabel: 'Por hora',
@@ -2044,6 +2064,16 @@ const EN_DICTIONARY: TranslationDictionary = {
     editConfirmText:
       'Are you sure you want to edit this image and understand what it changes?',
     editDocLink: 'Image editing documentation',
+    editUrlPlaceholder: 'https://example.com/image.jpg',
+    editUrlInputAria: 'Paste new image URL',
+    editStageRedAria: 'Compressing image in browser',
+    editStageYellowAria: 'Saving image to R2',
+    editStageGreenAria: 'Receiving R2 URL',
+    editStageBlueAria: 'Rendering image',
+    editStageOrangeAria: 'Mapping and checking policies with AI',
+    editStageCompletedAria: 'Image updated successfully',
+    editStagePolicyAria: 'Image blocked by content policies',
+    editStageFailedAria: 'Image edit could not be completed',
     trafficActionsAria: 'Traffic options',
     trafficTotalLabel: 'Total',
     trafficHourlyLabel: 'Per hour',
@@ -2967,6 +2997,16 @@ const PT_DICTIONARY: TranslationDictionary = {
     editConfirmText:
       'Tem certeza de que deseja editar esta imagem e está ciente do que isso causa?',
     editDocLink: 'Documentação de edição de imagens',
+    editUrlPlaceholder: 'https://exemplo.com/imagem.jpg',
+    editUrlInputAria: 'Colar URL da nova imagem',
+    editStageRedAria: 'Comprimindo imagem no navegador',
+    editStageYellowAria: 'Salvando imagem no R2',
+    editStageGreenAria: 'Recebendo URL do R2',
+    editStageBlueAria: 'Renderizando imagem',
+    editStageOrangeAria: 'Mapeando e verificando políticas com IA',
+    editStageCompletedAria: 'Imagem atualizada com sucesso',
+    editStagePolicyAria: 'Imagem bloqueada pelas políticas de conteúdo',
+    editStageFailedAria: 'Não foi possível concluir a edição da imagem',
     trafficActionsAria: 'Opções de tráfego',
     trafficTotalLabel: 'No total',
     trafficHourlyLabel: 'Por hora',

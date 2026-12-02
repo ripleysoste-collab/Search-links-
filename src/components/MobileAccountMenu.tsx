@@ -33,7 +33,10 @@ import { ServiceTrafficView } from './ServiceTrafficView';
 import { ServiceTrafficLimitView } from './ServiceTrafficLimitView';
 import { ServiceTrafficFilterView } from './ServiceTrafficFilterView';
 import { ServiceTrafficSuspendView } from './ServiceTrafficSuspendView';
-import { ServiceEditView } from './ServiceEditView';
+import {
+  ServiceEditView,
+  type ProductImageUpdatedEvent,
+} from './ServiceEditView';
 import { QuickSecuritySchemaView } from './QuickSecuritySchemaView';
 import { QuickSecurityRotateView } from './QuickSecurityRotateView';
 import type { PlanTier } from '../lib/accountActionsClient';
@@ -102,6 +105,7 @@ interface MobileAccountMenuProps {
   onRotateServiceKey?: (serviceId: string) => Promise<string | null>;
   onToggleServiceActive?: (serviceId: string, nextActive: boolean) => Promise<void>;
   onDeleteService?: (serviceId: string) => Promise<void>;
+  onProductImageUpdated?: (event: ProductImageUpdatedEvent) => void;
   onCloseMenu: () => void;
   onOpenAccountModal: () => void;
   onCloseAccountModal: () => void;
@@ -208,6 +212,7 @@ export function MobileAccountMenu({
   onRotateServiceKey,
   onToggleServiceActive,
   onDeleteService,
+  onProductImageUpdated,
   onCloseMenu,
   onOpenAccountModal,
   onCloseAccountModal,
@@ -1425,6 +1430,7 @@ export function MobileAccountMenu({
               <ServiceEditView
                 service={selectedEditService}
                 variant="mobile"
+                onProductImageUpdated={onProductImageUpdated}
                 onOpenEditDocumentation={() => {
                   onClosePanel();
                   onOpenDocumentation('image-edit');

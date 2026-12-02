@@ -26,7 +26,10 @@ import { ServiceTrafficView } from './ServiceTrafficView';
 import { ServiceTrafficLimitView } from './ServiceTrafficLimitView';
 import { ServiceTrafficFilterView } from './ServiceTrafficFilterView';
 import { ServiceTrafficSuspendView } from './ServiceTrafficSuspendView';
-import { ServiceEditView } from './ServiceEditView';
+import {
+  ServiceEditView,
+  type ProductImageUpdatedEvent,
+} from './ServiceEditView';
 import { QuickSecuritySchemaView } from './QuickSecuritySchemaView';
 import { QuickSecurityRotateView } from './QuickSecurityRotateView';
 import type { PlanTier } from '../lib/accountActionsClient';
@@ -100,6 +103,7 @@ interface DesktopAccountMenuProps {
   onRotateServiceKey?: (serviceId: string) => Promise<string | null>;
   onToggleServiceActive?: (serviceId: string, nextActive: boolean) => Promise<void>;
   onDeleteService?: (serviceId: string) => Promise<void>;
+  onProductImageUpdated?: (event: ProductImageUpdatedEvent) => void;
   onOpenDocumentation: (
     docId:
       | 'privacy'
@@ -178,6 +182,7 @@ export function DesktopAccountMenu({
   onRotateServiceKey,
   onToggleServiceActive,
   onDeleteService,
+  onProductImageUpdated,
   onOpenDocumentation,
   onClose,
   onSignOut,
@@ -1584,6 +1589,7 @@ export function DesktopAccountMenu({
                   <ServiceEditView
                     service={selectedEditService}
                     variant="desktop"
+                    onProductImageUpdated={onProductImageUpdated}
                     onOpenEditDocumentation={() => {
                       onClose();
                       onOpenDocumentation('image-edit');

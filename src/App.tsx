@@ -21,6 +21,7 @@ import {
   type ServiceCredentialsDisplay,
 } from './components/DualCatalogShowcase';
 import { MobileAccountMenu } from './components/MobileAccountMenu';
+import type { ProductImageUpdatedEvent } from './components/ServiceEditView';
 import { LegalDocumentPage, type LegalDocId } from './components/LegalDocumentPage';
 import { PlansSection } from './components/PlansSection';
 import {
@@ -1245,6 +1246,75 @@ export default function App() {
         userId: authUserRef.current.id,
         services: updated,
       });
+    }
+  };
+
+  const handleProductImageUpdated = (event: ProductImageUpdatedEvent) => {
+    const updated = orgServicesRef.current.map((srv) => {
+      if (srv.id !== event.serviceId) return srv;
+
+      const updatedProducts = srv.products?.map((prod, idx) => {
+        const matches =
+          prod.id === event.productId ||
+          (event.productPosition !== null && idx === event.productPosition);
+        if (!matches) return prod;
+        return {
+          ...prod,
+          url: event.newImageUrl,
+          nombre: event.mappedProduct?.nombre || prod.nombre,
+          categoria: event.mappedProduct?.categoria || prod.categoria,
+          descripcion: event.mappedProduct?.descripcion || prod.descripcion,
+        };
+      });
+
+      const updatedSnapshot = srv.snapshot
+        ? {
+            ...srv.snapshot,
+            images: srv.snapshot.images.map((img, idx) => {
+              const matches =
+                img.id === event.productId ||
+                (event.productPosition !== null && idx === event.productPosition);
+              if (!matches) return img;
+              return {
+                ...img,
+                url: event.newImageUrl,
+                cleanUrl: event.newImageUrl,
+                alt: event.mappedProduct?.nombre || img.alt,
+              };
+            }),
+            mappedResults:
+              event.mappedProduct && srv.snapshot.mappedResults
+                ? {
+                    ...srv.snapshot.mappedResults,
+                    [event.productId]: {
+                      ...(srv.snapshot.mappedResults[event.productId] ?? {}),
+                      ...event.mappedProduct,
+                      url: event.newImageUrl,
+                    },
+                  }
+                : srv.snapshot.mappedResults,
+          }
+        : undefined;
+
+      return {
+        ...srv,
+        products: updatedProducts,
+        snapshot: updatedSnapshot,
+      };
+    });
+
+    orgServicesRef.current = updated;
+    setOrgServices(updated);
+
+    if (authUserRef.current) {
+      try {
+        window.localStorage.setItem(
+          `searchlink_services_${authUserRef.current.id}`,
+          JSON.stringify(updated),
+        );
+      } catch {
+        // Ignore storage quota errors
+      }
     }
   };
 
@@ -4266,6 +4336,7 @@ export default function App() {
           onRotateServiceKey={handleRotateServiceKey}
           onToggleServiceActive={handleToggleServiceActive}
           onDeleteService={handleDeleteService}
+          onProductImageUpdated={handleProductImageUpdated}
           onOpenDocumentation={openDocumentationRoute}
           onClose={() => navigateToAppRoute({ kind: 'home' })}
           onSignOut={handleSignOut}
@@ -4312,6 +4383,7 @@ export default function App() {
           onRotateServiceKey={handleRotateServiceKey}
           onToggleServiceActive={handleToggleServiceActive}
           onDeleteService={handleDeleteService}
+          onProductImageUpdated={handleProductImageUpdated}
           onCloseMenu={() => setIsMobileMenuOpen(false)}
           onOpenAccountModal={() => navigateToAppRoute({ kind: 'google-account' })}
           onCloseAccountModal={() => navigateToAppRoute({ kind: 'home' })}

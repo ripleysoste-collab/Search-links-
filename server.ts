@@ -15,6 +15,11 @@ import {
   type PendingR2UploadPayload,
 } from './lib/mappingQueue.ts';
 import {
+  listServiceImageEditJobs,
+  markServiceImageEditJobSeen,
+  startServiceImageEditJob,
+} from './lib/imageEditQueue.ts';
+import {
   checkAndBlockExhaustedGuestImageBank,
   checkAndConsumeGuestExtractQuota,
   checkFreeAccountImageQuota,
@@ -772,6 +777,126 @@ async function startServer() {
     }
 
     return res.json({ ok: true, job });
+  });
+
+  app.post(
+    '/api/services/:serviceId/edit-image',
+    express.json({ type: 'application/json', limit: '8mb' }),
+    async (req, res) => {
+      res.setHeader('Cache-Control', 'no-store');
+      try {
+        const authUser = await verifySupabaseBearerUser(req.headers);
+        if (!authUser) {
+          return res.status(401).json({
+            error: 'Inicia sesión con Google para editar imágenes.',
+          });
+        }
+
+        const serviceId =
+          typeof req.params.serviceId === 'string' ? req.params.serviceId.trim() : '';
+        const body = (req.body ?? {}) as Record<string, unknown>;
+        const productId =
+          typeof body.productId === 'string' ? body.productId.trim() : '';
+        const productPosition =
+          typeof body.productPosition === 'number' &&
+          Number.isFinite(body.productPosition)
+            ? Math.trunc(body.productPosition)
+            : null;
+        const sourceType = body.sourceType === 'url' ? 'url' : 'storage';
+        const oldImageUrl =
+          typeof body.oldImageUrl === 'string' ? body.oldImageUrl.trim() : '';
+        const sourceUrl =
+          typeof body.sourceUrl === 'string' ? body.sourceUrl.trim() : '';
+        const savedPercent =
+          typeof body.savedPercent === 'number' && Number.isFinite(body.savedPercent)
+            ? Math.max(0, Math.min(99, Math.trunc(body.savedPercent)))
+            : 0;
+
+        if (!serviceId || !productId) {
+          return res.status(400).json({
+            error: 'Faltan los identificadores del servicio o producto a editar.',
+          });
+        }
+
+        if (sourceUrl && isBlockedPolicyDomain(sourceUrl).blocked) {
+          return res.status(403).json({
+            policyBlocked: true,
+            error: 'Esta URL infringe nuestras políticas de contenido.',
+          });
+        }
+
+        const buffer = decodeBase64ImagePayload(body);
+        if (!buffer || buffer.byteLength === 0) {
+          return res.status(400).json({
+            error: 'No se recibió una imagen comprimida válida.',
+          });
+        }
+        if (buffer.byteLength > MAX_UPLOAD_BYTES) {
+          return res.status(400).json({
+            error: 'La imagen comprimida excede el tamaño máximo permitido (4 MB).',
+          });
+        }
+
+        const job = await startServiceImageEditJob({
+          authUser,
+          requestOrigin: getRequestOrigin(req.headers),
+          serviceId,
+          productId,
+          productPosition,
+          sourceType,
+          oldImageUrl,
+          buffer,
+          savedPercent,
+        });
+
+        return res.status(202).json({ ok: true, job });
+      } catch (err) {
+        const message =
+          err instanceof Error
+            ? err.message
+            : 'No se pudo iniciar la edición de la imagen.';
+        return res.status(400).json({ error: message });
+      }
+    },
+  );
+
+  app.get('/api/services/:serviceId/edit-jobs', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const authUser = await verifySupabaseBearerUser(req.headers);
+    if (!authUser) {
+      return res.status(401).json({
+        error: 'Inicia sesión para consultar las ediciones en curso.',
+      });
+    }
+
+    const serviceId =
+      typeof req.params.serviceId === 'string' ? req.params.serviceId.trim() : '';
+    if (!serviceId) {
+      return res.status(400).json({ error: 'Falta el ID del servicio.' });
+    }
+
+    const jobs = await listServiceImageEditJobs(authUser, serviceId);
+    return res.json({ ok: true, jobs });
+  });
+
+  app.post('/api/services/:serviceId/edit-jobs/:jobId/seen', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const authUser = await verifySupabaseBearerUser(req.headers);
+    if (!authUser) {
+      return res.status(401).json({
+        error: 'Inicia sesión para confirmar el estado.',
+      });
+    }
+
+    const serviceId =
+      typeof req.params.serviceId === 'string' ? req.params.serviceId.trim() : '';
+    const jobId = typeof req.params.jobId === 'string' ? req.params.jobId.trim() : '';
+    if (!serviceId || !jobId) {
+      return res.status(400).json({ error: 'Faltan los identificadores del trabajo.' });
+    }
+
+    await markServiceImageEditJobSeen(authUser, serviceId, jobId);
+    return res.json({ ok: true });
   });
 
   app.post(
