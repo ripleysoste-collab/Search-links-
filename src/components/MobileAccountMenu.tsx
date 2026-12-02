@@ -153,6 +153,7 @@ interface MobileAccountMenuProps {
       | 'traffic'
       | 'image-edit',
   ) => void;
+  onOpenPlans: () => void;
   onSignOut: () => Promise<void>;
   onPurgeAllR2: () => Promise<{ deletedR2Count: number }>;
   onClearBrowserData: () => Promise<void>;
@@ -248,6 +249,7 @@ export function MobileAccountMenu({
   onOpenSchema,
   onCloseSchema,
   onOpenDocumentation,
+  onOpenPlans,
   onSignOut,
   onPurgeAllR2,
   onClearBrowserData,
@@ -880,6 +882,18 @@ export function MobileAccountMenu({
                         </motion.div>
                       )}
                     </AnimatePresence>
+                  </li>
+                  <li>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onCloseMenu();
+                        onOpenPlans();
+                      }}
+                      className="w-full py-3 text-left text-[14px] font-medium text-slate-800 hover:text-slate-950 transition-colors cursor-pointer"
+                    >
+                      {t.menu.plans}
+                    </button>
                   </li>
                 </ul>
               </nav>

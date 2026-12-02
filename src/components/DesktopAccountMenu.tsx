@@ -123,6 +123,7 @@ interface DesktopAccountMenuProps {
       | 'traffic'
       | 'image-edit',
   ) => void;
+  onOpenPlans: () => void;
   onClose: () => void;
   onSignOut: () => Promise<void>;
   onPurgeAllR2: () => Promise<{ deletedR2Count: number }>;
@@ -190,6 +191,7 @@ export function DesktopAccountMenu({
   onDeleteService,
   onProductImageUpdated,
   onOpenDocumentation,
+  onOpenPlans,
   onClose,
   onSignOut,
   onPurgeAllR2,
@@ -1302,6 +1304,18 @@ export function DesktopAccountMenu({
                           </motion.div>
                         )}
                       </AnimatePresence>
+                    </li>
+                    <li>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onClose();
+                          onOpenPlans();
+                        }}
+                        className="w-full py-3 text-left text-[14px] font-medium text-slate-800 hover:text-slate-950 transition-colors duration-150 focus-visible:outline-none focus-visible:text-slate-950 cursor-pointer"
+                      >
+                        {t.menu.plans}
+                      </button>
                     </li>
                   </ul>
                 </motion.nav>

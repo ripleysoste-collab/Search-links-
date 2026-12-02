@@ -213,6 +213,7 @@ export interface TranslationDictionary {
     advancedSettings: string;
     backToGoogleAccountAria: string;
     closeAdvancedSettingsAria: string;
+    plans: string;
   };
   notifications: {
     title: string;
@@ -720,22 +721,14 @@ export interface TranslationDictionary {
   plans: {
     sectionAria: string;
     sectionTitle: string;
+    pageTitleDesktop: string;
+    pageTitleMobile: string;
+    pageSubtitle: string;
+    closePageAria: string;
     perMonth: string;
-    free: {
-      cardAria: string;
-      name: string;
-      subtitle: string;
-      price: string;
-      features: string[];
-    };
-    plus: {
-      cardAria: string;
-      name: string;
-      subtitle: string;
-      price: string;
-      features: string[];
-    };
-    plusMax: {
+    getPlanLabel: string;
+    getPlanPendingNotice: (planName: string) => string;
+    proMax: {
       cardAria: string;
       name: string;
       subtitle: string;
@@ -1032,6 +1025,7 @@ const ES_DICTIONARY: TranslationDictionary = {
     advancedSettings: 'Ajustes avanzados',
     backToGoogleAccountAria: 'Volver a Cuenta de Google',
     closeAdvancedSettingsAria: 'Cerrar Ajustes avanzados',
+    plans: 'Planes',
   },
   auth: {
     acceptTermsLabel: 'Acepto los términos y políticas de privacidad de Search Link.',
@@ -1634,47 +1628,32 @@ const ES_DICTIONARY: TranslationDictionary = {
   plans: {
     sectionAria: 'Planes disponibles',
     sectionTitle: 'Planes',
+    pageTitleDesktop: 'Planes Search Link',
+    pageTitleMobile: 'Planes',
+    pageSubtitle:
+      'Capacidades diseñadas para escalar tus catálogos, APIs y herramientas de Search Link.',
+    closePageAria: 'Volver al inicio',
     perMonth: '/mes',
-    free: {
-      cardAria: 'Plan Gratuito',
-      name: 'Gratuito',
-      subtitle: 'Para probar',
-      price: '$0',
+    getPlanLabel: 'Obtener',
+    getPlanPendingNotice: (planName) =>
+      `La activación de pagos para ${planName} estará disponible cuando finalicemos todos los planes.`,
+    proMax: {
+      cardAria: 'Plan Pro+',
+      name: 'Pro+',
+      subtitle: 'Máxima capacidad para operación continua y agencias',
+      price: '$49',
       features: [
-        '20 imágenes',
-        '1,000 peticiones/mes',
-        '20/min · 150/h · 400/día',
-        'Banco público: 1 cada 3 min',
-        'Search IA: 5 al día',
-      ],
-    },
-    plus: {
-      cardAria: 'Plan Plus',
-      name: 'Plus',
-      subtitle: 'Con tu propio servidor',
-      price: '$10',
-      features: [
-        '80 imágenes',
-        'Conecta tu servidor',
-        'Peticiones ilimitadas en tu servidor',
-        '2 imágenes IA al día',
-        'Banco público: 5/min',
-        'Search IA: 15 al día',
-      ],
-    },
-    plusMax: {
-      cardAria: 'Plan Plus+',
-      name: 'Plus+',
-      subtitle: 'Nuestros servidores o el tuyo',
-      price: '$15',
-      features: [
-        '150 imágenes',
-        '25,000 peticiones/mes',
-        '120/min · 1,500/h · 5,000/día',
-        'Conecta tu servidor incluido',
-        '10 imágenes IA al día',
-        'Banco público: 15/min',
-        'Search IA: 50 al día',
+        '600 imágenes totales en tu cuenta',
+        'Hasta 50 servicios y APIs activos',
+        '150,000 peticiones/mes en Search Link Core',
+        'Límites: 300/min · 6,000/h · 25,000/día',
+        'Anti-ráfagas hasta 60 req/s (100 en 3s)',
+        '150 ediciones de imagen/mes (20/día)',
+        'Conecta tu servidor incluido (peticiones ilimitadas + sync)',
+        'Modo Agencia, Mi tienda y seguridad rápida HMAC',
+        'Banco público: 30 búsquedas/min · 30 imágenes IA/día',
+        'Search IA: 250 consultas/día',
+        'Exportación PDF de tráfico, JSON y ZIP completo',
       ],
     },
   },
@@ -2047,6 +2026,7 @@ const EN_DICTIONARY: TranslationDictionary = {
     advancedSettings: 'Advanced settings',
     backToGoogleAccountAria: 'Back to Google Account',
     closeAdvancedSettingsAria: 'Close Advanced settings',
+    plans: 'Plans',
   },
   auth: {
     acceptTermsLabel: 'I accept the Search Link terms of service and privacy policy.',
@@ -2649,47 +2629,32 @@ const EN_DICTIONARY: TranslationDictionary = {
   plans: {
     sectionAria: 'Available plans',
     sectionTitle: 'Plans',
+    pageTitleDesktop: 'Search Link Plans',
+    pageTitleMobile: 'Plans',
+    pageSubtitle:
+      'Tiers built to scale your catalogs, APIs, and Search Link developer tools.',
+    closePageAria: 'Back to home',
     perMonth: '/mo',
-    free: {
-      cardAria: 'Free Plan',
-      name: 'Free',
-      subtitle: 'To get started',
-      price: '$0',
+    getPlanLabel: 'Get',
+    getPlanPendingNotice: (planName) =>
+      `Checkout for ${planName} will be enabled once all plan tiers are finalized.`,
+    proMax: {
+      cardAria: 'Pro+ Plan',
+      name: 'Pro+',
+      subtitle: 'Maximum capacity for high-scale operations and agencies',
+      price: '$49',
       features: [
-        '20 images',
-        '1,000 requests/mo',
-        '20/min · 150/h · 400/day',
-        'Public bank: 1 every 3 min',
-        'Search IA: 5/day',
-      ],
-    },
-    plus: {
-      cardAria: 'Plus Plan',
-      name: 'Plus',
-      subtitle: 'With your own server',
-      price: '$10',
-      features: [
-        '80 images',
-        'Connect your server',
-        'Unlimited requests on your server',
-        '2 AI images/day',
-        'Public bank: 5/min',
-        'Search IA: 15/day',
-      ],
-    },
-    plusMax: {
-      cardAria: 'Plus+ Plan',
-      name: 'Plus+',
-      subtitle: 'Our servers or yours',
-      price: '$15',
-      features: [
-        '150 images',
-        '25,000 requests/mo',
-        '120/min · 1,500/h · 5,000/day',
-        'Connect your server included',
-        '10 AI images/day',
-        'Public bank: 15/min',
-        'Search IA: 50/day',
+        '600 total images in your account',
+        'Up to 50 active services & APIs',
+        '150,000 requests/mo on Search Link Core',
+        'Rate limits: 300/min · 6,000/hr · 25,000/day',
+        'Burst protection up to 60 req/s (100 per 3s)',
+        '150 image edits/mo (20/day)',
+        'Connect your server included (unlimited requests + sync)',
+        'Agency Mode, My store & HMAC fast security',
+        'Public bank: 30 searches/min · 30 AI images/day',
+        'Search IA: 250 queries/day',
+        'Full PDF traffic reports, JSON & ZIP exports',
       ],
     },
   },
@@ -3062,6 +3027,7 @@ const PT_DICTIONARY: TranslationDictionary = {
     advancedSettings: 'Configurações avançadas',
     backToGoogleAccountAria: 'Voltar para Conta Google',
     closeAdvancedSettingsAria: 'Fechar Configurações avançadas',
+    plans: 'Planos',
   },
   auth: {
     acceptTermsLabel:
@@ -3666,47 +3632,32 @@ const PT_DICTIONARY: TranslationDictionary = {
   plans: {
     sectionAria: 'Planos disponíveis',
     sectionTitle: 'Planos',
+    pageTitleDesktop: 'Planos Search Link',
+    pageTitleMobile: 'Planos',
+    pageSubtitle:
+      'Capacidades pensadas para escalar seus catálogos, APIs e ferramentas do Search Link.',
+    closePageAria: 'Voltar ao início',
     perMonth: '/mês',
-    free: {
-      cardAria: 'Plano Gratuito',
-      name: 'Gratuito',
-      subtitle: 'Para testar',
-      price: '$0',
+    getPlanLabel: 'Obter',
+    getPlanPendingNotice: (planName) =>
+      `A ativação de pagamento para o ${planName} será liberada quando finalizarmos todos os planos.`,
+    proMax: {
+      cardAria: 'Plano Pro+',
+      name: 'Pro+',
+      subtitle: 'Capacidade máxima para operação contínua e agências',
+      price: '$49',
       features: [
-        '20 imagens',
-        '1.000 requisições/mês',
-        '20/min · 150/h · 400/dia',
-        'Banco público: 1 a cada 3 min',
-        'Search IA: 5/dia',
-      ],
-    },
-    plus: {
-      cardAria: 'Plano Plus',
-      name: 'Plus',
-      subtitle: 'Com seu próprio servidor',
-      price: '$10',
-      features: [
-        '80 imagens',
-        'Conecte seu servidor',
-        'Requisições ilimitadas no seu servidor',
-        '2 imagens IA/dia',
-        'Banco público: 5/min',
-        'Search IA: 15/dia',
-      ],
-    },
-    plusMax: {
-      cardAria: 'Plano Plus+',
-      name: 'Plus+',
-      subtitle: 'Nossos servidores ou o seu',
-      price: '$15',
-      features: [
-        '150 imagens',
-        '25.000 requisições/mês',
-        '120/min · 1.500/h · 5.000/dia',
-        'Conecte seu servidor incluído',
-        '10 imagens IA/dia',
-        'Banco público: 15/min',
-        'Search IA: 50/dia',
+        '600 imagens totais na sua conta',
+        'Até 50 serviços e APIs ativos',
+        '150.000 requisições/mês no Search Link Core',
+        'Limites: 300/min · 6.000/h · 25.000/dia',
+        'Anti-rajadas até 60 req/s (100 em 3s)',
+        '150 edições de imagem/mês (20/dia)',
+        'Conecte seu servidor incluído (ilimitado + sync)',
+        'Modo Agência, Minha loja e segurança rápida HMAC',
+        'Banco público: 30 buscas/min · 30 imagens IA/dia',
+        'Search IA: 250 consultas/dia',
+        'Exportação PDF de tráfego, JSON e ZIP completo',
       ],
     },
   },

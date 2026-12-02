@@ -11,6 +11,7 @@ export const INTELLECTUAL_PROPERTY_PATH = '/propiedad-intelectual-y-responsabili
 export const TRAFFIC_DOC_PATH = '/documentacion-trafico';
 export const IMAGE_EDIT_DOC_PATH = '/documentacion-edicion-de-imagenes';
 export const IMAGE_BANK_PATH = '/banco-publico';
+export const PLANS_PATH = '/planes';
 
 export const LOGIN_PATH = '/login';
 export const NOTIFICATIONS_PATH = '/notificaciones';
@@ -35,6 +36,7 @@ export type TrafficFilterPeriod = 'minute' | 'hour' | 'day' | 'total';
 export type AppRoute =
   | { kind: 'home' }
   | { kind: 'login' }
+  | { kind: 'plans' }
   | { kind: 'image-bank' }
   | { kind: 'doc'; docId: LegalDocId }
   | { kind: 'notifications' }
@@ -154,6 +156,15 @@ const IMAGE_EDIT_DOC_ALIASES = new Set([
   '/documentacao-de-edicao-de-imagens',
 ]);
 
+const PLANS_ALIASES = new Set([
+  '/planes',
+  '/planes-search-link',
+  '/plans',
+  '/plans-search-link',
+  '/planos',
+  '/planos-search-link',
+]);
+
 export function normalizePathname(pathname: string): string {
   const trimmed = pathname.replace(/\/+$/, '');
   return trimmed ? trimmed.toLowerCase() : '/';
@@ -161,6 +172,10 @@ export function normalizePathname(pathname: string): string {
 
 export function isImageBankPathname(pathname: string): boolean {
   return normalizePathname(pathname) === IMAGE_BANK_PATH;
+}
+
+export function resolvePlansRouteFromPathname(pathname: string): boolean {
+  return PLANS_ALIASES.has(normalizePathname(pathname));
 }
 
 export function isAuthCallbackPathname(pathname: string): boolean {
@@ -232,6 +247,7 @@ export function parseAppRoute(pathname: string): AppRoute {
   const docId = resolveLegalDocRouteFromPathname(normalized);
   if (docId) return { kind: 'doc', docId };
 
+  if (PLANS_ALIASES.has(normalized)) return { kind: 'plans' };
   if (normalized === LOGIN_PATH) return { kind: 'login' };
   if (normalized === IMAGE_BANK_PATH) return { kind: 'image-bank' };
   if (normalized === NOTIFICATIONS_PATH) return { kind: 'notifications' };
@@ -342,6 +358,8 @@ export function buildAppRoutePath(route: AppRoute): string {
       return '/';
     case 'login':
       return LOGIN_PATH;
+    case 'plans':
+      return PLANS_PATH;
     case 'image-bank':
       return IMAGE_BANK_PATH;
     case 'doc':

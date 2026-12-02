@@ -1,0 +1,141 @@
+import { Check } from 'lucide-react';
+import { useI18n } from '../lib/i18n';
+
+export type PlanCardId = 'proMax';
+
+export interface PlanCardVisualConfig {
+  id: PlanCardId;
+  cardAria: string;
+  name: string;
+  subtitle: string;
+  price: string;
+  features: string[];
+  surfaceClass: string;
+  glowStyle: string;
+  headerBorderClass: string;
+  titleClass: string;
+  subtitleClass: string;
+  priceClass: string;
+  periodClass: string;
+  checkClass: string;
+  featureTextClass: string;
+}
+
+export function usePlanCatalog(): PlanCardVisualConfig[] {
+  const { t } = useI18n();
+
+  return [
+    {
+      id: 'proMax',
+      cardAria: t.plans.proMax.cardAria,
+      name: t.plans.proMax.name,
+      subtitle: t.plans.proMax.subtitle,
+      price: t.plans.proMax.price,
+      features: t.plans.proMax.features,
+      // Brightest, cleanest light surface for Pro+ (strictly non-black)
+      surfaceClass:
+        'bg-gradient-to-br from-[#ffffff] via-[#fcfefd] to-[#f4fbf8] border border-emerald-200/80 lg:border-white/95 shadow-[0_14px_38px_-14px_rgba(15,23,42,0.08),0_3px_12px_-3px_rgba(16,185,129,0.09)]',
+      glowStyle:
+        'radial-gradient(circle at 92% 6%, rgba(16,185,129,0.09) 0%, transparent 52%), radial-gradient(circle at 10% 94%, rgba(37,99,235,0.06) 0%, transparent 52%)',
+      headerBorderClass: 'border-emerald-100/90',
+      titleClass: 'text-slate-950',
+      subtitleClass: 'text-slate-500',
+      priceClass: 'text-slate-950',
+      periodClass: 'text-slate-400',
+      checkClass: 'text-emerald-600',
+      featureTextClass: 'text-slate-700',
+    },
+  ];
+}
+
+interface PlanCardProps {
+  plan: PlanCardVisualConfig;
+  selected?: boolean;
+  onSelect?: (planId: PlanCardId) => void;
+  className?: string;
+}
+
+export function PlanCard({
+  plan,
+  selected = false,
+  onSelect,
+  className = '',
+}: PlanCardProps) {
+  const { t } = useI18n();
+
+  return (
+    <article
+      aria-label={plan.cardAria}
+      className={`relative overflow-hidden rounded-[22px] lg:rounded-3xl p-5 sm:p-6 flex flex-col justify-between ${plan.surfaceClass} ${className}`}
+    >
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0"
+        style={{ backgroundImage: plan.glowStyle }}
+      />
+
+      <div className="relative z-10">
+        <header className={`pb-4 border-b ${plan.headerBorderClass}`}>
+          <h3
+            className={`text-[17px] lg:text-[18px] font-semibold tracking-tight ${plan.titleClass}`}
+          >
+            {plan.name}
+          </h3>
+          <p
+            className={`mt-1 text-[12.5px] lg:text-[13px] font-medium leading-snug ${plan.subtitleClass}`}
+          >
+            {plan.subtitle}
+          </p>
+          <div className="mt-3 flex items-baseline gap-1">
+            <span
+              className={`text-[28px] lg:text-[32px] font-bold tracking-tight tabular-nums leading-none ${plan.priceClass}`}
+            >
+              {plan.price}
+            </span>
+            <span
+              className={`text-[12.5px] lg:text-[13px] font-medium ${plan.periodClass}`}
+            >
+              {t.plans.perMonth}
+            </span>
+          </div>
+        </header>
+
+        <ul className="mt-4 flex flex-col gap-2.5">
+          {plan.features.map((label) => (
+            <li key={label} className="flex items-start gap-2.5 min-w-0">
+              <Check
+                className={`w-4 h-4 mt-[2px] shrink-0 stroke-[2.3] ${plan.checkClass}`}
+                aria-hidden="true"
+              />
+              <span
+                className={`text-[13px] lg:text-[13.5px] leading-snug font-medium tabular-nums ${plan.featureTextClass}`}
+              >
+                {label}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      <div className="relative z-10 mt-5 pt-4 border-t border-slate-900/[0.06]">
+        <button
+          type="button"
+          onClick={() => onSelect?.(plan.id)}
+          aria-pressed={selected}
+          className="inline-flex items-center justify-center rounded-full bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white text-[12px] font-medium leading-none px-4 py-2 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
+        >
+          {t.plans.getPlanLabel}
+        </button>
+
+        {selected && (
+          <p
+            role="status"
+            className="mt-2.5 text-[12px] leading-relaxed text-slate-500"
+          >
+            {t.plans.getPlanPendingNotice(plan.name)}
+          </p>
+        )}
+      </div>
+    </article>
+  );
+}

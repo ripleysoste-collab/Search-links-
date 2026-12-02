@@ -26,8 +26,10 @@ import { LegalDocumentPage, type LegalDocId } from './components/LegalDocumentPa
 import { MobilePlatformSketchTour } from './components/MobilePlatformSketchTour';
 import { MobileHomeLegalFooter } from './components/MobileHomeLegalFooter';
 import { PlansSection } from './components/PlansSection';
+import { PlanesPage } from './components/PlanesPage';
 import {
   IMAGE_BANK_PATH,
+  PLANS_PATH,
   type AppRoute,
   type TrafficFilterPeriod,
   buildAppRoutePath,
@@ -37,6 +39,7 @@ import {
   normalizePathname,
   parseAppRoute,
   resolveLegalDocRouteFromPathname,
+  resolvePlansRouteFromPathname,
 } from './lib/appRoutes';
 import {
   MobileCatalogCarousel,
@@ -162,6 +165,7 @@ export default function App() {
   const [activeDocRoute, setActiveDocRoute] = useState<LegalDocId | null>(
     initialRoute.kind === 'doc' ? initialRoute.docId : null,
   );
+  const [isPlansRoute, setIsPlansRoute] = useState(initialRoute.kind === 'plans');
   const [isDesktopMenuOpen, setIsDesktopMenuOpen] = useState(false);
   const [desktopMenuView, setDesktopMenuView] = useState<DesktopMenuView>('menu');
   const [isImageBankOpen, setIsImageBankOpen] = useState(
@@ -1666,11 +1670,32 @@ export default function App() {
       setIsImageBankOpen(false);
       setIsImageBankSavedView(false);
       setActiveChatServiceId(null);
+      setIsPlansRoute(false);
       setActiveDocRoute(route.docId);
       return;
     }
 
     setActiveDocRoute(null);
+
+    if (route.kind === 'plans') {
+      setIsAuthOpen(false);
+      setIsDesktopMenuOpen(false);
+      setDesktopMenuView('menu');
+      setIsMobileMenuOpen(false);
+      setIsMobileNotificationsOpen(false);
+      setIsMobileAccountModalOpen(false);
+      setIsMobileLanguageModalOpen(false);
+      setIsMobileConnectServerOpen(false);
+      setIsMobileAdvancedSettingsOpen(false);
+      setIsMobilePanelOpen(false);
+      setIsImageBankOpen(false);
+      setIsImageBankSavedView(false);
+      setActiveChatServiceId(null);
+      setIsPlansRoute(true);
+      return;
+    }
+
+    setIsPlansRoute(false);
 
     if (route.kind === 'image-bank') {
       setIsAuthOpen(false);
@@ -2403,6 +2428,31 @@ export default function App() {
     }
   };
 
+  const openPlansRoute = () => {
+    setIsDesktopMenuOpen(false);
+    setDesktopMenuView('menu');
+    setIsMobileMenuOpen(false);
+    setIsAuthOpen(false);
+    setActiveDocRoute(null);
+    if (
+      typeof window !== 'undefined' &&
+      !resolvePlansRouteFromPathname(window.location.pathname)
+    ) {
+      window.history.pushState({ plansRoute: true }, '', PLANS_PATH);
+    }
+    setIsPlansRoute(true);
+  };
+
+  const closePlansRoute = () => {
+    setIsPlansRoute(false);
+    if (
+      typeof window !== 'undefined' &&
+      resolvePlansRouteFromPathname(window.location.pathname)
+    ) {
+      window.history.pushState(null, '', '/');
+    }
+  };
+
   useEffect(() => {
     if (authUser && pendingServiceSlugRef.current && orgServices.length > 0) {
       const pending = pendingServiceSlugRef.current;
@@ -2530,6 +2580,11 @@ export default function App() {
       const nextRoute = parseAppRoute(window.location.pathname);
 
       if (nextRoute.kind === 'doc') {
+        applyRouteToState(nextRoute);
+        return;
+      }
+
+      if (nextRoute.kind === 'plans') {
         applyRouteToState(nextRoute);
         return;
       }
@@ -3549,6 +3604,10 @@ export default function App() {
     );
   }
 
+  if (isPlansRoute) {
+    return <PlanesPage onClose={closePlansRoute} />;
+  }
+
   return (
     <main
       className={`bg-[#f4fbf7] lg:bg-[#0e1013] relative min-h-dvh w-full overflow-x-hidden flex flex-row items-stretch ${
@@ -4559,6 +4618,7 @@ export default function App() {
           onDeleteService={handleDeleteService}
           onProductImageUpdated={handleProductImageUpdated}
           onOpenDocumentation={openDocumentationRoute}
+          onOpenPlans={openPlansRoute}
           onClose={() => navigateToAppRoute({ kind: 'home' })}
           onSignOut={handleSignOut}
           onPurgeAllR2={handlePurgeAllR2}
@@ -4660,6 +4720,7 @@ export default function App() {
           }
           onCloseSchema={() => navigateToAppRoute({ kind: 'organization' })}
           onOpenDocumentation={openDocumentationRoute}
+          onOpenPlans={openPlansRoute}
           onSignOut={handleSignOut}
           onPurgeAllR2={handlePurgeAllR2}
           onClearBrowserData={handleClearBrowserData}
