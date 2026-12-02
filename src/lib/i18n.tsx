@@ -202,6 +202,7 @@ export interface TranslationDictionary {
     agencyModeLiability: string;
     intellectualPropertyAndLiability: string;
     trafficDocumentation: string;
+    imageEditDocumentation: string;
     comingSoon: string;
     connectServer: string;
     closeConnectServerAria: string;
@@ -358,6 +359,7 @@ export interface TranslationDictionary {
     editOptionStorage: string;
     editOptionUrl: string;
     editConfirmText: string;
+    editDocLink: string;
     trafficActionsAria: string;
     trafficTotalLabel: string;
     trafficHourlyLabel: string;
@@ -957,6 +959,7 @@ const ES_DICTIONARY: TranslationDictionary = {
     agencyModeLiability: 'Responsabilidad y propiedad en Modo Agencia',
     intellectualPropertyAndLiability: 'Propiedad intelectual y responsabilidad',
     trafficDocumentation: 'Documentación de tráfico',
+    imageEditDocumentation: 'Documentación de ediciones de imágenes',
     comingSoon: 'Próximamente',
     connectServer: 'Conecta tu servidor',
     closeConnectServerAria: 'Cerrar Conecta tu servidor',
@@ -1117,6 +1120,7 @@ const ES_DICTIONARY: TranslationDictionary = {
     editOptionUrl: 'URL',
     editConfirmText:
       '¿Seguro que quieres editar esta imagen y eres consciente de lo que causa?',
+    editDocLink: 'Documentación de ediciones de imágenes',
     trafficActionsAria: 'Funciones de tráfico',
     trafficTotalLabel: 'En total',
     trafficHourlyLabel: 'Por hora',
@@ -1877,6 +1881,7 @@ const EN_DICTIONARY: TranslationDictionary = {
     agencyModeLiability: 'Agency Mode Liability and Intellectual Property',
     intellectualPropertyAndLiability: 'Intellectual Property and Liability',
     trafficDocumentation: 'Traffic documentation',
+    imageEditDocumentation: 'Image editing documentation',
     comingSoon: 'Coming soon',
     connectServer: 'Connect your server',
     closeConnectServerAria: 'Close Connect your server',
@@ -2038,6 +2043,7 @@ const EN_DICTIONARY: TranslationDictionary = {
     editOptionUrl: 'URL',
     editConfirmText:
       'Are you sure you want to edit this image and understand what it changes?',
+    editDocLink: 'Image editing documentation',
     trafficActionsAria: 'Traffic options',
     trafficTotalLabel: 'Total',
     trafficHourlyLabel: 'Per hour',
@@ -2797,6 +2803,7 @@ const PT_DICTIONARY: TranslationDictionary = {
     agencyModeLiability: 'Responsabilidade e propriedade no Modo Agência',
     intellectualPropertyAndLiability: 'Propriedade intelectual e responsabilidade',
     trafficDocumentation: 'Documentação de tráfego',
+    imageEditDocumentation: 'Documentação de edição de imagens',
     comingSoon: 'Em breve',
     connectServer: 'Conecte seu servidor',
     closeConnectServerAria: 'Fechar Conecte seu servidor',
@@ -2959,6 +2966,7 @@ const PT_DICTIONARY: TranslationDictionary = {
     editOptionUrl: 'URL',
     editConfirmText:
       'Tem certeza de que deseja editar esta imagem e está ciente do que isso causa?',
+    editDocLink: 'Documentação de edição de imagens',
     trafficActionsAria: 'Opções de tráfego',
     trafficTotalLabel: 'No total',
     trafficHourlyLabel: 'Por hora',

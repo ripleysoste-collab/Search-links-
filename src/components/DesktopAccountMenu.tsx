@@ -110,7 +110,8 @@ interface DesktopAccountMenuProps {
       | 'agency-guide'
       | 'agency-liability'
       | 'liability'
-      | 'traffic',
+      | 'traffic'
+      | 'image-edit',
   ) => void;
   onClose: () => void;
   onSignOut: () => Promise<void>;
@@ -1223,19 +1224,31 @@ export function DesktopAccountMenu({
                                     {t.menu.intellectualPropertyAndLiability}
                                   </button>
                                 </li>
-                                <li>
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      onClose();
-                                      onOpenDocumentation('traffic');
-                                    }}
-                                    className="w-full py-1.5 px-2 text-left text-[13px] font-medium text-slate-900 hover:text-black hover:bg-slate-100/75 rounded-lg transition-colors cursor-pointer"
-                                  >
-                                    {t.menu.trafficDocumentation}
-                                  </button>
-                                </li>
-                              </ul>
+                                  <li>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        onClose();
+                                        onOpenDocumentation('traffic');
+                                      }}
+                                      className="w-full py-1.5 px-2 text-left text-[13px] font-medium text-slate-900 hover:text-black hover:bg-slate-100/75 rounded-lg transition-colors cursor-pointer"
+                                    >
+                                      {t.menu.trafficDocumentation}
+                                    </button>
+                                  </li>
+                                  <li>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        onClose();
+                                        onOpenDocumentation('image-edit');
+                                      }}
+                                      className="w-full py-1.5 px-2 text-left text-[13px] font-medium text-slate-900 hover:text-black hover:bg-slate-100/75 rounded-lg transition-colors cursor-pointer"
+                                    >
+                                      {t.menu.imageEditDocumentation}
+                                    </button>
+                                  </li>
+                                </ul>
                           </motion.div>
                         )}
                       </AnimatePresence>
@@ -1571,6 +1584,10 @@ export function DesktopAccountMenu({
                   <ServiceEditView
                     service={selectedEditService}
                     variant="desktop"
+                    onOpenEditDocumentation={() => {
+                      onClose();
+                      onOpenDocumentation('image-edit');
+                    }}
                   />
                 </motion.div>
               ) : view === 'schema' && selectedSchemaService ? (

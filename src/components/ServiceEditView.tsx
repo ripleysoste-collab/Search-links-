@@ -6,6 +6,7 @@ import { useI18n } from '../lib/i18n';
 interface ServiceEditViewProps {
   service: OrganizationServiceItem;
   variant: 'desktop' | 'mobile';
+  onOpenEditDocumentation?: () => void;
 }
 
 interface EditableProductImage {
@@ -16,7 +17,11 @@ interface EditableProductImage {
 
 type EditImageSourceOption = 'storage' | 'url';
 
-export function ServiceEditView({ service, variant }: ServiceEditViewProps) {
+export function ServiceEditView({
+  service,
+  variant,
+  onOpenEditDocumentation,
+}: ServiceEditViewProps) {
   const { t } = useI18n();
   const shouldReduceMotion = useReducedMotion();
   const [activeItemId, setActiveItemId] = useState<string | null>(null);
@@ -86,8 +91,8 @@ export function ServiceEditView({ service, variant }: ServiceEditViewProps) {
 
   return (
     <div
-      className={`flex-1 min-h-0 bg-white overflow-y-auto ${
-        variant === 'desktop' ? 'px-7 py-6 pb-56' : 'px-4 py-4 pb-52'
+      className={`flex-1 min-h-0 bg-white overflow-y-auto flex flex-col justify-between gap-10 ${
+        variant === 'desktop' ? 'px-7 py-6 pb-10' : 'px-4 py-4 pb-10'
       }`}
     >
       {editableImages.length > 0 && (
@@ -248,6 +253,18 @@ export function ServiceEditView({ service, variant }: ServiceEditViewProps) {
               </div>
             );
           })}
+        </div>
+      )}
+
+      {onOpenEditDocumentation && (
+        <div className="pt-4 pb-2 flex justify-center">
+          <button
+            type="button"
+            onClick={onOpenEditDocumentation}
+            className="rounded-xl bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white text-xs font-semibold px-5 py-2.5 shadow-sm transition-colors cursor-pointer"
+          >
+            {t.org.editDocLink}
+          </button>
         </div>
       )}
     </div>

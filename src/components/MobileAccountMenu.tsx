@@ -138,7 +138,8 @@ interface MobileAccountMenuProps {
       | 'agency-guide'
       | 'agency-liability'
       | 'liability'
-      | 'traffic',
+      | 'traffic'
+      | 'image-edit',
   ) => void;
   onSignOut: () => Promise<void>;
   onPurgeAllR2: () => Promise<{ deletedR2Count: number }>;
@@ -814,6 +815,18 @@ export function MobileAccountMenu({
                                 {t.menu.trafficDocumentation}
                               </button>
                             </li>
+                            <li>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  onCloseMenu();
+                                  onOpenDocumentation('image-edit');
+                                }}
+                                className="w-full py-2 px-1.5 text-left text-[13px] font-medium text-slate-900 hover:text-black hover:bg-slate-100/75 rounded-lg transition-colors cursor-pointer"
+                              >
+                                {t.menu.imageEditDocumentation}
+                              </button>
+                            </li>
                           </ul>
                         </motion.div>
                       )}
@@ -1412,6 +1425,10 @@ export function MobileAccountMenu({
               <ServiceEditView
                 service={selectedEditService}
                 variant="mobile"
+                onOpenEditDocumentation={() => {
+                  onClosePanel();
+                  onOpenDocumentation('image-edit');
+                }}
               />
             ) : (
               <MobileOrganizationView

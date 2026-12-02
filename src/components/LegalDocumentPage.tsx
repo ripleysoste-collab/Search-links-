@@ -5,6 +5,7 @@ import { AGENCY_LIABILITY_DOC_CONTENT } from '../data/agencyLiabilityDocContent'
 import { AGENCY_MODE_DOC_CONTENT } from '../data/agencyModeDocContent';
 import { CONTENT_POLICY_CONTENT } from '../data/contentPolicyContent';
 import { COOKIE_POLICY_CONTENT } from '../data/cookiePolicyContent';
+import { IMAGE_EDIT_DOC_CONTENT } from '../data/imageEditDocContent';
 import { INTELLECTUAL_PROPERTY_DOC_CONTENT } from '../data/intellectualPropertyDocContent';
 import { PRIVACY_POLICY_CONTENT } from '../data/privacyPolicyContent';
 import { TERMS_AND_CONDITIONS_CONTENT } from '../data/termsContent';
@@ -21,7 +22,8 @@ export type LegalDocId =
   | 'agency-guide'
   | 'agency-liability'
   | 'liability'
-  | 'traffic';
+  | 'traffic'
+  | 'image-edit';
 
 interface LegalDocumentPageProps {
   docId: LegalDocId;
@@ -73,6 +75,9 @@ const DOC_LINK_PHRASES: Array<{ phrase: string; docId: LegalDocId }> = [
   { phrase: 'Documentación de tráfico', docId: 'traffic' },
   { phrase: 'Traffic documentation', docId: 'traffic' },
   { phrase: 'Documentação de tráfego', docId: 'traffic' },
+  { phrase: 'Documentación de ediciones de imágenes', docId: 'image-edit' },
+  { phrase: 'Image editing documentation', docId: 'image-edit' },
+  { phrase: 'Documentação de edição de imagens', docId: 'image-edit' },
 ];
 
 function escapeRegExp(value: string): string {
@@ -126,7 +131,9 @@ export function LegalDocumentPage({
                   ? INTELLECTUAL_PROPERTY_DOC_CONTENT[locale]
                   : docId === 'traffic'
                     ? TRAFFIC_DOC_CONTENT[locale]
-                    : PRIVACY_POLICY_CONTENT[locale];
+                    : docId === 'image-edit'
+                      ? IMAGE_EDIT_DOC_CONTENT[locale]
+                      : PRIVACY_POLICY_CONTENT[locale];
 
   const [activeSectionId, setActiveSectionId] = useState<string>(
     doc.sections[0]?.id ?? '',
@@ -200,6 +207,7 @@ export function LegalDocumentPage({
     { id: 'agency-liability', label: t.menu.agencyModeLiability },
     { id: 'liability', label: t.menu.intellectualPropertyAndLiability },
     { id: 'traffic', label: t.menu.trafficDocumentation },
+    { id: 'image-edit', label: t.menu.imageEditDocumentation },
   ];
 
   const footerTexts = FOOTER_TEXT_BY_LOCALE[locale];
