@@ -24,6 +24,7 @@ import { MobileAccountMenu } from './components/MobileAccountMenu';
 import type { ProductImageUpdatedEvent } from './components/ServiceEditView';
 import { LegalDocumentPage, type LegalDocId } from './components/LegalDocumentPage';
 import { MobilePlatformSketchTour } from './components/MobilePlatformSketchTour';
+import { MobileHomeLegalFooter } from './components/MobileHomeLegalFooter';
 import { PlansSection } from './components/PlansSection';
 import {
   IMAGE_BANK_PATH,
@@ -3722,14 +3723,16 @@ export default function App() {
               animate={{
                 width: isMobileImageBankActive
                   ? 0
-                  : isDesktopSplitActive && isDesktopViewport
-                    ? 44
-                    : 48,
+                  : isDesktopViewport
+                    ? isDesktopSplitActive
+                      ? 44
+                      : 48
+                    : 44,
                 marginRight: isMobileImageBankActive
                   ? 0
                   : isDesktopViewport
                     ? 12
-                    : 10,
+                    : 8,
                 opacity: isMobileImageBankActive ? 0 : 1,
                 scale: isMobileImageBankActive ? 0.65 : 1,
                 borderWidth: isMobileImageBankActive ? 0 : 1,
@@ -3739,8 +3742,8 @@ export default function App() {
                   ? { duration: 0 }
                   : { duration: 0.36, ease: [0.22, 1, 0.36, 1] }
               }
-              className={`${
-                isDesktopSplitActive ? 'h-12 lg:h-11' : 'h-12'
+              className={`order-1 ${
+                isDesktopSplitActive ? 'h-11' : 'h-11 lg:h-12'
               } ${
                 isMobileImageBankActive
                   ? 'overflow-hidden pointer-events-none'
@@ -3781,11 +3784,11 @@ export default function App() {
                   ? t.imageBank.panelAria
                   : t.app.pasteUrlFormAria
               }
-              className="flex-1 min-w-0"
+              className="order-3 lg:order-2 flex-1 min-w-0"
             >
               <div
                 className={`group flex items-center ${
-                  isDesktopSplitActive ? 'h-12 lg:h-11' : 'h-12'
+                  isDesktopSplitActive ? 'h-11' : 'h-11 lg:h-12'
                 } w-full rounded-full px-4 lg:px-4.5 bg-white/40 lg:bg-white/95 backdrop-blur-xl lg:backdrop-blur-md border border-slate-900/12 lg:border-white/85 ring-1 ring-inset ring-white/85 lg:ring-0 shadow-[0_8px_28px_-6px_rgba(37,99,235,0.12),0_2px_8px_-2px_rgba(15,23,42,0.06)] lg:shadow-[0_12px_36px_-6px_rgba(0,0,0,0.4)] transition-all duration-150 focus-within:bg-white/75 lg:focus-within:bg-white focus-within:border-blue-500/45 lg:focus-within:border-white focus-within:shadow-[0_10px_34px_-6px_rgba(37,99,235,0.2)] lg:focus-within:shadow-[0_14px_42px_-6px_rgba(0,0,0,0.48)]`}
               >
                 <AnimatePresence mode="wait" initial={false}>
@@ -3903,7 +3906,7 @@ export default function App() {
               </div>
             </form>
 
-            {/* Symmetric right-side icon button for Pexels Image Bank */}
+            {/* Image Bank icon button: sits beside Upload on mobile left, symmetric right on desktop */}
             <motion.button
               type="button"
               onClick={handleToggleImageBank}
@@ -3917,13 +3920,20 @@ export default function App() {
               animate={{
                 width: isMobileImageBankActive
                   ? 0
-                  : isDesktopSplitActive && isDesktopViewport
-                    ? 44
-                    : 48,
+                  : isDesktopViewport
+                    ? isDesktopSplitActive
+                      ? 44
+                      : 48
+                    : 44,
                 marginLeft: isMobileImageBankActive
                   ? 0
                   : isDesktopViewport
                     ? 12
+                    : 0,
+                marginRight: isMobileImageBankActive
+                  ? 0
+                  : isDesktopViewport
+                    ? 0
                     : 10,
                 opacity: isMobileImageBankActive ? 0 : 1,
                 scale: isMobileImageBankActive ? 0.65 : 1,
@@ -3934,8 +3944,8 @@ export default function App() {
                   ? { duration: 0 }
                   : { duration: 0.36, ease: [0.22, 1, 0.36, 1] }
               }
-              className={`${
-                isDesktopSplitActive ? 'h-12 lg:h-11' : 'h-12'
+              className={`order-2 lg:order-3 ${
+                isDesktopSplitActive ? 'h-11' : 'h-11 lg:h-12'
               } ${
                 isMobileImageBankActive
                   ? 'overflow-hidden pointer-events-none'
@@ -3964,7 +3974,7 @@ export default function App() {
               title={t.imageBank.savedTitle}
               initial={false}
               animate={{
-                width: isMobileImageBankActive ? 48 : 0,
+                width: isMobileImageBankActive ? 44 : 0,
                 marginLeft: isMobileImageBankActive ? 10 : 0,
                 opacity: isMobileImageBankActive ? 1 : 0,
                 scale: isMobileImageBankActive ? 1 : 0.65,
@@ -3975,7 +3985,7 @@ export default function App() {
                   ? { duration: 0 }
                   : { duration: 0.36, ease: [0.22, 1, 0.36, 1] }
               }
-              className={`relative lg:hidden h-12 ${
+              className={`order-4 relative lg:hidden h-11 ${
                 isMobileImageBankActive
                   ? 'ring-1 ring-inset ring-white/85'
                   : 'overflow-hidden pointer-events-none'
@@ -4296,6 +4306,18 @@ export default function App() {
             />
           )}
       </AnimatePresence>
+
+      {/* Mobile-only: minimalist two-column legal & content documentation footer */}
+      <MobileHomeLegalFooter
+        visible={
+          !isDesktopViewport &&
+          !hasSearched &&
+          !isFileUploadFlow &&
+          !isExtracting &&
+          !isMobileImageBankActive
+        }
+        onOpenDocumentation={(docId) => openDocumentationRoute(docId)}
+      />
 
       {/* Plans section: desktop only (removed on mobile for a lighter, faster home screen) */}
       <PlansSection

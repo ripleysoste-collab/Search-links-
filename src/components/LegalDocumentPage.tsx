@@ -87,24 +87,25 @@ function escapeRegExp(value: string): string {
 const FOOTER_TEXT_BY_LOCALE: Record<
   SupportedLocale,
   {
-    allDocsHeading: string;
-    creditsLine: string;
+    legalHeading: string;
+    contentHeading: string;
+    madeByLine: string;
   }
 > = {
   es: {
-    allDocsHeading: 'Todas las documentaciones de Search Link',
-    creditsLine:
-      '© 2026 Search Link · Todos los derechos reservados. Plataforma de catalogación inteligente, Search Link Core API y Modo Agencia.',
+    legalHeading: 'Políticas legales',
+    contentHeading: 'Contenido y guías',
+    madeByLine: '2026 · Hecho por Search Link',
   },
   en: {
-    allDocsHeading: 'All Search Link Documentation',
-    creditsLine:
-      '© 2026 Search Link · All rights reserved. Intelligent catalog infrastructure, Search Link Core API, and Agency Mode.',
+    legalHeading: 'Legal Policies',
+    contentHeading: 'Content & Guides',
+    madeByLine: '2026 · Made by Search Link',
   },
   pt: {
-    allDocsHeading: 'Toda a documentação do Search Link',
-    creditsLine:
-      '© 2026 Search Link · Todos os direitos reservados. Infraestrutura de catalogação inteligente, Search Link Core API e Modo Agência.',
+    legalHeading: 'Políticas legais',
+    contentHeading: 'Conteúdo e guias',
+    madeByLine: '2026 · Feito por Search Link',
   },
 };
 
@@ -179,7 +180,7 @@ export function LegalDocumentPage({
           key={`lnk-${keyCounter++}`}
           type="button"
           onClick={() => onNavigateDoc(targetDocId)}
-          className="inline font-medium text-blue-600 hover:text-blue-700 underline decoration-blue-600/35 hover:decoration-blue-700 underline-offset-2 cursor-pointer transition-colors text-left"
+          className="inline font-medium text-blue-600 hover:text-blue-700 hover:underline decoration-blue-600/35 underline-offset-2 cursor-pointer transition-colors text-left"
         >
           {matchedPhrase}
         </button>,
@@ -197,15 +198,18 @@ export function LegalDocumentPage({
     return nodes;
   };
 
-  const allDocuments: Array<{ id: LegalDocId; label: string }> = [
+  const legalDocuments: Array<{ id: LegalDocId; label: string }> = [
     { id: 'privacy', label: t.menu.privacyAndUse },
     { id: 'terms', label: t.menu.termsAndConditions },
-    { id: 'content', label: t.menu.contentPolicies },
     { id: 'cookies', label: t.menu.cookiePolicies },
+    { id: 'liability', label: t.menu.intellectualPropertyAndLiability },
+    { id: 'agency-liability', label: t.menu.agencyModeLiability },
+  ];
+
+  const contentDocuments: Array<{ id: LegalDocId; label: string }> = [
+    { id: 'content', label: t.menu.contentPolicies },
     { id: 'agency', label: t.menu.agencyMode },
     { id: 'agency-guide', label: t.menu.agencyModeGuide },
-    { id: 'agency-liability', label: t.menu.agencyModeLiability },
-    { id: 'liability', label: t.menu.intellectualPropertyAndLiability },
     { id: 'traffic', label: t.menu.trafficDocumentation },
     { id: 'image-edit', label: t.menu.imageEditDocumentation },
   ];
@@ -274,12 +278,22 @@ export function LegalDocumentPage({
   };
 
   return (
-    <div className="min-h-dvh w-full bg-white text-black antialiased selection:bg-neutral-900 selection:text-white">
+    <div className="relative min-h-dvh w-full bg-[#f4fbf7] lg:bg-white text-slate-900 antialiased selection:bg-slate-900 selection:text-white">
+      {/* Mobile-only unified canvas matching the main home backdrop */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none select-none fixed inset-0 z-0 overflow-hidden lg:hidden"
+        style={{
+          background:
+            'radial-gradient(circle at 85% 88%, rgba(16,185,129,0.13) 0%, transparent 56%), radial-gradient(circle at 16% 18%, rgba(16,185,129,0.08) 0%, transparent 54%), linear-gradient(180deg, #f8fcfa 0%, #f4fbf7 52%, #f2fbf6 100%)',
+        }}
+      />
+
       {/* ============================================================
-          DESKTOP TOP HEADER: CLEAN LOGO LEFT, LANGUAGE + X RIGHT (lg+)
+          DESKTOP TOP HEADER: CLEAN WHITE BAR, LOGO LEFT, LANGUAGE + X RIGHT (lg+)
          ============================================================ */}
-      <header className="hidden lg:block sticky top-0 z-30 bg-white/96 backdrop-blur-sm">
-        <div className="max-w-[1140px] mx-auto px-10 h-16 flex items-center justify-between gap-6">
+      <header className="hidden lg:block sticky top-0 z-30 bg-white/92 backdrop-blur-md border-b border-neutral-200/55">
+        <div className="max-w-[1100px] mx-auto px-10 h-15 flex items-center justify-between gap-6">
           <SearchLinkLogo size="sm" />
 
           <div className="flex items-center gap-5 shrink-0">
@@ -292,10 +306,10 @@ export function LegalDocumentPage({
                     type="button"
                     onClick={() => setManualLocale(item.code)}
                     aria-pressed={active}
-                    className={`px-2 py-1 text-xs tracking-wide transition-colors cursor-pointer ${
+                    className={`px-2 py-1 text-[11.5px] tracking-wide transition-colors cursor-pointer ${
                       active
-                        ? 'font-semibold text-black underline underline-offset-4'
-                        : 'font-medium text-neutral-400 hover:text-black'
+                        ? 'font-semibold text-slate-950 underline underline-offset-4'
+                        : 'font-medium text-neutral-400 hover:text-slate-900'
                     }`}
                   >
                     {item.label}
@@ -308,19 +322,19 @@ export function LegalDocumentPage({
               type="button"
               onClick={onClose}
               aria-label={doc.backLabel}
-              className="w-9 h-9 rounded-full flex items-center justify-center text-neutral-500 hover:text-black hover:bg-neutral-100 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-black"
+              className="w-8 h-8 rounded-full flex items-center justify-center text-neutral-500 hover:text-slate-950 hover:bg-neutral-100 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900"
             >
-              <X className="w-5 h-5" aria-hidden="true" />
+              <X className="w-4.5 h-4.5" aria-hidden="true" />
             </button>
           </div>
         </div>
       </header>
 
       {/* ============================================================
-          MOBILE TOP HEADER: CLEAN LOGO LEFT, LANGUAGE + X RIGHT (< lg)
+          MOBILE TOP HEADER: FROSTED MAIN CANVAS BAR (< lg)
          ============================================================ */}
-      <header className="lg:hidden sticky top-0 z-30 bg-white/96 backdrop-blur-sm">
-        <div className="px-5 h-14 flex items-center justify-between gap-3">
+      <header className="lg:hidden sticky top-0 z-30 bg-[#f6fcf9]/82 backdrop-blur-md border-b border-slate-900/[0.06]">
+        <div className="px-5 h-13.5 flex items-center justify-between gap-3">
           <SearchLinkLogo size="sm" />
 
           <div className="flex items-center gap-2 shrink-0">
@@ -335,8 +349,8 @@ export function LegalDocumentPage({
                     aria-pressed={active}
                     className={`min-w-[30px] min-h-[32px] px-1.5 text-[11px] tracking-wide transition-colors cursor-pointer ${
                       active
-                        ? 'font-semibold text-black underline underline-offset-4'
-                        : 'font-medium text-neutral-400 hover:text-black'
+                        ? 'font-semibold text-slate-950 underline underline-offset-4'
+                        : 'font-medium text-slate-400 hover:text-slate-900'
                     }`}
                   >
                     {item.label}
@@ -349,24 +363,24 @@ export function LegalDocumentPage({
               type="button"
               onClick={onClose}
               aria-label={doc.backLabel}
-              className="w-10 h-10 -mr-2 rounded-full flex items-center justify-center text-black hover:bg-neutral-100 transition-colors cursor-pointer shrink-0"
+              className="w-10 h-10 -mr-2 rounded-full flex items-center justify-center text-slate-800 hover:bg-slate-900/[0.05] transition-colors cursor-pointer shrink-0"
             >
-              <X className="w-5 h-5" aria-hidden="true" />
+              <X className="w-4.5 h-4.5" aria-hidden="true" />
             </button>
           </div>
         </div>
 
         {/* Mobile Collapsible Section Index */}
-        <div className="px-5 pb-2">
+        <div className="px-5 pb-1.5">
           <button
             type="button"
             onClick={() => setMobileTocOpen((prev) => !prev)}
             aria-expanded={mobileTocOpen}
-            className="w-full min-h-[40px] flex items-center justify-between gap-3 text-left text-xs font-medium text-neutral-600 hover:text-black cursor-pointer"
+            className="w-full min-h-[36px] flex items-center justify-between gap-3 text-left text-[12px] font-medium text-slate-600 hover:text-slate-950 cursor-pointer"
           >
             <span>{doc.mobileTocToggleLabel}</span>
             <ChevronDown
-              className={`w-4 h-4 text-neutral-500 transition-transform duration-200 ${
+              className={`w-3.5 h-3.5 text-slate-400 transition-transform duration-200 ${
                 mobileTocOpen ? 'rotate-180' : ''
               }`}
               aria-hidden="true"
@@ -376,7 +390,7 @@ export function LegalDocumentPage({
           {mobileTocOpen && (
             <nav
               aria-label={doc.tocHeading}
-              className="max-h-[55dvh] overflow-y-auto bg-neutral-50/85 rounded-xl px-3.5 py-2 mb-2 space-y-0.5"
+              className="max-h-[55dvh] overflow-y-auto bg-transparent border border-slate-900/[0.09] rounded-xl px-3.5 py-2 mb-2 space-y-0.5"
             >
               {doc.sections.map((section) => {
                 const isActive = activeSectionId === section.id;
@@ -385,11 +399,11 @@ export function LegalDocumentPage({
                     key={section.id}
                     type="button"
                     onClick={() => scrollToSection(section.id)}
-                    className={`w-full min-h-[42px] py-2 flex items-baseline gap-3 text-left text-[13px] transition-colors cursor-pointer ${
-                      isActive ? 'font-semibold text-black' : 'text-neutral-600'
+                    className={`w-full min-h-[38px] py-1.5 flex items-baseline gap-2.5 text-left text-[12.5px] transition-colors cursor-pointer ${
+                      isActive ? 'font-semibold text-slate-950' : 'text-slate-600'
                     }`}
                   >
-                    <span className="font-mono text-[11px] tabular-nums text-neutral-400 shrink-0">
+                    <span className="font-mono text-[10.5px] tabular-nums text-slate-400 shrink-0">
                       {section.number}
                     </span>
                     <span className="leading-snug">{section.title}</span>
@@ -402,17 +416,17 @@ export function LegalDocumentPage({
       </header>
 
       {/* ============================================================
-          MAIN CONTENT: TWO-COLUMN ON DESKTOP, SINGLE-COLUMN ON MOBILE
+          MAIN CONTENT: CLEAN TWO-COLUMN ON DESKTOP, AIRY SINGLE-COLUMN ON MOBILE
          ============================================================ */}
-      <main className="max-w-[1140px] mx-auto px-5 pt-6 pb-16 lg:px-10 lg:pt-10 lg:pb-24">
-        <div className="lg:grid lg:grid-cols-[250px_minmax(0,1fr)] lg:gap-14 items-start">
-          {/* Desktop Sticky Left Index Rail (clean, no divider lines) */}
-          <aside className="hidden lg:block sticky top-24 self-start pr-4">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-neutral-400">
+      <main className="relative z-10 max-w-[1100px] mx-auto px-5 pt-6 pb-14 lg:px-10 lg:pt-10 lg:pb-20">
+        <div className="lg:grid lg:grid-cols-[232px_minmax(0,1fr)] lg:gap-14 items-start">
+          {/* Desktop Sticky Left Index Rail */}
+          <aside className="hidden lg:block sticky top-24 self-start pr-3">
+            <p className="text-[12px] font-medium text-neutral-400">
               {doc.tocHeading}
             </p>
 
-            <nav aria-label={doc.tocHeading} className="mt-4">
+            <nav aria-label={doc.tocHeading} className="mt-3.5">
               <ul className="space-y-1.5">
                 {doc.sections.map((section) => {
                   const isActive = activeSectionId === section.id;
@@ -424,16 +438,16 @@ export function LegalDocumentPage({
                           event.preventDefault();
                           scrollToSection(section.id);
                         }}
-                        className={`group flex items-baseline gap-2.5 py-1 text-[13px] leading-snug transition-colors ${
+                        className={`group flex items-baseline gap-2.5 py-1 text-[12.5px] leading-snug transition-colors ${
                           isActive
-                            ? 'font-semibold text-black'
-                            : 'text-neutral-500 hover:text-black'
+                            ? 'font-medium text-slate-950'
+                            : 'text-neutral-500 hover:text-slate-950'
                         }`}
                       >
                         <span
-                          className={`font-mono text-[11px] tabular-nums shrink-0 ${
+                          className={`font-mono text-[10.5px] tabular-nums shrink-0 ${
                             isActive
-                              ? 'text-black'
+                              ? 'text-slate-950'
                               : 'text-neutral-400 group-hover:text-neutral-700'
                           }`}
                         >
@@ -448,50 +462,50 @@ export function LegalDocumentPage({
             </nav>
           </aside>
 
-          {/* Editorial Legal Document Body */}
-          <article className="min-w-0 max-w-[70ch]">
-            {/* Clean Black Title + Lead Summary (no top metadata clutter) */}
-            <header className="pb-6 lg:pb-8">
-              <h1 className="text-[1.8rem] sm:text-[2.15rem] lg:text-[2.45rem] font-semibold tracking-[-0.025em] leading-[1.15] text-black">
+          {/* Clean Editorial Document Body */}
+          <article className="min-w-0 max-w-[66ch]">
+            {/* Refined Document Header */}
+            <header className="pb-6 border-b border-slate-900/[0.07] lg:border-neutral-200/70">
+              <h1 className="text-[1.42rem] sm:text-[1.62rem] lg:text-[1.85rem] font-semibold tracking-[-0.025em] leading-[1.2] text-slate-950 [text-wrap:balance]">
                 {doc.documentTitle}
               </h1>
 
-              <p className="mt-5 text-[15.5px] lg:text-[16.5px] leading-[1.72] text-neutral-800">
+              <p className="mt-3.5 text-[14px] lg:text-[14.5px] leading-[1.7] text-slate-600">
                 {renderLinkedText(doc.leadSummary)}
               </p>
             </header>
 
-            {/* Sections Separated Naturally by Generous Whitespace — Zero Lines Between Subtitles */}
-            <div className="mt-4 space-y-10 lg:space-y-12">
+            {/* Sections Separated Naturally by Clean Whitespace */}
+            <div className="mt-7 space-y-8 lg:space-y-10">
               {doc.sections.map((section) => (
                 <section
                   key={section.id}
                   id={section.id}
                   className="scroll-mt-24"
                 >
-                  <h2 className="text-lg lg:text-[1.25rem] font-semibold tracking-[-0.015em] leading-snug text-black flex items-baseline gap-3">
-                    <span className="font-mono text-sm font-semibold tabular-nums text-black shrink-0">
-                      {section.number}.
+                  <h2 className="text-[15.5px] lg:text-[16.5px] font-semibold tracking-[-0.015em] leading-snug text-slate-950 flex items-baseline gap-2.5">
+                    <span className="font-mono text-[11.5px] font-medium tabular-nums text-slate-400 shrink-0">
+                      {section.number}
                     </span>
-                    <span className="text-black">{section.title}</span>
+                    <span>{section.title}</span>
                   </h2>
 
-                  <div className="mt-4 space-y-4 text-[15px] lg:text-[15.5px] leading-[1.72] text-neutral-700">
+                  <div className="mt-2.5 space-y-3 text-[13.5px] lg:text-[14px] leading-[1.72] text-slate-600">
                     {section.paragraphs.map((paragraph, index) => (
                       <p key={index}>{renderLinkedText(paragraph)}</p>
                     ))}
                   </div>
 
                   {section.bullets && section.bullets.length > 0 && (
-                    <ul className="mt-5 space-y-3">
+                    <ul className="mt-3.5 space-y-2">
                       {section.bullets.map((bullet, index) => (
                         <li
                           key={index}
-                          className="flex items-start gap-3 text-[14.5px] lg:text-[15px] leading-[1.68] text-neutral-700"
+                          className="flex items-start gap-2.5 text-[13.5px] lg:text-[14px] leading-[1.68] text-slate-600"
                         >
                           <span
                             aria-hidden="true"
-                            className="mt-[0.62em] w-1.5 h-1.5 bg-black shrink-0"
+                            className="mt-[0.65em] w-1 h-1 rounded-full bg-slate-400 shrink-0"
                           />
                           <span>{renderLinkedText(bullet)}</span>
                         </li>
@@ -500,36 +514,36 @@ export function LegalDocumentPage({
                   )}
 
                   {section.table && (
-                    <div className="mt-6">
-                      {/* Desktop structured table */}
-                      <div className="hidden lg:block border border-neutral-200 rounded-lg overflow-hidden">
+                    <div className="mt-5">
+                      {/* Desktop clean white structured table */}
+                      <div className="hidden lg:block border border-neutral-200/80 rounded-xl overflow-hidden bg-white">
                         <table className="w-full text-left border-collapse">
                           <thead>
-                            <tr className="border-b border-neutral-200 bg-neutral-50/70">
+                            <tr className="border-b border-neutral-200/80 bg-neutral-50/55">
                               {section.table.headers.map((header, idx) => (
                                 <th
                                   key={idx}
                                   scope="col"
-                                  className="px-4 py-3 text-xs font-semibold text-black align-top"
+                                  className="px-4 py-2.5 text-[11.5px] font-medium text-slate-700 align-top"
                                 >
                                   {header}
                                 </th>
                               ))}
                             </tr>
                           </thead>
-                          <tbody className="divide-y divide-neutral-200 text-[13.5px] leading-relaxed">
+                          <tbody className="divide-y divide-neutral-200/70 text-[12.5px] leading-relaxed">
                             {section.table.rows.map((row, rIdx) => (
                               <tr key={rIdx} className="bg-white">
-                                <td className="px-4 py-3 font-medium text-black align-top">
+                                <td className="px-4 py-2.5 font-medium text-slate-900 align-top">
                                   {renderLinkedText(row.category)}
                                 </td>
-                                <td className="px-4 py-3 text-neutral-700 align-top">
+                                <td className="px-4 py-2.5 text-slate-600 align-top">
                                   {renderLinkedText(row.collectedData)}
                                 </td>
-                                <td className="px-4 py-3 text-neutral-700 align-top">
+                                <td className="px-4 py-2.5 text-slate-600 align-top">
                                   {renderLinkedText(row.processor)}
                                 </td>
-                                <td className="px-4 py-3 text-neutral-700 align-top tabular-nums">
+                                <td className="px-4 py-2.5 text-slate-600 align-top tabular-nums">
                                   {renderLinkedText(row.retention)}
                                 </td>
                               </tr>
@@ -538,19 +552,19 @@ export function LegalDocumentPage({
                         </table>
                       </div>
 
-                      {/* Mobile stacked cards */}
-                      <div className="lg:hidden space-y-3">
+                      {/* Mobile translucent stacked rows blending into main canvas */}
+                      <div className="lg:hidden space-y-2.5">
                         {section.table.rows.map((row, rIdx) => (
                           <div
                             key={rIdx}
-                            className="p-4 bg-neutral-50/70 rounded-xl space-y-2 text-[13.5px]"
+                            className="p-3.5 border border-slate-900/[0.09] bg-white/40 rounded-xl space-y-2 text-[12.5px]"
                           >
-                            <p className="font-semibold text-black">
+                            <p className="font-medium text-slate-950">
                               {renderLinkedText(row.category)}
                             </p>
-                            <dl className="space-y-1.5 text-neutral-700">
+                            <dl className="space-y-1.5 text-slate-600">
                               <div>
-                                <dt className="text-[11px] font-medium text-neutral-400">
+                                <dt className="text-[11px] font-medium text-slate-400">
                                   {section.table!.headers[1]}
                                 </dt>
                                 <dd className="leading-snug">
@@ -558,7 +572,7 @@ export function LegalDocumentPage({
                                 </dd>
                               </div>
                               <div>
-                                <dt className="text-[11px] font-medium text-neutral-400">
+                                <dt className="text-[11px] font-medium text-slate-400">
                                   {section.table!.headers[2]}
                                 </dt>
                                 <dd className="leading-snug">
@@ -566,7 +580,7 @@ export function LegalDocumentPage({
                                 </dd>
                               </div>
                               <div>
-                                <dt className="text-[11px] font-medium text-neutral-400">
+                                <dt className="text-[11px] font-medium text-slate-400">
                                   {section.table!.headers[3]}
                                 </dt>
                                 <dd className="leading-snug tabular-nums">
@@ -583,70 +597,111 @@ export function LegalDocumentPage({
               ))}
             </div>
 
-            {/* Bottom Metadata, Full Interlinked Documentation Directory & Platform Credits */}
-            <footer className="mt-14 pt-8 border-t border-neutral-200 space-y-7">
-              <dl className="grid grid-cols-2 sm:grid-cols-3 gap-4 text-xs">
+            {/* Clean Metadata & Minimalist 2-Column Directory Footer */}
+            <footer className="mt-12 pt-7 border-t border-slate-900/[0.08] lg:border-neutral-200/80 space-y-7">
+              <dl className="grid grid-cols-2 sm:grid-cols-3 gap-4 text-[12px]">
                 <div>
-                  <dt className="text-neutral-400">{doc.effectiveLabel}</dt>
-                  <dd className="font-medium text-black mt-0.5 tabular-nums">
+                  <dt className="text-slate-400">{doc.effectiveLabel}</dt>
+                  <dd className="font-medium text-slate-900 mt-0.5 tabular-nums">
                     {doc.effectiveDate}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-neutral-400">{doc.versionLabel}</dt>
-                  <dd className="font-medium text-black mt-0.5 tabular-nums">
+                  <dt className="text-slate-400">{doc.versionLabel}</dt>
+                  <dd className="font-medium text-slate-900 mt-0.5 tabular-nums">
                     {doc.version}
                   </dd>
                 </div>
                 <div className="col-span-2 sm:col-span-1">
-                  <dt className="text-neutral-400">{doc.appliesToLabel}</dt>
-                  <dd className="font-medium text-neutral-800 mt-0.5 leading-relaxed">
+                  <dt className="text-slate-400">{doc.appliesToLabel}</dt>
+                  <dd className="font-medium text-slate-700 mt-0.5 leading-relaxed">
                     {doc.appliesTo}
                   </dd>
                 </div>
               </dl>
 
-              <p className="text-xs leading-relaxed text-neutral-500">
+              <p className="text-[12.5px] leading-relaxed text-slate-500">
                 {renderLinkedText(doc.footerNote)}
               </p>
 
-              {/* Complete Directory of All Search Link Documentations */}
-              <div className="pt-6 border-t border-neutral-200/80 space-y-3">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-neutral-400">
-                  {footerTexts.allDocsHeading}
-                </p>
+              {/* Minimalist 2-Column Directory of All Search Link Documentations */}
+              <div className="pt-6 border-t border-slate-900/[0.08] lg:border-neutral-200/80">
+                <div className="grid grid-cols-2 gap-x-8 items-start">
+                  <section aria-labelledby="doc-footer-legal-heading" className="min-w-0">
+                    <h2
+                      id="doc-footer-legal-heading"
+                      className="text-[13.5px] font-medium leading-[1.4] tracking-[-0.01em] text-[#171717] mb-3"
+                    >
+                      {footerTexts.legalHeading}
+                    </h2>
+                    <ul className="space-y-2">
+                      {legalDocuments.map((item) => {
+                        const isCurrent = item.id === docId;
+                        return (
+                          <li key={item.id}>
+                            {isCurrent ? (
+                              <span
+                                aria-current="page"
+                                className="block text-[13px] font-medium leading-[1.4] text-[#171717]"
+                              >
+                                {item.label}
+                              </span>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => onNavigateDoc(item.id)}
+                                className="text-left text-[13px] font-normal leading-[1.4] text-[#666666] hover:text-[#171717] active:text-[#171717] transition-colors cursor-pointer focus-visible:outline-none focus-visible:underline"
+                              >
+                                {item.label}
+                              </button>
+                            )}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </section>
 
-                <nav aria-label={footerTexts.allDocsHeading}>
-                  <ul className="flex flex-wrap gap-x-5 gap-y-2 text-xs">
-                    {allDocuments.map((item) => {
-                      const isCurrent = item.id === docId;
-                      return (
-                        <li key={item.id}>
-                          {isCurrent ? (
-                            <span
-                              aria-current="page"
-                              className="font-semibold text-black"
-                            >
-                              {item.label}
-                            </span>
-                          ) : (
-                            <button
-                              type="button"
-                              onClick={() => onNavigateDoc(item.id)}
-                              className="font-medium text-blue-600 hover:text-blue-700 hover:underline underline-offset-2 cursor-pointer transition-colors text-left"
-                            >
-                              {item.label}
-                            </button>
-                          )}
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </nav>
+                  <section aria-labelledby="doc-footer-content-heading" className="min-w-0">
+                    <h2
+                      id="doc-footer-content-heading"
+                      className="text-[13.5px] font-medium leading-[1.4] tracking-[-0.01em] text-[#171717] mb-3"
+                    >
+                      {footerTexts.contentHeading}
+                    </h2>
+                    <ul className="space-y-2">
+                      {contentDocuments.map((item) => {
+                        const isCurrent = item.id === docId;
+                        return (
+                          <li key={item.id}>
+                            {isCurrent ? (
+                              <span
+                                aria-current="page"
+                                className="block text-[13px] font-medium leading-[1.4] text-[#171717]"
+                              >
+                                {item.label}
+                              </span>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => onNavigateDoc(item.id)}
+                                className="text-left text-[13px] font-normal leading-[1.4] text-[#666666] hover:text-[#171717] active:text-[#171717] transition-colors cursor-pointer focus-visible:outline-none focus-visible:underline"
+                              >
+                                {item.label}
+                              </button>
+                            )}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </section>
+                </div>
 
-                <p className="pt-2 text-[11.5px] leading-relaxed text-neutral-500">
-                  {footerTexts.creditsLine}
-                </p>
+                <div className="mt-7 pt-4 border-t border-slate-900/[0.08] lg:border-neutral-200/80 flex items-center gap-2">
+                  <SearchLinkLogo size="xs" monochrome showWordmark={false} />
+                  <span className="text-[13px] font-normal leading-none text-[#666666]">
+                    {footerTexts.madeByLine}
+                  </span>
+                </div>
               </div>
             </footer>
           </article>
