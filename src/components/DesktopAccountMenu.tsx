@@ -26,6 +26,7 @@ import { ServiceTrafficView } from './ServiceTrafficView';
 import { ServiceTrafficLimitView } from './ServiceTrafficLimitView';
 import { ServiceTrafficFilterView } from './ServiceTrafficFilterView';
 import { ServiceTrafficSuspendView } from './ServiceTrafficSuspendView';
+import { ServiceEditView } from './ServiceEditView';
 import { QuickSecuritySchemaView } from './QuickSecuritySchemaView';
 import { QuickSecurityRotateView } from './QuickSecurityRotateView';
 import type { PlanTier } from '../lib/accountActionsClient';
@@ -67,6 +68,7 @@ export type DesktopMenuView =
   | 'traffic-limit'
   | 'traffic-filter'
   | 'traffic-suspend'
+  | 'service-edit'
   | 'language';
 
 interface DesktopAccountMenuProps {
@@ -81,6 +83,7 @@ interface DesktopAccountMenuProps {
   selectedTrafficFilterServiceId: string | null;
   trafficFilterPeriod: TrafficFilterPeriod;
   selectedTrafficSuspendServiceId: string | null;
+  selectedEditServiceId: string | null;
   onViewChange: (nextView: DesktopMenuView, service?: OrganizationServiceItem) => void;
   onSelectTrafficFilter: (
     service: OrganizationServiceItem,
@@ -160,6 +163,7 @@ export function DesktopAccountMenu({
   selectedTrafficFilterServiceId,
   trafficFilterPeriod,
   selectedTrafficSuspendServiceId,
+  selectedEditServiceId,
   onViewChange,
   onSelectTrafficFilter,
   user,
@@ -347,6 +351,9 @@ export function DesktopAccountMenu({
   const selectedTrafficSuspendService =
     services.find((srv) => srv.id === selectedTrafficSuspendServiceId) ?? services[0] ?? null;
 
+  const selectedEditService =
+    services.find((srv) => srv.id === selectedEditServiceId) ?? services[0] ?? null;
+
   const totalAccountRequests = useMemo(
     () =>
       services.reduce(
@@ -460,6 +467,7 @@ export function DesktopAccountMenu({
     view === 'traffic-limit' ||
     view === 'traffic-filter' ||
     view === 'traffic-suspend' ||
+    view === 'service-edit' ||
     view === 'language';
   const isServerConnected = serverConnState.autoSyncEnabled;
   const isDesktopServerTestActive =
@@ -491,7 +499,8 @@ export function DesktopAccountMenu({
     !isServerConnected &&
     !isDesktopServerUpdatesActive &&
     !isDesktopSecretKeyActive;
-  const isFullWorkspaceView = isConnectSplitView || view === 'traffic-suspend';
+  const isFullWorkspaceView =
+    isConnectSplitView || view === 'traffic-suspend' || view === 'service-edit';
   const topTitle =
     view === 'google-account'
       ? t.menu.googleAccount
@@ -517,9 +526,11 @@ export function DesktopAccountMenu({
                           ? t.org.trafficFilterTitle
                           : view === 'traffic-suspend'
                             ? t.org.trafficSuspendTitle
-                            : view === 'language'
-                              ? t.menu.language
-                              : t.menu.account;
+                            : view === 'service-edit'
+                              ? t.org.editTitle
+                              : view === 'language'
+                                ? t.menu.language
+                                : t.menu.account;
 
   const handleConfirmSignOut = async () => {
     if (signingOut) return;
@@ -560,9 +571,11 @@ export function DesktopAccountMenu({
                                 ? t.org.trafficFilterTitle
                                 : view === 'traffic-suspend'
                                   ? t.org.trafficSuspendTitle
-                                  : view === 'language'
-                                    ? t.menu.languagesTitle
-                                    : t.menu.accountMenuAria
+                                  : view === 'service-edit'
+                                    ? t.org.editTitle
+                                    : view === 'language'
+                                      ? t.menu.languagesTitle
+                                      : t.menu.accountMenuAria
           }
           initial={
             shouldReduceMotion
@@ -714,7 +727,8 @@ export function DesktopAccountMenu({
                             view === 'store' ||
                               view === 'api-key' ||
                               view === 'endpoint-test' ||
-                              view === 'traffic'
+                              view === 'traffic' ||
+                              view === 'service-edit'
                               ? 'organization'
                               : view === 'advanced-settings'
                                 ? 'google-account'
@@ -731,7 +745,8 @@ export function DesktopAccountMenu({
                               : view === 'store' ||
                                   view === 'api-key' ||
                                   view === 'endpoint-test' ||
-                                  view === 'traffic'
+                                  view === 'traffic' ||
+                                  view === 'service-edit'
                                 ? t.menu.backToOrgAria
                                 : view === 'advanced-settings'
                                   ? t.menu.backToGoogleAccountAria
@@ -1544,6 +1559,20 @@ export function DesktopAccountMenu({
                     }}
                   />
                 </motion.div>
+              ) : view === 'service-edit' && selectedEditService ? (
+                <motion.div
+                  key="desktop-service-edit-view"
+                  initial={shouldReduceMotion ? undefined : { opacity: 0, x: 16 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={shouldReduceMotion ? undefined : { opacity: 0, x: 16 }}
+                  transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+                  className="flex-1 min-h-0 bg-white flex flex-col"
+                >
+                  <ServiceEditView
+                    service={selectedEditService}
+                    variant="desktop"
+                  />
+                </motion.div>
               ) : view === 'schema' && selectedSchemaService ? (
                 <motion.div
                   key="desktop-schema-view"
@@ -1887,6 +1916,9 @@ export function DesktopAccountMenu({
                     }}
                     onOpenTraffic={(service) => {
                       onViewChange('traffic', service);
+                    }}
+                    onOpenEdit={(service) => {
+                      onViewChange('service-edit', service);
                     }}
                     onViewServiceHistory={onViewServiceHistory}
                     onOpenSchema={(service) => {

@@ -25,6 +25,7 @@ export const TRAFFIC_PATH = '/trafico';
 export const TRAFFIC_LIMIT_PATH = '/limitar';
 export const TRAFFIC_FILTER_PATH = '/filtrar';
 export const TRAFFIC_SUSPEND_PATH = '/suspender';
+export const SERVICE_EDIT_PATH = '/edicion';
 export const SEARCH_IA_PATH = '/search-ia';
 
 export type TrafficFilterPeriod = 'minute' | 'hour' | 'day' | 'total';
@@ -47,6 +48,7 @@ export type AppRoute =
   | { kind: 'traffic-limit'; slug?: string }
   | { kind: 'traffic-filter'; period: TrafficFilterPeriod; slug?: string }
   | { kind: 'traffic-suspend'; slug?: string }
+  | { kind: 'service-edit'; slug?: string }
   | { kind: 'search-ia'; slug?: string };
 
 const PRIVACY_POLICY_ALIASES = new Set([
@@ -299,6 +301,15 @@ export function parseAppRoute(pathname: string): AppRoute {
     return { kind: 'traffic-suspend', slug: decodeSlugSegment(firstSeg) };
   }
 
+  if (
+    normalized === SERVICE_EDIT_PATH ||
+    normalized.startsWith(`${SERVICE_EDIT_PATH}/`)
+  ) {
+    const rest = normalized.slice(SERVICE_EDIT_PATH.length).replace(/^\/+/, '');
+    const firstSeg = rest.split('/')[0];
+    return { kind: 'service-edit', slug: decodeSlugSegment(firstSeg) };
+  }
+
   if (normalized === SEARCH_IA_PATH || normalized.startsWith(`${SEARCH_IA_PATH}/`)) {
     const rest = normalized.slice(SEARCH_IA_PATH.length).replace(/^\/+/, '');
     const firstSeg = rest.split('/')[0];
@@ -362,6 +373,10 @@ export function buildAppRoutePath(route: AppRoute): string {
       return route.slug
         ? `${TRAFFIC_SUSPEND_PATH}/${encodeURIComponent(route.slug)}`
         : TRAFFIC_SUSPEND_PATH;
+    case 'service-edit':
+      return route.slug
+        ? `${SERVICE_EDIT_PATH}/${encodeURIComponent(route.slug)}`
+        : SERVICE_EDIT_PATH;
     case 'search-ia':
       return route.slug
         ? `${SEARCH_IA_PATH}/${encodeURIComponent(route.slug)}`
@@ -384,6 +399,7 @@ export function isProtectedAppRoute(route: AppRoute): boolean {
     route.kind === 'traffic-limit' ||
     route.kind === 'traffic-filter' ||
     route.kind === 'traffic-suspend' ||
+    route.kind === 'service-edit' ||
     route.kind === 'search-ia'
   );
 }

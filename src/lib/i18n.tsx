@@ -351,6 +351,13 @@ export interface TranslationDictionary {
     deleteServiceConfirmText: (name: string) => string;
     deleteServiceError: string;
     menuTraffic: string;
+    menuEdit: string;
+    editTitle: string;
+    editImageAria: (name: string) => string;
+    editMenuAria: string;
+    editOptionStorage: string;
+    editOptionUrl: string;
+    editConfirmText: string;
     trafficActionsAria: string;
     trafficTotalLabel: string;
     trafficHourlyLabel: string;
@@ -1102,6 +1109,14 @@ const ES_DICTIONARY: TranslationDictionary = {
     menuViewApi: 'Ver API',
     menuTestEndpoint: 'Probar endpoint',
     menuTraffic: 'Tráfico',
+    menuEdit: 'Edición',
+    editTitle: 'Edición',
+    editImageAria: (name) => `Editar imagen de ${name}`,
+    editMenuAria: 'Opciones de edición de imagen',
+    editOptionStorage: 'Almacenamiento',
+    editOptionUrl: 'URL',
+    editConfirmText:
+      '¿Seguro que quieres editar esta imagen y eres consciente de lo que causa?',
     trafficActionsAria: 'Funciones de tráfico',
     trafficTotalLabel: 'En total',
     trafficHourlyLabel: 'Por hora',
@@ -2015,6 +2030,14 @@ const EN_DICTIONARY: TranslationDictionary = {
     menuViewApi: 'View API',
     menuTestEndpoint: 'Test endpoint',
     menuTraffic: 'Traffic',
+    menuEdit: 'Edit',
+    editTitle: 'Edit',
+    editImageAria: (name) => `Edit image for ${name}`,
+    editMenuAria: 'Image edit options',
+    editOptionStorage: 'Storage',
+    editOptionUrl: 'URL',
+    editConfirmText:
+      'Are you sure you want to edit this image and understand what it changes?',
     trafficActionsAria: 'Traffic options',
     trafficTotalLabel: 'Total',
     trafficHourlyLabel: 'Per hour',
@@ -2928,6 +2951,14 @@ const PT_DICTIONARY: TranslationDictionary = {
     menuViewApi: 'Ver API',
     menuTestEndpoint: 'Testar endpoint',
     menuTraffic: 'Tráfego',
+    menuEdit: 'Edição',
+    editTitle: 'Edição',
+    editImageAria: (name) => `Editar imagem de ${name}`,
+    editMenuAria: 'Opções de edição de imagem',
+    editOptionStorage: 'Armazenamento',
+    editOptionUrl: 'URL',
+    editConfirmText:
+      'Tem certeza de que deseja editar esta imagem e está ciente do que isso causa?',
     trafficActionsAria: 'Opções de tráfego',
     trafficTotalLabel: 'No total',
     trafficHourlyLabel: 'Por hora',

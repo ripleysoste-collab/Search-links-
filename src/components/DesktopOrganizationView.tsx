@@ -75,6 +75,7 @@ interface DesktopOrganizationViewProps {
   onOpenApiKey: (service: OrganizationServiceItem) => void;
   onOpenEndpointTest: (service: OrganizationServiceItem) => void;
   onOpenTraffic?: (service: OrganizationServiceItem) => void;
+  onOpenEdit?: (service: OrganizationServiceItem) => void;
   onViewServiceHistory: (service: OrganizationServiceItem) => void;
   onOpenSchema: (service: OrganizationServiceItem) => void;
   onOpenServiceChat?: (service: OrganizationServiceItem) => void;
@@ -95,6 +96,7 @@ export function DesktopOrganizationView({
   onOpenApiKey,
   onOpenEndpointTest,
   onOpenTraffic,
+  onOpenEdit,
   onViewServiceHistory,
   onOpenSchema,
   onOpenServiceChat,
@@ -950,6 +952,21 @@ export function DesktopOrganizationView({
                                     className="w-full px-3 py-2 rounded-xl text-left text-xs font-medium text-slate-800 hover:bg-slate-50 hover:text-slate-950 transition-colors cursor-pointer whitespace-nowrap"
                                   >
                                     {t.org.menuTraffic}
+                                  </button>
+                                </li>
+                              )}
+                              {onOpenEdit && (
+                                <li>
+                                  <button
+                                    type="button"
+                                    role="menuitem"
+                                    onClick={() => {
+                                      setOpenActionMenuServiceId(null);
+                                      onOpenEdit(service);
+                                    }}
+                                    className="w-full px-3 py-2 rounded-xl text-left text-xs font-medium text-slate-800 hover:bg-slate-50 hover:text-slate-950 transition-colors cursor-pointer whitespace-nowrap"
+                                  >
+                                    {t.org.menuEdit}
                                   </button>
                                 </li>
                               )}

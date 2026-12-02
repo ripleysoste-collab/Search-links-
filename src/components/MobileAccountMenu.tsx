@@ -33,6 +33,7 @@ import { ServiceTrafficView } from './ServiceTrafficView';
 import { ServiceTrafficLimitView } from './ServiceTrafficLimitView';
 import { ServiceTrafficFilterView } from './ServiceTrafficFilterView';
 import { ServiceTrafficSuspendView } from './ServiceTrafficSuspendView';
+import { ServiceEditView } from './ServiceEditView';
 import { QuickSecuritySchemaView } from './QuickSecuritySchemaView';
 import { QuickSecurityRotateView } from './QuickSecurityRotateView';
 import type { PlanTier } from '../lib/accountActionsClient';
@@ -78,7 +79,8 @@ interface MobileAccountMenuProps {
     | 'traffic'
     | 'traffic-limit'
     | 'traffic-filter'
-    | 'traffic-suspend';
+    | 'traffic-suspend'
+    | 'service-edit';
   selectedStoreServiceId: string | null;
   selectedSchemaServiceId: string | null;
   selectedApiKeyServiceId: string | null;
@@ -88,6 +90,7 @@ interface MobileAccountMenuProps {
   selectedTrafficFilterServiceId: string | null;
   trafficFilterPeriod: TrafficFilterPeriod;
   selectedTrafficSuspendServiceId: string | null;
+  selectedEditServiceId: string | null;
   user: User;
   orgProfile: OrganizationProfile;
   services: OrganizationServiceItem[];
@@ -121,6 +124,7 @@ interface MobileAccountMenuProps {
     period: TrafficFilterPeriod,
   ) => void;
   onOpenTrafficSuspend: (service: OrganizationServiceItem) => void;
+  onOpenEdit: (service: OrganizationServiceItem) => void;
   onBackToOrganization: () => void;
   onOpenSchema: (service: OrganizationServiceItem) => void;
   onCloseSchema: () => void;
@@ -191,6 +195,7 @@ export function MobileAccountMenu({
   selectedTrafficFilterServiceId,
   trafficFilterPeriod,
   selectedTrafficSuspendServiceId,
+  selectedEditServiceId,
   user,
   orgProfile,
   services,
@@ -221,6 +226,7 @@ export function MobileAccountMenu({
   onOpenTrafficLimit,
   onOpenTrafficFilter,
   onOpenTrafficSuspend,
+  onOpenEdit,
   onBackToOrganization,
   onOpenSchema,
   onCloseSchema,
@@ -304,6 +310,9 @@ export function MobileAccountMenu({
 
   const selectedTrafficSuspendService =
     services.find((srv) => srv.id === selectedTrafficSuspendServiceId) ?? services[0] ?? null;
+
+  const selectedEditService =
+    services.find((srv) => srv.id === selectedEditServiceId) ?? services[0] ?? null;
 
   const totalAccountRequests = useMemo(
     () =>
@@ -1064,7 +1073,9 @@ export function MobileAccountMenu({
                           ? t.org.trafficFilterTitle
                           : panelSubView === 'traffic-suspend'
                             ? t.org.trafficSuspendTitle
-                            : t.menu.organization
+                            : panelSubView === 'service-edit'
+                              ? t.org.editTitle
+                              : t.menu.organization
             }
             initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 12 }}
             animate={shouldReduceMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
@@ -1080,7 +1091,8 @@ export function MobileAccountMenu({
                   panelSubView === 'traffic' ||
                   panelSubView === 'traffic-limit' ||
                   panelSubView === 'traffic-filter' ||
-                  panelSubView === 'traffic-suspend') && (
+                  panelSubView === 'traffic-suspend' ||
+                  panelSubView === 'service-edit') && (
                   <button
                     type="button"
                     onClick={() => {
@@ -1134,7 +1146,9 @@ export function MobileAccountMenu({
                               ? t.org.trafficFilterTitle
                               : panelSubView === 'traffic-suspend'
                                 ? t.org.trafficSuspendTitle
-                                : t.menu.organization}
+                                : panelSubView === 'service-edit'
+                                  ? t.org.editTitle
+                                  : t.menu.organization}
                 </span>
               </div>
 
@@ -1394,6 +1408,11 @@ export function MobileAccountMenu({
                   onOpenDocumentation('traffic');
                 }}
               />
+            ) : panelSubView === 'service-edit' && selectedEditService ? (
+              <ServiceEditView
+                service={selectedEditService}
+                variant="mobile"
+              />
             ) : (
               <MobileOrganizationView
                 orgProfile={orgProfile}
@@ -1407,6 +1426,7 @@ export function MobileAccountMenu({
                 onOpenApiKey={onOpenApiKey}
                 onOpenEndpointTest={onOpenEndpointTest}
                 onOpenTraffic={onOpenTraffic}
+                onOpenEdit={onOpenEdit}
                 onViewServiceHistory={onViewServiceHistory}
                 onOpenSchema={onOpenSchema}
                 onOpenServiceChat={onOpenServiceChat}
