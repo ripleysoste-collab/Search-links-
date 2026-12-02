@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type ChangeEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ChangeEvent } from 'react';
+import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
   Camera,
@@ -77,6 +78,15 @@ export function MobileOrganizationView({
   const [openActionMenuServiceId, setOpenActionMenuServiceId] = useState<string | null>(
     null,
   );
+  const serviceScrollContainerRef = useRef<HTMLDivElement>(null);
+  const actionMenuTriggerRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const [actionMenuCoords, setActionMenuCoords] = useState<{
+    openDownward: boolean;
+    top?: number;
+    bottom?: number;
+    right: number;
+    maxHeight: number;
+  } | null>(null);
   const [confirmDeleteServiceId, setConfirmDeleteServiceId] = useState<string | null>(
     null,
   );
@@ -109,6 +119,55 @@ export function MobileOrganizationView({
     };
   }, [storePickerOpen]);
 
+  const updateActionMenuCoords = useCallback(() => {
+    if (!openActionMenuServiceId) {
+      setActionMenuCoords(null);
+      return;
+    }
+    const trigger = actionMenuTriggerRefs.current[openActionMenuServiceId];
+    if (!trigger) {
+      setActionMenuCoords(null);
+      return;
+    }
+
+    const rect = trigger.getBoundingClientRect();
+    const vh = window.innerHeight;
+    const vw = window.innerWidth;
+    const safeTop = 64; // Keeps menu clear of the mobile header bar
+    const edgeMargin = 12;
+    const estimatedMenuHeight = 310;
+
+    const spaceBelow = vh - edgeMargin - (rect.bottom + 6);
+    const spaceAbove = rect.top - 6 - safeTop;
+    const openDownward =
+      spaceBelow >= estimatedMenuHeight || spaceBelow >= spaceAbove;
+    const right = Math.max(edgeMargin, vw - rect.right);
+
+    if (openDownward) {
+      const clampedTop = Math.max(safeTop, rect.bottom + 6);
+      const maxHeight = Math.max(160, vh - edgeMargin - clampedTop);
+      setActionMenuCoords({
+        openDownward: true,
+        top: clampedTop,
+        right,
+        maxHeight,
+      });
+    } else {
+      const bottom = Math.max(edgeMargin, vh - (rect.top - 6));
+      const maxHeight = Math.max(160, rect.top - 6 - safeTop);
+      setActionMenuCoords({
+        openDownward: false,
+        bottom,
+        right,
+        maxHeight,
+      });
+    }
+  }, [openActionMenuServiceId]);
+
+  useLayoutEffect(() => {
+    updateActionMenuCoords();
+  }, [updateActionMenuCoords]);
+
   useEffect(() => {
     if (!openActionMenuServiceId) return;
     const handleOutside = (event: MouseEvent | TouchEvent) => {
@@ -117,13 +176,25 @@ export function MobileOrganizationView({
         setOpenActionMenuServiceId(null);
       }
     };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setOpenActionMenuServiceId(null);
+      }
+    };
+    const scrollEl = serviceScrollContainerRef.current;
     window.addEventListener('mousedown', handleOutside);
     window.addEventListener('touchstart', handleOutside);
+    window.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('resize', updateActionMenuCoords);
+    scrollEl?.addEventListener('scroll', updateActionMenuCoords, { passive: true });
     return () => {
       window.removeEventListener('mousedown', handleOutside);
       window.removeEventListener('touchstart', handleOutside);
+      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('resize', updateActionMenuCoords);
+      scrollEl?.removeEventListener('scroll', updateActionMenuCoords);
     };
-  }, [openActionMenuServiceId]);
+  }, [openActionMenuServiceId, updateActionMenuCoords]);
 
   const handleOnboardingLogoChange = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -434,7 +505,10 @@ export function MobileOrganizationView({
   const activeLogoSrc = orgProfile.logoUrl || googlePhotoUrl;
 
   return (
-    <div className="relative flex-1 overflow-y-auto px-5 py-4 flex flex-col gap-5">
+    <div
+      ref={serviceScrollContainerRef}
+      className="relative flex-1 overflow-y-auto px-5 py-4 flex flex-col gap-5"
+    >
       {/* Compact Org Identity Header + Store Icon */}
       <div className="flex items-center justify-between gap-3 pb-4 border-b border-slate-200/75">
         <div className="flex items-center gap-3 min-w-0 flex-1">
@@ -641,11 +715,11 @@ export function MobileOrganizationView({
           </div>
         ) : (
           <ul className="space-y-2.5 pb-36">
-            {services.map((service, idx) => {
+            {services.map((service) => {
               const isEditingThis = editingServiceId === service.id;
               const isConfirmingDelete = confirmDeleteServiceId === service.id;
               const isDeletingThis = deletingServiceId === service.id;
-              const openMenuDownward = idx === 0;
+              const isMenuOpenForThis = openActionMenuServiceId === service.id;
 
               return (
                 <li
@@ -705,6 +779,9 @@ export function MobileOrganizationView({
 
                     <div data-mobile-service-action-menu className="relative shrink-0">
                       <button
+                        ref={(el) => {
+                          actionMenuTriggerRefs.current[service.id] = el;
+                        }}
                         type="button"
                         onClick={() =>
                           setOpenActionMenuServiceId((prev) =>
@@ -712,156 +789,16 @@ export function MobileOrganizationView({
                           )
                         }
                         aria-haspopup="menu"
-                        aria-expanded={openActionMenuServiceId === service.id}
+                        aria-expanded={isMenuOpenForThis}
                         aria-label={t.org.moreActionsAria(service.name)}
                         className={`w-8 h-8 rounded-lg flex items-center justify-center transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 ${
-                          openActionMenuServiceId === service.id
+                          isMenuOpenForThis
                             ? 'bg-white text-slate-950 shadow-2xs'
                             : 'text-slate-400 hover:text-slate-900 active:bg-white'
                         }`}
                       >
                         <MoreHorizontal className="w-4 h-4" aria-hidden="true" />
                       </button>
-
-                      <AnimatePresence>
-                        {openActionMenuServiceId === service.id && (
-                          <motion.div
-                            role="menu"
-                            aria-label={t.org.moreActionsAria(service.name)}
-                            initial={
-                              shouldReduceMotion
-                                ? { opacity: 0 }
-                                : { opacity: 0, scale: 0.96, y: openMenuDownward ? -4 : 4 }
-                            }
-                            animate={{ opacity: 1, scale: 1, y: 0 }}
-                            exit={
-                              shouldReduceMotion
-                                ? { opacity: 0 }
-                                : { opacity: 0, scale: 0.96, y: openMenuDownward ? -4 : 4 }
-                            }
-                            transition={{ duration: 0.14 }}
-                            className={`absolute right-0 ${
-                              openMenuDownward ? 'top-full mt-1.5' : 'bottom-full mb-1.5'
-                            } w-44 rounded-2xl border border-slate-200/95 bg-white shadow-[0_16px_40px_-12px_rgba(15,23,42,0.24)] p-1 z-30`}
-                          >
-                            <ul className="divide-y divide-slate-100">
-                              <li>
-                                <button
-                                  type="button"
-                                  role="menuitem"
-                                  onClick={() => {
-                                    setOpenActionMenuServiceId(null);
-                                    onOpenApiKey(service);
-                                  }}
-                                  className="w-full px-3 py-2.5 rounded-xl text-left text-xs font-medium text-slate-800 active:bg-slate-50 cursor-pointer whitespace-nowrap"
-                                >
-                                  {t.org.menuViewApi}
-                                </button>
-                              </li>
-                              <li>
-                                <button
-                                  type="button"
-                                  role="menuitem"
-                                  onClick={() => {
-                                    setOpenActionMenuServiceId(null);
-                                    onOpenEndpointTest(service);
-                                  }}
-                                  className="w-full px-3 py-2.5 rounded-xl text-left text-xs font-medium text-slate-800 active:bg-slate-50 cursor-pointer whitespace-nowrap"
-                                >
-                                  {t.org.menuTestEndpoint}
-                                </button>
-                              </li>
-                              {onOpenServiceChat && (
-                                <li>
-                                  <button
-                                    type="button"
-                                    role="menuitem"
-                                    onClick={() => {
-                                      setOpenActionMenuServiceId(null);
-                                      onOpenServiceChat(service);
-                                    }}
-                                    className="w-full px-3 py-2.5 rounded-xl text-left text-xs font-medium text-slate-800 active:bg-slate-50 cursor-pointer whitespace-nowrap"
-                                  >
-                                    {t.org.menuSearchAi}
-                                  </button>
-                                </li>
-                              )}
-                              <li>
-                                <button
-                                  type="button"
-                                  role="menuitem"
-                                  onClick={() => {
-                                    setOpenActionMenuServiceId(null);
-                                    onViewServiceHistory(service);
-                                  }}
-                                  className="w-full px-3 py-2.5 rounded-xl text-left text-xs font-medium text-slate-800 active:bg-slate-50 cursor-pointer whitespace-nowrap"
-                                >
-                                  {t.org.menuViewProcess}
-                                </button>
-                              </li>
-                              <li>
-                                <button
-                                  type="button"
-                                  role="menuitem"
-                                  onClick={() => {
-                                    setOpenActionMenuServiceId(null);
-                                    onOpenSchema(service);
-                                  }}
-                                  className="w-full px-3 py-2.5 rounded-xl text-left text-xs font-medium text-slate-800 active:bg-slate-50 cursor-pointer whitespace-nowrap"
-                                >
-                                  {t.org.menuViewSchema}
-                                </button>
-                              </li>
-                              {onOpenTraffic && (
-                                <li>
-                                  <button
-                                    type="button"
-                                    role="menuitem"
-                                    onClick={() => {
-                                      setOpenActionMenuServiceId(null);
-                                      onOpenTraffic(service);
-                                    }}
-                                    className="w-full px-3 py-2.5 rounded-xl text-left text-xs font-medium text-slate-800 active:bg-slate-50 cursor-pointer whitespace-nowrap"
-                                  >
-                                    {t.org.menuTraffic}
-                                  </button>
-                                </li>
-                              )}
-                              {onOpenEdit && (
-                                <li>
-                                  <button
-                                    type="button"
-                                    role="menuitem"
-                                    onClick={() => {
-                                      setOpenActionMenuServiceId(null);
-                                      onOpenEdit(service);
-                                    }}
-                                    className="w-full px-3 py-2.5 rounded-xl text-left text-xs font-medium text-slate-800 active:bg-slate-50 cursor-pointer whitespace-nowrap"
-                                  >
-                                    {t.org.menuEdit}
-                                  </button>
-                                </li>
-                              )}
-                              {onDeleteService && (
-                                <li>
-                                  <button
-                                    type="button"
-                                    role="menuitem"
-                                    onClick={() => {
-                                      setOpenActionMenuServiceId(null);
-                                      setDeleteServiceError(null);
-                                      setConfirmDeleteServiceId(service.id);
-                                    }}
-                                    className="w-full px-3 py-2.5 rounded-xl text-left text-xs font-medium text-rose-600 active:bg-rose-50 cursor-pointer whitespace-nowrap"
-                                  >
-                                    {t.org.menuDeleteService}
-                                  </button>
-                                </li>
-                              )}
-                            </ul>
-                          </motion.div>
-                        )}
-                      </AnimatePresence>
                     </div>
                   </div>
 
@@ -912,6 +849,175 @@ export function MobileOrganizationView({
           </ul>
         )}
       </div>
+
+      {/* Portaled service action menu so options are never clipped by card bounds or scroll edges */}
+      {typeof document !== 'undefined' &&
+        createPortal(
+          <AnimatePresence>
+            {openActionMenuServiceId &&
+              actionMenuCoords &&
+              (() => {
+                const activeService = services.find(
+                  (entry) => entry.id === openActionMenuServiceId,
+                );
+                if (!activeService) return null;
+
+                return (
+                  <motion.div
+                    key={`mob-srv-menu-${activeService.id}`}
+                    data-mobile-service-action-menu
+                    role="menu"
+                    aria-label={t.org.moreActionsAria(activeService.name)}
+                    initial={
+                      shouldReduceMotion
+                        ? { opacity: 0 }
+                        : {
+                            opacity: 0,
+                            scale: 0.96,
+                            y: actionMenuCoords.openDownward ? -4 : 4,
+                          }
+                    }
+                    animate={{ opacity: 1, scale: 1, y: 0 }}
+                    exit={
+                      shouldReduceMotion
+                        ? { opacity: 0 }
+                        : {
+                            opacity: 0,
+                            scale: 0.96,
+                            y: actionMenuCoords.openDownward ? -4 : 4,
+                          }
+                    }
+                    transition={{ duration: 0.14 }}
+                    style={{
+                      position: 'fixed',
+                      top: actionMenuCoords.top,
+                      bottom: actionMenuCoords.bottom,
+                      right: actionMenuCoords.right,
+                      maxHeight: actionMenuCoords.maxHeight,
+                    }}
+                    className="w-48 max-w-[calc(100vw-24px)] rounded-2xl border border-slate-200/95 bg-white shadow-[0_18px_44px_-12px_rgba(15,23,42,0.28)] p-1 z-[80] overflow-y-auto overscroll-contain lg:hidden"
+                  >
+                    <ul className="divide-y divide-slate-100">
+                      <li>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setOpenActionMenuServiceId(null);
+                            onOpenApiKey(activeService);
+                          }}
+                          className="w-full px-3 py-2.5 rounded-xl text-left text-xs font-medium text-slate-800 active:bg-slate-50 cursor-pointer whitespace-nowrap"
+                        >
+                          {t.org.menuViewApi}
+                        </button>
+                      </li>
+                      <li>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setOpenActionMenuServiceId(null);
+                            onOpenEndpointTest(activeService);
+                          }}
+                          className="w-full px-3 py-2.5 rounded-xl text-left text-xs font-medium text-slate-800 active:bg-slate-50 cursor-pointer whitespace-nowrap"
+                        >
+                          {t.org.menuTestEndpoint}
+                        </button>
+                      </li>
+                      {onOpenServiceChat && (
+                        <li>
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                              setOpenActionMenuServiceId(null);
+                              onOpenServiceChat(activeService);
+                            }}
+                            className="w-full px-3 py-2.5 rounded-xl text-left text-xs font-medium text-slate-800 active:bg-slate-50 cursor-pointer whitespace-nowrap"
+                          >
+                            {t.org.menuSearchAi}
+                          </button>
+                        </li>
+                      )}
+                      <li>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setOpenActionMenuServiceId(null);
+                            onViewServiceHistory(activeService);
+                          }}
+                          className="w-full px-3 py-2.5 rounded-xl text-left text-xs font-medium text-slate-800 active:bg-slate-50 cursor-pointer whitespace-nowrap"
+                        >
+                          {t.org.menuViewProcess}
+                        </button>
+                      </li>
+                      <li>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setOpenActionMenuServiceId(null);
+                            onOpenSchema(activeService);
+                          }}
+                          className="w-full px-3 py-2.5 rounded-xl text-left text-xs font-medium text-slate-800 active:bg-slate-50 cursor-pointer whitespace-nowrap"
+                        >
+                          {t.org.menuViewSchema}
+                        </button>
+                      </li>
+                      {onOpenTraffic && (
+                        <li>
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                              setOpenActionMenuServiceId(null);
+                              onOpenTraffic(activeService);
+                            }}
+                            className="w-full px-3 py-2.5 rounded-xl text-left text-xs font-medium text-slate-800 active:bg-slate-50 cursor-pointer whitespace-nowrap"
+                          >
+                            {t.org.menuTraffic}
+                          </button>
+                        </li>
+                      )}
+                      {onOpenEdit && (
+                        <li>
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                              setOpenActionMenuServiceId(null);
+                              onOpenEdit(activeService);
+                            }}
+                            className="w-full px-3 py-2.5 rounded-xl text-left text-xs font-medium text-slate-800 active:bg-slate-50 cursor-pointer whitespace-nowrap"
+                          >
+                            {t.org.menuEdit}
+                          </button>
+                        </li>
+                      )}
+                      {onDeleteService && (
+                        <li>
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                              setOpenActionMenuServiceId(null);
+                              setDeleteServiceError(null);
+                              setConfirmDeleteServiceId(activeService.id);
+                            }}
+                            className="w-full px-3 py-2.5 rounded-xl text-left text-xs font-medium text-rose-600 active:bg-rose-50 cursor-pointer whitespace-nowrap"
+                          >
+                            {t.org.menuDeleteService}
+                          </button>
+                        </li>
+                      )}
+                    </ul>
+                  </motion.div>
+                );
+              })()}
+          </AnimatePresence>,
+          document.body,
+        )}
     </div>
   );
 }

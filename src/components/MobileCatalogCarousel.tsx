@@ -1,4 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type MouseEvent as ReactMouseEvent,
+  type PointerEvent as ReactPointerEvent,
+} from 'react';
 import {
   AnimatePresence,
   motion,
@@ -83,6 +90,13 @@ const BENEFIT_VISUALS = {
   'ready-to-share': { icon: Copy, toneClass: 'bg-rose-50 text-rose-600' },
 } as const;
 
+function getMobileShowcaseHeights(viewportHeight: number) {
+  const safeVh = viewportHeight > 0 ? viewportHeight : 760;
+  const idle = Math.round(Math.max(172, Math.min(safeVh * 0.285, 208)));
+  const process = Math.round(Math.max(245, Math.min(safeVh * 0.42, 310)));
+  return { idle, process };
+}
+
 export function MobileCatalogCarousel({
   images,
   isUnified,
@@ -135,8 +149,76 @@ export function MobileCatalogCarousel({
   const [mergeStage, setMergeStage] = useState<'idle' | 'merging' | 'unified'>(
     isReadOnlyReplay ? 'unified' : 'idle',
   );
+  const [showcaseHeights, setShowcaseHeights] = useState(() =>
+    getMobileShowcaseHeights(
+      typeof window !== 'undefined' ? window.innerHeight : 760,
+    ),
+  );
+  const carouselDragRef = useRef<{
+    active: boolean;
+    pointerId: number | null;
+    startX: number;
+    scrollLeft: number;
+  }>({
+    active: false,
+    pointerId: null,
+    startX: 0,
+    scrollLeft: 0,
+  });
+  const carouselDragMovedRef = useRef(false);
   const shouldReduceMotion = useReducedMotion();
   const { t, locale } = useI18n();
+
+  const handleCarouselPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (e.pointerType !== 'mouse' || e.button !== 0 || mergeStage === 'merging') {
+      return;
+    }
+    const el = scrollRef.current;
+    if (!el) return;
+    carouselDragMovedRef.current = false;
+    carouselDragRef.current = {
+      active: true,
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      scrollLeft: el.scrollLeft,
+    };
+  };
+
+  const handleCarouselPointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const state = carouselDragRef.current;
+    if (!state.active || e.pointerType !== 'mouse') return;
+    const el = scrollRef.current;
+    if (!el) return;
+    const dx = e.clientX - state.startX;
+    if (Math.abs(dx) > 6) {
+      carouselDragMovedRef.current = true;
+    }
+    if (carouselDragMovedRef.current) {
+      el.scrollLeft = state.scrollLeft - dx;
+    }
+  };
+
+  const stopCarouselDrag = () => {
+    carouselDragRef.current.active = false;
+    carouselDragRef.current.pointerId = null;
+  };
+
+  const handleCarouselClickCapture = (e: ReactMouseEvent<HTMLDivElement>) => {
+    if (carouselDragMovedRef.current) {
+      e.preventDefault();
+      e.stopPropagation();
+      carouselDragMovedRef.current = false;
+    }
+  };
+
+  useEffect(() => {
+    const syncHeights = () => {
+      setShowcaseHeights(getMobileShowcaseHeights(window.innerHeight));
+    };
+    syncHeights();
+    window.addEventListener('resize', syncHeights);
+    return () => window.removeEventListener('resize', syncHeights);
+  }, []);
 
   useEffect(() => {
     setExpandedMappedIds({});
@@ -581,6 +663,18 @@ export function MobileCatalogCarousel({
   };
 
   const isDenseMobileGrid = images.length > 12;
+  const isIdleScrollableGrid = images.length > 16;
+  const idleMobileCols =
+    images.length <= 1
+      ? 1
+      : images.length <= 4
+        ? 2
+        : images.length <= 9
+          ? 3
+          : images.length <= 12
+            ? 4
+            : 5;
+  const idleMobileRows = Math.max(1, Math.ceil(images.length / idleMobileCols));
   const mobileCols =
     images.length <= 1 ? 1 : images.length <= 4 ? 2 : isDenseMobileGrid ? 4 : 3;
   const unifiedMobileCols =
@@ -602,31 +696,51 @@ export function MobileCatalogCarousel({
           <div
             ref={scrollRef}
             onScroll={handleScroll}
-            className={`-mx-4 sm:-mx-5 w-[calc(100%+2rem)] sm:w-[calc(100%+2.5rem)] snap-x snap-mandatory scroll-pl-4 sm:scroll-pl-5 px-4 sm:px-5 pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${
+            onPointerDown={handleCarouselPointerDown}
+            onPointerMove={handleCarouselPointerMove}
+            onPointerUp={stopCarouselDrag}
+            onPointerCancel={stopCarouselDrag}
+            onPointerLeave={stopCarouselDrag}
+            onClickCapture={handleCarouselClickCapture}
+            className={`-mx-4 sm:-mx-5 w-[calc(100%+2rem)] sm:w-[calc(100%+2.5rem)] snap-x snap-proximity scroll-pl-4 sm:scroll-pl-5 px-4 sm:px-5 pb-3 [touch-action:pan-x_pan-y] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${
               mergeStage === 'merging' ? 'overflow-hidden' : 'overflow-x-auto'
             }`}
             aria-label={t.pipeline.mobileCarouselAria}
           >
             <div className="flex items-start gap-3.5 w-max pr-4 sm:pr-5">
-              {/* Card 1: Expands cleanly to full visible mobile width during merge */}
+              {/* Card 1: Expands smoothly in width and downward in height to full processing size during merge */}
               <motion.div
                 animate={
                   mergeStage === 'merging'
-                    ? { width: 'calc(100vw - 2rem)' }
+                    ? { width: 'calc(100vw - 2rem)', maxWidth: 'calc(100vw - 2rem)' }
                     : undefined
                 }
-                transition={{ duration: 0.44, ease: [0.22, 1, 0.36, 1] }}
+                transition={{
+                  duration: shouldReduceMotion ? 0 : 0.44,
+                  ease: [0.22, 1, 0.36, 1],
+                }}
                 className="w-[62vw] max-w-[248px] shrink-0 snap-start flex flex-col"
               >
                 <h2 className="text-[13.5px] font-semibold text-slate-950 tracking-[-0.015em] mb-2 pl-1">
                   {t.pipeline.stageImagesTitle}
                 </h2>
 
-                <section
+                <motion.section
                   aria-label={t.pipeline.stageImagesTitle}
-                  className={`h-[min(41dvh,300px)] min-h-[245px] w-full rounded-[18px] bg-white/95 backdrop-blur-sm border border-slate-200/80 shadow-[0_14px_38px_-12px_rgba(15,23,42,0.11),0_4px_12px_-4px_rgba(37,99,235,0.06)] p-2 ${
-                    isDenseMobileGrid && !isExtracting
-                      ? 'overflow-y-auto overscroll-contain'
+                  initial={false}
+                  animate={{
+                    height:
+                      mergeStage === 'merging'
+                        ? showcaseHeights.process
+                        : showcaseHeights.idle,
+                  }}
+                  transition={{
+                    duration: shouldReduceMotion ? 0 : 0.44,
+                    ease: [0.22, 1, 0.36, 1],
+                  }}
+                  className={`w-full rounded-[16px] bg-transparent border border-slate-900/[0.11] p-2 [touch-action:pan-x_pan-y] ${
+                    isIdleScrollableGrid && !isExtracting
+                      ? 'overflow-y-auto'
                       : 'overflow-hidden'
                   }`}
                 >
@@ -635,15 +749,15 @@ export function MobileCatalogCarousel({
                   ) : (
                     <div
                       className={
-                        isDenseMobileGrid
+                        isIdleScrollableGrid
                           ? 'w-full grid gap-1.5 content-start'
                           : 'w-full h-full grid gap-1'
                       }
                       style={{
-                        gridTemplateColumns: `repeat(${mobileCols}, minmax(0, 1fr))`,
-                        ...(isDenseMobileGrid
+                        gridTemplateColumns: `repeat(${idleMobileCols}, minmax(0, 1fr))`,
+                        ...(isIdleScrollableGrid
                           ? {}
-                          : { gridTemplateRows: `repeat(${mobileRows}, minmax(0, 1fr))` }),
+                          : { gridTemplateRows: `repeat(${idleMobileRows}, minmax(0, 1fr))` }),
                       }}
                     >
                       {images.map((item) => {
@@ -656,11 +770,11 @@ export function MobileCatalogCarousel({
                             onClick={() => setFullscreenImage(item)}
                             aria-label={t.pipeline.viewProductAria(item.alt)}
                             className={`relative w-full ${
-                              isDenseMobileGrid ? 'aspect-square' : 'h-full'
-                            } overflow-hidden rounded-lg bg-slate-50 ring-1 ring-inset ring-black/[0.04] active:scale-[0.96] transition-transform duration-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/60`}
+                              isIdleScrollableGrid ? 'aspect-square' : 'h-full'
+                            } overflow-hidden rounded-lg bg-slate-900/[0.04] ring-1 ring-inset ring-black/[0.04] active:scale-[0.96] transition-transform duration-100 [touch-action:pan-x_pan-y] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/60`}
                           >
                             {hasError ? (
-                              <div className="w-full h-full flex items-center justify-center bg-slate-100 text-slate-400">
+                              <div className="w-full h-full flex items-center justify-center bg-slate-900/[0.06] text-slate-400">
                                 <ImageIcon className="w-3.5 h-3.5" aria-hidden="true" />
                               </div>
                             ) : (
@@ -672,7 +786,7 @@ export function MobileCatalogCarousel({
                                 onError={() =>
                                   setFailedIds((prev) => ({ ...prev, [item.id]: true }))
                                 }
-                                className="w-full h-full object-cover select-none"
+                                className="w-full h-full object-cover select-none pointer-events-none"
                                 draggable={false}
                               />
                             )}
@@ -681,7 +795,7 @@ export function MobileCatalogCarousel({
                       })}
                     </div>
                   )}
-                </section>
+                </motion.section>
               </motion.div>
 
               {/* Card 2: Slides smoothly leftward into Card 1 when merging */}
@@ -691,7 +805,10 @@ export function MobileCatalogCarousel({
                     ? { x: -110, opacity: 0, scale: 0.94 }
                     : { x: 0, opacity: 1, scale: 1 }
                 }
-                transition={{ duration: 0.36, ease: [0.22, 1, 0.36, 1] }}
+                transition={{
+                  duration: shouldReduceMotion ? 0 : 0.36,
+                  ease: [0.22, 1, 0.36, 1],
+                }}
                 className="w-[62vw] max-w-[248px] shrink-0 snap-start flex flex-col"
               >
                 <h2 className="text-[13.5px] font-semibold text-slate-950 tracking-[-0.015em] mb-2 pl-1">
@@ -700,21 +817,14 @@ export function MobileCatalogCarousel({
 
                 <section
                   aria-label={t.pipeline.stageMetadataTitle}
-                  className={`h-[min(41dvh,300px)] min-h-[245px] w-full rounded-[18px] bg-white/95 backdrop-blur-sm border border-slate-200/80 shadow-[0_14px_38px_-12px_rgba(15,23,42,0.11),0_4px_12px_-4px_rgba(37,99,235,0.06)] px-2.5 py-1.5 ${
-                    isDenseMobileGrid ? 'overflow-y-auto overscroll-contain' : 'overflow-hidden'
-                  }`}
+                  style={{ height: showcaseHeights.idle }}
+                  className="w-full rounded-[16px] bg-transparent border border-slate-900/[0.11] px-2.5 py-1.5 overflow-hidden [touch-action:pan-x_pan-y]"
                 >
-                  <div
-                    className={`w-full flex flex-col divide-y divide-slate-100/85 select-none ${
-                      isDenseMobileGrid ? '' : 'h-full overflow-hidden'
-                    }`}
-                  >
+                  <div className="w-full h-full flex flex-col divide-y divide-slate-900/[0.06] select-none overflow-hidden">
                     {images.map((item) => (
                       <div
                         key={`mobile-url-${item.id}`}
-                        className={`${
-                          isDenseMobileGrid ? 'h-7 shrink-0' : 'flex-1 max-h-7'
-                        } flex items-center gap-1.5 px-0.5 min-w-0`}
+                        className="h-6 shrink-0 flex items-center gap-1.5 px-0.5 min-w-0"
                       >
                         <Eye
                           className="w-2.5 h-2.5 text-blue-500/70 shrink-0"
@@ -736,7 +846,10 @@ export function MobileCatalogCarousel({
                     ? { x: -180, opacity: 0, scale: 0.94 }
                     : { x: 0, opacity: 1, scale: 1 }
                 }
-                transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
+                transition={{
+                  duration: shouldReduceMotion ? 0 : 0.32,
+                  ease: [0.22, 1, 0.36, 1],
+                }}
                 className="w-[62vw] max-w-[248px] shrink-0 snap-start flex flex-col"
               >
                 <h2 className="text-[13.5px] font-semibold text-slate-950 tracking-[-0.015em] mb-2 pl-1">
@@ -745,7 +858,8 @@ export function MobileCatalogCarousel({
 
                 <section
                   aria-label={t.pipeline.whyUseSearchLinkAria}
-                  className="h-[min(41dvh,300px)] min-h-[245px] w-full flex flex-col justify-between gap-2"
+                  style={{ height: showcaseHeights.idle }}
+                  className="w-full flex flex-col justify-between gap-1.5 [touch-action:pan-x_pan-y]"
                 >
                   {t.pipeline.benefits.map((benefit) => {
                     const visual =
@@ -755,20 +869,20 @@ export function MobileCatalogCarousel({
                     return (
                       <article
                         key={benefit.id}
-                        className="flex-1 min-h-0 w-full rounded-[14px] bg-white/95 backdrop-blur-sm border border-slate-200/80 shadow-[0_8px_22px_-10px_rgba(15,23,42,0.11),0_2px_8px_-3px_rgba(37,99,235,0.05)] px-2.5 py-1.5 flex items-center gap-2.5"
+                        className="flex-1 min-h-0 w-full rounded-[12px] bg-transparent border border-slate-900/[0.11] px-2.5 py-1 flex items-center gap-2 select-none [touch-action:pan-x_pan-y]"
                       >
                         <div
-                          className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${visual.toneClass}`}
+                          className={`w-6 h-6 rounded-lg flex items-center justify-center shrink-0 ${visual.toneClass}`}
                           aria-hidden="true"
                         >
-                          <Icon className="w-3.5 h-3.5" />
+                          <Icon className="w-3 h-3" />
                         </div>
 
                         <div className="min-w-0 flex-1">
-                          <h3 className="text-[11px] font-semibold text-slate-950 leading-tight truncate">
+                          <h3 className="text-[10.5px] font-semibold text-slate-950 leading-tight truncate">
                             {benefit.title}
                           </h3>
-                          <p className="mt-0.5 text-[9.5px] leading-[1.2] text-slate-500 line-clamp-2">
+                          <p className="mt-[1px] text-[8.5px] leading-[1.15] text-slate-500 line-clamp-2">
                             {benefit.description}
                           </p>
                         </div>
@@ -805,7 +919,7 @@ export function MobileCatalogCarousel({
               <div
                 ref={compressionScrollRef}
                 onScroll={handleCompressionScroll}
-                className="relative -mx-4 sm:-mx-5 w-[calc(100%+2rem)] sm:w-[calc(100%+2.5rem)] overflow-x-auto snap-x snap-mandatory scroll-pl-4 sm:scroll-pl-5 px-4 sm:px-5 pb-2.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                className="relative -mx-4 sm:-mx-5 w-[calc(100%+2rem)] sm:w-[calc(100%+2.5rem)] overflow-x-auto snap-x snap-proximity scroll-pl-4 sm:scroll-pl-5 px-4 sm:px-5 pb-2.5 [touch-action:pan-x_pan-y] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
                 aria-label={t.pipeline.mobileCompressionAria}
               >
                 <div className="flex items-start gap-3.5 w-max pr-4 sm:pr-5">
@@ -817,9 +931,9 @@ export function MobileCatalogCarousel({
 
                     <section
                       aria-label={t.pipeline.stageImagesTitle}
-                      className={`h-[min(42dvh,310px)] min-h-[245px] w-full rounded-[20px] bg-white/95 backdrop-blur-sm border border-slate-200/80 shadow-[0_16px_42px_-12px_rgba(15,23,42,0.12),0_4px_14px_-4px_rgba(37,99,235,0.06)] p-2.5 ${
+                      className={`h-[min(42dvh,310px)] min-h-[245px] w-full rounded-[18px] bg-transparent border border-slate-900/[0.11] p-2.5 [touch-action:pan-x_pan-y] ${
                         isDenseMobileGrid
-                          ? 'overflow-y-auto overscroll-contain'
+                          ? 'overflow-y-auto'
                           : 'overflow-hidden'
                       }`}
                     >
@@ -847,10 +961,10 @@ export function MobileCatalogCarousel({
                               aria-label={t.pipeline.viewProductAria(item.alt)}
                               className={`relative w-full ${
                                 isDenseMobileGrid ? 'aspect-square' : 'h-full'
-                              } overflow-hidden rounded-xl bg-slate-50 ring-1 ring-inset ring-black/[0.04] active:scale-[0.96] transition-transform duration-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/60`}
+                              } overflow-hidden rounded-xl bg-slate-900/[0.04] ring-1 ring-inset ring-black/[0.04] active:scale-[0.96] transition-transform duration-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/60`}
                             >
                               {hasError ? (
-                                <div className="w-full h-full flex items-center justify-center bg-slate-100 text-slate-400">
+                                <div className="w-full h-full flex items-center justify-center bg-slate-900/[0.06] text-slate-400">
                                   <ImageIcon className="w-4 h-4" aria-hidden="true" />
                                 </div>
                               ) : (
@@ -887,9 +1001,9 @@ export function MobileCatalogCarousel({
 
                     <section
                       aria-label={t.pipeline.stageCompressingTitle}
-                      className={`h-[min(42dvh,310px)] min-h-[245px] w-full rounded-[20px] bg-white/95 backdrop-blur-sm border border-slate-200/80 shadow-[0_16px_42px_-12px_rgba(15,23,42,0.12),0_4px_14px_-4px_rgba(16,185,129,0.08)] p-2.5 ${
+                      className={`h-[min(42dvh,310px)] min-h-[245px] w-full rounded-[18px] bg-transparent border border-slate-900/[0.11] p-2.5 [touch-action:pan-x_pan-y] ${
                         isDenseMobileGrid
-                          ? 'overflow-y-auto overscroll-contain'
+                          ? 'overflow-y-auto'
                           : 'overflow-hidden'
                       }`}
                     >
@@ -1009,9 +1123,9 @@ export function MobileCatalogCarousel({
 
                       <section
                         aria-label={t.pipeline.stageUploadingTitle}
-                        className={`h-[min(42dvh,310px)] min-h-[245px] w-full rounded-[20px] bg-white/95 backdrop-blur-sm border border-slate-200/80 shadow-[0_16px_42px_-12px_rgba(15,23,42,0.12),0_4px_14px_-4px_rgba(16,185,129,0.08)] p-2.5 ${
+                        className={`h-[min(42dvh,310px)] min-h-[245px] w-full rounded-[18px] bg-transparent border border-slate-900/[0.11] p-2.5 [touch-action:pan-x_pan-y] ${
                           isDenseMobileGrid
-                            ? 'overflow-y-auto overscroll-contain'
+                            ? 'overflow-y-auto'
                             : 'overflow-hidden'
                         }`}
                       >
@@ -1040,10 +1154,10 @@ export function MobileCatalogCarousel({
                                 aria-label={`Ver ${item.alt}`}
                                 className={`relative w-full ${
                                   isDenseMobileGrid ? 'aspect-square' : 'h-full'
-                                } overflow-hidden rounded-xl bg-slate-50 ring-1 ring-inset ring-black/[0.04] active:scale-[0.96] transition-transform duration-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/60`}
+                                } overflow-hidden rounded-xl bg-slate-900/[0.04] ring-1 ring-inset ring-black/[0.04] active:scale-[0.96] transition-transform duration-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/60`}
                               >
                                 {hasError ? (
-                                  <div className="w-full h-full flex items-center justify-center bg-slate-100 text-slate-400">
+                                  <div className="w-full h-full flex items-center justify-center bg-slate-900/[0.06] text-slate-400">
                                     <ImageIcon className="w-4 h-4" aria-hidden="true" />
                                   </div>
                                 ) : (
@@ -1121,7 +1235,7 @@ export function MobileCatalogCarousel({
 
                       <section
                         aria-label={t.pipeline.stageReceivingTitle}
-                        className="h-[min(42dvh,310px)] min-h-[245px] w-full rounded-[20px] bg-white/95 backdrop-blur-sm border border-slate-200/80 shadow-[0_16px_42px_-12px_rgba(15,23,42,0.12),0_4px_14px_-4px_rgba(16,185,129,0.08)] p-2.5 overflow-hidden"
+                        className="h-[min(42dvh,310px)] min-h-[245px] w-full rounded-[18px] bg-transparent border border-slate-900/[0.11] p-2.5 overflow-hidden"
                       >
                         <ul className="w-full h-full flex flex-col justify-start gap-[2.5px] overflow-hidden">
                           {images.slice(0, 10).map((item) => {
@@ -1178,7 +1292,7 @@ export function MobileCatalogCarousel({
                                     {t.pipeline.couldNotReceive}
                                   </span>
                                 ) : (
-                                  <span className="h-2 w-2/3 rounded-full bg-slate-100 animate-pulse" />
+                                  <span className="h-2 w-2/3 rounded-full bg-slate-900/[0.07] animate-pulse" />
                                 )}
                               </li>
                             );
@@ -1202,7 +1316,7 @@ export function MobileCatalogCarousel({
 
                       <section
                         aria-label={t.pipeline.stageMappingTitle}
-                        className="h-[min(42dvh,310px)] min-h-[245px] w-full rounded-[20px] bg-white/95 backdrop-blur-sm border border-slate-200/80 shadow-[0_16px_42px_-12px_rgba(15,23,42,0.12),0_4px_14px_-4px_rgba(37,99,235,0.08)] p-2.5 overflow-hidden"
+                        className="h-[min(42dvh,310px)] min-h-[245px] w-full rounded-[18px] bg-transparent border border-slate-900/[0.11] p-2.5 overflow-hidden"
                       >
                         <ul className="w-full h-full flex flex-col justify-start gap-[2.5px] overflow-hidden">
                           {images.slice(0, 10).map((item) => {
@@ -1268,7 +1382,7 @@ export function MobileCatalogCarousel({
                                     {t.pipeline.couldNotMap}
                                   </span>
                                 ) : (
-                                  <span className="h-2 w-3/4 rounded-full bg-slate-100 animate-pulse" />
+                                  <span className="h-2 w-3/4 rounded-full bg-slate-900/[0.07] animate-pulse" />
                                 )}
                               </li>
                             );
@@ -1293,7 +1407,7 @@ export function MobileCatalogCarousel({
 
                       <section
                         aria-label={t.pipeline.stageLifecycleTitle}
-                        className="h-[min(42dvh,310px)] min-h-[245px] w-full rounded-[20px] bg-white/95 backdrop-blur-sm border border-slate-200/80 shadow-[0_16px_42px_-12px_rgba(15,23,42,0.12),0_4px_14px_-4px_rgba(37,99,235,0.08)] p-4 flex flex-col justify-between overflow-hidden"
+                        className="h-[min(42dvh,310px)] min-h-[245px] w-full rounded-[18px] bg-transparent border border-slate-900/[0.11] p-4 flex flex-col justify-between overflow-hidden"
                       >
                         {isBatchBlockedOrRolledBack ? (
                           <>
@@ -1315,7 +1429,7 @@ export function MobileCatalogCarousel({
                               </p>
                             </div>
 
-                            <div className="pt-3 border-t border-slate-200/75 text-[11.5px] font-medium text-slate-500">
+                            <div className="pt-3 border-t border-slate-900/[0.08] text-[11.5px] font-medium text-slate-500">
                               Imágenes eliminadas de R2 · No se guardó ningún catálogo ni API.
                             </div>
                           </>
@@ -1331,7 +1445,7 @@ export function MobileCatalogCarousel({
                               {t.pipeline.congratsBodyMobile(processedCount)}
                             </p>
 
-                            <div className="pt-3 border-t border-slate-200/75 flex flex-col gap-1.5">
+                            <div className="pt-3 border-t border-slate-900/[0.08] flex flex-col gap-1.5">
                               <button
                                 type="button"
                                 onClick={handleOpenViewApi}
@@ -1369,7 +1483,7 @@ export function MobileCatalogCarousel({
 
                       <section
                         aria-label={t.pipeline.stageViewApiTitle}
-                        className="h-[min(42dvh,310px)] min-h-[245px] w-full rounded-[20px] bg-white/95 backdrop-blur-sm border border-slate-200/80 shadow-[0_16px_42px_-12px_rgba(15,23,42,0.12),0_4px_14px_-4px_rgba(37,99,235,0.08)] p-4 flex flex-col justify-between overflow-hidden"
+                        className="h-[min(42dvh,310px)] min-h-[245px] w-full rounded-[18px] bg-transparent border border-slate-900/[0.11] p-4 flex flex-col justify-between overflow-hidden"
                       >
                         <div>
                           <div className="flex items-center justify-between gap-2">
@@ -1385,7 +1499,7 @@ export function MobileCatalogCarousel({
                           </p>
                         </div>
 
-                        <div className="rounded-2xl border border-slate-200/85 bg-slate-50/75 divide-y divide-slate-200/75">
+                        <div className="rounded-[14px] border border-slate-900/[0.09] bg-transparent divide-y divide-slate-900/[0.07]">
                           <div className="h-10 px-3 flex items-center justify-between gap-2.5">
                             <div className="flex items-center gap-2.5 min-w-0">
                               <span
@@ -1484,9 +1598,9 @@ export function MobileCatalogCarousel({
 
                       <section
                         aria-label={t.pipeline.stageProductivityTitle}
-                        className="h-[min(42dvh,310px)] min-h-[245px] w-full rounded-[20px] bg-white/95 backdrop-blur-sm border border-slate-200/80 shadow-[0_16px_42px_-12px_rgba(15,23,42,0.12),0_4px_14px_-4px_rgba(37,99,235,0.08)] px-4 py-3 flex flex-col justify-center overflow-y-auto"
+                        className="h-[min(42dvh,310px)] min-h-[245px] w-full rounded-[18px] bg-transparent border border-slate-900/[0.11] px-4 py-3 flex flex-col justify-center overflow-y-auto"
                       >
-                        <ul className="divide-y divide-slate-100/90">
+                        <ul className="divide-y divide-slate-900/[0.07]">
                           {(
                             [
                               { kind: 'json', label: t.pipeline.pdfActions.json },
@@ -1579,7 +1693,7 @@ export function MobileCatalogCarousel({
 
               <section
                 aria-label={t.pipeline.stageImagesTitle}
-                className={`h-[min(42dvh,310px)] min-h-[245px] w-full rounded-[20px] bg-white/95 backdrop-blur-sm border border-slate-200/80 shadow-[0_16px_42px_-12px_rgba(15,23,42,0.12),0_4px_14px_-4px_rgba(37,99,235,0.06)] p-2.5 ${
+                className={`h-[min(42dvh,310px)] min-h-[245px] w-full rounded-[18px] bg-transparent border border-slate-900/[0.11] p-2.5 ${
                   isDenseMobileGrid && !isExtracting
                     ? 'overflow-y-auto overscroll-contain'
                     : 'overflow-hidden'
@@ -1617,10 +1731,10 @@ export function MobileCatalogCarousel({
                           aria-label={t.pipeline.viewProductAria(item.alt)}
                           className={`relative w-full ${
                             isDenseMobileGrid ? 'aspect-square' : 'h-full'
-                          } overflow-hidden rounded-xl bg-slate-50 ring-1 ring-inset ring-black/[0.04] active:scale-[0.96] transition-transform duration-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/60`}
+                          } overflow-hidden rounded-xl bg-slate-900/[0.04] ring-1 ring-inset ring-black/[0.04] active:scale-[0.96] transition-transform duration-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/60`}
                         >
                           {hasError ? (
-                            <div className="w-full h-full flex items-center justify-center bg-slate-100 text-slate-400">
+                            <div className="w-full h-full flex items-center justify-center bg-slate-900/[0.06] text-slate-400">
                               <ImageIcon className="w-4 h-4" aria-hidden="true" />
                             </div>
                           ) : (
@@ -1766,7 +1880,7 @@ export function MobileCatalogCarousel({
                                     handleCopyMetadataUrl(`json-${item.id}`, jsonText)
                                   }
                                   aria-label={t.pipeline.copyJsonOfAria(mapped.nombre)}
-                                  className="w-full rounded-xl bg-white/75 border border-slate-900/10 p-3 text-left active:opacity-75 transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/50"
+                                  className="w-full rounded-xl bg-transparent border border-slate-900/[0.11] p-3 text-left active:opacity-75 transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/50"
                                 >
                                   <div className="flex items-center justify-between gap-2 mb-1.5">
                                     <span className="text-[10.5px] font-medium text-slate-500">
@@ -1923,12 +2037,12 @@ function ExtractingPlaceholder() {
         {Array.from({ length: 9 }).map((_, idx) => (
           <div
             key={idx}
-            className="rounded-lg bg-slate-100 animate-pulse"
+            className="rounded-lg bg-slate-900/[0.06] animate-pulse"
             style={{ animationDelay: `${idx * 70}ms` }}
           />
         ))}
       </div>
-      <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-white/60 backdrop-blur-[2px]">
+      <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-[#f4fbf7]/70 backdrop-blur-[2px]">
         <Loader2 className="w-6 h-6 text-blue-600 animate-spin" aria-hidden="true" />
         <span className="text-xs font-medium text-slate-700">
           {t.pipeline.searchingImages}

@@ -100,7 +100,7 @@ export function PlansSection({ visible }: PlansSectionProps) {
           animate={{ opacity: 1, y: 0 }}
           exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 10 }}
           transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
-          className="relative z-10 w-full max-w-[1360px] mx-auto mt-7 lg:mt-12 pb-6 lg:pb-10"
+          className="relative z-10 hidden lg:block w-full max-w-[1360px] mx-auto mt-12 pb-10"
         >
           <div className="mb-3 lg:mb-5 px-1">
             <h2 className="text-[15px] sm:text-base lg:text-xl font-semibold tracking-[-0.015em] lg:tracking-tight text-slate-950 lg:text-white lg:drop-shadow-[0_2px_12px_rgba(0,0,0,0.65)]">

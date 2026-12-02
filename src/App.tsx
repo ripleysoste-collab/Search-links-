@@ -23,6 +23,7 @@ import {
 import { MobileAccountMenu } from './components/MobileAccountMenu';
 import type { ProductImageUpdatedEvent } from './components/ServiceEditView';
 import { LegalDocumentPage, type LegalDocId } from './components/LegalDocumentPage';
+import { MobilePlatformSketchTour } from './components/MobilePlatformSketchTour';
 import { PlansSection } from './components/PlansSection';
 import {
   IMAGE_BANK_PATH,
@@ -3549,17 +3550,17 @@ export default function App() {
 
   return (
     <main
-      className={`bg-white lg:bg-[#0e1013] relative min-h-dvh w-full overflow-x-hidden flex flex-row items-stretch ${
+      className={`bg-[#f4fbf7] lg:bg-[#0e1013] relative min-h-dvh w-full overflow-x-hidden flex flex-row items-stretch ${
         isDesktopSplitActive ? 'lg:h-dvh lg:overflow-hidden' : ''
       }`}
     >
-      {/* Mobile-only lightweight ambient backdrop (zero continuous blur GPU repaints) */}
+      {/* Mobile-only unified lightweight ambient backdrop matching the bottom animation canvas */}
       <div
         aria-hidden="true"
         className="pointer-events-none select-none fixed inset-0 z-0 overflow-hidden lg:hidden"
         style={{
           background:
-            'radial-gradient(circle at 12% 8%, rgba(59,130,246,0.16) 0%, transparent 42%), radial-gradient(circle at 88% 12%, rgba(245,158,11,0.12) 0%, transparent 40%), radial-gradient(circle at 18% 54%, rgba(59,130,246,0.10) 0%, transparent 44%), radial-gradient(circle at 85% 92%, rgba(16,185,129,0.16) 0%, transparent 46%), linear-gradient(160deg, #eef6ff 0%, #f8fbff 42%, #ffffff 70%, #f2fbf6 100%)',
+            'radial-gradient(circle at 85% 88%, rgba(16,185,129,0.13) 0%, transparent 56%), radial-gradient(circle at 16% 18%, rgba(16,185,129,0.08) 0%, transparent 54%), linear-gradient(180deg, #f8fcfa 0%, #f4fbf7 52%, #f2fbf6 100%)',
         }}
       />
 
@@ -4271,9 +4272,35 @@ export default function App() {
         )}
       </AnimatePresence>
 
-      {/* Plans section: below showcase cards on mobile (2-col compact) and below landing sections on desktop */}
+      {/* Mobile-only: Google-wireframe style non-interactive guided sketch animation below showcase boxes */}
+      <AnimatePresence>
+        {!isDesktopViewport &&
+          !hasSearched &&
+          !isFileUploadFlow &&
+          !isExtracting &&
+          !isMobileImageBankActive && (
+            <MobilePlatformSketchTour
+              key="mobile-sketch-tour"
+              visible
+              paused={
+                isMobileMenuOpen ||
+                isMobileNotificationsOpen ||
+                isMobileAccountModalOpen ||
+                isMobileLanguageModalOpen ||
+                isMobileConnectServerOpen ||
+                isMobileAdvancedSettingsOpen ||
+                isMobilePanelOpen ||
+                isAuthOpen ||
+                Boolean(activeChatServiceId)
+              }
+            />
+          )}
+      </AnimatePresence>
+
+      {/* Plans section: desktop only (removed on mobile for a lighter, faster home screen) */}
       <PlansSection
         visible={
+          isDesktopViewport &&
           !hasSearched &&
           !isFileUploadFlow &&
           !isExtracting &&
