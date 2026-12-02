@@ -1,7 +1,7 @@
 import { Check } from 'lucide-react';
 import { useI18n } from '../lib/i18n';
 
-export type PlanCardId = 'proMax' | 'pro' | 'plusMax';
+export type PlanCardId = 'free' | 'plus' | 'plusMax' | 'pro' | 'proMax';
 
 export interface PlanCardVisualConfig {
   id: PlanCardId;
@@ -26,43 +26,43 @@ export function usePlanCatalog(): PlanCardVisualConfig[] {
 
   return [
     {
-      id: 'proMax',
-      cardAria: t.plans.proMax.cardAria,
-      name: t.plans.proMax.name,
-      subtitle: t.plans.proMax.subtitle,
-      price: t.plans.proMax.price,
-      features: t.plans.proMax.features,
-      // Brightest, cleanest light surface for Pro+ (strictly non-black)
+      id: 'free',
+      cardAria: t.plans.free.cardAria,
+      name: t.plans.free.name,
+      subtitle: t.plans.free.subtitle,
+      price: t.plans.free.price,
+      features: t.plans.free.features,
+      // Base light slate-mist surface (strictly light, non-black; gets progressively brighter up to Pro+)
       surfaceClass:
-        'bg-gradient-to-br from-[#ffffff] via-[#fcfefd] to-[#f4fbf8] border border-emerald-200/80 lg:border-white/95 shadow-[0_14px_38px_-14px_rgba(15,23,42,0.08),0_3px_12px_-3px_rgba(16,185,129,0.09)]',
+        'bg-gradient-to-br from-[#eaf0f6] via-[#e3ebf3] to-[#dce5ef] border border-slate-300/80 lg:border-slate-200/85 shadow-[0_14px_38px_-14px_rgba(15,23,42,0.09),0_3px_12px_-3px_rgba(71,85,105,0.08)]',
       glowStyle:
-        'radial-gradient(circle at 92% 6%, rgba(16,185,129,0.09) 0%, transparent 52%), radial-gradient(circle at 10% 94%, rgba(37,99,235,0.06) 0%, transparent 52%)',
-      headerBorderClass: 'border-emerald-100/90',
-      titleClass: 'text-slate-950',
-      subtitleClass: 'text-slate-500',
-      priceClass: 'text-slate-950',
-      periodClass: 'text-slate-400',
-      checkClass: 'text-emerald-600',
-      featureTextClass: 'text-slate-700',
-    },
-    {
-      id: 'pro',
-      cardAria: t.plans.pro.cardAria,
-      name: t.plans.pro.name,
-      subtitle: t.plans.pro.subtitle,
-      price: t.plans.pro.price,
-      features: t.plans.pro.features,
-      // Soft bright mint-tinted light surface just below Pro+ (strictly light, non-black)
-      surfaceClass:
-        'bg-gradient-to-br from-[#f6fbf9] via-[#eff8f3] to-[#e7f4ee] border border-emerald-200/75 lg:border-emerald-100/90 shadow-[0_14px_38px_-14px_rgba(15,23,42,0.08),0_3px_12px_-3px_rgba(16,185,129,0.10)]',
-      glowStyle:
-        'radial-gradient(circle at 90% 8%, rgba(16,185,129,0.11) 0%, transparent 54%), radial-gradient(circle at 12% 92%, rgba(59,130,246,0.08) 0%, transparent 54%)',
-      headerBorderClass: 'border-emerald-200/65',
+        'radial-gradient(circle at 90% 10%, rgba(100,116,139,0.10) 0%, transparent 54%), radial-gradient(circle at 10% 90%, rgba(59,130,246,0.06) 0%, transparent 54%)',
+      headerBorderClass: 'border-slate-300/65',
       titleClass: 'text-slate-950',
       subtitleClass: 'text-slate-600',
       priceClass: 'text-slate-950',
       periodClass: 'text-slate-500',
-      checkClass: 'text-emerald-600',
+      checkClass: 'text-slate-600',
+      featureTextClass: 'text-slate-700',
+    },
+    {
+      id: 'plus',
+      cardAria: t.plans.plus.cardAria,
+      name: t.plans.plus.name,
+      subtitle: t.plans.plus.subtitle,
+      price: t.plans.plus.price,
+      features: t.plans.plus.features,
+      // Light soft blue-mist surface stepped brighter than Free
+      surfaceClass:
+        'bg-gradient-to-br from-[#eef4fc] via-[#e7effb] to-[#e0eaf8] border border-blue-200/80 lg:border-blue-100/90 shadow-[0_14px_38px_-14px_rgba(15,23,42,0.08),0_3px_12px_-3px_rgba(37,99,235,0.09)]',
+      glowStyle:
+        'radial-gradient(circle at 90% 10%, rgba(59,130,246,0.10) 0%, transparent 54%), radial-gradient(circle at 10% 90%, rgba(14,165,233,0.08) 0%, transparent 54%)',
+      headerBorderClass: 'border-blue-200/70',
+      titleClass: 'text-slate-950',
+      subtitleClass: 'text-slate-600',
+      priceClass: 'text-slate-950',
+      periodClass: 'text-slate-500',
+      checkClass: 'text-blue-600',
       featureTextClass: 'text-slate-700',
     },
     {
@@ -72,17 +72,57 @@ export function usePlanCatalog(): PlanCardVisualConfig[] {
       subtitle: t.plans.plusMax.subtitle,
       price: t.plans.plusMax.price,
       features: t.plans.plusMax.features,
-      // Crisp light sky-ice pastel surface stepped gently below Pro (strictly light, non-black)
+      // Airy ice-sky light surface stepped brighter than Plus
       surfaceClass:
-        'bg-gradient-to-br from-[#f2f7fd] via-[#eaf3fc] to-[#e3eff9] border border-sky-200/80 lg:border-sky-100/90 shadow-[0_14px_38px_-14px_rgba(15,23,42,0.08),0_3px_12px_-3px_rgba(37,99,235,0.10)]',
+        'bg-gradient-to-br from-[#f2f8fe] via-[#ebf4fd] to-[#e4f0fb] border border-sky-200/80 lg:border-sky-100/90 shadow-[0_14px_38px_-14px_rgba(15,23,42,0.08),0_3px_12px_-3px_rgba(14,165,233,0.10)]',
       glowStyle:
-        'radial-gradient(circle at 90% 10%, rgba(37,99,235,0.11) 0%, transparent 54%), radial-gradient(circle at 10% 90%, rgba(14,165,233,0.10) 0%, transparent 54%)',
+        'radial-gradient(circle at 90% 10%, rgba(37,99,235,0.10) 0%, transparent 54%), radial-gradient(circle at 10% 90%, rgba(14,165,233,0.10) 0%, transparent 54%)',
       headerBorderClass: 'border-sky-200/70',
       titleClass: 'text-slate-950',
       subtitleClass: 'text-slate-600',
       priceClass: 'text-slate-950',
       periodClass: 'text-slate-500',
       checkClass: 'text-blue-600',
+      featureTextClass: 'text-slate-700',
+    },
+    {
+      id: 'pro',
+      cardAria: t.plans.pro.cardAria,
+      name: t.plans.pro.name,
+      subtitle: t.plans.pro.subtitle,
+      price: t.plans.pro.price,
+      features: t.plans.pro.features,
+      // Fresh bright mint-cream light surface stepped brighter than Plus+
+      surfaceClass:
+        'bg-gradient-to-br from-[#f6fbf9] via-[#eff8f3] to-[#e9f5ef] border border-emerald-200/75 lg:border-emerald-100/90 shadow-[0_14px_38px_-14px_rgba(15,23,42,0.08),0_3px_12px_-3px_rgba(16,185,129,0.10)]',
+      glowStyle:
+        'radial-gradient(circle at 90% 8%, rgba(16,185,129,0.10) 0%, transparent 54%), radial-gradient(circle at 12% 92%, rgba(59,130,246,0.08) 0%, transparent 54%)',
+      headerBorderClass: 'border-emerald-200/65',
+      titleClass: 'text-slate-950',
+      subtitleClass: 'text-slate-600',
+      priceClass: 'text-slate-950',
+      periodClass: 'text-slate-500',
+      checkClass: 'text-emerald-600',
+      featureTextClass: 'text-slate-700',
+    },
+    {
+      id: 'proMax',
+      cardAria: t.plans.proMax.cardAria,
+      name: t.plans.proMax.name,
+      subtitle: t.plans.proMax.subtitle,
+      price: t.plans.proMax.price,
+      features: t.plans.proMax.features,
+      // Brightest, cleanest pearlescent white light surface for Pro+
+      surfaceClass:
+        'bg-gradient-to-br from-[#ffffff] via-[#fcfefd] to-[#f6fcf9] border border-emerald-200/80 lg:border-white/95 shadow-[0_14px_38px_-14px_rgba(15,23,42,0.08),0_3px_12px_-3px_rgba(16,185,129,0.09)]',
+      glowStyle:
+        'radial-gradient(circle at 92% 6%, rgba(16,185,129,0.09) 0%, transparent 52%), radial-gradient(circle at 10% 94%, rgba(37,99,235,0.06) 0%, transparent 52%)',
+      headerBorderClass: 'border-emerald-100/90',
+      titleClass: 'text-slate-950',
+      subtitleClass: 'text-slate-500',
+      priceClass: 'text-slate-950',
+      periodClass: 'text-slate-400',
+      checkClass: 'text-emerald-600',
       featureTextClass: 'text-slate-700',
     },
   ];
