@@ -28,6 +28,7 @@ export class ImageBankClientError extends Error {
   readonly rateLimited?: boolean;
   readonly ipBlocked?: boolean;
   readonly plusRequired?: boolean;
+  readonly dailyLimitReached?: boolean;
   readonly retryAfterSeconds?: number;
   readonly status: number;
 
@@ -38,6 +39,7 @@ export class ImageBankClientError extends Error {
       rateLimited?: boolean;
       ipBlocked?: boolean;
       plusRequired?: boolean;
+      dailyLimitReached?: boolean;
       retryAfterSeconds?: number;
       status?: number;
     },
@@ -48,6 +50,7 @@ export class ImageBankClientError extends Error {
     this.rateLimited = options?.rateLimited;
     this.ipBlocked = options?.ipBlocked;
     this.plusRequired = options?.plusRequired;
+    this.dailyLimitReached = options?.dailyLimitReached;
     this.retryAfterSeconds = options?.retryAfterSeconds;
     this.status = options?.status ?? 500;
   }
@@ -218,6 +221,7 @@ export async function generateAiImageFromPrompt(
     ok?: boolean;
     error?: string;
     plusRequired?: boolean;
+    dailyLimitReached?: boolean;
     notConfigured?: boolean;
     item?: ImageBankImageItem;
   };
@@ -227,6 +231,7 @@ export async function generateAiImageFromPrompt(
       payload?.error || 'Failed to generate AI image',
       {
         plusRequired: Boolean(payload?.plusRequired) || response.status === 403,
+        dailyLimitReached: Boolean(payload?.dailyLimitReached) || response.status === 429,
         notConfigured: Boolean(payload?.notConfigured),
         status: response.status,
       },

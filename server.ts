@@ -24,15 +24,16 @@ import {
 } from './lib/imageEditQueue.ts';
 import { pullServerNotifications } from './lib/serverNotificationsFeed.ts';
 import {
+  checkAccountCatalogImageQuota,
   checkAndBlockExhaustedGuestImageBank,
   checkAndConsumeGuestExtractQuota,
-  checkFreeAccountImageQuota,
   consumeGuestImageBankAttempt,
   fetchUserActiveDbServicesCount,
   fetchUserFreeUsageLedger,
   FREE_PLAN_MAX_IMAGES,
   FREE_PLAN_MAX_SERVICES,
   getClientIp,
+  getPlanLimitsForTier,
   GUEST_EXTRACT_MAX_IMAGES,
   inspectGuestExtractStatus,
   inspectGuestImageBankStatus,
@@ -40,6 +41,8 @@ import {
   isAdminTestEmail,
   isImageKeyTrackedForUser,
   markFreeAccountImageConsumed,
+  PLUS_PLAN_MAX_IMAGES,
+  PLUS_PLAN_MAX_SERVICES,
   resolveUserPlanTier,
   verifySupabaseBearerUser,
 } from './lib/planLimits.ts';
@@ -61,6 +64,7 @@ import {
 import {
   checkDailyLimit,
   consumeDailyLimit,
+  getSearchLinkIaDailyLimitForTier,
   streamSearchLinkChat,
   type SearchLinkChatTurn,
 } from './lib/searchLinkChat.ts';
@@ -70,8 +74,10 @@ import {
 } from './lib/localeDetection.ts';
 import { fetchProxiedImage } from './lib/imageProxy.ts';
 import {
-  checkImageBankCooldown,
-  consumeImageBankCooldown,
+  checkImageBankAiGenQuota,
+  checkImageBankRateLimit,
+  consumeImageBankAiGenQuota,
+  consumeImageBankRateLimit,
   generateFluxImageWithCloudflare,
   getImageBankConfigStatus,
   hasImageBankPlusAccess,
@@ -269,11 +275,18 @@ async function startServer() {
           ? Math.max(1, Math.trunc(req.body.maxResults))
           : undefined;
 
+      const extractPlanTier = authUser
+        ? resolveUserPlanTier(authUser.email, authUser.appMetadata)
+        : 'free';
+      const tierMaxImages = authUser
+        ? getPlanLimitsForTier(extractPlanTier).maxImages
+        : GUEST_EXTRACT_MAX_IMAGES;
+
       const maxResults = !authUser
         ? GUEST_EXTRACT_MAX_IMAGES
         : isAdminTestEmail(authUser.email)
           ? Math.min(requestedMax ?? 50, 50)
-          : Math.min(requestedMax ?? FREE_PLAN_MAX_IMAGES, FREE_PLAN_MAX_IMAGES);
+          : Math.min(requestedMax ?? tierMaxImages, tierMaxImages);
 
       const result = await extractImagesFromUrl(rawUrl, { maxResults });
 
@@ -343,28 +356,41 @@ async function startServer() {
       });
     }
 
-    const cooldown = checkImageBankCooldown(
+    const planTier = authUser
+      ? resolveUserPlanTier(authUser.email, authUser.appMetadata)
+      : 'free';
+    const isAdminAccount = Boolean(authUser && isAdminTestEmail(authUser.email));
+
+    const rateCheck = checkImageBankRateLimit(
       req.headers,
+      planTier,
+      isAdminAccount,
       authUser?.userId,
       req.socket?.remoteAddress,
     );
-    if (!cooldown.allowed) {
-      res.setHeader('Retry-After', String(cooldown.retryAfterSeconds));
+    if (!rateCheck.allowed) {
+      res.setHeader('Retry-After', String(rateCheck.retryAfterSeconds));
       return res.status(429).json({
         rateLimited: true,
-        retryAfterSeconds: cooldown.retryAfterSeconds,
-        error: 'Prohibido saturar servidores ajenos. Espera un momento.',
+        retryAfterSeconds: rateCheck.retryAfterSeconds,
+        error: rateCheck.isPlusWindow
+          ? 'Límite del plan Plus: máximo 8 búsquedas por minuto en el banco público.'
+          : 'Prohibido saturar servidores ajenos. Espera un momento.',
       });
     }
 
     try {
       const result = await searchPublicImageBank(rawQuery);
-      const consumed = consumeImageBankCooldown(
+      const consumed = consumeImageBankRateLimit(
         req.headers,
+        planTier,
+        isAdminAccount,
         authUser?.userId,
         req.socket?.remoteAddress,
       );
-      res.append('Set-Cookie', consumed.cookieHeader);
+      for (const cookieHeader of consumed.cookieHeaders) {
+        res.append('Set-Cookie', cookieHeader);
+      }
 
       const guestConsumed = consumeGuestImageBankAttempt(
         req.headers,
@@ -439,11 +465,45 @@ async function startServer() {
       });
     }
 
+    const planTier = resolveUserPlanTier(authUser.email, authUser.appMetadata);
+    const isAdminAccount = isAdminTestEmail(authUser.email);
+    const aiQuota = checkImageBankAiGenQuota(
+      req.headers,
+      planTier,
+      isAdminAccount,
+      authUser.userId,
+    );
+    if (!aiQuota.allowed) {
+      return res.status(429).json({
+        ok: false,
+        quotaExceeded: true,
+        dailyLimitReached: true,
+        used: aiQuota.used,
+        limit: aiQuota.limit,
+        day: aiQuota.day,
+        error: `Has alcanzado el límite de ${aiQuota.limit} imágenes generadas con IA por día en tu plan Plus.`,
+      });
+    }
+
     try {
       const item = await generateFluxImageWithCloudflare(prompt);
+      const consumedAi = consumeImageBankAiGenQuota(
+        req.headers,
+        planTier,
+        isAdminAccount,
+        authUser.userId,
+      );
+      if (consumedAi.cookieHeader) {
+        res.append('Set-Cookie', consumedAi.cookieHeader);
+      }
       return res.json({
         ok: true,
         item,
+        dailyQuota: {
+          used: consumedAi.used,
+          limit: consumedAi.limit,
+          day: consumedAi.day,
+        },
       });
     } catch (err) {
       if (err instanceof ImageBankConfigError) {
@@ -522,15 +582,23 @@ async function startServer() {
 
         const folder = sanitizeUploadFolderPrefix(rawFolder);
         const planTier = resolveUserPlanTier(authUser.email, authUser.appMetadata);
-        if (folder === 'catalog' && planTier === 'free') {
-          const quota = await checkFreeAccountImageQuota(authUser);
+        const isAdminAccount = isAdminTestEmail(authUser.email);
+        if (
+          folder === 'catalog' &&
+          !isAdminAccount &&
+          (planTier === 'free' || planTier === 'plus')
+        ) {
+          const quota = await checkAccountCatalogImageQuota(authUser, planTier);
           const inFlightCount = countInFlightMappingImagesForUser(authUser.userId);
           if (!quota.allowed || inFlightCount >= quota.remaining) {
             return res.status(429).json({
               quotaExceeded: true,
-              used: Math.min(FREE_PLAN_MAX_IMAGES, quota.used + inFlightCount),
+              used: Math.min(quota.limit, quota.used + inFlightCount),
               limit: quota.limit,
-              error: `Has alcanzado el límite de ${FREE_PLAN_MAX_IMAGES} imágenes del plan gratuito.`,
+              error:
+                planTier === 'plus'
+                  ? `Has alcanzado el límite de ${PLUS_PLAN_MAX_IMAGES} imágenes activas del plan Plus.`
+                  : `Has alcanzado el límite de ${FREE_PLAN_MAX_IMAGES} imágenes del plan gratuito.`,
             });
           }
         }
@@ -541,7 +609,11 @@ async function startServer() {
           folder,
         );
 
-        if (folder === 'catalog' && planTier === 'free') {
+        if (
+          folder === 'catalog' &&
+          !isAdminAccount &&
+          (planTier === 'free' || planTier === 'plus')
+        ) {
           markFreeAccountImageConsumed(authUser, result.key);
         }
 
@@ -682,28 +754,32 @@ async function startServer() {
         const isAdminAccount = isAdminTestEmail(authUser.email);
         const planTier = resolveUserPlanTier(authUser.email, authUser.appMetadata);
 
-        if (planTier === 'free' && !isAdminAccount) {
+        if (!isAdminAccount && (planTier === 'free' || planTier === 'plus')) {
+          const tierLimits = getPlanLimitsForTier(planTier);
           const dbServicesCount = await fetchUserActiveDbServicesCount(authUser);
           const inFlightServicesCount = countActiveMappingJobsForUser(authUser.userId);
           const totalActiveServices = dbServicesCount + inFlightServicesCount;
-          if (totalActiveServices >= FREE_PLAN_MAX_SERVICES) {
+          if (totalActiveServices >= tierLimits.maxServices) {
             return res.status(429).json({
               quotaExceeded: true,
               serviceLimitExceeded: true,
               used: totalActiveServices,
-              limit: FREE_PLAN_MAX_SERVICES,
-              error: `Has alcanzado el límite de ${FREE_PLAN_MAX_SERVICES} servicios activos del plan gratuito.`,
+              limit: tierLimits.maxServices,
+              error:
+                planTier === 'plus'
+                  ? `Has alcanzado el límite de ${PLUS_PLAN_MAX_SERVICES} servicios activos del plan Plus.`
+                  : `Has alcanzado el límite de ${FREE_PLAN_MAX_SERVICES} servicios activos del plan gratuito.`,
             });
           }
 
-          if (items.length > FREE_PLAN_MAX_IMAGES) {
+          if (items.length > tierLimits.maxImages) {
             return res.status(429).json({
               quotaExceeded: true,
-              error: `El lote excede el máximo permitido (${FREE_PLAN_MAX_IMAGES} imágenes).`,
+              error: `El lote excede el máximo permitido (${tierLimits.maxImages} imágenes).`,
             });
           }
 
-          const quota = await checkFreeAccountImageQuota(authUser);
+          const quota = await checkAccountCatalogImageQuota(authUser, planTier);
           const inFlightImages = countInFlightMappingImagesForUser(authUser.userId);
           const untrackedIncomingCount = items.filter(
             (item) => !(item.r2Key && isImageKeyTrackedForUser(authUser.userId, item.r2Key)),
@@ -712,9 +788,12 @@ async function startServer() {
           if (!quota.allowed || untrackedIncomingCount + inFlightImages > quota.remaining) {
             return res.status(429).json({
               quotaExceeded: true,
-              used: Math.min(FREE_PLAN_MAX_IMAGES, quota.used + inFlightImages),
+              used: Math.min(quota.limit, quota.used + inFlightImages),
               limit: quota.limit,
-              error: `Has alcanzado el límite de ${FREE_PLAN_MAX_IMAGES} imágenes del plan gratuito.`,
+              error:
+                planTier === 'plus'
+                  ? `Has alcanzado el límite de ${PLUS_PLAN_MAX_IMAGES} imágenes activas del plan Plus.`
+                  : `Has alcanzado el límite de ${FREE_PLAN_MAX_IMAGES} imágenes del plan gratuito.`,
             });
           }
         } else {
@@ -891,6 +970,7 @@ async function startServer() {
           return res.status(429).json({
             quotaExceeded: true,
             editLimitReached: true,
+            period: err.period,
             used: err.used,
             limit: err.limit,
             error: err.message,
@@ -979,15 +1059,22 @@ async function startServer() {
           }>)
         : undefined;
 
-      const carriedChatUsed = authUser
-        ? (await fetchUserFreeUsageLedger(authUser)).freeChatUsed
-        : 0;
+      const isAdminAccount = Boolean(authUser && isAdminTestEmail(authUser.email));
+      const planTier = authUser
+        ? resolveUserPlanTier(authUser.email, authUser.appMetadata)
+        : 'free';
+      const dailyLimit = getSearchLinkIaDailyLimitForTier(planTier, isAdminAccount);
+      const carriedChatUsed =
+        authUser && !isAdminAccount && planTier === 'free'
+          ? (await fetchUserFreeUsageLedger(authUser)).freeChatUsed
+          : 0;
 
       const limitStatus = checkDailyLimit(
         req.headers,
         userId,
         req.socket?.remoteAddress,
         carriedChatUsed,
+        dailyLimit,
       );
       if (!limitStatus.allowed) {
         return res.status(429).json({
@@ -997,11 +1084,17 @@ async function startServer() {
           limit: limitStatus.limit,
           day: limitStatus.day,
           error:
-            locale === 'en'
-              ? 'Your daily limit has been reached. Upgrade to a premium plan.'
-              : locale === 'pt'
-                ? 'Seu limite diário foi atingido. Mude para um plano premium.'
-                : 'Has alcanzado el límite diario. Pasa a un plan premium.',
+            planTier === 'plus'
+              ? locale === 'en'
+                ? `You have reached your daily limit of ${limitStatus.limit} Search AI queries on the Plus plan.`
+                : locale === 'pt'
+                  ? `Você atingiu seu limite diário de ${limitStatus.limit} consultas no Search IA no plano Plus.`
+                  : `Has alcanzado tu límite diario de ${limitStatus.limit} consultas de Search IA en el plan Plus.`
+              : locale === 'en'
+                ? 'Your daily limit has been reached. Upgrade to a premium plan.'
+                : locale === 'pt'
+                  ? 'Seu limite diário foi atingido. Mude para um plano premium.'
+                  : 'Has alcanzado el límite diario. Pasa a un plan premium.',
         });
       }
 
@@ -1033,6 +1126,7 @@ async function startServer() {
             userId,
             req.socket?.remoteAddress,
             carriedChatUsed,
+            dailyLimit,
           );
           res.setHeader('Set-Cookie', consumedDaily.cookieHeader);
           res.status(200);

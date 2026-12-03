@@ -5,6 +5,7 @@ import { useI18n } from '../lib/i18n';
 import { resolveApiUrl } from '../lib/apiConfig';
 import { getSupabaseAccessToken } from '../lib/supabaseClient';
 import type { OrganizationServiceItem } from './DesktopOrganizationView';
+import type { PlanTier } from '../lib/accountActionsClient';
 
 interface ChatProductCard {
   id: string;
@@ -27,6 +28,7 @@ interface SearchLinkChatDrawerProps {
   service: OrganizationServiceItem | null;
   organizationName: string;
   userId?: string;
+  planTier?: PlanTier;
   onClose: () => void;
 }
 
@@ -34,6 +36,7 @@ export function SearchLinkChatDrawer({
   service,
   organizationName,
   userId,
+  planTier = 'free',
   onClose,
 }: SearchLinkChatDrawerProps) {
   const { locale, t } = useI18n();
@@ -48,6 +51,8 @@ export function SearchLinkChatDrawer({
   const inputRef = useRef<HTMLInputElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
 
+  const dailyChatLimit =
+    planTier === 'plus_max' ? 200 : planTier === 'plus' ? 20 : 5;
   const activeMessages = service ? messagesByService[service.id] ?? [] : [];
 
   useEffect(() => {
@@ -60,7 +65,7 @@ export function SearchLinkChatDrawer({
         if (
           parsed.day === today &&
           typeof parsed.used === 'number' &&
-          parsed.used >= 5
+          parsed.used >= dailyChatLimit
         ) {
           setDailyLimitUsed(true);
           return;
@@ -70,7 +75,7 @@ export function SearchLinkChatDrawer({
       // Ignore storage errors
     }
     setDailyLimitUsed(false);
-  }, [userId, service?.id]);
+  }, [userId, service?.id, dailyChatLimit]);
 
   useEffect(() => {
     if (!service || dailyLimitUsed) return;
@@ -197,7 +202,7 @@ export function SearchLinkChatDrawer({
               `searchlink_ia_daily_${userId || 'anon'}`,
               JSON.stringify({
                 day: data.day || new Date().toISOString().slice(0, 10),
-                used: data.used ?? data.limit ?? 5,
+                used: data.used ?? data.limit ?? dailyChatLimit,
               }),
             );
           } catch {
@@ -494,7 +499,7 @@ export function SearchLinkChatDrawer({
           <div className="px-4 sm:px-6 pb-5 pt-3 border-t border-slate-100 bg-white shrink-0 space-y-2">
             {dailyLimitUsed && (
               <p className="text-center text-[11.5px] font-medium text-rose-600">
-                {t.chat.dailyLimitNotice}
+                {t.chat.dailyLimitNoticeForLimit(dailyChatLimit, planTier)}
               </p>
             )}
 

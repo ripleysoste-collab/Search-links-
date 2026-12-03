@@ -75,6 +75,10 @@ export interface TranslationDictionary {
     freeRemainingNotice: (remaining: number, total: number) => string;
     freeImageQuotaExceededError: string;
     freeServiceLimitExceededError: string;
+    plusPlanLimitNotice: (maxImages: number) => string;
+    plusRemainingNotice: (remaining: number, total: number) => string;
+    plusImageQuotaExceededError: string;
+    plusServiceLimitExceededError: string;
     guestExtractOnlyNotice: string;
     guestIpBlockedError: string;
     adminExtractOnlyNotice: (count: number) => string;
@@ -218,6 +222,7 @@ export interface TranslationDictionary {
     plans: string;
     connectServerPremiumNotice: string;
     premiumFeatureIconAria: string;
+    paidAccountCrownAria: string;
   };
   notifications: {
     title: string;
@@ -298,6 +303,10 @@ export interface TranslationDictionary {
     clearShort: string;
     closeAria: string;
     dailyLimitNotice: string;
+    dailyLimitNoticeForLimit: (
+      limit: number,
+      planTier?: 'free' | 'plus' | 'plus_max',
+    ) => string;
     dailyLimitPlaceholder: string;
     defaultRequestError: string;
     defaultStreamError: string;
@@ -428,6 +437,14 @@ export interface TranslationDictionary {
     editStageFailedAria: string;
     freeEditLimitReachedError: string;
     freeEditMonthlyCounter: (used: number, limit: number) => string;
+    plusEditMonthlyDailyCounter: (
+      monthlyUsed: number,
+      monthlyLimit: number,
+      dailyUsed: number,
+      dailyLimit: number,
+    ) => string;
+    plusEditMonthlyLimitReachedError: string;
+    plusEditDailyLimitReachedError: string;
     trafficActionsAria: string;
     trafficTotalLabel: string;
     trafficHourlyLabel: string;
@@ -449,7 +466,7 @@ export interface TranslationDictionary {
     trafficLimitPlusMaxPlanRemainingLabel: string;
     trafficLimitQuickSecurityLabel: string;
     trafficLimitAntiBurstLabel: string;
-    trafficLimitAntiBurstDesc: (maxPerSec: number) => string;
+    trafficLimitAntiBurstDesc: (maxPerSec: number, maxIn3Sec?: number) => string;
     trafficLimitSecretAria: string;
     trafficLimitShowSecretAria: string;
     trafficLimitHideSecretAria: string;
@@ -821,6 +838,14 @@ const ES_DICTIONARY: TranslationDictionary = {
       'Has alcanzado el límite de 20 imágenes del plan gratuito.',
     freeServiceLimitExceededError:
       'Has alcanzado el límite de 3 servicios activos del plan gratuito.',
+    plusPlanLimitNotice: (max) =>
+      `Plan Plus: se procesarán ${max === 1 ? 'la imagen disponible' : `las primeras ${max} imágenes`}.`,
+    plusRemainingNotice: (remaining, total) =>
+      `Plan Plus: te quedan ${remaining} de ${total} imágenes activas disponibles.`,
+    plusImageQuotaExceededError:
+      'Has alcanzado el límite de 80 imágenes activas del plan Plus.',
+    plusServiceLimitExceededError:
+      'Has alcanzado el límite de 5 servicios activos del plan Plus.',
     guestExtractOnlyNotice:
       'No has iniciado sesión, solo puedes probar este método.',
     guestIpBlockedError: 'Su IP ha sido bloqueado. Inicia sesión.',
@@ -1079,6 +1104,7 @@ const ES_DICTIONARY: TranslationDictionary = {
     plans: 'Planes',
     connectServerPremiumNotice: 'Conectar tu servidor es una función premium.',
     premiumFeatureIconAria: 'Función premium',
+    paidAccountCrownAria: 'Cuenta con plan de pago',
   },
   auth: {
     acceptTermsLabel: 'Acepto los términos y políticas de privacidad de Search Link.',
@@ -1116,6 +1142,12 @@ const ES_DICTIONARY: TranslationDictionary = {
     closeAria: 'Cerrar chat de prueba',
     dailyLimitNotice:
       'Has alcanzado el límite diario. Pasa a un plan premium.',
+    dailyLimitNoticeForLimit: (limit, planTier) =>
+      planTier === 'plus'
+        ? `Has alcanzado el límite diario de ${limit} consultas del plan Plus.`
+        : planTier === 'plus_max'
+          ? `Has alcanzado el límite diario de ${limit} consultas.`
+          : `Has alcanzado el límite diario de ${limit} consultas. Pasa a un plan premium.`,
     dailyLimitPlaceholder: 'Límite diario alcanzado...',
     defaultRequestError: 'No se pudo obtener respuesta de Search Link IA.',
     defaultStreamError: 'Error durante la respuesta en vivo.',
@@ -1247,6 +1279,12 @@ const ES_DICTIONARY: TranslationDictionary = {
       'Has alcanzado el límite de 2 ediciones de imagen al mes del plan gratuito.',
     freeEditMonthlyCounter: (used, limit) =>
       `Ediciones este mes: ${used}/${limit}`,
+    plusEditMonthlyDailyCounter: (monthlyUsed, monthlyLimit, dailyUsed, dailyLimit) =>
+      `Ediciones este mes: ${monthlyUsed}/${monthlyLimit} · Hoy: ${dailyUsed}/${dailyLimit}`,
+    plusEditMonthlyLimitReachedError:
+      'Has alcanzado el límite de 12 ediciones de imagen al mes del plan Plus.',
+    plusEditDailyLimitReachedError:
+      'Has alcanzado el límite de 2 ediciones de imagen al día del plan Plus.',
     trafficActionsAria: 'Funciones de tráfico',
     trafficTotalLabel: 'En total',
     trafficHourlyLabel: 'Por hora',
@@ -1271,8 +1309,8 @@ const ES_DICTIONARY: TranslationDictionary = {
     trafficLimitPlusMaxPlanRemainingLabel: 'Plan Plus+',
     trafficLimitQuickSecurityLabel: 'Seguridad rápida',
     trafficLimitAntiBurstLabel: 'Bloqueo anti-ráfagas',
-    trafficLimitAntiBurstDesc: (maxPerSec) =>
-      `Frena ráfagas mayores a ${maxPerSec}/seg, bucles repetidos y bots insistentes`,
+    trafficLimitAntiBurstDesc: (maxPerSec, maxIn3Sec) =>
+      `Frena ráfagas mayores a ${maxPerSec}/seg${maxIn3Sec ? ` (${maxIn3Sec} cada 3s)` : ''}, bucles repetidos y bots insistentes`,
     trafficLimitSecretAria: 'Clave secreta de Seguridad rápida',
     trafficLimitShowSecretAria: 'Mostrar clave secreta',
     trafficLimitHideSecretAria: 'Ocultar clave secreta',
@@ -1926,6 +1964,14 @@ const EN_DICTIONARY: TranslationDictionary = {
       'You have reached the 20-image limit for the free plan.',
     freeServiceLimitExceededError:
       'You have reached the 3-active-services limit for the free plan.',
+    plusPlanLimitNotice: (max) =>
+      `Plus plan: the first ${max} ${max === 1 ? 'image' : 'images'} will be processed.`,
+    plusRemainingNotice: (remaining, total) =>
+      `Plus plan: ${remaining} of ${total} active images remaining.`,
+    plusImageQuotaExceededError:
+      'You have reached the 80-active-images limit for the Plus plan.',
+    plusServiceLimitExceededError:
+      'You have reached the 5-active-services limit for the Plus plan.',
     guestExtractOnlyNotice:
       'You are not signed in, you can only test this method.',
     guestIpBlockedError: 'Your IP has been blocked. Sign in.',
@@ -2185,6 +2231,7 @@ const EN_DICTIONARY: TranslationDictionary = {
     plans: 'Plans',
     connectServerPremiumNotice: 'Connect your server is a premium feature.',
     premiumFeatureIconAria: 'Premium feature',
+    paidAccountCrownAria: 'Paid plan account',
   },
   auth: {
     acceptTermsLabel: 'I accept the Search Link terms of service and privacy policy.',
@@ -2222,6 +2269,12 @@ const EN_DICTIONARY: TranslationDictionary = {
     closeAria: 'Close test chat',
     dailyLimitNotice:
       'Your daily limit has been reached. Upgrade to a premium plan.',
+    dailyLimitNoticeForLimit: (limit, planTier) =>
+      planTier === 'plus'
+        ? `You reached the daily limit of ${limit} queries on the Plus plan.`
+        : planTier === 'plus_max'
+          ? `You reached the daily limit of ${limit} queries.`
+          : `You reached the daily limit of ${limit} queries. Upgrade to a premium plan.`,
     dailyLimitPlaceholder: 'Daily limit reached...',
     defaultRequestError: 'Could not get a response from Search Link AI.',
     defaultStreamError: 'Error during live response stream.',
@@ -2354,6 +2407,12 @@ const EN_DICTIONARY: TranslationDictionary = {
       'You have reached the 2 monthly image edits limit on the free plan.',
     freeEditMonthlyCounter: (used, limit) =>
       `Edits this month: ${used}/${limit}`,
+    plusEditMonthlyDailyCounter: (monthlyUsed, monthlyLimit, dailyUsed, dailyLimit) =>
+      `Edits this month: ${monthlyUsed}/${monthlyLimit} · Today: ${dailyUsed}/${dailyLimit}`,
+    plusEditMonthlyLimitReachedError:
+      'You have reached the 12 monthly image edits limit on the Plus plan.',
+    plusEditDailyLimitReachedError:
+      'You have reached the 2 daily image edits limit on the Plus plan.',
     trafficActionsAria: 'Traffic options',
     trafficTotalLabel: 'Total',
     trafficHourlyLabel: 'Per hour',
@@ -2378,8 +2437,8 @@ const EN_DICTIONARY: TranslationDictionary = {
     trafficLimitPlusMaxPlanRemainingLabel: 'Plus+ plan',
     trafficLimitQuickSecurityLabel: 'Quick security',
     trafficLimitAntiBurstLabel: 'Anti-burst protection',
-    trafficLimitAntiBurstDesc: (maxPerSec) =>
-      `Stops spikes above ${maxPerSec}/sec, repeated loops, and aggressive bots`,
+    trafficLimitAntiBurstDesc: (maxPerSec, maxIn3Sec) =>
+      `Stops spikes above ${maxPerSec}/sec${maxIn3Sec ? ` (${maxIn3Sec} in 3s)` : ''}, repeated loops, and aggressive bots`,
     trafficLimitSecretAria: 'Quick security secret key',
     trafficLimitShowSecretAria: 'Show secret key',
     trafficLimitHideSecretAria: 'Hide secret key',
@@ -3032,6 +3091,14 @@ const PT_DICTIONARY: TranslationDictionary = {
       'Você atingiu o limite de 20 imagens do plano gratuito.',
     freeServiceLimitExceededError:
       'Você atingiu o limite de 3 serviços ativos do plano gratuito.',
+    plusPlanLimitNotice: (max) =>
+      `Plano Plus: ${max === 1 ? 'a imagem disponível será processada' : `as primeiras ${max} imagens serão processadas`}.`,
+    plusRemainingNotice: (remaining, total) =>
+      `Plano Plus: restam ${remaining} de ${total} imagens ativas disponíveis.`,
+    plusImageQuotaExceededError:
+      'Você atingiu o limite de 80 imagens ativas do plano Plus.',
+    plusServiceLimitExceededError:
+      'Você atingiu o limite de 5 serviços ativos do plano Plus.',
     guestExtractOnlyNotice:
       'Você não iniciou sessão, só pode testar este método.',
     guestIpBlockedError: 'Seu IP foi bloqueado. Inicie sessão.',
@@ -3291,6 +3358,7 @@ const PT_DICTIONARY: TranslationDictionary = {
     plans: 'Planos',
     connectServerPremiumNotice: 'Conectar seu servidor é um recurso premium.',
     premiumFeatureIconAria: 'Recurso premium',
+    paidAccountCrownAria: 'Conta com plano pago',
   },
   auth: {
     acceptTermsLabel:
@@ -3329,6 +3397,12 @@ const PT_DICTIONARY: TranslationDictionary = {
     closeAria: 'Fechar chat de teste',
     dailyLimitNotice:
       'Seu limite diário foi atingido. Mude para um plano premium.',
+    dailyLimitNoticeForLimit: (limit, planTier) =>
+      planTier === 'plus'
+        ? `Você atingiu o limite diário de ${limit} consultas no plano Plus.`
+        : planTier === 'plus_max'
+          ? `Você atingiu o limite diário de ${limit} consultas.`
+          : `Você atingiu o limite diário de ${limit} consultas. Mude para um plano premium.`,
     dailyLimitPlaceholder: 'Limite diário atingido...',
     defaultRequestError: 'Não foi possível obter resposta do Search Link IA.',
     defaultStreamError: 'Erro durante a resposta ao vivo.',
@@ -3461,6 +3535,12 @@ const PT_DICTIONARY: TranslationDictionary = {
       'Você atingiu o limite de 2 edições de imagem por mês no plano gratuito.',
     freeEditMonthlyCounter: (used, limit) =>
       `Edições neste mês: ${used}/${limit}`,
+    plusEditMonthlyDailyCounter: (monthlyUsed, monthlyLimit, dailyUsed, dailyLimit) =>
+      `Edições neste mês: ${monthlyUsed}/${monthlyLimit} · Hoje: ${dailyUsed}/${dailyLimit}`,
+    plusEditMonthlyLimitReachedError:
+      'Você atingiu o limite de 12 edições de imagem por mês no plano Plus.',
+    plusEditDailyLimitReachedError:
+      'Você atingiu o limite de 2 edições de imagem por dia no plano Plus.',
     trafficActionsAria: 'Opções de tráfego',
     trafficTotalLabel: 'No total',
     trafficHourlyLabel: 'Por hora',
@@ -3485,8 +3565,8 @@ const PT_DICTIONARY: TranslationDictionary = {
     trafficLimitPlusMaxPlanRemainingLabel: 'Plano Plus+',
     trafficLimitQuickSecurityLabel: 'Segurança rápida',
     trafficLimitAntiBurstLabel: 'Bloqueio anti-rajadas',
-    trafficLimitAntiBurstDesc: (maxPerSec) =>
-      `Freia rajadas acima de ${maxPerSec}/seg, loops repetidos e bots insistentes`,
+    trafficLimitAntiBurstDesc: (maxPerSec, maxIn3Sec) =>
+      `Freia rajadas acima de ${maxPerSec}/seg${maxIn3Sec ? ` (${maxIn3Sec} a cada 3s)` : ''}, loops repetidos e bots insistentes`,
     trafficLimitSecretAria: 'Chave secreta de Segurança rápida',
     trafficLimitShowSecretAria: 'Mostrar chave secreta',
     trafficLimitHideSecretAria: 'Ocultar chave secreta',

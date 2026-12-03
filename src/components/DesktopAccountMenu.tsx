@@ -126,6 +126,8 @@ interface DesktopAccountMenuProps {
   planTier?: PlanTier;
   freeEditsUsed?: number;
   freeEditsLimit?: number;
+  dailyEditsUsed?: number;
+  dailyEditsLimit?: number;
   onFreeEditConsumed?: () => void;
 }
 
@@ -197,6 +199,8 @@ export function DesktopAccountMenu({
   planTier = 'free',
   freeEditsUsed = 0,
   freeEditsLimit = 2,
+  dailyEditsUsed = 0,
+  dailyEditsLimit = 2,
   onFreeEditConsumed,
 }: DesktopAccountMenuProps) {
   const shouldReduceMotion = useReducedMotion();
@@ -239,6 +243,7 @@ export function DesktopAccountMenu({
   );
   const { unreadCount: unreadNotificationsCount } = useNotifications(user.id);
   const isFreePlan = planTier === 'free';
+  const isPaidPlan = planTier !== 'free';
 
   const info = getUserDisplayInfo(
     user,
@@ -1732,6 +1737,8 @@ export function DesktopAccountMenu({
                     planTier={planTier}
                     freeEditsUsed={freeEditsUsed}
                     freeEditsLimit={freeEditsLimit}
+                    dailyEditsUsed={dailyEditsUsed}
+                    dailyEditsLimit={dailyEditsLimit}
                     onFreeEditConsumed={onFreeEditConsumed}
                     onProductImageUpdated={onProductImageUpdated}
                     onOpenEditDocumentation={() => {
@@ -1911,18 +1918,32 @@ export function DesktopAccountMenu({
                   <div className="space-y-6">
                     {/* Profile header */}
                     <div className="flex items-center gap-4">
-                      <div className="w-16 h-16 rounded-full border border-slate-200/90 bg-slate-100 overflow-hidden flex items-center justify-center shrink-0 shadow-sm">
-                        {info.photoUrl && !imgFailed ? (
-                          <img
-                            src={info.photoUrl}
-                            alt={info.fullName}
-                            referrerPolicy="no-referrer"
-                            onError={() => setImgFailed(true)}
-                            className="w-full h-full object-cover"
-                          />
-                        ) : (
-                          <span className="text-xl font-semibold text-slate-800">
-                            {info.initialLetter}
+                      <div className="relative shrink-0">
+                        <div className="w-16 h-16 rounded-full border border-slate-200/90 bg-slate-100 overflow-hidden flex items-center justify-center shadow-sm">
+                          {info.photoUrl && !imgFailed ? (
+                            <img
+                              src={info.photoUrl}
+                              alt={info.fullName}
+                              referrerPolicy="no-referrer"
+                              onError={() => setImgFailed(true)}
+                              className="w-full h-full object-cover"
+                            />
+                          ) : (
+                            <span className="text-xl font-semibold text-slate-800">
+                              {info.initialLetter}
+                            </span>
+                          )}
+                        </div>
+                        {isPaidPlan && (
+                          <span
+                            aria-label={t.menu.paidAccountCrownAria}
+                            title={t.menu.paidAccountCrownAria}
+                            className="absolute -top-1 -left-1 w-5 h-5 rounded-full bg-white border border-amber-200/95 shadow-sm flex items-center justify-center pointer-events-none"
+                          >
+                            <Crown
+                              className="w-3 h-3 text-amber-500 fill-amber-400/25"
+                              aria-hidden="true"
+                            />
                           </span>
                         )}
                       </div>

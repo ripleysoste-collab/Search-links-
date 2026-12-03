@@ -2,7 +2,9 @@ import crypto from 'node:crypto';
 import type { IncomingHttpHeaders } from 'node:http';
 import {
   getClientIp,
+  getCurrentDayKey,
   parseCookies,
+  type PlanTier,
   resolveUserPlanTier,
 } from './planLimits.ts';
 
@@ -10,6 +12,11 @@ export type ImageBankProvider = 'pixabay' | 'pexels' | 'flux';
 
 export const IMAGE_BANK_COOLDOWN_MS = 3 * 60 * 1000;
 export const IMAGE_BANK_COOKIE_NAME = 'sl_img_bank_cd';
+export const IMAGE_BANK_PLUS_WINDOW_MS = 60 * 1000;
+export const IMAGE_BANK_PLUS_MAX_PER_MINUTE = 8;
+export const IMAGE_BANK_PLUS_COOKIE_NAME = 'sl_img_bank_plus_win';
+export const IMAGE_BANK_AI_GEN_COOKIE_NAME = 'sl_ai_gen_daily';
+export const PLUS_PLAN_MAX_AI_GEN_DAILY = 3;
 export const CLOUDFLARE_FLUX_MODEL = '@cf/black-forest-labs/flux-1-schnell';
 
 export interface ImageBankSearchItem {
@@ -243,6 +250,251 @@ export function consumeImageBankCooldown(
   return {
     cookieHeader: `${IMAGE_BANK_COOKIE_NAME}=${encodeURIComponent(signedValue)}; Path=/; HttpOnly; ${cookieAttrs}; Max-Age=${maxAgeSec}`,
     cooldownSeconds: maxAgeSec,
+  };
+}
+
+function resolveImageBankCookieAttrs(headers: IncomingHttpHeaders): string {
+  const proto =
+    typeof headers['x-forwarded-proto'] === 'string'
+      ? headers['x-forwarded-proto']
+      : '';
+  const origin = typeof headers.origin === 'string' ? headers.origin : '';
+  const isHttps =
+    proto.toLowerCase().includes('https') ||
+    origin.toLowerCase().startsWith('https://');
+  return isHttps ? 'SameSite=None; Secure' : 'SameSite=Lax';
+}
+
+function signGenericJsonCookie(payload: unknown): string {
+  const encoded = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
+  const sig = crypto
+    .createHmac('sha256', getCooldownSecret())
+    .update(encoded)
+    .digest('base64url');
+  return `${encoded}.${sig}`;
+}
+
+function verifyGenericJsonCookie<T>(raw: string | undefined): T | null {
+  if (!raw) return null;
+  const dotIdx = raw.indexOf('.');
+  if (dotIdx <= 0) return null;
+  const encoded = raw.slice(0, dotIdx);
+  const sig = raw.slice(dotIdx + 1);
+  if (!encoded || !sig) return null;
+
+  const expectedSig = crypto
+    .createHmac('sha256', getCooldownSecret())
+    .update(encoded)
+    .digest('base64url');
+  const a = Buffer.from(sig);
+  const b = Buffer.from(expectedSig);
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+    return null;
+  }
+  try {
+    return JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8')) as T;
+  } catch {
+    return null;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/*  Plan Plus: 8 searches/minute sliding window + 3 AI images/day     */
+/* ------------------------------------------------------------------ */
+
+const plusSearchWindowMemory = new Map<string, number[]>();
+const aiGenDailyMemory = new Map<string, number>();
+
+function getMergedPlusSearchTimestamps(
+  headers: IncomingHttpHeaders,
+  userId: string,
+  now: number,
+): number[] {
+  const cutoff = now - IMAGE_BANK_PLUS_WINDOW_MS;
+  const scopeKey = `plus:${userId}`;
+  const memList = (plusSearchWindowMemory.get(scopeKey) ?? []).filter(
+    (ts) => Number.isFinite(ts) && ts > cutoff && ts <= now + 5000,
+  );
+
+  const cookies = parseCookies(
+    typeof headers.cookie === 'string' ? headers.cookie : undefined,
+  );
+  const cookiePayload = verifyGenericJsonCookie<{ u?: string; ts?: unknown }>(
+    cookies[IMAGE_BANK_PLUS_COOKIE_NAME],
+  );
+  const cookieList =
+    cookiePayload?.u === userId && Array.isArray(cookiePayload.ts)
+      ? cookiePayload.ts.filter(
+          (ts): ts is number =>
+            typeof ts === 'number' &&
+            Number.isFinite(ts) &&
+            ts > cutoff &&
+            ts <= now + 5000,
+        )
+      : [];
+
+  // Use the fuller timeline so browser restarts or isolated workers can't reset window
+  const chosen = memList.length >= cookieList.length ? memList : cookieList;
+  chosen.sort((a, b) => a - b);
+  return chosen;
+}
+
+export function checkImageBankRateLimit(
+  headers: IncomingHttpHeaders,
+  planTier: PlanTier,
+  isAdmin: boolean,
+  userId?: string,
+  remoteAddress?: string,
+): { allowed: boolean; retryAfterSeconds: number; isPlusWindow: boolean } {
+  if (isAdmin || planTier === 'plus_max') {
+    return { allowed: true, retryAfterSeconds: 0, isPlusWindow: false };
+  }
+
+  if (planTier === 'plus' && userId) {
+    const now = Date.now();
+    const recent = getMergedPlusSearchTimestamps(headers, userId, now);
+    if (recent.length >= IMAGE_BANK_PLUS_MAX_PER_MINUTE) {
+      const oldest = recent[0];
+      const retryAfterSeconds = Math.max(
+        1,
+        Math.ceil((oldest + IMAGE_BANK_PLUS_WINDOW_MS - now) / 1000),
+      );
+      return { allowed: false, retryAfterSeconds, isPlusWindow: true };
+    }
+    return { allowed: true, retryAfterSeconds: 0, isPlusWindow: true };
+  }
+
+  const freeCooldown = checkImageBankCooldown(headers, userId, remoteAddress);
+  return {
+    allowed: freeCooldown.allowed,
+    retryAfterSeconds: freeCooldown.retryAfterSeconds,
+    isPlusWindow: false,
+  };
+}
+
+export function consumeImageBankRateLimit(
+  headers: IncomingHttpHeaders,
+  planTier: PlanTier,
+  isAdmin: boolean,
+  userId?: string,
+  remoteAddress?: string,
+): { cookieHeaders: string[]; cooldownSeconds: number } {
+  const cookieAttrs = resolveImageBankCookieAttrs(headers);
+  if (isAdmin || planTier === 'plus_max') {
+    return {
+      cookieHeaders: [
+        `${IMAGE_BANK_COOKIE_NAME}=; Path=/; HttpOnly; ${cookieAttrs}; Max-Age=0`,
+      ],
+      cooldownSeconds: 0,
+    };
+  }
+
+  if (planTier === 'plus' && userId) {
+    const now = Date.now();
+    const recent = getMergedPlusSearchTimestamps(headers, userId, now);
+    const updated = [...recent, now].slice(-IMAGE_BANK_PLUS_MAX_PER_MINUTE);
+    if (plusSearchWindowMemory.size > 3000) {
+      for (const [k, list] of plusSearchWindowMemory.entries()) {
+        if (list.every((ts) => now - ts >= IMAGE_BANK_PLUS_WINDOW_MS)) {
+          plusSearchWindowMemory.delete(k);
+        }
+      }
+    }
+    plusSearchWindowMemory.set(`plus:${userId}`, updated);
+    const signed = signGenericJsonCookie({ u: userId, ts: updated });
+    return {
+      cookieHeaders: [
+        `${IMAGE_BANK_COOKIE_NAME}=; Path=/; HttpOnly; ${cookieAttrs}; Max-Age=0`,
+        `${IMAGE_BANK_PLUS_COOKIE_NAME}=${encodeURIComponent(signed)}; Path=/; HttpOnly; ${cookieAttrs}; Max-Age=120`,
+      ],
+      cooldownSeconds: 0,
+    };
+  }
+
+  const freeConsumed = consumeImageBankCooldown(headers, userId, remoteAddress);
+  return {
+    cookieHeaders: [freeConsumed.cookieHeader],
+    cooldownSeconds: freeConsumed.cooldownSeconds,
+  };
+}
+
+export function checkImageBankAiGenQuota(
+  headers: IncomingHttpHeaders,
+  planTier: PlanTier,
+  isAdmin: boolean,
+  userId: string,
+): { allowed: boolean; used: number; limit: number; day: string } {
+  const day = getCurrentDayKey();
+  if (isAdmin || planTier === 'plus_max') {
+    return { allowed: true, used: 0, limit: 999999, day };
+  }
+
+  const limit = planTier === 'plus' ? PLUS_PLAN_MAX_AI_GEN_DAILY : 0;
+  const memKey = `${userId}:${day}`;
+  const memUsed = aiGenDailyMemory.get(memKey) ?? 0;
+
+  const cookies = parseCookies(
+    typeof headers.cookie === 'string' ? headers.cookie : undefined,
+  );
+  const cookiePayload = verifyGenericJsonCookie<{
+    u?: string;
+    d?: string;
+    c?: number;
+  }>(cookies[IMAGE_BANK_AI_GEN_COOKIE_NAME]);
+  const cookieUsed =
+    cookiePayload?.u === userId &&
+    cookiePayload?.d === day &&
+    typeof cookiePayload?.c === 'number' &&
+    Number.isFinite(cookiePayload.c)
+      ? Math.max(0, Math.trunc(cookiePayload.c))
+      : 0;
+
+  const used = Math.max(memUsed, cookieUsed);
+  return {
+    allowed: used < limit,
+    used,
+    limit,
+    day,
+  };
+}
+
+export function consumeImageBankAiGenQuota(
+  headers: IncomingHttpHeaders,
+  planTier: PlanTier,
+  isAdmin: boolean,
+  userId: string,
+): { used: number; limit: number; day: string; cookieHeader?: string } {
+  const current = checkImageBankAiGenQuota(headers, planTier, isAdmin, userId);
+  if (isAdmin || planTier === 'plus_max') {
+    return {
+      used: 0,
+      limit: 999999,
+      day: current.day,
+    };
+  }
+
+  const nextUsed = current.used + 1;
+  const memKey = `${userId}:${current.day}`;
+  aiGenDailyMemory.set(memKey, nextUsed);
+  if (aiGenDailyMemory.size > 4000) {
+    for (const k of aiGenDailyMemory.keys()) {
+      if (!k.endsWith(`:${current.day}`)) {
+        aiGenDailyMemory.delete(k);
+      }
+    }
+  }
+
+  const cookieAttrs = resolveImageBankCookieAttrs(headers);
+  const signed = signGenericJsonCookie({
+    u: userId,
+    d: current.day,
+    c: nextUsed,
+  });
+  return {
+    used: nextUsed,
+    limit: current.limit,
+    day: current.day,
+    cookieHeader: `${IMAGE_BANK_AI_GEN_COOKIE_NAME}=${encodeURIComponent(signed)}; Path=/; HttpOnly; ${cookieAttrs}; Max-Age=86400`,
   };
 }
 

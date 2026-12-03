@@ -7,6 +7,7 @@ export interface PlanLimitsSpec {
   maxImages: number;
   maxServices: number;
   maxImageEditsMonthly: number;
+  maxImageEditsDaily: number;
   maxApiRequestsMonthly: number;
   maxRequestsPerMinute: number;
   maxRequestsPerHour: number;
@@ -18,6 +19,7 @@ export const CLIENT_PLAN_LIMITS_BY_TIER: Record<PlanTier, PlanLimitsSpec> = {
     maxImages: 20,
     maxServices: 3,
     maxImageEditsMonthly: 2,
+    maxImageEditsDaily: 2,
     maxApiRequestsMonthly: 1000,
     maxRequestsPerMinute: 20,
     maxRequestsPerHour: 150,
@@ -25,17 +27,19 @@ export const CLIENT_PLAN_LIMITS_BY_TIER: Record<PlanTier, PlanLimitsSpec> = {
   },
   plus: {
     maxImages: 80,
-    maxServices: 999999,
-    maxImageEditsMonthly: 999999,
-    maxApiRequestsMonthly: 1000,
-    maxRequestsPerMinute: 20,
-    maxRequestsPerHour: 150,
-    maxRequestsPerDay: 400,
+    maxServices: 5,
+    maxImageEditsMonthly: 12,
+    maxImageEditsDaily: 2,
+    maxApiRequestsMonthly: 8000,
+    maxRequestsPerMinute: 60,
+    maxRequestsPerHour: 600,
+    maxRequestsPerDay: 2000,
   },
   plus_max: {
     maxImages: 150,
     maxServices: 999999,
     maxImageEditsMonthly: 999999,
+    maxImageEditsDaily: 999999,
     maxApiRequestsMonthly: 25000,
     maxRequestsPerMinute: 120,
     maxRequestsPerHour: 1500,
@@ -110,6 +114,8 @@ export interface AccountQuotaSummary {
   remainingFreeImages: number;
   freeEditsUsed?: number;
   freeEditsLimit?: number;
+  dailyEditsUsed?: number;
+  dailyEditsLimit?: number;
   maxServices?: number;
 }
 

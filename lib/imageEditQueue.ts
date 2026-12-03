@@ -5,8 +5,12 @@ import { GeminiMapError, mapStoredImageWithGemini } from './geminiMapper.ts';
 import { runWithGlobalGeminiTurn } from './mappingQueue.ts';
 import {
   FREE_PLAN_MAX_IMAGE_EDITS_MONTHLY,
+  getCurrentDayKey,
   getCurrentMonthKey,
   markFreeAccountImageConsumed,
+  PLUS_PLAN_MAX_IMAGE_EDITS_DAILY,
+  PLUS_PLAN_MAX_IMAGE_EDITS_MONTHLY,
+  type PlanTier,
   resolveUserPlanTier,
   unmarkFreeAccountImageConsumed,
   type AuthenticatedRequestUser,
@@ -723,28 +727,46 @@ async function runEditImageWorker(options: {
 export class FreeImageEditQuotaError extends Error {
   used: number;
   limit: number;
-  constructor(used: number, limit: number) {
-    super(
-      `Has alcanzado el límite de ${limit} ediciones de imagen este mes en el plan gratuito.`,
-    );
+  planTier: PlanTier;
+  period: 'day' | 'month';
+  constructor(
+    used: number,
+    limit: number,
+    planTier: PlanTier = 'free',
+    period: 'day' | 'month' = 'month',
+  ) {
+    const message =
+      planTier === 'plus'
+        ? period === 'day'
+          ? `Has alcanzado el límite de ${limit} ediciones de imagen por día en tu plan Plus.`
+          : `Has alcanzado el límite de ${limit} ediciones de imagen este mes en tu plan Plus.`
+        : `Has alcanzado el límite de ${limit} ediciones de imagen este mes en el plan gratuito.`;
+    super(message);
     this.name = 'FreeImageEditQuotaError';
     this.used = used;
     this.limit = limit;
+    this.planTier = planTier;
+    this.period = period;
   }
 }
 
-export async function countUserMonthlyImageEdits(
+export async function countUserImageEdits(
   authUser: AuthenticatedRequestUser,
-): Promise<number> {
+): Promise<{ monthlyUsed: number; dailyUsed: number }> {
   const monthPrefix = getCurrentMonthKey();
+  const dayPrefix = getCurrentDayKey();
   const monthStartIso = `${monthPrefix}-01T00:00:00.000Z`;
-  const countedJobIds = new Set<string>();
+  const monthlyJobIds = new Set<string>();
+  const dailyJobIds = new Set<string>();
 
   for (const job of editJobsById.values()) {
     if (job.userId !== authUser.userId) continue;
     if (!job.createdAt.startsWith(monthPrefix)) continue;
     if (job.stage === 'failed' || job.stage === 'policy_blocked') continue;
-    countedJobIds.add(job.id);
+    monthlyJobIds.add(job.id);
+    if (job.createdAt.startsWith(dayPrefix)) {
+      dailyJobIds.add(job.id);
+    }
   }
 
   if (!editJobsTableMissingByUser.get(authUser.userId)) {
@@ -763,9 +785,13 @@ export async function countUserMonthlyImageEdits(
           for (const row of data) {
             const id = typeof row?.id === 'string' ? row.id : '';
             const stage = typeof row?.stage === 'string' ? row.stage : '';
+            const createdAt = typeof row?.created_at === 'string' ? row.created_at : '';
             if (!id) continue;
             if (stage === 'failed' || stage === 'policy_blocked') continue;
-            countedJobIds.add(id);
+            monthlyJobIds.add(id);
+            if (createdAt.startsWith(dayPrefix)) {
+              dailyJobIds.add(id);
+            }
           }
         }
       } catch {
@@ -774,7 +800,17 @@ export async function countUserMonthlyImageEdits(
     }
   }
 
-  return countedJobIds.size;
+  return {
+    monthlyUsed: monthlyJobIds.size,
+    dailyUsed: dailyJobIds.size,
+  };
+}
+
+export async function countUserMonthlyImageEdits(
+  authUser: AuthenticatedRequestUser,
+): Promise<number> {
+  const counts = await countUserImageEdits(authUser);
+  return counts.monthlyUsed;
 }
 
 export async function startServiceImageEditJob(
@@ -790,11 +826,31 @@ export async function startServiceImageEditJob(
     input.authUser.appMetadata,
   );
   if (planTier === 'free') {
-    const monthlyUsed = await countUserMonthlyImageEdits(input.authUser);
+    const { monthlyUsed } = await countUserImageEdits(input.authUser);
     if (monthlyUsed >= FREE_PLAN_MAX_IMAGE_EDITS_MONTHLY) {
       throw new FreeImageEditQuotaError(
         monthlyUsed,
         FREE_PLAN_MAX_IMAGE_EDITS_MONTHLY,
+        'free',
+        'month',
+      );
+    }
+  } else if (planTier === 'plus') {
+    const { monthlyUsed, dailyUsed } = await countUserImageEdits(input.authUser);
+    if (dailyUsed >= PLUS_PLAN_MAX_IMAGE_EDITS_DAILY) {
+      throw new FreeImageEditQuotaError(
+        dailyUsed,
+        PLUS_PLAN_MAX_IMAGE_EDITS_DAILY,
+        'plus',
+        'day',
+      );
+    }
+    if (monthlyUsed >= PLUS_PLAN_MAX_IMAGE_EDITS_MONTHLY) {
+      throw new FreeImageEditQuotaError(
+        monthlyUsed,
+        PLUS_PLAN_MAX_IMAGE_EDITS_MONTHLY,
+        'plus',
+        'month',
       );
     }
   }

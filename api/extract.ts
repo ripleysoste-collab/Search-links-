@@ -4,10 +4,11 @@ import { extractImagesFromUrl } from '../lib/extractor.ts';
 import { PolicyBlockedDomainError } from '../lib/urlSafety.ts';
 import {
   checkAndConsumeGuestExtractQuota,
-  FREE_PLAN_MAX_IMAGES,
+  getPlanLimitsForTier,
   GUEST_EXTRACT_MAX_IMAGES,
   inspectGuestExtractStatus,
   isAdminTestEmail,
+  resolveUserPlanTier,
   verifySupabaseBearerUser,
 } from '../lib/planLimits.ts';
 
@@ -105,11 +106,18 @@ export default async function handler(req: VercelLikeRequest, res: VercelLikeRes
         ? Math.max(1, Math.trunc(body.maxResults))
         : undefined;
 
+    const extractPlanTier = authUser
+      ? resolveUserPlanTier(authUser.email, authUser.appMetadata)
+      : 'free';
+    const tierMaxImages = authUser
+      ? getPlanLimitsForTier(extractPlanTier).maxImages
+      : GUEST_EXTRACT_MAX_IMAGES;
+
     const maxResults = !authUser
       ? GUEST_EXTRACT_MAX_IMAGES
       : isAdminTestEmail(authUser.email)
         ? Math.min(requestedMax ?? 50, 50)
-        : Math.min(requestedMax ?? FREE_PLAN_MAX_IMAGES, FREE_PLAN_MAX_IMAGES);
+        : Math.min(requestedMax ?? tierMaxImages, tierMaxImages);
 
     const result = await extractImagesFromUrl(rawUrl, { maxResults });
 

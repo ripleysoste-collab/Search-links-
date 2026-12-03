@@ -470,7 +470,8 @@ export async function downloadServiceTrafficReportPdf(input: {
   const perHourLimit = rule ? rule.perHourLimit : planLimits.maxRequestsPerHour;
   const dailyLimit = rule ? rule.dailyLimit : planLimits.maxRequestsPerDay;
   const antiBurstEnabled = rule ? Boolean(rule.antiBurstEnabled) : false;
-  const antiBurstMaxPerSec = activePlanTier === 'plus_max' ? 25 : 8;
+  const antiBurstMaxPerSec =
+    activePlanTier === 'plus_max' ? 25 : activePlanTier === 'plus' ? 15 : 8;
   const quickSecurityEnabled = rule ? Boolean(rule.quickSecurityEnabled) : false;
 
   const suspend = suspendRes?.suspend;

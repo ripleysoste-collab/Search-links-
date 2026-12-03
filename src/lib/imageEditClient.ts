@@ -88,6 +88,7 @@ export async function startRemoteServiceImageEdit(input: {
         policyBlocked?: boolean;
         quotaExceeded?: boolean;
         editLimitReached?: boolean;
+        period?: 'day' | 'month';
         used?: number;
         limit?: number;
       }
@@ -100,6 +101,7 @@ export async function startRemoteServiceImageEdit(input: {
       policyBlocked?: boolean;
       quotaExceeded?: boolean;
       editLimitReached?: boolean;
+      period?: 'day' | 'month';
       used?: number;
       limit?: number;
     };
@@ -109,6 +111,9 @@ export async function startRemoteServiceImageEdit(input: {
     if (json?.quotaExceeded || json?.editLimitReached || response.status === 429) {
       err.quotaExceeded = true;
       err.editLimitReached = Boolean(json?.editLimitReached ?? true);
+      if (json?.period === 'day' || json?.period === 'month') {
+        err.period = json.period;
+      }
       if (typeof json?.used === 'number') err.used = json.used;
       if (typeof json?.limit === 'number') err.limit = json.limit;
     }

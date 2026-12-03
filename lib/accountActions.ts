@@ -1,14 +1,13 @@
 import type { IncomingHttpHeaders } from 'node:http';
 import { createClient } from '@supabase/supabase-js';
 import { hasImageBankPlusAccess } from './imageBank.ts';
-import { countUserMonthlyImageEdits } from './imageEditQueue.ts';
+import { countUserImageEdits } from './imageEditQueue.ts';
 import {
   clearUserVerificationCacheByUserId,
   DEFAULT_SUSPEND_MESSAGE,
   fetchUserActiveDbImageCount,
   fetchUserFreeUsageLedger,
   FREE_PLAN_MAX_IMAGE_EDITS_MONTHLY,
-  FREE_PLAN_MAX_IMAGES,
   FREE_PLAN_MAX_SERVICES,
   generateQuickSecuritySecret,
   getCurrentMonthKey,
@@ -103,6 +102,8 @@ export interface UserQuotaSummary {
   remainingFreeImages: number;
   freeEditsUsed: number;
   freeEditsLimit: number;
+  dailyEditsUsed: number;
+  dailyEditsLimit: number;
   maxServices: number;
 }
 
@@ -116,16 +117,22 @@ export async function getUserQuotaSummary(
   const hasPlusAccess =
     planTier !== 'free' ||
     hasImageBankPlusAccess(authUser.email, authUser.appMetadata);
-  const [activeImagesCount, ledger, freeEditsUsed] = await Promise.all([
+  const [activeImagesCount, ledger, editCounts] = await Promise.all([
     fetchUserActiveDbImageCount(authUser),
-    fetchUserFreeUsageLedger(authUser),
-    planTier === 'free' ? countUserMonthlyImageEdits(authUser) : Promise.resolve(0),
+    !isAdmin && planTier === 'free'
+      ? fetchUserFreeUsageLedger(authUser)
+      : Promise.resolve({ freeImagesUsed: 0, freeChatUsed: 0 }),
+    planTier === 'free' || planTier === 'plus'
+      ? countUserImageEdits(authUser)
+      : Promise.resolve({ monthlyUsed: 0, dailyUsed: 0 }),
   ]);
-  const carriedFreeImagesUsed = isAdmin ? 0 : ledger.freeImagesUsed;
-  const totalFreeImagesUsed = isAdmin
-    ? activeImagesCount
-    : activeImagesCount + carriedFreeImagesUsed;
-  const freeLimit = isAdmin ? planLimits.maxImages : FREE_PLAN_MAX_IMAGES;
+  const carriedFreeImagesUsed =
+    !isAdmin && planTier === 'free' ? ledger.freeImagesUsed : 0;
+  const totalFreeImagesUsed =
+    !isAdmin && planTier === 'free'
+      ? activeImagesCount + carriedFreeImagesUsed
+      : activeImagesCount;
+  const freeLimit = isAdmin ? 50 : planLimits.maxImages;
   const remainingFreeImages = Math.max(0, freeLimit - totalFreeImagesUsed);
 
   return {
@@ -139,11 +146,16 @@ export async function getUserQuotaSummary(
     totalFreeImagesUsed,
     freeLimit,
     remainingFreeImages,
-    freeEditsUsed,
+    freeEditsUsed: editCounts.monthlyUsed,
     freeEditsLimit:
       planTier === 'free'
         ? FREE_PLAN_MAX_IMAGE_EDITS_MONTHLY
         : planLimits.maxImageEditsMonthly,
+    dailyEditsUsed: editCounts.dailyUsed,
+    dailyEditsLimit:
+      planTier === 'free'
+        ? FREE_PLAN_MAX_IMAGE_EDITS_MONTHLY
+        : planLimits.maxImageEditsDaily,
     maxServices:
       planTier === 'free' ? FREE_PLAN_MAX_SERVICES : planLimits.maxServices,
   };

@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import type { IncomingHttpHeaders } from 'node:http';
 import type { SupportedLocale } from './localeDetection.ts';
+import type { PlanTier } from './planLimits.ts';
 import {
   resolveSearchLinkCoreEndpoint,
   type SearchLinkCoreProduct,
@@ -12,7 +13,22 @@ export const SEARCH_LINK_CHAT_GROQ_MODELS = [
   'openai/gpt-oss-20b',
 ];
 export const SEARCH_LINK_IA_DAILY_LIMIT = 5;
+export const PLUS_SEARCH_LINK_IA_DAILY_LIMIT = 20;
+export const PLUS_MAX_SEARCH_LINK_IA_DAILY_LIMIT = 200;
 export const SEARCH_LINK_IA_COOKIE_NAME = 'sl_ia_daily';
+
+export function getSearchLinkIaDailyLimitForTier(
+  planTier?: PlanTier | null,
+  isAdmin = false,
+): number {
+  if (isAdmin || planTier === 'plus_max') {
+    return PLUS_MAX_SEARCH_LINK_IA_DAILY_LIMIT;
+  }
+  if (planTier === 'plus') {
+    return PLUS_SEARCH_LINK_IA_DAILY_LIMIT;
+  }
+  return SEARCH_LINK_IA_DAILY_LIMIT;
+}
 
 export function isDailyLimitEnforced(): boolean {
   return cleanEnv(process.env.SEARCH_LINK_IA_ENFORCE_LIMIT) !== 'false';
@@ -175,14 +191,16 @@ export function checkDailyLimit(
   userId?: string,
   remoteAddress?: string,
   carriedUsed = 0,
+  dailyLimit = SEARCH_LINK_IA_DAILY_LIMIT,
 ): { allowed: boolean; day: string; used: number; limit: number } {
   const day = getTodayUtcDateString();
+  const effectiveLimit = Math.max(1, Math.trunc(dailyLimit));
   if (!isDailyLimitEnforced()) {
     return {
       allowed: true,
       day,
       used: 0,
-      limit: SEARCH_LINK_IA_DAILY_LIMIT,
+      limit: effectiveLimit,
     };
   }
 
@@ -203,10 +221,10 @@ export function checkDailyLimit(
   const used = Math.max(memCount, cookieCount, ledgerCount);
 
   return {
-    allowed: used < SEARCH_LINK_IA_DAILY_LIMIT,
+    allowed: used < effectiveLimit,
     day,
     used,
-    limit: SEARCH_LINK_IA_DAILY_LIMIT,
+    limit: effectiveLimit,
   };
 }
 
@@ -215,8 +233,10 @@ export function consumeDailyLimit(
   userId?: string,
   remoteAddress?: string,
   carriedUsed = 0,
+  dailyLimit = SEARCH_LINK_IA_DAILY_LIMIT,
 ): { day: string; used: number; limit: number; cookieHeader: string } {
   const day = getTodayUtcDateString();
+  const effectiveLimit = Math.max(1, Math.trunc(dailyLimit));
   const cookies = parseCookies(
     typeof headers.cookie === 'string' ? headers.cookie : undefined,
   );
@@ -255,7 +275,7 @@ export function consumeDailyLimit(
   return {
     day,
     used: nextUsed,
-    limit: SEARCH_LINK_IA_DAILY_LIMIT,
+    limit: effectiveLimit,
     cookieHeader,
   };
 }

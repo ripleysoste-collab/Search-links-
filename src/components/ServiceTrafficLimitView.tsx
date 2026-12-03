@@ -340,7 +340,10 @@ export function ServiceTrafficLimitView({
     }
   };
 
-  const antiBurstMaxPerSec = activePlanTier === 'plus_max' ? 25 : 8;
+  const antiBurstMaxPerSec =
+    activePlanTier === 'plus_max' ? 25 : activePlanTier === 'plus' ? 15 : 8;
+  const antiBurstMaxIn3Sec =
+    activePlanTier === 'plus_max' ? 40 : activePlanTier === 'plus' ? 25 : 12;
 
   const containerPadding = variant === 'desktop' ? 'px-8 py-7' : 'px-5 py-5';
   const secretBoxHeightClass =
@@ -418,7 +421,7 @@ export function ServiceTrafficLimitView({
                 {t.org.trafficLimitAntiBurstLabel}
               </span>
               <span className="block text-[11px] text-slate-500 leading-snug mt-0.5">
-                {t.org.trafficLimitAntiBurstDesc(antiBurstMaxPerSec)}
+                {t.org.trafficLimitAntiBurstDesc(antiBurstMaxPerSec, antiBurstMaxIn3Sec)}
               </span>
               {isFreePlan && (
                 <span className="mt-1 inline-flex items-center gap-1 text-[10.5px] font-medium text-slate-500">

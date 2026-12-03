@@ -1,9 +1,11 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { countInFlightMappingImagesForUser } from '../lib/mappingQueue.ts';
 import {
-  checkFreeAccountImageQuota,
+  checkAccountCatalogImageQuota,
   FREE_PLAN_MAX_IMAGES,
+  isAdminTestEmail,
   markFreeAccountImageConsumed,
+  PLUS_PLAN_MAX_IMAGES,
   resolveUserPlanTier,
   verifySupabaseBearerUser,
 } from '../lib/planLimits.ts';
@@ -133,15 +135,23 @@ export default async function handler(req: VercelLikeRequest, res: ServerRespons
 
     const { buffer, folder } = await readUploadPayload(req);
     const planTier = resolveUserPlanTier(authUser.email, authUser.appMetadata);
-    if (folder === 'catalog' && planTier === 'free') {
-      const quota = await checkFreeAccountImageQuota(authUser);
+    const isAdminAccount = isAdminTestEmail(authUser.email);
+    if (
+      folder === 'catalog' &&
+      !isAdminAccount &&
+      (planTier === 'free' || planTier === 'plus')
+    ) {
+      const quota = await checkAccountCatalogImageQuota(authUser, planTier);
       const inFlightCount = countInFlightMappingImagesForUser(authUser.userId);
       if (!quota.allowed || inFlightCount >= quota.remaining) {
         return sendJson(res, 429, {
           quotaExceeded: true,
-          used: quota.used + inFlightCount,
+          used: Math.min(quota.limit, quota.used + inFlightCount),
           limit: quota.limit,
-          error: `Has alcanzado el límite de ${FREE_PLAN_MAX_IMAGES} imágenes del plan gratuito.`,
+          error:
+            planTier === 'plus'
+              ? `Has alcanzado el límite de ${PLUS_PLAN_MAX_IMAGES} imágenes activas del plan Plus.`
+              : `Has alcanzado el límite de ${FREE_PLAN_MAX_IMAGES} imágenes del plan gratuito.`,
         });
       }
     }
@@ -152,7 +162,11 @@ export default async function handler(req: VercelLikeRequest, res: ServerRespons
       folder,
     );
 
-    if (folder === 'catalog') {
+    if (
+      folder === 'catalog' &&
+      !isAdminAccount &&
+      (planTier === 'free' || planTier === 'plus')
+    ) {
       markFreeAccountImageConsumed(authUser, result.key);
     }
 

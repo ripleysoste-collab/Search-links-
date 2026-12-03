@@ -1,11 +1,14 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import {
   fetchUserFreeUsageLedger,
+  isAdminTestEmail,
+  resolveUserPlanTier,
   verifySupabaseBearerUser,
 } from '../lib/planLimits.ts';
 import {
   checkDailyLimit,
   consumeDailyLimit,
+  getSearchLinkIaDailyLimitForTier,
   streamSearchLinkChat,
   type SearchLinkChatTurn,
 } from '../lib/searchLinkChat.ts';
@@ -83,15 +86,22 @@ export default async function handler(req: VercelLikeRequest, res: ServerRespons
       }>)
     : undefined;
 
-  const carriedChatUsed = authUser
-    ? (await fetchUserFreeUsageLedger(authUser)).freeChatUsed
-    : 0;
+  const isAdminAccount = Boolean(authUser && isAdminTestEmail(authUser.email));
+  const planTier = authUser
+    ? resolveUserPlanTier(authUser.email, authUser.appMetadata)
+    : 'free';
+  const dailyLimit = getSearchLinkIaDailyLimitForTier(planTier, isAdminAccount);
+  const carriedChatUsed =
+    authUser && !isAdminAccount && planTier === 'free'
+      ? (await fetchUserFreeUsageLedger(authUser)).freeChatUsed
+      : 0;
 
   const limitStatus = checkDailyLimit(
     req.headers,
     userId,
     req.socket?.remoteAddress,
     carriedChatUsed,
+    dailyLimit,
   );
   if (!limitStatus.allowed) {
     return sendJson(res, 429, {
@@ -101,11 +111,17 @@ export default async function handler(req: VercelLikeRequest, res: ServerRespons
       limit: limitStatus.limit,
       day: limitStatus.day,
       error:
-        locale === 'en'
-          ? 'Your daily limit has been reached, upgrade to a premium plan.'
-          : locale === 'pt'
-            ? 'Seu limite diário foi atingido, assine um plano premium.'
-            : 'Su límite diario ha sido alcanzado, pasa a un plan premium.',
+        planTier === 'plus'
+          ? locale === 'en'
+            ? `You have reached your daily limit of ${limitStatus.limit} Search AI queries on the Plus plan.`
+            : locale === 'pt'
+              ? `Você atingiu seu limite diário de ${limitStatus.limit} consultas no Search IA no plano Plus.`
+              : `Has alcanzado tu límite diario de ${limitStatus.limit} consultas de Search IA en el plan Plus.`
+          : locale === 'en'
+            ? 'Your daily limit has been reached, upgrade to a premium plan.'
+            : locale === 'pt'
+              ? 'Seu limite diário foi atingido, assine um plano premium.'
+              : 'Su límite diario ha sido alcanzado, pasa a un plan premium.',
     });
   }
 
@@ -137,6 +153,7 @@ export default async function handler(req: VercelLikeRequest, res: ServerRespons
         userId,
         req.socket?.remoteAddress,
         carriedChatUsed,
+        dailyLimit,
       );
       res.setHeader('Set-Cookie', consumedDaily.cookieHeader);
       res.statusCode = 200;

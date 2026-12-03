@@ -37,6 +37,8 @@ interface ServiceEditViewProps {
   planTier?: PlanTier;
   freeEditsUsed?: number;
   freeEditsLimit?: number;
+  dailyEditsUsed?: number;
+  dailyEditsLimit?: number;
   onFreeEditConsumed?: () => void;
   onOpenEditDocumentation?: () => void;
   onProductImageUpdated?: (event: ProductImageUpdatedEvent) => void;
@@ -60,6 +62,8 @@ export function ServiceEditView({
   planTier = 'free',
   freeEditsUsed = 0,
   freeEditsLimit = 2,
+  dailyEditsUsed = 0,
+  dailyEditsLimit = 2,
   onFreeEditConsumed,
   onOpenEditDocumentation,
   onProductImageUpdated,
@@ -76,9 +80,22 @@ export function ServiceEditView({
   const [editQuotaError, setEditQuotaError] = useState<string | null>(null);
 
   const isFreePlan = planTier === 'free';
-  const effectiveFreeEditsLimit = Math.max(1, freeEditsLimit || 2);
+  const isPlusPlan = planTier === 'plus';
+  const effectiveFreeEditsLimit = Math.max(1, freeEditsLimit || (isPlusPlan ? 12 : 2));
+  const effectiveDailyEditsLimit = Math.max(1, dailyEditsLimit || 2);
   const isFreeEditLimitReached =
     isFreePlan && freeEditsUsed >= effectiveFreeEditsLimit;
+  const isPlusMonthlyLimitReached =
+    isPlusPlan && freeEditsUsed >= effectiveFreeEditsLimit;
+  const isPlusDailyLimitReached =
+    isPlusPlan && dailyEditsUsed >= effectiveDailyEditsLimit;
+  const isQuotaLimitReached =
+    isFreeEditLimitReached || isPlusDailyLimitReached || isPlusMonthlyLimitReached;
+  const defaultQuotaErrorMessage = isFreePlan
+    ? t.org.freeEditLimitReachedError
+    : isPlusDailyLimitReached && !isPlusMonthlyLimitReached
+      ? t.org.plusEditDailyLimitReachedError
+      : t.org.plusEditMonthlyLimitReachedError;
 
   // Jobs keyed by productId: remote jobs synced from server + local red/error states
   const [jobsByProduct, setJobsByProduct] = useState<
@@ -349,8 +366,8 @@ export function ServiceEditView({
     sourceType: EditImageSourceOption,
     loadBlob: () => Promise<{ blob: Blob; sourceUrl?: string }>,
   ) => {
-    if (isFreeEditLimitReached) {
-      setEditQuotaError(t.org.freeEditLimitReachedError);
+    if (isQuotaLimitReached) {
+      setEditQuotaError(defaultQuotaErrorMessage);
       return;
     }
     setEditQuotaError(null);
@@ -425,7 +442,7 @@ export function ServiceEditView({
         setEditQuotaError(
           err instanceof Error && err.message
             ? err.message
-            : t.org.freeEditLimitReachedError,
+            : defaultQuotaErrorMessage,
         );
         return;
       }
@@ -583,17 +600,24 @@ export function ServiceEditView({
         className="hidden"
       />
 
-      {isFreePlan && (
+      {(isFreePlan || isPlusPlan) && (
         <div className="flex flex-wrap items-center justify-between gap-2 pb-1">
           <span className="text-xs font-medium text-slate-500 tabular-nums">
-            {t.org.freeEditMonthlyCounter(
-              Math.min(freeEditsUsed, effectiveFreeEditsLimit),
-              effectiveFreeEditsLimit,
-            )}
+            {isPlusPlan
+              ? t.org.plusEditMonthlyDailyCounter(
+                  Math.min(freeEditsUsed, effectiveFreeEditsLimit),
+                  effectiveFreeEditsLimit,
+                  Math.min(dailyEditsUsed, effectiveDailyEditsLimit),
+                  effectiveDailyEditsLimit,
+                )
+              : t.org.freeEditMonthlyCounter(
+                  Math.min(freeEditsUsed, effectiveFreeEditsLimit),
+                  effectiveFreeEditsLimit,
+                )}
           </span>
-          {(editQuotaError || isFreeEditLimitReached) && (
+          {(editQuotaError || isQuotaLimitReached) && (
             <span role="status" className="text-xs font-medium text-rose-600">
-              {editQuotaError || t.org.freeEditLimitReachedError}
+              {editQuotaError || defaultQuotaErrorMessage}
             </span>
           )}
         </div>
@@ -639,9 +663,9 @@ export function ServiceEditView({
                   disabled={isInFlight}
                   onClick={() => {
                     if (isInFlight) return;
-                    if (isFreeEditLimitReached) {
+                    if (isQuotaLimitReached) {
                       setActiveItemId(null);
-                      setEditQuotaError(t.org.freeEditLimitReachedError);
+                      setEditQuotaError(defaultQuotaErrorMessage);
                       return;
                     }
                     setPendingAction(null);

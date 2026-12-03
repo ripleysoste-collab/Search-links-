@@ -12,6 +12,7 @@ import {
 } from './serverNotificationsFeed.ts';
 
 export const ADMIN_TEST_EMAIL = 'cristiancuerodiaz@gmail.com';
+export const PLUS_PLAN_TEST_EMAILS = ['jonhn295@gmail.com', 'jonnh295@gmail.com'] as const;
 export const GUEST_EXTRACT_MAX_ATTEMPTS = 3;
 export const GUEST_EXTRACT_MAX_IMAGES = 10;
 export const GUEST_IMAGE_BANK_MAX_ATTEMPTS = 2;
@@ -23,6 +24,16 @@ export const FREE_PLAN_MAX_API_REQUESTS_MONTHLY = 1000;
 export const FREE_PLAN_MAX_REQUESTS_PER_MINUTE = 20;
 export const FREE_PLAN_MAX_REQUESTS_PER_HOUR = 150;
 export const FREE_PLAN_MAX_REQUESTS_PER_DAY = 400;
+
+export const PLUS_PLAN_MAX_IMAGES = 80;
+export const PLUS_PLAN_MAX_SERVICES = 5;
+export const PLUS_PLAN_MAX_IMAGE_EDITS_MONTHLY = 12;
+export const PLUS_PLAN_MAX_IMAGE_EDITS_DAILY = 2;
+export const PLUS_PLAN_MAX_API_REQUESTS_MONTHLY = 8000;
+export const PLUS_PLAN_MAX_REQUESTS_PER_MINUTE = 60;
+export const PLUS_PLAN_MAX_REQUESTS_PER_HOUR = 600;
+export const PLUS_PLAN_MAX_REQUESTS_PER_DAY = 2000;
+
 export const GUEST_EXTRACT_COOKIE_NAME = 'sl_guest_ext';
 export const GUEST_IMAGE_BANK_COOKIE_NAME = 'sl_guest_img_bank';
 
@@ -32,6 +43,7 @@ export interface PlanLimitsSpec {
   maxImages: number;
   maxServices: number;
   maxImageEditsMonthly: number;
+  maxImageEditsDaily: number;
   maxApiRequestsMonthly: number;
   maxRequestsPerMinute: number;
   maxRequestsPerHour: number;
@@ -43,24 +55,27 @@ export const PLAN_LIMITS_BY_TIER: Record<PlanTier, PlanLimitsSpec> = {
     maxImages: FREE_PLAN_MAX_IMAGES,
     maxServices: FREE_PLAN_MAX_SERVICES,
     maxImageEditsMonthly: FREE_PLAN_MAX_IMAGE_EDITS_MONTHLY,
+    maxImageEditsDaily: FREE_PLAN_MAX_IMAGE_EDITS_MONTHLY,
     maxApiRequestsMonthly: FREE_PLAN_MAX_API_REQUESTS_MONTHLY,
     maxRequestsPerMinute: FREE_PLAN_MAX_REQUESTS_PER_MINUTE,
     maxRequestsPerHour: FREE_PLAN_MAX_REQUESTS_PER_HOUR,
     maxRequestsPerDay: FREE_PLAN_MAX_REQUESTS_PER_DAY,
   },
   plus: {
-    maxImages: 80,
-    maxServices: 999999,
-    maxImageEditsMonthly: 999999,
-    maxApiRequestsMonthly: FREE_PLAN_MAX_API_REQUESTS_MONTHLY,
-    maxRequestsPerMinute: FREE_PLAN_MAX_REQUESTS_PER_MINUTE,
-    maxRequestsPerHour: FREE_PLAN_MAX_REQUESTS_PER_HOUR,
-    maxRequestsPerDay: FREE_PLAN_MAX_REQUESTS_PER_DAY,
+    maxImages: PLUS_PLAN_MAX_IMAGES,
+    maxServices: PLUS_PLAN_MAX_SERVICES,
+    maxImageEditsMonthly: PLUS_PLAN_MAX_IMAGE_EDITS_MONTHLY,
+    maxImageEditsDaily: PLUS_PLAN_MAX_IMAGE_EDITS_DAILY,
+    maxApiRequestsMonthly: PLUS_PLAN_MAX_API_REQUESTS_MONTHLY,
+    maxRequestsPerMinute: PLUS_PLAN_MAX_REQUESTS_PER_MINUTE,
+    maxRequestsPerHour: PLUS_PLAN_MAX_REQUESTS_PER_HOUR,
+    maxRequestsPerDay: PLUS_PLAN_MAX_REQUESTS_PER_DAY,
   },
   plus_max: {
     maxImages: 150,
     maxServices: 999999,
     maxImageEditsMonthly: 999999,
+    maxImageEditsDaily: 999999,
     maxApiRequestsMonthly: 25000,
     maxRequestsPerMinute: 120,
     maxRequestsPerHour: 1500,
@@ -102,8 +117,8 @@ export const ANTI_BURST_BY_TIER: Record<PlanTier, AntiBurstSpec> = {
     cooldownSeconds: 30,
   },
   plus: {
-    maxPerSecond: 8,
-    maxIn3Seconds: 12,
+    maxPerSecond: 15,
+    maxIn3Seconds: 25,
     identicalMaxIn5Seconds: 5,
     cooldownSeconds: 30,
   },
@@ -129,7 +144,8 @@ interface GuestExtractRecord {
 }
 
 interface AccountImageTracker {
-  baseDbCount: number;
+  activeDbCount: number;
+  ledgerCount: number;
   lastDbSyncAt: number;
   recentKeys: Set<string>;
 }
@@ -764,18 +780,9 @@ export async function fetchUserActiveDbServicesCount(
   }
 }
 
-async function fetchUserDbImageCount(
+export async function checkAccountCatalogImageQuota(
   user: AuthenticatedRequestUser,
-): Promise<number> {
-  const [activeDbCount, ledger] = await Promise.all([
-    fetchUserActiveDbImageCount(user),
-    fetchUserFreeUsageLedger(user),
-  ]);
-  return activeDbCount + ledger.freeImagesUsed;
-}
-
-export async function checkFreeAccountImageQuota(
-  user: AuthenticatedRequestUser,
+  planTier: PlanTier,
   candidateKey?: string,
 ): Promise<{
   allowed: boolean;
@@ -792,30 +799,55 @@ export async function checkFreeAccountImageQuota(
     };
   }
 
+  const limit = getPlanLimitsForTier(planTier).maxImages;
   const now = Date.now();
   let tracker = accountImageMemory.get(user.userId);
   if (!tracker || now - tracker.lastDbSyncAt > QUOTA_DB_CACHE_TTL_MS) {
-    const dbCount = await fetchUserDbImageCount(user);
+    const [activeDbCount, ledger] = await Promise.all([
+      fetchUserActiveDbImageCount(user),
+      planTier === 'free'
+        ? fetchUserFreeUsageLedger(user)
+        : Promise.resolve({ freeImagesUsed: 0 }),
+    ]);
     tracker = {
-      baseDbCount: dbCount,
+      activeDbCount,
+      ledgerCount: ledger.freeImagesUsed,
       lastDbSyncAt: now,
       recentKeys: tracker?.recentKeys ?? new Set<string>(),
     };
     accountImageMemory.set(user.userId, tracker);
   }
 
+  // Paid plans only count active images + recent uncommitted keys (never purged history)
+  const baseCount =
+    planTier === 'free'
+      ? tracker.activeDbCount + tracker.ledgerCount
+      : tracker.activeDbCount;
+
   const effectiveUsed = Math.max(
-    tracker.baseDbCount,
-    tracker.baseDbCount + tracker.recentKeys.size,
+    baseCount,
+    baseCount + tracker.recentKeys.size,
   );
   const alreadyTracked = Boolean(candidateKey && tracker.recentKeys.has(candidateKey));
 
   return {
-    allowed: alreadyTracked || effectiveUsed < FREE_PLAN_MAX_IMAGES,
+    allowed: alreadyTracked || effectiveUsed < limit,
     used: effectiveUsed,
-    limit: FREE_PLAN_MAX_IMAGES,
-    remaining: Math.max(0, FREE_PLAN_MAX_IMAGES - effectiveUsed),
+    limit,
+    remaining: Math.max(0, limit - effectiveUsed),
   };
+}
+
+export async function checkFreeAccountImageQuota(
+  user: AuthenticatedRequestUser,
+  candidateKey?: string,
+): Promise<{
+  allowed: boolean;
+  used: number;
+  limit: number;
+  remaining: number;
+}> {
+  return checkAccountCatalogImageQuota(user, 'free', candidateKey);
 }
 
 export function isImageKeyTrackedForUser(
@@ -835,7 +867,8 @@ export function markFreeAccountImageConsumed(
   let tracker = accountImageMemory.get(user.userId);
   if (!tracker) {
     tracker = {
-      baseDbCount: 0,
+      activeDbCount: 0,
+      ledgerCount: 0,
       lastDbSyncAt: 0,
       recentKeys: new Set<string>(),
     };
@@ -892,6 +925,13 @@ export function resolveUserPlanTier(
   const cleanEmail = (email || '').trim().toLowerCase();
   if (cleanEmail && isAdminTestEmail(cleanEmail)) {
     return 'plus_max';
+  }
+
+  if (
+    cleanEmail &&
+    (PLUS_PLAN_TEST_EMAILS as readonly string[]).includes(cleanEmail)
+  ) {
+    return 'plus';
   }
 
   const extraPlusEmails = (process.env.PLUS_PLAN_EMAILS || '')
@@ -1804,7 +1844,7 @@ export function getCurrentMonthKey(): string {
   return new Date().toISOString().slice(0, 7); // YYYY-MM
 }
 
-function getCurrentDayKey(): string {
+export function getCurrentDayKey(): string {
   return new Date().toISOString().slice(0, 10); // YYYY-MM-DD
 }
 

@@ -156,6 +156,8 @@ interface MobileAccountMenuProps {
   planTier?: PlanTier;
   freeEditsUsed?: number;
   freeEditsLimit?: number;
+  dailyEditsUsed?: number;
+  dailyEditsLimit?: number;
   onFreeEditConsumed?: () => void;
 }
 
@@ -255,6 +257,8 @@ export function MobileAccountMenu({
   planTier = 'free',
   freeEditsUsed = 0,
   freeEditsLimit = 2,
+  dailyEditsUsed = 0,
+  dailyEditsLimit = 2,
   onFreeEditConsumed,
 }: MobileAccountMenuProps) {
   const shouldReduceMotion = useReducedMotion();
@@ -298,6 +302,7 @@ export function MobileAccountMenu({
     useState<string | null>(null);
   const { unreadCount: unreadNotificationsCount } = useNotifications(user.id);
   const isFreePlan = planTier === 'free';
+  const isPaidPlan = planTier !== 'free';
   const swipeTouchRef = useRef<{
     startX: number;
     startY: number;
@@ -1008,18 +1013,32 @@ export function MobileAccountMenu({
               {/* Account summary + details */}
               <div className="px-5 py-4 space-y-4">
                 <div className="flex items-center gap-3.5">
-                  <div className="w-12 h-12 rounded-full border border-slate-200/90 bg-slate-100 overflow-hidden flex items-center justify-center shrink-0">
-                    {info.photoUrl && !imgFailed ? (
-                      <img
-                        src={info.photoUrl}
-                        alt={info.fullName}
-                        referrerPolicy="no-referrer"
-                        onError={() => setImgFailed(true)}
-                        className="w-full h-full object-cover"
-                      />
-                    ) : (
-                      <span className="text-base font-semibold text-slate-800">
-                        {info.initialLetter}
+                  <div className="relative shrink-0">
+                    <div className="w-12 h-12 rounded-full border border-slate-200/90 bg-slate-100 overflow-hidden flex items-center justify-center">
+                      {info.photoUrl && !imgFailed ? (
+                        <img
+                          src={info.photoUrl}
+                          alt={info.fullName}
+                          referrerPolicy="no-referrer"
+                          onError={() => setImgFailed(true)}
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        <span className="text-base font-semibold text-slate-800">
+                          {info.initialLetter}
+                        </span>
+                      )}
+                    </div>
+                    {isPaidPlan && (
+                      <span
+                        aria-label={t.menu.paidAccountCrownAria}
+                        title={t.menu.paidAccountCrownAria}
+                        className="absolute -top-1 -left-1 w-[18px] h-[18px] rounded-full bg-white border border-amber-200/95 shadow-sm flex items-center justify-center pointer-events-none"
+                      >
+                        <Crown
+                          className="w-2.5 h-2.5 text-amber-500 fill-amber-400/25"
+                          aria-hidden="true"
+                        />
                       </span>
                     )}
                   </div>
@@ -1566,6 +1585,8 @@ export function MobileAccountMenu({
                 planTier={planTier}
                 freeEditsUsed={freeEditsUsed}
                 freeEditsLimit={freeEditsLimit}
+                dailyEditsUsed={dailyEditsUsed}
+                dailyEditsLimit={dailyEditsLimit}
                 onFreeEditConsumed={onFreeEditConsumed}
                 onProductImageUpdated={onProductImageUpdated}
                 onOpenEditDocumentation={() => {
