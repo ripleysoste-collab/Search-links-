@@ -14,9 +14,11 @@ export const IMAGE_BANK_COOLDOWN_MS = 3 * 60 * 1000;
 export const IMAGE_BANK_COOKIE_NAME = 'sl_img_bank_cd';
 export const IMAGE_BANK_PLUS_WINDOW_MS = 60 * 1000;
 export const IMAGE_BANK_PLUS_MAX_PER_MINUTE = 8;
+export const IMAGE_BANK_PLUS_MAX_PLAN_MAX_PER_MINUTE = 15;
 export const IMAGE_BANK_PLUS_COOKIE_NAME = 'sl_img_bank_plus_win';
 export const IMAGE_BANK_AI_GEN_COOKIE_NAME = 'sl_ai_gen_daily';
 export const PLUS_PLAN_MAX_AI_GEN_DAILY = 3;
+export const PLUS_MAX_PLAN_MAX_AI_GEN_DAILY = 8;
 export const CLOUDFLARE_FLUX_MODEL = '@cf/black-forest-labs/flux-1-schnell';
 
 export interface ImageBankSearchItem {
@@ -299,11 +301,17 @@ function verifyGenericJsonCookie<T>(raw: string | undefined): T | null {
 }
 
 /* ------------------------------------------------------------------ */
-/*  Plan Plus: 8 searches/minute sliding window + 3 AI images/day     */
+/*  Plan Plus (8/min, 3 AI/day) & Plus+ (15/min, 8 AI/day)            */
 /* ------------------------------------------------------------------ */
 
 const plusSearchWindowMemory = new Map<string, number[]>();
 const aiGenDailyMemory = new Map<string, number>();
+
+function getPaidSearchMaxPerMinute(planTier: PlanTier): number {
+  return planTier === 'plus_max'
+    ? IMAGE_BANK_PLUS_MAX_PLAN_MAX_PER_MINUTE
+    : IMAGE_BANK_PLUS_MAX_PER_MINUTE;
+}
 
 function getMergedPlusSearchTimestamps(
   headers: IncomingHttpHeaders,
@@ -345,23 +353,44 @@ export function checkImageBankRateLimit(
   isAdmin: boolean,
   userId?: string,
   remoteAddress?: string,
-): { allowed: boolean; retryAfterSeconds: number; isPlusWindow: boolean } {
-  if (isAdmin || planTier === 'plus_max') {
-    return { allowed: true, retryAfterSeconds: 0, isPlusWindow: false };
+): {
+  allowed: boolean;
+  retryAfterSeconds: number;
+  isPlusWindow: boolean;
+  maxPerMinute: number;
+} {
+  if (isAdmin) {
+    return {
+      allowed: true,
+      retryAfterSeconds: 0,
+      isPlusWindow: false,
+      maxPerMinute: 999999,
+    };
   }
 
-  if (planTier === 'plus' && userId) {
+  if ((planTier === 'plus' || planTier === 'plus_max') && userId) {
+    const maxPerMinute = getPaidSearchMaxPerMinute(planTier);
     const now = Date.now();
     const recent = getMergedPlusSearchTimestamps(headers, userId, now);
-    if (recent.length >= IMAGE_BANK_PLUS_MAX_PER_MINUTE) {
+    if (recent.length >= maxPerMinute) {
       const oldest = recent[0];
       const retryAfterSeconds = Math.max(
         1,
         Math.ceil((oldest + IMAGE_BANK_PLUS_WINDOW_MS - now) / 1000),
       );
-      return { allowed: false, retryAfterSeconds, isPlusWindow: true };
+      return {
+        allowed: false,
+        retryAfterSeconds,
+        isPlusWindow: true,
+        maxPerMinute,
+      };
     }
-    return { allowed: true, retryAfterSeconds: 0, isPlusWindow: true };
+    return {
+      allowed: true,
+      retryAfterSeconds: 0,
+      isPlusWindow: true,
+      maxPerMinute,
+    };
   }
 
   const freeCooldown = checkImageBankCooldown(headers, userId, remoteAddress);
@@ -369,6 +398,7 @@ export function checkImageBankRateLimit(
     allowed: freeCooldown.allowed,
     retryAfterSeconds: freeCooldown.retryAfterSeconds,
     isPlusWindow: false,
+    maxPerMinute: 1,
   };
 }
 
@@ -380,7 +410,7 @@ export function consumeImageBankRateLimit(
   remoteAddress?: string,
 ): { cookieHeaders: string[]; cooldownSeconds: number } {
   const cookieAttrs = resolveImageBankCookieAttrs(headers);
-  if (isAdmin || planTier === 'plus_max') {
+  if (isAdmin) {
     return {
       cookieHeaders: [
         `${IMAGE_BANK_COOKIE_NAME}=; Path=/; HttpOnly; ${cookieAttrs}; Max-Age=0`,
@@ -389,10 +419,11 @@ export function consumeImageBankRateLimit(
     };
   }
 
-  if (planTier === 'plus' && userId) {
+  if ((planTier === 'plus' || planTier === 'plus_max') && userId) {
+    const maxPerMinute = getPaidSearchMaxPerMinute(planTier);
     const now = Date.now();
     const recent = getMergedPlusSearchTimestamps(headers, userId, now);
-    const updated = [...recent, now].slice(-IMAGE_BANK_PLUS_MAX_PER_MINUTE);
+    const updated = [...recent, now].slice(-maxPerMinute);
     if (plusSearchWindowMemory.size > 3000) {
       for (const [k, list] of plusSearchWindowMemory.entries()) {
         if (list.every((ts) => now - ts >= IMAGE_BANK_PLUS_WINDOW_MS)) {
@@ -425,11 +456,16 @@ export function checkImageBankAiGenQuota(
   userId: string,
 ): { allowed: boolean; used: number; limit: number; day: string } {
   const day = getCurrentDayKey();
-  if (isAdmin || planTier === 'plus_max') {
+  if (isAdmin) {
     return { allowed: true, used: 0, limit: 999999, day };
   }
 
-  const limit = planTier === 'plus' ? PLUS_PLAN_MAX_AI_GEN_DAILY : 0;
+  const limit =
+    planTier === 'plus_max'
+      ? PLUS_MAX_PLAN_MAX_AI_GEN_DAILY
+      : planTier === 'plus'
+        ? PLUS_PLAN_MAX_AI_GEN_DAILY
+        : 0;
   const memKey = `${userId}:${day}`;
   const memUsed = aiGenDailyMemory.get(memKey) ?? 0;
 
@@ -465,7 +501,7 @@ export function consumeImageBankAiGenQuota(
   userId: string,
 ): { used: number; limit: number; day: string; cookieHeader?: string } {
   const current = checkImageBankAiGenQuota(headers, planTier, isAdmin, userId);
-  if (isAdmin || planTier === 'plus_max') {
+  if (isAdmin) {
     return {
       used: 0,
       limit: 999999,

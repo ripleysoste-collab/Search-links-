@@ -24,6 +24,7 @@ import {
   normalizeSuspensionState,
   type PlanLimitsSpec,
   type PlanTier,
+  promoteUpgradedDefaultTrafficLimits,
   readInMemoryServiceTrafficSnapshot,
   recordInMemoryDeletedAccountLedger,
   recordInMemoryR2PurgeLedger,
@@ -122,9 +123,7 @@ export async function getUserQuotaSummary(
     !isAdmin && planTier === 'free'
       ? fetchUserFreeUsageLedger(authUser)
       : Promise.resolve({ freeImagesUsed: 0, freeChatUsed: 0 }),
-    planTier === 'free' || planTier === 'plus'
-      ? countUserImageEdits(authUser)
-      : Promise.resolve({ monthlyUsed: 0, dailyUsed: 0 }),
+    countUserImageEdits(authUser),
   ]);
   const carriedFreeImagesUsed =
     !isAdmin && planTier === 'free' ? ledger.freeImagesUsed : 0;
@@ -999,39 +998,68 @@ export async function getServiceTrafficLimitsForUser(
             };
           }
         } else if (data) {
+          const hadSecret = Boolean(
+            typeof data.quick_security_secret === 'string' &&
+              data.quick_security_secret.trim(),
+          );
           let secret =
             planTier === 'free'
               ? ''
-              : typeof data.quick_security_secret === 'string'
+              : hadSecret && typeof data.quick_security_secret === 'string'
                 ? data.quick_security_secret.trim()
                 : '';
           let updatedAt =
             typeof data.updated_at === 'string' ? data.updated_at : '';
 
-          if (planTier !== 'free' && !secret && !missingQuickSecColumns) {
-            secret = generateQuickSecuritySecret();
-            const { data: patched } = await userClient
-              .from('servicio_limites')
-              .update({ quick_security_secret: secret })
-              .eq('servicio_id', cleanId)
-              .eq('user_id', authUser.userId)
-              .select('updated_at')
-              .maybeSingle();
-            if (patched && typeof patched.updated_at === 'string') {
-              updatedAt = patched.updated_at;
+          const promoted = promoteUpgradedDefaultTrafficLimits(
+            planTier,
+            Number(data.per_minute_limit),
+            Number(data.per_hour_limit),
+            Number(data.daily_limit),
+          );
+          const graduatingFromFree = planTier !== 'free' && !hadSecret;
+          const resolvedAntiBurst =
+            planTier === 'free'
+              ? true
+              : graduatingFromFree
+                ? false
+                : data.anti_burst_enabled === true;
+
+          if (promoted.upgraded || graduatingFromFree) {
+            const patchPayload: Record<string, unknown> = {};
+            if (promoted.upgraded) {
+              patchPayload.per_minute_limit = promoted.perMinuteLimit;
+              patchPayload.per_hour_limit = promoted.perHourLimit;
+              patchPayload.daily_limit = promoted.dailyLimit;
             }
-            invalidateServiceLimitHydrationCache(cleanId);
+            if (graduatingFromFree && !missingQuickSecColumns) {
+              secret = generateQuickSecuritySecret();
+              patchPayload.quick_security_secret = secret;
+              patchPayload.anti_burst_enabled = false;
+            }
+            if (Object.keys(patchPayload).length > 0) {
+              const { data: patched } = await userClient
+                .from('servicio_limites')
+                .update(patchPayload)
+                .eq('servicio_id', cleanId)
+                .eq('user_id', authUser.userId)
+                .select('updated_at')
+                .maybeSingle();
+              if (patched && typeof patched.updated_at === 'string') {
+                updatedAt = patched.updated_at;
+              }
+              invalidateServiceLimitHydrationCache(cleanId);
+            }
           }
 
           const rule = hydrateServiceTrafficLimitRuleFromDb({
             serviceId: cleanId,
             userId: authUser.userId,
             planTier,
-            perMinuteLimit: Number(data.per_minute_limit),
-            perHourLimit: Number(data.per_hour_limit),
-            dailyLimit: Number(data.daily_limit),
-            antiBurstEnabled:
-              planTier === 'free' ? true : data.anti_burst_enabled === true,
+            perMinuteLimit: promoted.perMinuteLimit,
+            perHourLimit: promoted.perHourLimit,
+            dailyLimit: promoted.dailyLimit,
+            antiBurstEnabled: resolvedAntiBurst,
             quickSecuritySecret: planTier === 'free' ? '' : secret || undefined,
             quickSecurityEnabled:
               planTier === 'free' ? false : data.quick_security_enabled === true,

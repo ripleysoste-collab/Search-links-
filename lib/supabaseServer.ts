@@ -20,6 +20,7 @@ import {
   registerKeyHashServiceScope,
   registerServiceMetadata,
   registerServicePlanTier,
+  resolveCachedUserPlanTier,
   resolveServiceMetadata,
   resolveServiceOwnerUserId,
   resolveServicePlanTier,
@@ -555,18 +556,75 @@ async function ensureServiceTrafficRuleHydrated(
 
           const rawPlan =
             typeof row.plan_tier === 'string' ? row.plan_tier.trim() : '';
-          const planTier: PlanTier | undefined =
+          const sqlPlanTier: PlanTier | undefined =
             rawPlan === 'free' || rawPlan === 'plus' || rawPlan === 'plus_max'
               ? rawPlan
               : undefined;
-          if (planTier) {
-            registerServicePlanTier(servicioId, planTier);
+          let resolvedOwnerUid = resolveServiceOwnerUserId(servicioId) || '';
+          let effectivePlanTier: PlanTier | undefined =
+            (resolvedOwnerUid
+              ? resolveCachedUserPlanTier(resolvedOwnerUid)
+              : null) ?? sqlPlanTier;
+
+          const adminForOwner = getSupabaseAdminClient();
+          if (adminForOwner) {
+            if (!resolvedOwnerUid) {
+              const { data: srvOwnerRow } = await adminForOwner
+                .from('servicios')
+                .select('user_id, nombre, public_slug')
+                .eq('id', servicioId)
+                .maybeSingle();
+              if (srvOwnerRow && typeof srvOwnerRow.user_id === 'string') {
+                resolvedOwnerUid = srvOwnerRow.user_id.trim();
+                registerServiceMetadata(servicioId, {
+                  userId: resolvedOwnerUid,
+                  name:
+                    typeof srvOwnerRow.nombre === 'string'
+                      ? srvOwnerRow.nombre
+                      : undefined,
+                  slug:
+                    typeof srvOwnerRow.public_slug === 'string'
+                      ? srvOwnerRow.public_slug
+                      : undefined,
+                });
+              }
+            }
+            if (resolvedOwnerUid) {
+              const cachedOwnerTier = resolveCachedUserPlanTier(resolvedOwnerUid);
+              if (cachedOwnerTier) {
+                effectivePlanTier = cachedOwnerTier;
+              } else {
+                try {
+                  const { data: authData } =
+                    await adminForOwner.auth.admin.getUserById(resolvedOwnerUid);
+                  if (authData?.user) {
+                    effectivePlanTier = resolveUserPlanTier(
+                      authData.user.email,
+                      (authData.user.app_metadata ?? undefined) as
+                        | Record<string, unknown>
+                        | undefined,
+                    );
+                  }
+                } catch {
+                  // Ignore admin user lookup errors
+                }
+              }
+            }
+          }
+
+          if (effectivePlanTier) {
+            registerServicePlanTier(
+              servicioId,
+              effectivePlanTier,
+              resolvedOwnerUid || undefined,
+            );
           }
 
           if (row.has_rule === true) {
             hydrateServiceTrafficLimitRuleFromDb({
               serviceId: servicioId,
-              planTier: planTier ?? resolveServicePlanTier(servicioId),
+              userId: resolvedOwnerUid || undefined,
+              planTier: effectivePlanTier ?? resolveServicePlanTier(servicioId),
               perMinuteLimit: Number(row.per_minute_limit),
               perHourLimit: Number(row.per_hour_limit),
               dailyLimit: Number(row.daily_limit),
@@ -884,7 +942,13 @@ async function consumeServiceTrafficInSupabase(
       typeof row.plan_tier === 'string' ? row.plan_tier.trim() : '';
     if (servicioId) {
       registerKeyHashServiceScope(keyHash, servicioId);
-      if (rawPlan === 'free' || rawPlan === 'plus' || rawPlan === 'plus_max') {
+      const cachedOwnerId = resolveServiceOwnerUserId(servicioId);
+      const cachedOwnerTier = cachedOwnerId
+        ? resolveCachedUserPlanTier(cachedOwnerId)
+        : null;
+      if (cachedOwnerTier) {
+        registerServicePlanTier(servicioId, cachedOwnerTier, cachedOwnerId || undefined);
+      } else if (rawPlan === 'free' || rawPlan === 'plus' || rawPlan === 'plus_max') {
         registerServicePlanTier(servicioId, rawPlan);
       }
       if (typeof row.anti_burst_enabled === 'boolean') {

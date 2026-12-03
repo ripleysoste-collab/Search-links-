@@ -11,8 +11,14 @@ import {
   reportAntiBurstPersisted,
 } from './serverNotificationsFeed.ts';
 
-export const ADMIN_TEST_EMAIL = 'cristiancuerodiaz@gmail.com';
+export const ADMIN_TEST_EMAIL = (process.env.ADMIN_TEST_EMAIL || '')
+  .trim()
+  .toLowerCase();
 export const PLUS_PLAN_TEST_EMAILS = ['jonhn295@gmail.com', 'jonnh295@gmail.com'] as const;
+export const PLUS_MAX_PLAN_TEST_EMAILS = [
+  'cristiancuerodiaz@gmail.com',
+  'cristiancuerodiaz@gmil.com',
+] as const;
 export const GUEST_EXTRACT_MAX_ATTEMPTS = 3;
 export const GUEST_EXTRACT_MAX_IMAGES = 10;
 export const GUEST_IMAGE_BANK_MAX_ATTEMPTS = 2;
@@ -33,6 +39,15 @@ export const PLUS_PLAN_MAX_API_REQUESTS_MONTHLY = 8000;
 export const PLUS_PLAN_MAX_REQUESTS_PER_MINUTE = 60;
 export const PLUS_PLAN_MAX_REQUESTS_PER_HOUR = 600;
 export const PLUS_PLAN_MAX_REQUESTS_PER_DAY = 2000;
+
+export const PLUS_MAX_PLAN_MAX_IMAGES = 160;
+export const PLUS_MAX_PLAN_MAX_SERVICES = 10;
+export const PLUS_MAX_PLAN_MAX_IMAGE_EDITS_MONTHLY = 30;
+export const PLUS_MAX_PLAN_MAX_IMAGE_EDITS_DAILY = 5;
+export const PLUS_MAX_PLAN_MAX_API_REQUESTS_MONTHLY = 25000;
+export const PLUS_MAX_PLAN_MAX_REQUESTS_PER_MINUTE = 120;
+export const PLUS_MAX_PLAN_MAX_REQUESTS_PER_HOUR = 1500;
+export const PLUS_MAX_PLAN_MAX_REQUESTS_PER_DAY = 5000;
 
 export const GUEST_EXTRACT_COOKIE_NAME = 'sl_guest_ext';
 export const GUEST_IMAGE_BANK_COOKIE_NAME = 'sl_guest_img_bank';
@@ -72,14 +87,14 @@ export const PLAN_LIMITS_BY_TIER: Record<PlanTier, PlanLimitsSpec> = {
     maxRequestsPerDay: PLUS_PLAN_MAX_REQUESTS_PER_DAY,
   },
   plus_max: {
-    maxImages: 150,
-    maxServices: 999999,
-    maxImageEditsMonthly: 999999,
-    maxImageEditsDaily: 999999,
-    maxApiRequestsMonthly: 25000,
-    maxRequestsPerMinute: 120,
-    maxRequestsPerHour: 1500,
-    maxRequestsPerDay: 5000,
+    maxImages: PLUS_MAX_PLAN_MAX_IMAGES,
+    maxServices: PLUS_MAX_PLAN_MAX_SERVICES,
+    maxImageEditsMonthly: PLUS_MAX_PLAN_MAX_IMAGE_EDITS_MONTHLY,
+    maxImageEditsDaily: PLUS_MAX_PLAN_MAX_IMAGE_EDITS_DAILY,
+    maxApiRequestsMonthly: PLUS_MAX_PLAN_MAX_API_REQUESTS_MONTHLY,
+    maxRequestsPerMinute: PLUS_MAX_PLAN_MAX_REQUESTS_PER_MINUTE,
+    maxRequestsPerHour: PLUS_MAX_PLAN_MAX_REQUESTS_PER_HOUR,
+    maxRequestsPerDay: PLUS_MAX_PLAN_MAX_REQUESTS_PER_DAY,
   },
 };
 
@@ -232,7 +247,8 @@ export function clearUserVerificationCacheByUserId(userId: string): void {
 }
 
 export function isAdminTestEmail(email?: string | null): boolean {
-  return (email || '').trim().toLowerCase() === ADMIN_TEST_EMAIL;
+  const clean = (email || '').trim().toLowerCase();
+  return Boolean(ADMIN_TEST_EMAIL && clean === ADMIN_TEST_EMAIL);
 }
 
 export function getClientIp(
@@ -923,6 +939,22 @@ export function resolveUserPlanTier(
   }
 
   const cleanEmail = (email || '').trim().toLowerCase();
+  if (
+    cleanEmail &&
+    (PLUS_MAX_PLAN_TEST_EMAILS as readonly string[]).includes(cleanEmail)
+  ) {
+    return 'plus_max';
+  }
+
+  const extraPlusMaxEmails = (process.env.PLUS_MAX_PLAN_EMAILS || '')
+    .trim()
+    .split(',')
+    .map((entry) => entry.trim().toLowerCase())
+    .filter(Boolean);
+  if (cleanEmail && extraPlusMaxEmails.includes(cleanEmail)) {
+    return 'plus_max';
+  }
+
   if (cleanEmail && isAdminTestEmail(cleanEmail)) {
     return 'plus_max';
   }
@@ -944,6 +976,12 @@ export function resolveUserPlanTier(
   }
 
   return 'free';
+}
+
+export function resolveCachedUserPlanTier(userId?: string | null): PlanTier | null {
+  const clean = (userId || '').trim();
+  if (!clean) return null;
+  return userPlanTierMemory.get(clean) ?? null;
 }
 
 export function registerUserPlanTier(userId: string, planTier: PlanTier): void {
@@ -1043,6 +1081,63 @@ function clampRuleLimit(value: number, maxLimit: number, fallback: number): numb
   return Math.min(truncated, maxLimit);
 }
 
+export function promoteUpgradedDefaultTrafficLimits(
+  planTier: PlanTier,
+  perMinuteLimit: number,
+  perHourLimit: number,
+  dailyLimit: number,
+): {
+  perMinuteLimit: number;
+  perHourLimit: number;
+  dailyLimit: number;
+  upgraded: boolean;
+} {
+  const limits = getPlanLimitsForTier(planTier);
+  const minute = Number.isFinite(perMinuteLimit) ? Math.trunc(perMinuteLimit) : 0;
+  const hour = Number.isFinite(perHourLimit) ? Math.trunc(perHourLimit) : 0;
+  const day = Number.isFinite(dailyLimit) ? Math.trunc(dailyLimit) : 0;
+
+  const isExactFreeDefaults =
+    minute === FREE_PLAN_MAX_REQUESTS_PER_MINUTE &&
+    hour === FREE_PLAN_MAX_REQUESTS_PER_HOUR &&
+    day === FREE_PLAN_MAX_REQUESTS_PER_DAY;
+  const isExactPlusDefaults =
+    minute === PLUS_PLAN_MAX_REQUESTS_PER_MINUTE &&
+    hour === PLUS_PLAN_MAX_REQUESTS_PER_HOUR &&
+    day === PLUS_PLAN_MAX_REQUESTS_PER_DAY;
+
+  if (
+    (planTier !== 'free' && isExactFreeDefaults) ||
+    (planTier === 'plus_max' && isExactPlusDefaults)
+  ) {
+    return {
+      perMinuteLimit: limits.maxRequestsPerMinute,
+      perHourLimit: limits.maxRequestsPerHour,
+      dailyLimit: limits.maxRequestsPerDay,
+      upgraded: true,
+    };
+  }
+
+  return {
+    perMinuteLimit: clampRuleLimit(
+      perMinuteLimit,
+      limits.maxRequestsPerMinute,
+      limits.maxRequestsPerMinute,
+    ),
+    perHourLimit: clampRuleLimit(
+      perHourLimit,
+      limits.maxRequestsPerHour,
+      limits.maxRequestsPerHour,
+    ),
+    dailyLimit: clampRuleLimit(
+      dailyLimit,
+      limits.maxRequestsPerDay,
+      limits.maxRequestsPerDay,
+    ),
+    upgraded: false,
+  };
+}
+
 export function normalizeSuspensionState(
   isSuspended?: boolean,
   suspendedUntil?: string | null,
@@ -1116,10 +1211,40 @@ export function getServiceTrafficLimitRule(
     return generatedRule;
   }
   const secret = isFree ? '' : existing.quickSecuritySecret || generateQuickSecuritySecret();
-  const resolvedAntiBurst = isFree ? true : Boolean(existing.antiBurstEnabled);
+  const resolvedAntiBurst = isFree
+    ? true
+    : existing.planTier === 'free' && !existing.quickSecuritySecret
+      ? false
+      : Boolean(existing.antiBurstEnabled);
   const resolvedQuickSecurityEnabled = isFree
     ? false
     : Boolean(existing.quickSecurityEnabled);
+  const promotedLimits =
+    existing.planTier !== planTier
+      ? promoteUpgradedDefaultTrafficLimits(
+          planTier,
+          existing.perMinuteLimit,
+          existing.perHourLimit,
+          existing.dailyLimit,
+        )
+      : {
+          perMinuteLimit: clampRuleLimit(
+            existing.perMinuteLimit,
+            limits.maxRequestsPerMinute,
+            limits.maxRequestsPerMinute,
+          ),
+          perHourLimit: clampRuleLimit(
+            existing.perHourLimit,
+            limits.maxRequestsPerHour,
+            limits.maxRequestsPerHour,
+          ),
+          dailyLimit: clampRuleLimit(
+            existing.dailyLimit,
+            limits.maxRequestsPerDay,
+            limits.maxRequestsPerDay,
+          ),
+          upgraded: false,
+        };
   const normalizedSuspend = normalizeSuspensionState(
     existing.isSuspended,
     existing.suspendedUntil,
@@ -1127,6 +1252,7 @@ export function getServiceTrafficLimitRule(
   );
   if (
     existing.planTier !== planTier ||
+    promotedLimits.upgraded ||
     existing.quickSecuritySecret !== secret ||
     existing.antiBurstEnabled !== resolvedAntiBurst ||
     existing.quickSecurityEnabled !== resolvedQuickSecurityEnabled ||
@@ -1136,6 +1262,9 @@ export function getServiceTrafficLimitRule(
     serviceTrafficRuleMemory.set(serviceId, {
       ...existing,
       planTier,
+      perMinuteLimit: promotedLimits.perMinuteLimit,
+      perHourLimit: promotedLimits.perHourLimit,
+      dailyLimit: promotedLimits.dailyLimit,
       antiBurstEnabled: resolvedAntiBurst,
       quickSecuritySecret: secret,
       quickSecurityEnabled: resolvedQuickSecurityEnabled,
@@ -1146,21 +1275,9 @@ export function getServiceTrafficLimitRule(
     serviceId,
     userId,
     planTier,
-    perMinuteLimit: clampRuleLimit(
-      existing.perMinuteLimit,
-      limits.maxRequestsPerMinute,
-      limits.maxRequestsPerMinute,
-    ),
-    perHourLimit: clampRuleLimit(
-      existing.perHourLimit,
-      limits.maxRequestsPerHour,
-      limits.maxRequestsPerHour,
-    ),
-    dailyLimit: clampRuleLimit(
-      existing.dailyLimit,
-      limits.maxRequestsPerDay,
-      limits.maxRequestsPerDay,
-    ),
+    perMinuteLimit: promotedLimits.perMinuteLimit,
+    perHourLimit: promotedLimits.perHourLimit,
+    dailyLimit: promotedLimits.dailyLimit,
     antiBurstEnabled: resolvedAntiBurst,
     quickSecuritySecret: secret,
     quickSecurityEnabled: resolvedQuickSecurityEnabled,
@@ -1354,25 +1471,20 @@ export function hydrateServiceTrafficLimitRuleFromDb(input: {
       : existing?.suspendMessage,
   );
 
+  const promotedLimits = promoteUpgradedDefaultTrafficLimits(
+    resolvedTier,
+    input.perMinuteLimit,
+    input.perHourLimit,
+    input.dailyLimit,
+  );
+
   const rule: ServiceTrafficLimitRule = {
     serviceId: input.serviceId,
     userId: input.userId || existing?.userId || '',
     planTier: resolvedTier,
-    perMinuteLimit: clampRuleLimit(
-      input.perMinuteLimit,
-      limits.maxRequestsPerMinute,
-      limits.maxRequestsPerMinute,
-    ),
-    perHourLimit: clampRuleLimit(
-      input.perHourLimit,
-      limits.maxRequestsPerHour,
-      limits.maxRequestsPerHour,
-    ),
-    dailyLimit: clampRuleLimit(
-      input.dailyLimit,
-      limits.maxRequestsPerDay,
-      limits.maxRequestsPerDay,
-    ),
+    perMinuteLimit: promotedLimits.perMinuteLimit,
+    perHourLimit: promotedLimits.perHourLimit,
+    dailyLimit: promotedLimits.dailyLimit,
     antiBurstEnabled: resolvedAntiBurst,
     quickSecuritySecret: resolvedSecret,
     quickSecurityEnabled: resolvedQuickSecurityEnabled,

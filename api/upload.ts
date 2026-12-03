@@ -5,6 +5,7 @@ import {
   FREE_PLAN_MAX_IMAGES,
   isAdminTestEmail,
   markFreeAccountImageConsumed,
+  PLUS_MAX_PLAN_MAX_IMAGES,
   PLUS_PLAN_MAX_IMAGES,
   resolveUserPlanTier,
   verifySupabaseBearerUser,
@@ -139,7 +140,7 @@ export default async function handler(req: VercelLikeRequest, res: ServerRespons
     if (
       folder === 'catalog' &&
       !isAdminAccount &&
-      (planTier === 'free' || planTier === 'plus')
+      (planTier === 'free' || planTier === 'plus' || planTier === 'plus_max')
     ) {
       const quota = await checkAccountCatalogImageQuota(authUser, planTier);
       const inFlightCount = countInFlightMappingImagesForUser(authUser.userId);
@@ -149,9 +150,11 @@ export default async function handler(req: VercelLikeRequest, res: ServerRespons
           used: Math.min(quota.limit, quota.used + inFlightCount),
           limit: quota.limit,
           error:
-            planTier === 'plus'
-              ? `Has alcanzado el límite de ${PLUS_PLAN_MAX_IMAGES} imágenes activas del plan Plus.`
-              : `Has alcanzado el límite de ${FREE_PLAN_MAX_IMAGES} imágenes del plan gratuito.`,
+            planTier === 'plus_max'
+              ? `Has alcanzado el límite de ${PLUS_MAX_PLAN_MAX_IMAGES} imágenes activas del plan Plus+.`
+              : planTier === 'plus'
+                ? `Has alcanzado el límite de ${PLUS_PLAN_MAX_IMAGES} imágenes activas del plan Plus.`
+                : `Has alcanzado el límite de ${FREE_PLAN_MAX_IMAGES} imágenes del plan gratuito.`,
         });
       }
     }
@@ -165,7 +168,7 @@ export default async function handler(req: VercelLikeRequest, res: ServerRespons
     if (
       folder === 'catalog' &&
       !isAdminAccount &&
-      (planTier === 'free' || planTier === 'plus')
+      (planTier === 'free' || planTier === 'plus' || planTier === 'plus_max')
     ) {
       markFreeAccountImageConsumed(authUser, result.key);
     }

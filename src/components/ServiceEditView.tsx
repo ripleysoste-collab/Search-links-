@@ -81,21 +81,33 @@ export function ServiceEditView({
 
   const isFreePlan = planTier === 'free';
   const isPlusPlan = planTier === 'plus';
-  const effectiveFreeEditsLimit = Math.max(1, freeEditsLimit || (isPlusPlan ? 12 : 2));
-  const effectiveDailyEditsLimit = Math.max(1, dailyEditsLimit || 2);
+  const isPlusMaxPlan = planTier === 'plus_max';
+  const isPaidWithEditCaps = isPlusPlan || isPlusMaxPlan;
+  const effectiveFreeEditsLimit = Math.max(
+    1,
+    freeEditsLimit || (isPlusMaxPlan ? 30 : isPlusPlan ? 12 : 2),
+  );
+  const effectiveDailyEditsLimit = Math.max(
+    1,
+    dailyEditsLimit || (isPlusMaxPlan ? 5 : 2),
+  );
   const isFreeEditLimitReached =
     isFreePlan && freeEditsUsed >= effectiveFreeEditsLimit;
-  const isPlusMonthlyLimitReached =
-    isPlusPlan && freeEditsUsed >= effectiveFreeEditsLimit;
-  const isPlusDailyLimitReached =
-    isPlusPlan && dailyEditsUsed >= effectiveDailyEditsLimit;
+  const isMonthlyEditLimitReached =
+    isPaidWithEditCaps && freeEditsUsed >= effectiveFreeEditsLimit;
+  const isDailyEditLimitReached =
+    isPaidWithEditCaps && dailyEditsUsed >= effectiveDailyEditsLimit;
   const isQuotaLimitReached =
-    isFreeEditLimitReached || isPlusDailyLimitReached || isPlusMonthlyLimitReached;
+    isFreeEditLimitReached || isDailyEditLimitReached || isMonthlyEditLimitReached;
   const defaultQuotaErrorMessage = isFreePlan
     ? t.org.freeEditLimitReachedError
-    : isPlusDailyLimitReached && !isPlusMonthlyLimitReached
-      ? t.org.plusEditDailyLimitReachedError
-      : t.org.plusEditMonthlyLimitReachedError;
+    : isDailyEditLimitReached && !isMonthlyEditLimitReached
+      ? isPlusMaxPlan
+        ? t.org.plusMaxEditDailyLimitReachedError
+        : t.org.plusEditDailyLimitReachedError
+      : isPlusMaxPlan
+        ? t.org.plusMaxEditMonthlyLimitReachedError
+        : t.org.plusEditMonthlyLimitReachedError;
 
   // Jobs keyed by productId: remote jobs synced from server + local red/error states
   const [jobsByProduct, setJobsByProduct] = useState<
@@ -600,10 +612,10 @@ export function ServiceEditView({
         className="hidden"
       />
 
-      {(isFreePlan || isPlusPlan) && (
+      {(isFreePlan || isPaidWithEditCaps) && (
         <div className="flex flex-wrap items-center justify-between gap-2 pb-1">
           <span className="text-xs font-medium text-slate-500 tabular-nums">
-            {isPlusPlan
+            {isPaidWithEditCaps
               ? t.org.plusEditMonthlyDailyCounter(
                   Math.min(freeEditsUsed, effectiveFreeEditsLimit),
                   effectiveFreeEditsLimit,

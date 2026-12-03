@@ -8,6 +8,8 @@ import {
   getCurrentDayKey,
   getCurrentMonthKey,
   markFreeAccountImageConsumed,
+  PLUS_MAX_PLAN_MAX_IMAGE_EDITS_DAILY,
+  PLUS_MAX_PLAN_MAX_IMAGE_EDITS_MONTHLY,
   PLUS_PLAN_MAX_IMAGE_EDITS_DAILY,
   PLUS_PLAN_MAX_IMAGE_EDITS_MONTHLY,
   type PlanTier,
@@ -735,11 +737,12 @@ export class FreeImageEditQuotaError extends Error {
     planTier: PlanTier = 'free',
     period: 'day' | 'month' = 'month',
   ) {
+    const planLabel = planTier === 'plus_max' ? 'Plus+' : 'Plus';
     const message =
-      planTier === 'plus'
+      planTier === 'plus' || planTier === 'plus_max'
         ? period === 'day'
-          ? `Has alcanzado el límite de ${limit} ediciones de imagen por día en tu plan Plus.`
-          : `Has alcanzado el límite de ${limit} ediciones de imagen este mes en tu plan Plus.`
+          ? `Has alcanzado el límite de ${limit} ediciones de imagen por día en tu plan ${planLabel}.`
+          : `Has alcanzado el límite de ${limit} ediciones de imagen este mes en tu plan ${planLabel}.`
         : `Has alcanzado el límite de ${limit} ediciones de imagen este mes en el plan gratuito.`;
     super(message);
     this.name = 'FreeImageEditQuotaError';
@@ -835,21 +838,24 @@ export async function startServiceImageEditJob(
         'month',
       );
     }
-  } else if (planTier === 'plus') {
+  } else if (planTier === 'plus' || planTier === 'plus_max') {
+    const dailyLimit =
+      planTier === 'plus_max'
+        ? PLUS_MAX_PLAN_MAX_IMAGE_EDITS_DAILY
+        : PLUS_PLAN_MAX_IMAGE_EDITS_DAILY;
+    const monthlyLimit =
+      planTier === 'plus_max'
+        ? PLUS_MAX_PLAN_MAX_IMAGE_EDITS_MONTHLY
+        : PLUS_PLAN_MAX_IMAGE_EDITS_MONTHLY;
     const { monthlyUsed, dailyUsed } = await countUserImageEdits(input.authUser);
-    if (dailyUsed >= PLUS_PLAN_MAX_IMAGE_EDITS_DAILY) {
-      throw new FreeImageEditQuotaError(
-        dailyUsed,
-        PLUS_PLAN_MAX_IMAGE_EDITS_DAILY,
-        'plus',
-        'day',
-      );
+    if (dailyUsed >= dailyLimit) {
+      throw new FreeImageEditQuotaError(dailyUsed, dailyLimit, planTier, 'day');
     }
-    if (monthlyUsed >= PLUS_PLAN_MAX_IMAGE_EDITS_MONTHLY) {
+    if (monthlyUsed >= monthlyLimit) {
       throw new FreeImageEditQuotaError(
         monthlyUsed,
-        PLUS_PLAN_MAX_IMAGE_EDITS_MONTHLY,
-        'plus',
+        monthlyLimit,
+        planTier,
         'month',
       );
     }

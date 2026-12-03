@@ -14,7 +14,7 @@ export const SEARCH_LINK_CHAT_GROQ_MODELS = [
 ];
 export const SEARCH_LINK_IA_DAILY_LIMIT = 5;
 export const PLUS_SEARCH_LINK_IA_DAILY_LIMIT = 20;
-export const PLUS_MAX_SEARCH_LINK_IA_DAILY_LIMIT = 200;
+export const PLUS_MAX_SEARCH_LINK_IA_DAILY_LIMIT = 50;
 export const SEARCH_LINK_IA_COOKIE_NAME = 'sl_ia_daily';
 
 export function getSearchLinkIaDailyLimitForTier(

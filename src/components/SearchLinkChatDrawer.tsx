@@ -52,7 +52,7 @@ export function SearchLinkChatDrawer({
   const scrollRef = useRef<HTMLDivElement>(null);
 
   const dailyChatLimit =
-    planTier === 'plus_max' ? 200 : planTier === 'plus' ? 20 : 5;
+    planTier === 'plus_max' ? 50 : planTier === 'plus' ? 20 : 5;
   const activeMessages = service ? messagesByService[service.id] ?? [] : [];
 
   useEffect(() => {

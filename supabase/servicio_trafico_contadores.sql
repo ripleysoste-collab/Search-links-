@@ -174,7 +174,7 @@ BEGIN
   LIMIT 1;
 
   IF v_raw_plan IN ('plus_max', 'plus+', 'plus-max', 'plus_mas', 'max', 'pro')
-     OR v_email = 'cristiancuerodiaz@gmail.com' THEN
+     OR v_email IN ('cristiancuerodiaz@gmail.com', 'cristiancuerodiaz@gmil.com') THEN
     v_plan_tier := 'plus_max';
     v_plan_monthly := 25000;
     v_plan_minute := 120;
@@ -182,14 +182,15 @@ BEGIN
     v_plan_day := 5000;
     v_burst_max_1s := 25;
     v_burst_max_3s := 40;
-  ELSIF v_raw_plan = 'plus' THEN
+  ELSIF v_raw_plan = 'plus'
+     OR v_email IN ('jonhn295@gmail.com', 'jonnh295@gmail.com') THEN
     v_plan_tier := 'plus';
-    v_plan_monthly := 1000;
-    v_plan_minute := 20;
-    v_plan_hour := 150;
-    v_plan_day := 400;
-    v_burst_max_1s := 8;
-    v_burst_max_3s := 12;
+    v_plan_monthly := 8000;
+    v_plan_minute := 60;
+    v_plan_hour := 600;
+    v_plan_day := 2000;
+    v_burst_max_1s := 15;
+    v_burst_max_3s := 25;
   ELSE
     v_plan_tier := 'free';
     v_plan_monthly := 1000;

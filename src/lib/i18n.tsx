@@ -79,6 +79,10 @@ export interface TranslationDictionary {
     plusRemainingNotice: (remaining: number, total: number) => string;
     plusImageQuotaExceededError: string;
     plusServiceLimitExceededError: string;
+    plusMaxPlanLimitNotice: (maxImages: number) => string;
+    plusMaxRemainingNotice: (remaining: number, total: number) => string;
+    plusMaxImageQuotaExceededError: string;
+    plusMaxServiceLimitExceededError: string;
     guestExtractOnlyNotice: string;
     guestIpBlockedError: string;
     adminExtractOnlyNotice: (count: number) => string;
@@ -445,6 +449,8 @@ export interface TranslationDictionary {
     ) => string;
     plusEditMonthlyLimitReachedError: string;
     plusEditDailyLimitReachedError: string;
+    plusMaxEditMonthlyLimitReachedError: string;
+    plusMaxEditDailyLimitReachedError: string;
     trafficActionsAria: string;
     trafficTotalLabel: string;
     trafficHourlyLabel: string;
@@ -846,6 +852,14 @@ const ES_DICTIONARY: TranslationDictionary = {
       'Has alcanzado el límite de 80 imágenes activas del plan Plus.',
     plusServiceLimitExceededError:
       'Has alcanzado el límite de 5 servicios activos del plan Plus.',
+    plusMaxPlanLimitNotice: (max) =>
+      `Plan Plus+: se procesarán ${max === 1 ? 'la imagen disponible' : `las primeras ${max} imágenes`}.`,
+    plusMaxRemainingNotice: (remaining, total) =>
+      `Plan Plus+: te quedan ${remaining} de ${total} imágenes activas disponibles.`,
+    plusMaxImageQuotaExceededError:
+      'Has alcanzado el límite de 160 imágenes activas del plan Plus+.',
+    plusMaxServiceLimitExceededError:
+      'Has alcanzado el límite de 10 servicios activos del plan Plus+.',
     guestExtractOnlyNotice:
       'No has iniciado sesión, solo puedes probar este método.',
     guestIpBlockedError: 'Su IP ha sido bloqueado. Inicia sesión.',
@@ -1146,7 +1160,7 @@ const ES_DICTIONARY: TranslationDictionary = {
       planTier === 'plus'
         ? `Has alcanzado el límite diario de ${limit} consultas del plan Plus.`
         : planTier === 'plus_max'
-          ? `Has alcanzado el límite diario de ${limit} consultas.`
+          ? `Has alcanzado el límite diario de ${limit} consultas del plan Plus+.`
           : `Has alcanzado el límite diario de ${limit} consultas. Pasa a un plan premium.`,
     dailyLimitPlaceholder: 'Límite diario alcanzado...',
     defaultRequestError: 'No se pudo obtener respuesta de Search Link IA.',
@@ -1285,6 +1299,10 @@ const ES_DICTIONARY: TranslationDictionary = {
       'Has alcanzado el límite de 12 ediciones de imagen al mes del plan Plus.',
     plusEditDailyLimitReachedError:
       'Has alcanzado el límite de 2 ediciones de imagen al día del plan Plus.',
+    plusMaxEditMonthlyLimitReachedError:
+      'Has alcanzado el límite de 30 ediciones de imagen al mes del plan Plus+.',
+    plusMaxEditDailyLimitReachedError:
+      'Has alcanzado el límite de 5 ediciones de imagen al día del plan Plus+.',
     trafficActionsAria: 'Funciones de tráfico',
     trafficTotalLabel: 'En total',
     trafficHourlyLabel: 'Por hora',
@@ -1972,6 +1990,14 @@ const EN_DICTIONARY: TranslationDictionary = {
       'You have reached the 80-active-images limit for the Plus plan.',
     plusServiceLimitExceededError:
       'You have reached the 5-active-services limit for the Plus plan.',
+    plusMaxPlanLimitNotice: (max) =>
+      `Plus+ plan: the first ${max} ${max === 1 ? 'image' : 'images'} will be processed.`,
+    plusMaxRemainingNotice: (remaining, total) =>
+      `Plus+ plan: ${remaining} of ${total} active images remaining.`,
+    plusMaxImageQuotaExceededError:
+      'You have reached the 160-active-images limit for the Plus+ plan.',
+    plusMaxServiceLimitExceededError:
+      'You have reached the 10-active-services limit for the Plus+ plan.',
     guestExtractOnlyNotice:
       'You are not signed in, you can only test this method.',
     guestIpBlockedError: 'Your IP has been blocked. Sign in.',
@@ -2273,7 +2299,7 @@ const EN_DICTIONARY: TranslationDictionary = {
       planTier === 'plus'
         ? `You reached the daily limit of ${limit} queries on the Plus plan.`
         : planTier === 'plus_max'
-          ? `You reached the daily limit of ${limit} queries.`
+          ? `You reached the daily limit of ${limit} queries on the Plus+ plan.`
           : `You reached the daily limit of ${limit} queries. Upgrade to a premium plan.`,
     dailyLimitPlaceholder: 'Daily limit reached...',
     defaultRequestError: 'Could not get a response from Search Link AI.',
@@ -2413,6 +2439,10 @@ const EN_DICTIONARY: TranslationDictionary = {
       'You have reached the 12 monthly image edits limit on the Plus plan.',
     plusEditDailyLimitReachedError:
       'You have reached the 2 daily image edits limit on the Plus plan.',
+    plusMaxEditMonthlyLimitReachedError:
+      'You have reached the 30 monthly image edits limit on the Plus+ plan.',
+    plusMaxEditDailyLimitReachedError:
+      'You have reached the 5 daily image edits limit on the Plus+ plan.',
     trafficActionsAria: 'Traffic options',
     trafficTotalLabel: 'Total',
     trafficHourlyLabel: 'Per hour',
@@ -3099,6 +3129,14 @@ const PT_DICTIONARY: TranslationDictionary = {
       'Você atingiu o limite de 80 imagens ativas do plano Plus.',
     plusServiceLimitExceededError:
       'Você atingiu o limite de 5 serviços ativos do plano Plus.',
+    plusMaxPlanLimitNotice: (max) =>
+      `Plano Plus+: ${max === 1 ? 'a imagem disponível será processada' : `as primeiras ${max} imagens serão processadas`}.`,
+    plusMaxRemainingNotice: (remaining, total) =>
+      `Plano Plus+: restam ${remaining} de ${total} imagens ativas disponíveis.`,
+    plusMaxImageQuotaExceededError:
+      'Você atingiu o limite de 160 imagens ativas do plano Plus+.',
+    plusMaxServiceLimitExceededError:
+      'Você atingiu o limite de 10 serviços ativos do plano Plus+.',
     guestExtractOnlyNotice:
       'Você não iniciou sessão, só pode testar este método.',
     guestIpBlockedError: 'Seu IP foi bloqueado. Inicie sessão.',
@@ -3401,7 +3439,7 @@ const PT_DICTIONARY: TranslationDictionary = {
       planTier === 'plus'
         ? `Você atingiu o limite diário de ${limit} consultas no plano Plus.`
         : planTier === 'plus_max'
-          ? `Você atingiu o limite diário de ${limit} consultas.`
+          ? `Você atingiu o limite diário de ${limit} consultas no plano Plus+.`
           : `Você atingiu o limite diário de ${limit} consultas. Mude para um plano premium.`,
     dailyLimitPlaceholder: 'Limite diário atingido...',
     defaultRequestError: 'Não foi possível obter resposta do Search Link IA.',
@@ -3541,6 +3579,10 @@ const PT_DICTIONARY: TranslationDictionary = {
       'Você atingiu o limite de 12 edições de imagem por mês no plano Plus.',
     plusEditDailyLimitReachedError:
       'Você atingiu o limite de 2 edições de imagem por dia no plano Plus.',
+    plusMaxEditMonthlyLimitReachedError:
+      'Você atingiu o limite de 30 edições de imagem por mês no plano Plus+.',
+    plusMaxEditDailyLimitReachedError:
+      'Você atingiu o limite de 5 edições de imagem por dia no plano Plus+.',
     trafficActionsAria: 'Opções de tráfego',
     trafficTotalLabel: 'No total',
     trafficHourlyLabel: 'Por hora',

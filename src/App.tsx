@@ -130,10 +130,16 @@ import {
 const MAX_FREE_UPLOAD_IMAGES = 20;
 const MAX_PLUS_UPLOAD_IMAGES = 80;
 const MAX_PLUS_SERVICES = 5;
+const MAX_PLUS_MAX_UPLOAD_IMAGES = 160;
+const MAX_PLUS_MAX_SERVICES = 10;
 const MAX_GUEST_EXTRACT_IMAGES = 10;
 const MAX_ADMIN_EXTRACT_IMAGES = 50;
-const ADMIN_EXTRACT_ONLY_EMAIL = 'cristiancuerodiaz@gmail.com';
+const ADMIN_EXTRACT_ONLY_EMAIL = '';
 const PLUS_TEST_EMAILS = ['jonhn295@gmail.com', 'jonnh295@gmail.com'];
+const PLUS_MAX_TEST_EMAILS = [
+  'cristiancuerodiaz@gmail.com',
+  'cristiancuerodiaz@gmil.com',
+];
 const COMPRESSION_START_DELAY_MS = 180;
 const UPLOAD_START_DELAY_MS = 100;
 const COMPRESS_CONCURRENCY = 6;
@@ -142,7 +148,11 @@ const JOB_POLL_INTERVAL_MS = 950;
 function hasImmediatePaidHint(user: User | null): boolean {
   if (!user) return false;
   const email = user.email?.trim().toLowerCase() || '';
-  if (email === ADMIN_EXTRACT_ONLY_EMAIL || PLUS_TEST_EMAILS.includes(email)) {
+  if (
+    (Boolean(ADMIN_EXTRACT_ONLY_EMAIL) && email === ADMIN_EXTRACT_ONLY_EMAIL) ||
+    PLUS_TEST_EMAILS.includes(email) ||
+    PLUS_MAX_TEST_EMAILS.includes(email)
+  ) {
     return true;
   }
   const plan =
@@ -515,14 +525,17 @@ export default function App() {
   const usedFreeImages = carriedFreeImagesUsed + activeOrgImages;
   const getRemainingFreeImages = (user: User | null): number => {
     if (!user) return MAX_GUEST_EXTRACT_IMAGES;
-    if (user.email?.trim().toLowerCase() === ADMIN_EXTRACT_ONLY_EMAIL) {
+    if (
+      Boolean(ADMIN_EXTRACT_ONLY_EMAIL) &&
+      user.email?.trim().toLowerCase() === ADMIN_EXTRACT_ONLY_EMAIL
+    ) {
       return MAX_ADMIN_EXTRACT_IMAGES;
     }
     if (accountPlanTierRef.current === 'plus') {
       return Math.max(0, MAX_PLUS_UPLOAD_IMAGES - activeOrgImages);
     }
-    if (accountPlanTierRef.current !== 'free') {
-      return Number.MAX_SAFE_INTEGER;
+    if (accountPlanTierRef.current === 'plus_max') {
+      return Math.max(0, MAX_PLUS_MAX_UPLOAD_IMAGES - activeOrgImages);
     }
     return Math.max(0, MAX_FREE_UPLOAD_IMAGES - usedFreeImages);
   };
@@ -536,7 +549,10 @@ export default function App() {
 
   const isFreeServiceLimitReached = (user: User | null): boolean => {
     if (!user) return false;
-    if (user.email?.trim().toLowerCase() === ADMIN_EXTRACT_ONLY_EMAIL) {
+    if (
+      Boolean(ADMIN_EXTRACT_ONLY_EMAIL) &&
+      user.email?.trim().toLowerCase() === ADMIN_EXTRACT_ONLY_EMAIL
+    ) {
       return false;
     }
     const totalServices = orgServicesRef.current.length + inFlightNewServiceCount;
@@ -546,18 +562,25 @@ export default function App() {
     if (accountPlanTierRef.current === 'plus') {
       return totalServices >= MAX_PLUS_SERVICES;
     }
+    if (accountPlanTierRef.current === 'plus_max') {
+      return totalServices >= MAX_PLUS_MAX_SERVICES;
+    }
     return false;
   };
 
   const getServiceLimitErrorText = (): string =>
-    accountPlanTierRef.current === 'plus'
-      ? t.app.plusServiceLimitExceededError
-      : t.app.freeServiceLimitExceededError;
+    accountPlanTierRef.current === 'plus_max'
+      ? t.app.plusMaxServiceLimitExceededError
+      : accountPlanTierRef.current === 'plus'
+        ? t.app.plusServiceLimitExceededError
+        : t.app.freeServiceLimitExceededError;
 
   const getImageQuotaErrorText = (): string =>
-    accountPlanTierRef.current === 'plus'
-      ? t.app.plusImageQuotaExceededError
-      : t.app.freeImageQuotaExceededError;
+    accountPlanTierRef.current === 'plus_max'
+      ? t.app.plusMaxImageQuotaExceededError
+      : accountPlanTierRef.current === 'plus'
+        ? t.app.plusImageQuotaExceededError
+        : t.app.freeImageQuotaExceededError;
 
   const hasPaidAccountCrown = Boolean(
     authUser &&
@@ -788,17 +811,21 @@ export default function App() {
       setIsPlanTierResolved(true);
       setHasImageBankPlusAccess(
         resolvedTier !== 'free' ||
-          authUser.email?.trim().toLowerCase() === ADMIN_EXTRACT_ONLY_EMAIL,
+          (Boolean(ADMIN_EXTRACT_ONLY_EMAIL) &&
+            authUser.email?.trim().toLowerCase() === ADMIN_EXTRACT_ONLY_EMAIL),
       );
 
       if (quotaSummary) {
         setCarriedFreeImagesUsed(quotaSummary.carriedFreeImagesUsed);
         setFreeEditsUsed(quotaSummary.freeEditsUsed ?? 0);
         setFreeEditsLimit(
-          quotaSummary.freeEditsLimit ?? (resolvedTier === 'plus' ? 12 : 2),
+          quotaSummary.freeEditsLimit ??
+            (resolvedTier === 'plus_max' ? 30 : resolvedTier === 'plus' ? 12 : 2),
         );
         setDailyEditsUsed(quotaSummary.dailyEditsUsed ?? 0);
-        setDailyEditsLimit(quotaSummary.dailyEditsLimit ?? 2);
+        setDailyEditsLimit(
+          quotaSummary.dailyEditsLimit ?? (resolvedTier === 'plus_max' ? 5 : 2),
+        );
       }
 
       if (resolvedTier !== 'free') {
@@ -3151,6 +3178,7 @@ export default function App() {
       }
 
       const isAdminAccount =
+        Boolean(ADMIN_EXTRACT_ONLY_EMAIL) &&
         currentUser?.email?.trim().toLowerCase() === ADMIN_EXTRACT_ONLY_EMAIL;
       const isPlusTier = Boolean(currentUser && accountPlanTierRef.current === 'plus');
       const isPlusMaxTier = Boolean(
@@ -3160,33 +3188,37 @@ export default function App() {
         ? getRemainingFreeImages(currentUser)
         : savedCatalog.length;
 
-      if (currentUser && !isAdminAccount && !isPlusMaxTier && remainingQuota <= 0) {
+      if (currentUser && !isAdminAccount && remainingQuota <= 0) {
         setExtractError(getImageQuotaErrorText());
         return;
       }
 
+      const tierMaxImages = isPlusMaxTier
+        ? MAX_PLUS_MAX_UPLOAD_IMAGES
+        : isPlusTier
+          ? MAX_PLUS_UPLOAD_IMAGES
+          : MAX_FREE_UPLOAD_IMAGES;
       const activeLimit = !currentUser
         ? savedCatalog.length
         : isAdminAccount
           ? MAX_ADMIN_EXTRACT_IMAGES
-          : isPlusMaxTier
-            ? savedCatalog.length
-            : Math.min(
-                isPlusTier ? MAX_PLUS_UPLOAD_IMAGES : MAX_FREE_UPLOAD_IMAGES,
-                remainingQuota,
-              );
+          : Math.min(tierMaxImages, remainingQuota);
       const selectedSaved = savedCatalog.slice(0, activeLimit);
-      const tierActiveUsed = isPlusTier ? activeOrgImages : usedFreeImages;
-      const tierMaxImages = isPlusTier ? MAX_PLUS_UPLOAD_IMAGES : MAX_FREE_UPLOAD_IMAGES;
+      const tierActiveUsed =
+        isPlusTier || isPlusMaxTier ? activeOrgImages : usedFreeImages;
       const overflowNotice =
         savedCatalog.length > activeLimit
           ? tierActiveUsed > 0
-            ? isPlusTier
-              ? t.app.plusRemainingNotice(activeLimit, tierMaxImages)
-              : t.app.freeRemainingNotice(activeLimit, tierMaxImages)
-            : isPlusTier
-              ? t.app.plusPlanLimitNotice(activeLimit)
-              : t.app.freePlanLimitNotice(activeLimit)
+            ? isPlusMaxTier
+              ? t.app.plusMaxRemainingNotice(activeLimit, tierMaxImages)
+              : isPlusTier
+                ? t.app.plusRemainingNotice(activeLimit, tierMaxImages)
+                : t.app.freeRemainingNotice(activeLimit, tierMaxImages)
+            : isPlusMaxTier
+              ? t.app.plusMaxPlanLimitNotice(activeLimit)
+              : isPlusTier
+                ? t.app.plusPlanLimitNotice(activeLimit)
+                : t.app.freePlanLimitNotice(activeLimit)
           : null;
 
       const preparedImages: CatalogImageItem[] = selectedSaved.map((item, idx) => {
@@ -3252,6 +3284,7 @@ export default function App() {
     }
 
     const isAdminExtractAccount =
+      Boolean(ADMIN_EXTRACT_ONLY_EMAIL) &&
       currentUser?.email?.trim().toLowerCase() === ADMIN_EXTRACT_ONLY_EMAIL;
     const isPlusTier = Boolean(currentUser && accountPlanTierRef.current === 'plus');
     const isPlusMaxTier = Boolean(
@@ -3259,7 +3292,7 @@ export default function App() {
     );
     const remainingQuota = getRemainingFreeImages(currentUser);
 
-    if (currentUser && !isAdminExtractAccount && !isPlusMaxTier && remainingQuota <= 0) {
+    if (currentUser && !isAdminExtractAccount && remainingQuota <= 0) {
       setExtractError(getImageQuotaErrorText());
       return;
     }
@@ -3294,14 +3327,16 @@ export default function App() {
     const controller = new AbortController();
     extractAbortRef.current = controller;
 
+    const tierMaxImagesForExtract = isPlusMaxTier
+      ? MAX_PLUS_MAX_UPLOAD_IMAGES
+      : isPlusTier
+        ? MAX_PLUS_UPLOAD_IMAGES
+        : MAX_FREE_UPLOAD_IMAGES;
     const activeLimit = !currentUser
       ? MAX_GUEST_EXTRACT_IMAGES
-      : isAdminExtractAccount || isPlusMaxTier
+      : isAdminExtractAccount
         ? MAX_ADMIN_EXTRACT_IMAGES
-        : Math.min(
-            isPlusTier ? MAX_PLUS_UPLOAD_IMAGES : MAX_FREE_UPLOAD_IMAGES,
-            remainingQuota,
-          );
+        : Math.min(tierMaxImagesForExtract, remainingQuota);
 
     try {
       const accessToken = currentUser ? await getSupabaseAccessToken() : null;
@@ -3380,17 +3415,22 @@ export default function App() {
         return;
       }
 
-      const tierActiveUsed = isPlusTier ? activeOrgImages : usedFreeImages;
-      const tierMaxImages = isPlusTier ? MAX_PLUS_UPLOAD_IMAGES : MAX_FREE_UPLOAD_IMAGES;
+      const tierActiveUsed =
+        isPlusTier || isPlusMaxTier ? activeOrgImages : usedFreeImages;
+      const tierMaxImages = tierMaxImagesForExtract;
       const overflowNotice =
         data.images.length > activeLimit
           ? tierActiveUsed > 0
-            ? isPlusTier
-              ? t.app.plusRemainingNotice(activeLimit, tierMaxImages)
-              : t.app.freeRemainingNotice(activeLimit, tierMaxImages)
-            : isPlusTier
-              ? t.app.plusPlanLimitNotice(activeLimit)
-              : t.app.freePlanLimitNotice(activeLimit)
+            ? isPlusMaxTier
+              ? t.app.plusMaxRemainingNotice(activeLimit, tierMaxImages)
+              : isPlusTier
+                ? t.app.plusRemainingNotice(activeLimit, tierMaxImages)
+                : t.app.freeRemainingNotice(activeLimit, tierMaxImages)
+            : isPlusMaxTier
+              ? t.app.plusMaxPlanLimitNotice(activeLimit)
+              : isPlusTier
+                ? t.app.plusPlanLimitNotice(activeLimit)
+                : t.app.freePlanLimitNotice(activeLimit)
           : null;
 
       // Pause after domain extraction: show extracted images and wait for Continuar / Cancelar
@@ -3448,17 +3488,14 @@ export default function App() {
       return;
     }
     const isAdmin =
+      Boolean(ADMIN_EXTRACT_ONLY_EMAIL) &&
       currentUser.email?.trim().toLowerCase() === ADMIN_EXTRACT_ONLY_EMAIL;
     if (!isAdmin && isFreeServiceLimitReached(currentUser)) {
       setPendingDomainBatch(null);
       setExtractError(getServiceLimitErrorText());
       return;
     }
-    if (
-      !isAdmin &&
-      accountPlanTierRef.current !== 'plus_max' &&
-      getRemainingFreeImages(currentUser) <= 0
-    ) {
+    if (!isAdmin && getRemainingFreeImages(currentUser) <= 0) {
       setPendingDomainBatch(null);
       setExtractError(getImageQuotaErrorText());
       return;
@@ -3753,34 +3790,42 @@ export default function App() {
     }
 
     const isAdminExtractAccount =
+      Boolean(ADMIN_EXTRACT_ONLY_EMAIL) &&
       currentUser?.email?.trim().toLowerCase() === ADMIN_EXTRACT_ONLY_EMAIL;
     const isPlusTier = accountPlanTierRef.current === 'plus';
     const isPlusMaxTier = accountPlanTierRef.current === 'plus_max';
     const remainingQuota = getRemainingFreeImages(currentUser);
 
-    if (!isAdminExtractAccount && !isPlusMaxTier && remainingQuota <= 0) {
+    if (!isAdminExtractAccount && remainingQuota <= 0) {
       setExtractError(getImageQuotaErrorText());
       return;
     }
 
     const activeLimit = isAdminExtractAccount
       ? MAX_ADMIN_EXTRACT_IMAGES
-      : isPlusMaxTier
-        ? allValidFiles.length
-        : remainingQuota;
+      : remainingQuota;
 
     const validFiles = allValidFiles.slice(0, activeLimit);
-    const tierActiveUsed = isPlusTier ? activeOrgImages : usedFreeImages;
-    const tierMaxImages = isPlusTier ? MAX_PLUS_UPLOAD_IMAGES : MAX_FREE_UPLOAD_IMAGES;
+    const tierActiveUsed =
+      isPlusTier || isPlusMaxTier ? activeOrgImages : usedFreeImages;
+    const tierMaxImages = isPlusMaxTier
+      ? MAX_PLUS_MAX_UPLOAD_IMAGES
+      : isPlusTier
+        ? MAX_PLUS_UPLOAD_IMAGES
+        : MAX_FREE_UPLOAD_IMAGES;
     const overflowNotice =
       allValidFiles.length > activeLimit
         ? tierActiveUsed > 0
-          ? isPlusTier
-            ? t.app.plusRemainingNotice(activeLimit, tierMaxImages)
-            : t.app.freeRemainingNotice(activeLimit, tierMaxImages)
-          : isPlusTier
-            ? t.app.plusPlanLimitNotice(activeLimit)
-            : t.app.freePlanLimitNotice(activeLimit)
+          ? isPlusMaxTier
+            ? t.app.plusMaxRemainingNotice(activeLimit, tierMaxImages)
+            : isPlusTier
+              ? t.app.plusRemainingNotice(activeLimit, tierMaxImages)
+              : t.app.freeRemainingNotice(activeLimit, tierMaxImages)
+          : isPlusMaxTier
+            ? t.app.plusMaxPlanLimitNotice(activeLimit)
+            : isPlusTier
+              ? t.app.plusPlanLimitNotice(activeLimit)
+              : t.app.freePlanLimitNotice(activeLimit)
         : null;
 
     setPendingDomainBatch(null);

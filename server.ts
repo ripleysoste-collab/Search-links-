@@ -41,6 +41,8 @@ import {
   isAdminTestEmail,
   isImageKeyTrackedForUser,
   markFreeAccountImageConsumed,
+  PLUS_MAX_PLAN_MAX_IMAGES,
+  PLUS_MAX_PLAN_MAX_SERVICES,
   PLUS_PLAN_MAX_IMAGES,
   PLUS_PLAN_MAX_SERVICES,
   resolveUserPlanTier,
@@ -374,7 +376,9 @@ async function startServer() {
         rateLimited: true,
         retryAfterSeconds: rateCheck.retryAfterSeconds,
         error: rateCheck.isPlusWindow
-          ? 'Límite del plan Plus: máximo 8 búsquedas por minuto en el banco público.'
+          ? planTier === 'plus_max'
+            ? `Límite del plan Plus+: máximo ${rateCheck.maxPerMinute} búsquedas por minuto en el banco público.`
+            : `Límite del plan Plus: máximo ${rateCheck.maxPerMinute} búsquedas por minuto en el banco público.`
           : 'Prohibido saturar servidores ajenos. Espera un momento.',
       });
     }
@@ -481,7 +485,7 @@ async function startServer() {
         used: aiQuota.used,
         limit: aiQuota.limit,
         day: aiQuota.day,
-        error: `Has alcanzado el límite de ${aiQuota.limit} imágenes generadas con IA por día en tu plan Plus.`,
+        error: `Has alcanzado el límite de ${aiQuota.limit} imágenes generadas con IA por día en tu plan ${planTier === 'plus_max' ? 'Plus+' : 'Plus'}.`,
       });
     }
 
@@ -586,7 +590,7 @@ async function startServer() {
         if (
           folder === 'catalog' &&
           !isAdminAccount &&
-          (planTier === 'free' || planTier === 'plus')
+          (planTier === 'free' || planTier === 'plus' || planTier === 'plus_max')
         ) {
           const quota = await checkAccountCatalogImageQuota(authUser, planTier);
           const inFlightCount = countInFlightMappingImagesForUser(authUser.userId);
@@ -596,9 +600,11 @@ async function startServer() {
               used: Math.min(quota.limit, quota.used + inFlightCount),
               limit: quota.limit,
               error:
-                planTier === 'plus'
-                  ? `Has alcanzado el límite de ${PLUS_PLAN_MAX_IMAGES} imágenes activas del plan Plus.`
-                  : `Has alcanzado el límite de ${FREE_PLAN_MAX_IMAGES} imágenes del plan gratuito.`,
+                planTier === 'plus_max'
+                  ? `Has alcanzado el límite de ${PLUS_MAX_PLAN_MAX_IMAGES} imágenes activas del plan Plus+.`
+                  : planTier === 'plus'
+                    ? `Has alcanzado el límite de ${PLUS_PLAN_MAX_IMAGES} imágenes activas del plan Plus.`
+                    : `Has alcanzado el límite de ${FREE_PLAN_MAX_IMAGES} imágenes del plan gratuito.`,
             });
           }
         }
@@ -612,7 +618,7 @@ async function startServer() {
         if (
           folder === 'catalog' &&
           !isAdminAccount &&
-          (planTier === 'free' || planTier === 'plus')
+          (planTier === 'free' || planTier === 'plus' || planTier === 'plus_max')
         ) {
           markFreeAccountImageConsumed(authUser, result.key);
         }
@@ -754,7 +760,10 @@ async function startServer() {
         const isAdminAccount = isAdminTestEmail(authUser.email);
         const planTier = resolveUserPlanTier(authUser.email, authUser.appMetadata);
 
-        if (!isAdminAccount && (planTier === 'free' || planTier === 'plus')) {
+        if (
+          !isAdminAccount &&
+          (planTier === 'free' || planTier === 'plus' || planTier === 'plus_max')
+        ) {
           const tierLimits = getPlanLimitsForTier(planTier);
           const dbServicesCount = await fetchUserActiveDbServicesCount(authUser);
           const inFlightServicesCount = countActiveMappingJobsForUser(authUser.userId);
@@ -766,9 +775,11 @@ async function startServer() {
               used: totalActiveServices,
               limit: tierLimits.maxServices,
               error:
-                planTier === 'plus'
-                  ? `Has alcanzado el límite de ${PLUS_PLAN_MAX_SERVICES} servicios activos del plan Plus.`
-                  : `Has alcanzado el límite de ${FREE_PLAN_MAX_SERVICES} servicios activos del plan gratuito.`,
+                planTier === 'plus_max'
+                  ? `Has alcanzado el límite de ${PLUS_MAX_PLAN_MAX_SERVICES} servicios activos del plan Plus+.`
+                  : planTier === 'plus'
+                    ? `Has alcanzado el límite de ${PLUS_PLAN_MAX_SERVICES} servicios activos del plan Plus.`
+                    : `Has alcanzado el límite de ${FREE_PLAN_MAX_SERVICES} servicios activos del plan gratuito.`,
             });
           }
 
@@ -791,9 +802,11 @@ async function startServer() {
               used: Math.min(quota.limit, quota.used + inFlightImages),
               limit: quota.limit,
               error:
-                planTier === 'plus'
-                  ? `Has alcanzado el límite de ${PLUS_PLAN_MAX_IMAGES} imágenes activas del plan Plus.`
-                  : `Has alcanzado el límite de ${FREE_PLAN_MAX_IMAGES} imágenes del plan gratuito.`,
+                planTier === 'plus_max'
+                  ? `Has alcanzado el límite de ${PLUS_MAX_PLAN_MAX_IMAGES} imágenes activas del plan Plus+.`
+                  : planTier === 'plus'
+                    ? `Has alcanzado el límite de ${PLUS_PLAN_MAX_IMAGES} imágenes activas del plan Plus.`
+                    : `Has alcanzado el límite de ${FREE_PLAN_MAX_IMAGES} imágenes del plan gratuito.`,
             });
           }
         } else {
@@ -1084,12 +1097,12 @@ async function startServer() {
           limit: limitStatus.limit,
           day: limitStatus.day,
           error:
-            planTier === 'plus'
+            planTier === 'plus' || planTier === 'plus_max'
               ? locale === 'en'
-                ? `You have reached your daily limit of ${limitStatus.limit} Search AI queries on the Plus plan.`
+                ? `You have reached your daily limit of ${limitStatus.limit} Search AI queries on the ${planTier === 'plus_max' ? 'Plus+' : 'Plus'} plan.`
                 : locale === 'pt'
-                  ? `Você atingiu seu limite diário de ${limitStatus.limit} consultas no Search IA no plano Plus.`
-                  : `Has alcanzado tu límite diario de ${limitStatus.limit} consultas de Search IA en el plan Plus.`
+                  ? `Você atingiu seu limite diário de ${limitStatus.limit} consultas no Search IA no plano ${planTier === 'plus_max' ? 'Plus+' : 'Plus'}.`
+                  : `Has alcanzado tu límite diario de ${limitStatus.limit} consultas de Search IA en el plan ${planTier === 'plus_max' ? 'Plus+' : 'Plus'}.`
               : locale === 'en'
                 ? 'Your daily limit has been reached. Upgrade to a premium plan.'
                 : locale === 'pt'

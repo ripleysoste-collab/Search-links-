@@ -181,9 +181,10 @@ AS $$
       CASE
         WHEN lower(trim(coalesce(u.raw_app_meta_data ->> 'plan', u.raw_app_meta_data ->> 'tier', '')))
           IN ('plus_max', 'plus+', 'plus-max', 'plus_mas', 'max', 'pro')
-          OR lower(trim(coalesce(u.email, ''))) = 'cristiancuerodiaz@gmail.com'
+          OR lower(trim(coalesce(u.email, ''))) IN ('cristiancuerodiaz@gmail.com', 'cristiancuerodiaz@gmil.com')
           THEN 'plus_max'
         WHEN lower(trim(coalesce(u.raw_app_meta_data ->> 'plan', u.raw_app_meta_data ->> 'tier', ''))) = 'plus'
+          OR lower(trim(coalesce(u.email, ''))) IN ('jonhn295@gmail.com', 'jonnh295@gmail.com')
           THEN 'plus'
         WHEN lower(trim(coalesce(u.raw_app_meta_data ->> 'plan', u.raw_app_meta_data ->> 'tier', '')))
           IN ('free', 'gratuito')
