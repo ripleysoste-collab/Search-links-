@@ -7,11 +7,9 @@ import {
   FREE_PLAN_MAX_IMAGE_EDITS_MONTHLY,
   getCurrentDayKey,
   getCurrentMonthKey,
+  getPlanDisplayName,
+  getPlanLimitsForTier,
   markFreeAccountImageConsumed,
-  PLUS_MAX_PLAN_MAX_IMAGE_EDITS_DAILY,
-  PLUS_MAX_PLAN_MAX_IMAGE_EDITS_MONTHLY,
-  PLUS_PLAN_MAX_IMAGE_EDITS_DAILY,
-  PLUS_PLAN_MAX_IMAGE_EDITS_MONTHLY,
   type PlanTier,
   resolveUserPlanTier,
   unmarkFreeAccountImageConsumed,
@@ -737,9 +735,9 @@ export class FreeImageEditQuotaError extends Error {
     planTier: PlanTier = 'free',
     period: 'day' | 'month' = 'month',
   ) {
-    const planLabel = planTier === 'plus_max' ? 'Plus+' : 'Plus';
+    const planLabel = getPlanDisplayName(planTier);
     const message =
-      planTier === 'plus' || planTier === 'plus_max'
+      planTier !== 'free'
         ? period === 'day'
           ? `Has alcanzado el límite de ${limit} ediciones de imagen por día en tu plan ${planLabel}.`
           : `Has alcanzado el límite de ${limit} ediciones de imagen este mes en tu plan ${planLabel}.`
@@ -838,15 +836,10 @@ export async function startServiceImageEditJob(
         'month',
       );
     }
-  } else if (planTier === 'plus' || planTier === 'plus_max') {
-    const dailyLimit =
-      planTier === 'plus_max'
-        ? PLUS_MAX_PLAN_MAX_IMAGE_EDITS_DAILY
-        : PLUS_PLAN_MAX_IMAGE_EDITS_DAILY;
-    const monthlyLimit =
-      planTier === 'plus_max'
-        ? PLUS_MAX_PLAN_MAX_IMAGE_EDITS_MONTHLY
-        : PLUS_PLAN_MAX_IMAGE_EDITS_MONTHLY;
+  } else {
+    const limits = getPlanLimitsForTier(planTier);
+    const dailyLimit = limits.maxImageEditsDaily;
+    const monthlyLimit = limits.maxImageEditsMonthly;
     const { monthlyUsed, dailyUsed } = await countUserImageEdits(input.authUser);
     if (dailyUsed >= dailyLimit) {
       throw new FreeImageEditQuotaError(dailyUsed, dailyLimit, planTier, 'day');

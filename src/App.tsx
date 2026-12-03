@@ -85,6 +85,7 @@ import {
 } from './lib/mappingQueueClient';
 import {
   fetchAccountQuotaSummary,
+  getClientPlanLimitsForTier,
   type PlanTier,
   requestClearBrowserData,
   requestDeleteAccountPermanently,
@@ -128,11 +129,6 @@ import {
   useNotifications,
 } from './lib/notificationsStore';
 
-const MAX_FREE_UPLOAD_IMAGES = 20;
-const MAX_PLUS_UPLOAD_IMAGES = 80;
-const MAX_PLUS_SERVICES = 5;
-const MAX_PLUS_MAX_UPLOAD_IMAGES = 160;
-const MAX_PLUS_MAX_SERVICES = 10;
 const MAX_GUEST_EXTRACT_IMAGES = 10;
 const MAX_ADMIN_EXTRACT_IMAGES = 50;
 const ADMIN_EXTRACT_ONLY_EMAIL = '';
@@ -336,12 +332,9 @@ export default function App() {
   const [activeServiceCredentials, setActiveServiceCredentials] =
     useState<ServiceCredentialsDisplay | null>(null);
   const [guestIpBlocked, setGuestIpBlocked] = useState(false);
-  const [isRouteBootLoading, setIsRouteBootLoading] = useState<boolean>(() => {
-    if (typeof window === 'undefined') return false;
-    const path = window.location.pathname;
-    if (isAuthCallbackPathname(path)) return true;
-    return isProtectedAppRoute(parseAppRoute(path));
-  });
+  const [isRouteBootLoading, setIsRouteBootLoading] = useState<boolean>(
+    typeof window !== 'undefined',
+  );
   const [isInterfaceTransitionLoading, setIsInterfaceTransitionLoading] =
     useState(false);
   const authUserRef = useRef<User | null>(null);
@@ -542,13 +535,12 @@ export default function App() {
     ) {
       return MAX_ADMIN_EXTRACT_IMAGES;
     }
-    if (accountPlanTierRef.current === 'plus') {
-      return Math.max(0, MAX_PLUS_UPLOAD_IMAGES - activeOrgImages);
+    const tier = accountPlanTierRef.current;
+    const maxImages = getClientPlanLimitsForTier(tier).maxImages;
+    if (tier !== 'free') {
+      return Math.max(0, maxImages - activeOrgImages);
     }
-    if (accountPlanTierRef.current === 'plus_max') {
-      return Math.max(0, MAX_PLUS_MAX_UPLOAD_IMAGES - activeOrgImages);
-    }
-    return Math.max(0, MAX_FREE_UPLOAD_IMAGES - usedFreeImages);
+    return Math.max(0, maxImages - usedFreeImages);
   };
 
   const inFlightNewServiceCount =
@@ -567,31 +559,70 @@ export default function App() {
       return false;
     }
     const totalServices = orgServicesRef.current.length + inFlightNewServiceCount;
-    if (accountPlanTierRef.current === 'free') {
-      return totalServices >= 3;
-    }
-    if (accountPlanTierRef.current === 'plus') {
-      return totalServices >= MAX_PLUS_SERVICES;
-    }
-    if (accountPlanTierRef.current === 'plus_max') {
-      return totalServices >= MAX_PLUS_MAX_SERVICES;
-    }
-    return false;
+    const maxServices = getClientPlanLimitsForTier(
+      accountPlanTierRef.current,
+    ).maxServices;
+    return totalServices >= maxServices;
   };
 
-  const getServiceLimitErrorText = (): string =>
-    accountPlanTierRef.current === 'plus_max'
-      ? t.app.plusMaxServiceLimitExceededError
-      : accountPlanTierRef.current === 'plus'
-        ? t.app.plusServiceLimitExceededError
-        : t.app.freeServiceLimitExceededError;
+  const getServiceLimitErrorText = (): string => {
+    switch (accountPlanTierRef.current) {
+      case 'pro_max':
+        return t.app.proMaxServiceLimitExceededError;
+      case 'pro':
+        return t.app.proServiceLimitExceededError;
+      case 'plus_max':
+        return t.app.plusMaxServiceLimitExceededError;
+      case 'plus':
+        return t.app.plusServiceLimitExceededError;
+      default:
+        return t.app.freeServiceLimitExceededError;
+    }
+  };
 
-  const getImageQuotaErrorText = (): string =>
-    accountPlanTierRef.current === 'plus_max'
-      ? t.app.plusMaxImageQuotaExceededError
-      : accountPlanTierRef.current === 'plus'
-        ? t.app.plusImageQuotaExceededError
-        : t.app.freeImageQuotaExceededError;
+  const getImageQuotaErrorText = (): string => {
+    switch (accountPlanTierRef.current) {
+      case 'pro_max':
+        return t.app.proMaxImageQuotaExceededError;
+      case 'pro':
+        return t.app.proImageQuotaExceededError;
+      case 'plus_max':
+        return t.app.plusMaxImageQuotaExceededError;
+      case 'plus':
+        return t.app.plusImageQuotaExceededError;
+      default:
+        return t.app.freeImageQuotaExceededError;
+    }
+  };
+
+  const getOverflowLimitNoticeText = (
+    activeLimit: number,
+    tierMaxImages: number,
+    hasActiveUsage: boolean,
+  ): string => {
+    switch (accountPlanTierRef.current) {
+      case 'pro_max':
+        return hasActiveUsage
+          ? t.app.proMaxRemainingNotice(activeLimit, tierMaxImages)
+          : t.app.proMaxPlanLimitNotice(activeLimit);
+      case 'pro':
+        return hasActiveUsage
+          ? t.app.proRemainingNotice(activeLimit, tierMaxImages)
+          : t.app.proPlanLimitNotice(activeLimit);
+      case 'plus_max':
+        return hasActiveUsage
+          ? t.app.plusMaxRemainingNotice(activeLimit, tierMaxImages)
+          : t.app.plusMaxPlanLimitNotice(activeLimit);
+      case 'plus':
+        return hasActiveUsage
+          ? t.app.plusRemainingNotice(activeLimit, tierMaxImages)
+          : t.app.plusPlanLimitNotice(activeLimit);
+      default:
+        return hasActiveUsage
+          ? t.app.freeRemainingNotice(activeLimit, tierMaxImages)
+          : t.app.freePlanLimitNotice(activeLimit);
+    }
+  };
 
   const hasPaidAccountCrown = Boolean(
     authUser &&
@@ -737,6 +768,51 @@ export default function App() {
     };
   }, [authUser?.id]);
 
+  const finishRouteBootLoading = () => {
+    pendingInitialHydrationRef.current = false;
+    if (typeof window === 'undefined') {
+      setIsRouteBootLoading(false);
+      return;
+    }
+    window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => {
+        setIsRouteBootLoading(false);
+      });
+    });
+  };
+
+  const finishInterfaceTransitionLoading = (seq: number) => {
+    if (typeof window === 'undefined') {
+      if (seq === interfaceNavSeqRef.current) {
+        setIsInterfaceTransitionLoading(false);
+      }
+      return;
+    }
+    window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => {
+        if (seq === interfaceNavSeqRef.current) {
+          setIsInterfaceTransitionLoading(false);
+        }
+      });
+    });
+  };
+
+  const triggerBriefInterfaceLoader = (
+    applyUpdate: () => void,
+    durationMs = 200,
+  ) => {
+    const seq = ++interfaceNavSeqRef.current;
+    setIsInterfaceTransitionLoading(true);
+    applyUpdate();
+    if (typeof window === 'undefined') {
+      finishInterfaceTransitionLoading(seq);
+      return;
+    }
+    window.setTimeout(() => {
+      finishInterfaceTransitionLoading(seq);
+    }, durationMs);
+  };
+
   useEffect(() => {
     if (!isRouteBootLoading) return;
     const safetyTimer = window.setTimeout(() => {
@@ -784,15 +860,15 @@ export default function App() {
     );
 
     if (quotaSummary) {
+      const tierLimits = getClientPlanLimitsForTier(resolvedTier);
       setCarriedFreeImagesUsed(quotaSummary.carriedFreeImagesUsed);
       setFreeEditsUsed(quotaSummary.freeEditsUsed ?? 0);
       setFreeEditsLimit(
-        quotaSummary.freeEditsLimit ??
-          (resolvedTier === 'plus_max' ? 30 : resolvedTier === 'plus' ? 12 : 2),
+        quotaSummary.freeEditsLimit ?? tierLimits.maxImageEditsMonthly,
       );
       setDailyEditsUsed(quotaSummary.dailyEditsUsed ?? 0);
       setDailyEditsLimit(
-        quotaSummary.dailyEditsLimit ?? (resolvedTier === 'plus_max' ? 5 : 2),
+        quotaSummary.dailyEditsLimit ?? tierLimits.maxImageEditsDaily,
       );
     }
 
@@ -1000,9 +1076,11 @@ export default function App() {
       if (pendingInitialHydrationRef.current) {
         const pendingRoute = pendingProtectedRouteRef.current;
         pendingProtectedRouteRef.current = null;
+        const currentPath =
+          typeof window !== 'undefined' ? window.location.pathname : '/';
         if (
-          typeof window !== 'undefined' &&
-          isAuthCallbackPathname(window.location.pathname)
+          isAuthCallbackPathname(currentPath) ||
+          normalizePathname(currentPath) === '/login'
         ) {
           window.history.replaceState(null, '', '/');
           applyRouteToState({ kind: 'home' }, { services: latestServices });
@@ -1014,9 +1092,10 @@ export default function App() {
           (currentPathnameRoute.kind !== 'connect-server' || resolvedTier !== 'free')
         ) {
           applyRouteToState(currentPathnameRoute, { services: latestServices });
+        } else if (currentPathnameRoute && currentPathnameRoute.kind !== 'home') {
+          applyRouteToState(currentPathnameRoute, { services: latestServices });
         }
-        pendingInitialHydrationRef.current = false;
-        setIsRouteBootLoading(false);
+        finishRouteBootLoading();
       }
 
       // Auto-resume any background mapping job running or just completed on Render
@@ -2374,9 +2453,7 @@ export default function App() {
         applyRouteToState(route, { services: latestServices });
       })
       .finally(() => {
-        if (seq === interfaceNavSeqRef.current) {
-          setIsInterfaceTransitionLoading(false);
-        }
+        finishInterfaceTransitionLoading(seq);
       });
   };
 
@@ -2398,6 +2475,15 @@ export default function App() {
       pushRouteUrl({ kind: 'home' }, 'replace');
       return;
     }
+
+    if (route.kind !== 'home' && !isProtectedAppRoute(route)) {
+      triggerBriefInterfaceLoader(() => {
+        applyRouteToState(route);
+        pushRouteUrl(route, mode);
+      });
+      return;
+    }
+
     applyRouteToState(route);
     pushRouteUrl(route, mode);
   };
@@ -2687,27 +2773,29 @@ export default function App() {
   };
 
   const handleToggleImageBank = () => {
-    setIsImageBankOpen((prev) => {
-      const next = !prev;
-      if (!next) {
-        imageBankAbortRef.current?.abort();
-        aiGenerateAbortRef.current?.abort();
-        setIsGeneratingAiImage(false);
-        setIsImageBankSavedView(false);
-        if (typeof window !== 'undefined' && isImageBankPathname(window.location.pathname)) {
-          window.history.pushState(null, '', '/');
-        }
-      } else {
-        if (isDesktopViewport) {
-          setIsDesktopMenuOpen(false);
-          setDesktopMenuView('menu');
-          setIsAuthOpen(false);
-        }
-        if (typeof window !== 'undefined' && !isImageBankPathname(window.location.pathname)) {
-          window.history.pushState({ imageBankRoute: true }, '', IMAGE_BANK_PATH);
-        }
+    const next = !isImageBankOpen;
+    if (!next) {
+      imageBankAbortRef.current?.abort();
+      aiGenerateAbortRef.current?.abort();
+      setIsGeneratingAiImage(false);
+      setIsImageBankSavedView(false);
+      if (typeof window !== 'undefined' && isImageBankPathname(window.location.pathname)) {
+        window.history.pushState(null, '', '/');
       }
-      return next;
+      setIsImageBankOpen(false);
+      return;
+    }
+
+    triggerBriefInterfaceLoader(() => {
+      if (isDesktopViewport) {
+        setIsDesktopMenuOpen(false);
+        setDesktopMenuView('menu');
+        setIsAuthOpen(false);
+      }
+      if (typeof window !== 'undefined' && !isImageBankPathname(window.location.pathname)) {
+        window.history.pushState({ imageBankRoute: true }, '', IMAGE_BANK_PATH);
+      }
+      setIsImageBankOpen(true);
     });
   };
 
@@ -2724,23 +2812,25 @@ export default function App() {
   ) => {
     const fromAuth = typeof options === 'boolean' ? options : Boolean(options?.fromAuth);
     const fromPlans = typeof options === 'object' ? Boolean(options?.fromPlans) : false;
-    setIsDesktopMenuOpen(false);
-    setDesktopMenuView('menu');
-    setIsMobileMenuOpen(false);
-    docReturnToAuthRef.current = fromAuth;
-    docReturnToPlansRef.current = fromPlans;
-    if (!fromAuth) {
-      setIsAuthOpen(false);
-    }
-    setIsPlansRoute(false);
-    const targetPath = buildAppRoutePath({ kind: 'doc', docId });
-    if (
-      typeof window !== 'undefined' &&
-      resolveLegalDocRouteFromPathname(window.location.pathname) !== docId
-    ) {
-      window.history.pushState({ docRoute: docId, fromAuth, fromPlans }, '', targetPath);
-    }
-    setActiveDocRoute(docId);
+    triggerBriefInterfaceLoader(() => {
+      setIsDesktopMenuOpen(false);
+      setDesktopMenuView('menu');
+      setIsMobileMenuOpen(false);
+      docReturnToAuthRef.current = fromAuth;
+      docReturnToPlansRef.current = fromPlans;
+      if (!fromAuth) {
+        setIsAuthOpen(false);
+      }
+      setIsPlansRoute(false);
+      const targetPath = buildAppRoutePath({ kind: 'doc', docId });
+      if (
+        typeof window !== 'undefined' &&
+        resolveLegalDocRouteFromPathname(window.location.pathname) !== docId
+      ) {
+        window.history.pushState({ docRoute: docId, fromAuth, fromPlans }, '', targetPath);
+      }
+      setActiveDocRoute(docId);
+    });
   };
 
   const closeDocumentationRoute = () => {
@@ -2772,20 +2862,22 @@ export default function App() {
   };
 
   const openPlansRoute = () => {
-    setIsDesktopMenuOpen(false);
-    setDesktopMenuView('menu');
-    setIsMobileMenuOpen(false);
-    setIsAuthOpen(false);
-    docReturnToAuthRef.current = false;
-    docReturnToPlansRef.current = false;
-    setActiveDocRoute(null);
-    if (
-      typeof window !== 'undefined' &&
-      !resolvePlansRouteFromPathname(window.location.pathname)
-    ) {
-      window.history.pushState({ plansRoute: true }, '', PLANS_PATH);
-    }
-    setIsPlansRoute(true);
+    triggerBriefInterfaceLoader(() => {
+      setIsDesktopMenuOpen(false);
+      setDesktopMenuView('menu');
+      setIsMobileMenuOpen(false);
+      setIsAuthOpen(false);
+      docReturnToAuthRef.current = false;
+      docReturnToPlansRef.current = false;
+      setActiveDocRoute(null);
+      if (
+        typeof window !== 'undefined' &&
+        !resolvePlansRouteFromPathname(window.location.pathname)
+      ) {
+        window.history.pushState({ plansRoute: true }, '', PLANS_PATH);
+      }
+      setIsPlansRoute(true);
+    });
   };
 
   const closePlansRoute = () => {
@@ -2832,8 +2924,6 @@ export default function App() {
   useEffect(() => {
     if (!supabase) {
       authResolvedRef.current = true;
-      pendingInitialHydrationRef.current = false;
-      setIsRouteBootLoading(false);
       if (pendingProtectedRouteRef.current) {
         pendingProtectedRouteRef.current = null;
         if (typeof window !== 'undefined') {
@@ -2842,6 +2932,7 @@ export default function App() {
         }
         setIsAuthOpen(true);
       }
+      finishRouteBootLoading();
       return;
     }
     let active = true;
@@ -2877,8 +2968,13 @@ export default function App() {
         } else if (isAuthCallbackPathname(window.location.pathname)) {
           window.history.replaceState(null, '', '/');
         }
-        pendingInitialHydrationRef.current = false;
-        setIsRouteBootLoading(false);
+        const hasPendingOAuthHash =
+          typeof window !== 'undefined' &&
+          (window.location.hash.includes('access_token=') ||
+            window.location.search.includes('code='));
+        if (!hasPendingOAuthHash) {
+          finishRouteBootLoading();
+        }
       }
     });
 
@@ -2946,24 +3042,32 @@ export default function App() {
       const nextRoute = parseAppRoute(window.location.pathname);
 
       if (nextRoute.kind === 'doc') {
-        applyRouteToState(nextRoute);
+        triggerBriefInterfaceLoader(() => {
+          applyRouteToState(nextRoute);
+        });
         return;
       }
 
       if (nextRoute.kind === 'plans') {
-        docReturnToPlansRef.current = false;
-        applyRouteToState(nextRoute);
+        triggerBriefInterfaceLoader(() => {
+          docReturnToPlansRef.current = false;
+          applyRouteToState(nextRoute);
+        });
         return;
       }
 
       if (nextRoute.kind === 'image-bank') {
-        applyRouteToState(nextRoute);
+        triggerBriefInterfaceLoader(() => {
+          applyRouteToState(nextRoute);
+        });
         return;
       }
 
       if (nextRoute.kind === 'login') {
         if (!authUserRef.current) {
-          applyRouteToState(nextRoute);
+          triggerBriefInterfaceLoader(() => {
+            applyRouteToState(nextRoute);
+          });
         } else {
           window.history.replaceState(null, '', '/');
           applyRouteToState({ kind: 'home' });
@@ -2988,9 +3092,7 @@ export default function App() {
                 applyRouteToState(nextRoute, { services: latestServices });
               })
               .finally(() => {
-                if (seq === interfaceNavSeqRef.current) {
-                  setIsInterfaceTransitionLoading(false);
-                }
+                finishInterfaceTransitionLoading(seq);
               });
           } else {
             applyRouteToState(nextRoute);
@@ -3360,10 +3462,8 @@ export default function App() {
       const isAdminAccount =
         Boolean(ADMIN_EXTRACT_ONLY_EMAIL) &&
         currentUser?.email?.trim().toLowerCase() === ADMIN_EXTRACT_ONLY_EMAIL;
-      const isPlusTier = Boolean(currentUser && accountPlanTierRef.current === 'plus');
-      const isPlusMaxTier = Boolean(
-        currentUser && accountPlanTierRef.current === 'plus_max',
-      );
+      const activeTier = accountPlanTierRef.current;
+      const tierMaxImages = getClientPlanLimitsForTier(activeTier).maxImages;
       const remainingQuota = currentUser
         ? getRemainingFreeImages(currentUser)
         : savedCatalog.length;
@@ -3373,11 +3473,6 @@ export default function App() {
         return;
       }
 
-      const tierMaxImages = isPlusMaxTier
-        ? MAX_PLUS_MAX_UPLOAD_IMAGES
-        : isPlusTier
-          ? MAX_PLUS_UPLOAD_IMAGES
-          : MAX_FREE_UPLOAD_IMAGES;
       const activeLimit = !currentUser
         ? savedCatalog.length
         : isAdminAccount
@@ -3385,20 +3480,14 @@ export default function App() {
           : Math.min(tierMaxImages, remainingQuota);
       const selectedSaved = savedCatalog.slice(0, activeLimit);
       const tierActiveUsed =
-        isPlusTier || isPlusMaxTier ? activeOrgImages : usedFreeImages;
+        activeTier !== 'free' ? activeOrgImages : usedFreeImages;
       const overflowNotice =
         savedCatalog.length > activeLimit
-          ? tierActiveUsed > 0
-            ? isPlusMaxTier
-              ? t.app.plusMaxRemainingNotice(activeLimit, tierMaxImages)
-              : isPlusTier
-                ? t.app.plusRemainingNotice(activeLimit, tierMaxImages)
-                : t.app.freeRemainingNotice(activeLimit, tierMaxImages)
-            : isPlusMaxTier
-              ? t.app.plusMaxPlanLimitNotice(activeLimit)
-              : isPlusTier
-                ? t.app.plusPlanLimitNotice(activeLimit)
-                : t.app.freePlanLimitNotice(activeLimit)
+          ? getOverflowLimitNoticeText(
+              activeLimit,
+              tierMaxImages,
+              tierActiveUsed > 0,
+            )
           : null;
 
       const preparedImages: CatalogImageItem[] = selectedSaved.map((item, idx) => {
@@ -3466,10 +3555,9 @@ export default function App() {
     const isAdminExtractAccount =
       Boolean(ADMIN_EXTRACT_ONLY_EMAIL) &&
       currentUser?.email?.trim().toLowerCase() === ADMIN_EXTRACT_ONLY_EMAIL;
-    const isPlusTier = Boolean(currentUser && accountPlanTierRef.current === 'plus');
-    const isPlusMaxTier = Boolean(
-      currentUser && accountPlanTierRef.current === 'plus_max',
-    );
+    const activeTier = accountPlanTierRef.current;
+    const tierMaxImagesForExtract =
+      getClientPlanLimitsForTier(activeTier).maxImages;
     const remainingQuota = getRemainingFreeImages(currentUser);
 
     if (currentUser && !isAdminExtractAccount && remainingQuota <= 0) {
@@ -3507,11 +3595,6 @@ export default function App() {
     const controller = new AbortController();
     extractAbortRef.current = controller;
 
-    const tierMaxImagesForExtract = isPlusMaxTier
-      ? MAX_PLUS_MAX_UPLOAD_IMAGES
-      : isPlusTier
-        ? MAX_PLUS_UPLOAD_IMAGES
-        : MAX_FREE_UPLOAD_IMAGES;
     const activeLimit = !currentUser
       ? MAX_GUEST_EXTRACT_IMAGES
       : isAdminExtractAccount
@@ -3596,21 +3679,14 @@ export default function App() {
       }
 
       const tierActiveUsed =
-        isPlusTier || isPlusMaxTier ? activeOrgImages : usedFreeImages;
-      const tierMaxImages = tierMaxImagesForExtract;
+        activeTier !== 'free' ? activeOrgImages : usedFreeImages;
       const overflowNotice =
         data.images.length > activeLimit
-          ? tierActiveUsed > 0
-            ? isPlusMaxTier
-              ? t.app.plusMaxRemainingNotice(activeLimit, tierMaxImages)
-              : isPlusTier
-                ? t.app.plusRemainingNotice(activeLimit, tierMaxImages)
-                : t.app.freeRemainingNotice(activeLimit, tierMaxImages)
-            : isPlusMaxTier
-              ? t.app.plusMaxPlanLimitNotice(activeLimit)
-              : isPlusTier
-                ? t.app.plusPlanLimitNotice(activeLimit)
-                : t.app.freePlanLimitNotice(activeLimit)
+          ? getOverflowLimitNoticeText(
+              activeLimit,
+              tierMaxImagesForExtract,
+              tierActiveUsed > 0,
+            )
           : null;
 
       // Pause after domain extraction: show extracted images and wait for Continuar / Cancelar
@@ -3972,8 +4048,8 @@ export default function App() {
     const isAdminExtractAccount =
       Boolean(ADMIN_EXTRACT_ONLY_EMAIL) &&
       currentUser?.email?.trim().toLowerCase() === ADMIN_EXTRACT_ONLY_EMAIL;
-    const isPlusTier = accountPlanTierRef.current === 'plus';
-    const isPlusMaxTier = accountPlanTierRef.current === 'plus_max';
+    const activeTier = accountPlanTierRef.current;
+    const tierMaxImages = getClientPlanLimitsForTier(activeTier).maxImages;
     const remainingQuota = getRemainingFreeImages(currentUser);
 
     if (!isAdminExtractAccount && remainingQuota <= 0) {
@@ -3987,25 +4063,14 @@ export default function App() {
 
     const validFiles = allValidFiles.slice(0, activeLimit);
     const tierActiveUsed =
-      isPlusTier || isPlusMaxTier ? activeOrgImages : usedFreeImages;
-    const tierMaxImages = isPlusMaxTier
-      ? MAX_PLUS_MAX_UPLOAD_IMAGES
-      : isPlusTier
-        ? MAX_PLUS_UPLOAD_IMAGES
-        : MAX_FREE_UPLOAD_IMAGES;
+      activeTier !== 'free' ? activeOrgImages : usedFreeImages;
     const overflowNotice =
       allValidFiles.length > activeLimit
-        ? tierActiveUsed > 0
-          ? isPlusMaxTier
-            ? t.app.plusMaxRemainingNotice(activeLimit, tierMaxImages)
-            : isPlusTier
-              ? t.app.plusRemainingNotice(activeLimit, tierMaxImages)
-              : t.app.freeRemainingNotice(activeLimit, tierMaxImages)
-          : isPlusMaxTier
-            ? t.app.plusMaxPlanLimitNotice(activeLimit)
-            : isPlusTier
-              ? t.app.plusPlanLimitNotice(activeLimit)
-              : t.app.freePlanLimitNotice(activeLimit)
+        ? getOverflowLimitNoticeText(
+            activeLimit,
+            tierMaxImages,
+            tierActiveUsed > 0,
+          )
         : null;
 
     setPendingDomainBatch(null);
@@ -4067,10 +4132,10 @@ export default function App() {
   const isDesktopSplitActive = isFileUploadFlow && showMapBox;
   const isCloudPageLoading = isRouteBootLoading || isInterfaceTransitionLoading;
 
-  if (activeDocRoute) {
-    return (
-      <>
-        <PageCloudLoader visible={isCloudPageLoading} />
+  return (
+    <>
+      <PageCloudLoader visible={isCloudPageLoading} />
+      {isRouteBootLoading ? null : activeDocRoute ? (
         <LegalDocumentPage
           docId={activeDocRoute}
           onClose={closeDocumentationRoute}
@@ -4081,31 +4146,19 @@ export default function App() {
             })
           }
         />
-      </>
-    );
-  }
-
-  if (isPlansRoute) {
-    return (
-      <>
-        <PageCloudLoader visible={isCloudPageLoading} />
+      ) : isPlansRoute ? (
         <PlanesPage
           onClose={closePlansRoute}
           onOpenDocumentation={(docId) =>
             openDocumentationRoute(docId, { fromPlans: true })
           }
         />
-      </>
-    );
-  }
-
-  return (
-    <main
-      className={`bg-[#f4fbf7] lg:bg-[#0e1013] relative min-h-dvh w-full overflow-x-hidden flex flex-row items-stretch ${
-        isDesktopSplitActive ? 'lg:h-dvh lg:overflow-hidden' : ''
-      }`}
-    >
-      <PageCloudLoader visible={isCloudPageLoading} />
+      ) : (
+        <main
+          className={`bg-[#f4fbf7] lg:bg-[#0e1013] relative min-h-dvh w-full overflow-x-hidden flex flex-row items-stretch ${
+            isDesktopSplitActive ? 'lg:h-dvh lg:overflow-hidden' : ''
+          }`}
+        >
       {/* Mobile-only unified lightweight ambient backdrop matching the bottom animation canvas */}
       <div
         aria-hidden="true"
@@ -5335,6 +5388,8 @@ export default function App() {
         )}
       </AnimatePresence>
     </main>
+      )}
+    </>
   );
 }
 

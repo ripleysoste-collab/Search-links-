@@ -1,6 +1,7 @@
 import { jsPDF } from 'jspdf';
 import type { OrganizationServiceItem } from '../components/DesktopOrganizationView';
 import {
+  CLIENT_ANTI_BURST_BY_TIER,
   CLIENT_PLAN_LIMITS_BY_TIER,
   fetchServiceTrafficLimits,
   fetchServiceTrafficMetrics,
@@ -22,6 +23,8 @@ interface TrafficPdfLabels {
   planFree: string;
   planPlus: string;
   planPlusMax: string;
+  planPro: string;
+  planProMax: string;
   metricsSectionTitle: string;
   metricTotal: string;
   metricMinute: string;
@@ -76,6 +79,8 @@ const PDF_LABELS: Record<SupportedLocale, TrafficPdfLabels> = {
     planFree: 'Plan gratuito',
     planPlus: 'Plan Plus',
     planPlusMax: 'Plan Plus+',
+    planPro: 'Plan Pro',
+    planProMax: 'Plan Pro+',
     metricsSectionTitle: 'Métricas de consumo en tiempo real',
     metricTotal: 'Peticiones totales del servicio',
     metricMinute: 'Peticiones en el minuto actual (UTC)',
@@ -128,6 +133,8 @@ const PDF_LABELS: Record<SupportedLocale, TrafficPdfLabels> = {
     planFree: 'Free plan',
     planPlus: 'Plus plan',
     planPlusMax: 'Plus+ plan',
+    planPro: 'Pro plan',
+    planProMax: 'Pro+ plan',
     metricsSectionTitle: 'Real-time consumption metrics',
     metricTotal: 'Cumulative service requests',
     metricMinute: 'Requests in current minute (UTC)',
@@ -180,6 +187,8 @@ const PDF_LABELS: Record<SupportedLocale, TrafficPdfLabels> = {
     planFree: 'Plano gratuito',
     planPlus: 'Plano Plus',
     planPlusMax: 'Plano Plus+',
+    planPro: 'Plano Pro',
+    planProMax: 'Plano Pro+',
     metricsSectionTitle: 'Métricas de consumo em tempo real',
     metricTotal: 'Requisições totais do serviço',
     metricMinute: 'Requisições no minuto atual (UTC)',
@@ -459,11 +468,15 @@ export async function downloadServiceTrafficReportPdf(input: {
   );
 
   const planLabel =
-    activePlanTier === 'plus_max'
-      ? labels.planPlusMax
-      : activePlanTier === 'plus'
-        ? labels.planPlus
-        : labels.planFree;
+    activePlanTier === 'pro_max'
+      ? labels.planProMax
+      : activePlanTier === 'pro'
+        ? labels.planPro
+        : activePlanTier === 'plus_max'
+          ? labels.planPlusMax
+          : activePlanTier === 'plus'
+            ? labels.planPlus
+            : labels.planFree;
 
   const rule = limitsRes?.rule;
   const perMinuteLimit = rule ? rule.perMinuteLimit : planLimits.maxRequestsPerMinute;
@@ -471,7 +484,8 @@ export async function downloadServiceTrafficReportPdf(input: {
   const dailyLimit = rule ? rule.dailyLimit : planLimits.maxRequestsPerDay;
   const antiBurstEnabled = rule ? Boolean(rule.antiBurstEnabled) : false;
   const antiBurstMaxPerSec =
-    activePlanTier === 'plus_max' ? 25 : activePlanTier === 'plus' ? 15 : 8;
+    (CLIENT_ANTI_BURST_BY_TIER[activePlanTier] ?? CLIENT_ANTI_BURST_BY_TIER.free)
+      .maxPerSecond;
   const quickSecurityEnabled = rule ? Boolean(rule.quickSecurityEnabled) : false;
 
   const suspend = suspendRes?.suspend;

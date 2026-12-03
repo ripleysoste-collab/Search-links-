@@ -444,11 +444,13 @@ export function ServiceTrafficSuspendView({
         <h2 className="text-[15px] font-semibold tracking-tight text-slate-950 truncate">
           {service.name}
         </h2>
-        {isSuspended && (
+        {loading ? (
+          <DataPanelSpinner inline size="xs" />
+        ) : isSuspended ? (
           <span className="text-[11px] font-medium text-rose-600 shrink-0 tabular-nums">
             HTTP 503
           </span>
-        )}
+        ) : null}
       </div>
 
       <div
@@ -512,18 +514,26 @@ export function ServiceTrafficSuspendView({
           skipBlurCommitRef.current = false;
           void handleTogglePrimarySuspend();
         }}
-        className={`w-full rounded-2xl active:scale-[0.99] disabled:opacity-65 text-white text-sm font-semibold inline-flex items-center justify-center gap-2 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 ${
-          isSuspended
-            ? 'bg-rose-600 hover:bg-rose-700 focus-visible:ring-rose-600/40'
-            : 'bg-blue-600 hover:bg-blue-700 focus-visible:ring-blue-600/40'
+        className={`w-full rounded-2xl active:scale-[0.99] disabled:opacity-75 text-sm font-semibold inline-flex items-center justify-center gap-2 transition-all cursor-pointer disabled:cursor-wait focus-visible:outline-none focus-visible:ring-2 ${
+          loading
+            ? 'bg-slate-100 text-slate-600 focus-visible:ring-slate-300'
+            : isSuspended
+              ? 'bg-rose-600 hover:bg-rose-700 text-white focus-visible:ring-rose-600/40'
+              : 'bg-blue-600 hover:bg-blue-700 text-white focus-visible:ring-blue-600/40'
         } ${variant === 'mobile' ? 'min-h-[48px] py-3' : 'py-3'}`}
       >
-        {submittingPrimary && (
-          <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+        {loading ? (
+          <DataPanelSpinner inline size="sm" />
+        ) : (
+          <>
+            {submittingPrimary && (
+              <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+            )}
+            <span>
+              {isSuspended ? t.org.trafficResumeBtn : t.org.trafficSuspendBtn}
+            </span>
+          </>
         )}
-        <span>
-          {isSuspended ? t.org.trafficResumeBtn : t.org.trafficSuspendBtn}
-        </span>
       </button>
 
       {onOpenTrafficDocumentation && (
@@ -855,10 +865,6 @@ export function ServiceTrafficSuspendView({
       )}
     </div>
   );
-
-  if (loading) {
-    return <DataPanelSpinner />;
-  }
 
   // Full-screen clean desktop layout (no floating modals)
   if (variant === 'desktop') {

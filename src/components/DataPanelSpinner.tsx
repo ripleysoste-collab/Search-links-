@@ -2,27 +2,42 @@ import { useI18n } from '../lib/i18n';
 
 interface DataPanelSpinnerProps {
   className?: string;
-  size?: 'sm' | 'md';
+  size?: 'xs' | 'sm' | 'md' | 'lg';
+  inline?: boolean;
 }
 
 export function DataPanelSpinner({
-  className = 'flex-1 min-h-[220px] bg-white flex items-center justify-center',
+  className,
   size = 'md',
+  inline = false,
 }: DataPanelSpinnerProps) {
   const { t } = useI18n();
-  const dimClass = size === 'sm' ? 'w-5 h-5 border-2' : 'w-7 h-7 border-[2.5px]';
+  const dimClass =
+    size === 'xs'
+      ? 'w-3.5 h-3.5 border-[2px]'
+      : size === 'sm'
+        ? 'w-5 h-5 border-2'
+        : size === 'lg'
+          ? 'w-9 h-9 border-[3px]'
+          : 'w-7 h-7 border-[2.5px]';
+
+  const containerClass =
+    className ??
+    (inline
+      ? 'inline-flex items-center justify-center align-middle'
+      : 'flex-1 min-h-[220px] bg-white flex items-center justify-center');
 
   return (
-    <div
+    <span
       role="status"
       aria-live="polite"
       aria-label={t.common.loading}
-      className={className}
+      className={containerClass}
     >
       <span
         aria-hidden="true"
-        className={`${dimClass} rounded-full border-slate-200 border-t-slate-900 animate-spin motion-reduce:animate-none`}
+        className={`${dimClass} inline-block rounded-full border-slate-200/90 border-t-slate-900 animate-spin motion-reduce:animate-none`}
       />
-    </div>
+    </span>
   );
 }

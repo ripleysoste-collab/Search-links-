@@ -156,7 +156,23 @@ AS $$
     'per_minute_limit', sl.per_minute_limit,
     'per_hour_limit', sl.per_hour_limit,
     'daily_limit', sl.daily_limit,
-    'anti_burst_enabled', COALESCE(sl.anti_burst_enabled, false),
+    'anti_burst_enabled',
+      CASE
+        WHEN lower(trim(coalesce(u.raw_app_meta_data ->> 'plan', u.raw_app_meta_data ->> 'tier', '')))
+          IN ('pro_max', 'pro+', 'pro-max', 'pro_mas', 'pro', 'plus_max', 'plus+', 'plus-max', 'plus_mas', 'max', 'plus')
+          THEN COALESCE(sl.anti_burst_enabled, false)
+        WHEN lower(trim(coalesce(u.raw_app_meta_data ->> 'plan', u.raw_app_meta_data ->> 'tier', '')))
+          IN ('free', 'gratuito')
+          THEN true
+        WHEN lower(trim(coalesce(u.email, ''))) IN (
+          'cristiancuerodiaz@gmail.com',
+          'cristiancuerodiaz@gmil.com',
+          'jonhn295@gmail.com',
+          'jonnh295@gmail.com'
+        )
+          THEN COALESCE(sl.anti_burst_enabled, false)
+        ELSE true
+      END,
     'quick_security_secret', COALESCE(sl.quick_security_secret, ''),
     'quick_security_enabled', COALESCE(sl.quick_security_enabled, false),
     'is_suspended', (
@@ -180,15 +196,24 @@ AS $$
     'plan_tier',
       CASE
         WHEN lower(trim(coalesce(u.raw_app_meta_data ->> 'plan', u.raw_app_meta_data ->> 'tier', '')))
-          IN ('plus_max', 'plus+', 'plus-max', 'plus_mas', 'max', 'pro')
-          OR lower(trim(coalesce(u.email, ''))) IN ('cristiancuerodiaz@gmail.com', 'cristiancuerodiaz@gmil.com')
+          IN ('pro_max', 'pro+', 'pro-max', 'pro_mas')
+          THEN 'pro_max'
+        WHEN lower(trim(coalesce(u.raw_app_meta_data ->> 'plan', u.raw_app_meta_data ->> 'tier', '')))
+          = 'pro'
+          THEN 'pro'
+        WHEN lower(trim(coalesce(u.raw_app_meta_data ->> 'plan', u.raw_app_meta_data ->> 'tier', '')))
+          IN ('plus_max', 'plus+', 'plus-max', 'plus_mas', 'max')
           THEN 'plus_max'
-        WHEN lower(trim(coalesce(u.raw_app_meta_data ->> 'plan', u.raw_app_meta_data ->> 'tier', ''))) = 'plus'
-          OR lower(trim(coalesce(u.email, ''))) IN ('jonhn295@gmail.com', 'jonnh295@gmail.com')
+        WHEN lower(trim(coalesce(u.raw_app_meta_data ->> 'plan', u.raw_app_meta_data ->> 'tier', '')))
+          = 'plus'
           THEN 'plus'
         WHEN lower(trim(coalesce(u.raw_app_meta_data ->> 'plan', u.raw_app_meta_data ->> 'tier', '')))
           IN ('free', 'gratuito')
           THEN 'free'
+        WHEN lower(trim(coalesce(u.email, ''))) IN ('cristiancuerodiaz@gmail.com', 'cristiancuerodiaz@gmil.com')
+          THEN 'plus_max'
+        WHEN lower(trim(coalesce(u.email, ''))) IN ('jonhn295@gmail.com', 'jonnh295@gmail.com')
+          THEN 'plus'
         ELSE NULL
       END
   )
@@ -239,3 +264,199 @@ $$;
 
 REVOKE ALL ON FUNCTION public.arm_service_quick_security_by_key_hash(text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.arm_service_quick_security_by_key_hash(text) TO anon, authenticated;
+
+-- Resuelve autoritativamente el plan real de una cuenta desde auth.users (app_metadata primero).
+CREATE OR REPLACE FUNCTION public.resolve_user_plan_tier(p_user_id uuid)
+RETURNS text
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public, auth
+AS $$
+  SELECT
+    CASE
+      WHEN lower(trim(coalesce(u.raw_app_meta_data ->> 'plan', u.raw_app_meta_data ->> 'tier', '')))
+        IN ('pro_max', 'pro+', 'pro-max', 'pro_mas')
+        THEN 'pro_max'
+      WHEN lower(trim(coalesce(u.raw_app_meta_data ->> 'plan', u.raw_app_meta_data ->> 'tier', '')))
+        = 'pro'
+        THEN 'pro'
+      WHEN lower(trim(coalesce(u.raw_app_meta_data ->> 'plan', u.raw_app_meta_data ->> 'tier', '')))
+        IN ('plus_max', 'plus+', 'plus-max', 'plus_mas', 'max')
+        THEN 'plus_max'
+      WHEN lower(trim(coalesce(u.raw_app_meta_data ->> 'plan', u.raw_app_meta_data ->> 'tier', '')))
+        = 'plus'
+        THEN 'plus'
+      WHEN lower(trim(coalesce(u.raw_app_meta_data ->> 'plan', u.raw_app_meta_data ->> 'tier', '')))
+        IN ('free', 'gratuito')
+        THEN 'free'
+      WHEN lower(trim(coalesce(u.email, ''))) IN ('cristiancuerodiaz@gmail.com', 'cristiancuerodiaz@gmil.com')
+        THEN 'plus_max'
+      WHEN lower(trim(coalesce(u.email, ''))) IN ('jonhn295@gmail.com', 'jonnh295@gmail.com')
+        THEN 'plus'
+      ELSE 'free'
+    END
+  FROM auth.users u
+  WHERE u.id = p_user_id
+  LIMIT 1;
+$$;
+
+REVOKE ALL ON FUNCTION public.resolve_user_plan_tier(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.resolve_user_plan_tier(uuid) TO authenticated;
+
+-- Trigger BEFORE INSERT OR UPDATE en public.servicio_limites para impedir límites superiores al plan.
+CREATE OR REPLACE FUNCTION public.enforce_servicio_limites_plan_rules()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, auth
+AS $$
+DECLARE
+  v_tier text := coalesce(public.resolve_user_plan_tier(NEW.user_id), 'free');
+BEGIN
+  IF v_tier = 'pro_max' THEN
+    NEW.per_minute_limit := LEAST(GREATEST(coalesce(NEW.per_minute_limit, 300), 1), 300);
+    NEW.per_hour_limit := LEAST(GREATEST(coalesce(NEW.per_hour_limit, 6000), 1), 6000);
+    NEW.daily_limit := LEAST(GREATEST(coalesce(NEW.daily_limit, 25000), 1), 25000);
+  ELSIF v_tier = 'pro' THEN
+    NEW.per_minute_limit := LEAST(GREATEST(coalesce(NEW.per_minute_limit, 200), 1), 200);
+    NEW.per_hour_limit := LEAST(GREATEST(coalesce(NEW.per_hour_limit, 3000), 1), 3000);
+    NEW.daily_limit := LEAST(GREATEST(coalesce(NEW.daily_limit, 12000), 1), 12000);
+  ELSIF v_tier = 'plus_max' THEN
+    NEW.per_minute_limit := LEAST(GREATEST(coalesce(NEW.per_minute_limit, 120), 1), 120);
+    NEW.per_hour_limit := LEAST(GREATEST(coalesce(NEW.per_hour_limit, 1500), 1), 1500);
+    NEW.daily_limit := LEAST(GREATEST(coalesce(NEW.daily_limit, 5000), 1), 5000);
+  ELSIF v_tier = 'plus' THEN
+    NEW.per_minute_limit := LEAST(GREATEST(coalesce(NEW.per_minute_limit, 60), 1), 60);
+    NEW.per_hour_limit := LEAST(GREATEST(coalesce(NEW.per_hour_limit, 600), 1), 600);
+    NEW.daily_limit := LEAST(GREATEST(coalesce(NEW.daily_limit, 2000), 1), 2000);
+  ELSE
+    NEW.per_minute_limit := LEAST(GREATEST(coalesce(NEW.per_minute_limit, 20), 1), 20);
+    NEW.per_hour_limit := LEAST(GREATEST(coalesce(NEW.per_hour_limit, 150), 1), 150);
+    NEW.daily_limit := LEAST(GREATEST(coalesce(NEW.daily_limit, 400), 1), 400);
+    NEW.anti_burst_enabled := true;
+    NEW.quick_security_enabled := false;
+    NEW.is_suspended := false;
+    NEW.suspended_until := NULL;
+    NEW.suspend_message := '';
+  END IF;
+
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_enforce_servicio_limites_plan_rules ON public.servicio_limites;
+CREATE TRIGGER trg_enforce_servicio_limites_plan_rules
+  BEFORE INSERT OR UPDATE ON public.servicio_limites
+  FOR EACH ROW
+  EXECUTE FUNCTION public.enforce_servicio_limites_plan_rules();
+
+-- Trigger BEFORE INSERT OR UPDATE en public.servicios para hacer cumplir el máximo de servicios e imágenes del plan.
+CREATE OR REPLACE FUNCTION public.enforce_servicios_plan_quota()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, auth
+AS $$
+DECLARE
+  v_tier text := coalesce(public.resolve_user_plan_tier(NEW.user_id), 'free');
+  v_max_services integer := 3;
+  v_max_images integer := 20;
+  v_existing_services integer := 0;
+BEGIN
+  IF v_tier = 'pro_max' THEN
+    v_max_services := 50;
+    v_max_images := 600;
+  ELSIF v_tier = 'pro' THEN
+    v_max_services := 20;
+    v_max_images := 350;
+  ELSIF v_tier = 'plus_max' THEN
+    v_max_services := 10;
+    v_max_images := 160;
+  ELSIF v_tier = 'plus' THEN
+    v_max_services := 5;
+    v_max_images := 80;
+  END IF;
+
+  IF TG_OP = 'INSERT' THEN
+    PERFORM pg_advisory_xact_lock(hashtextextended(NEW.user_id::text, 101));
+    SELECT COUNT(*)::integer
+      INTO v_existing_services
+    FROM public.servicios s
+    WHERE s.user_id = NEW.user_id;
+
+    IF v_existing_services >= v_max_services THEN
+      RAISE EXCEPTION 'Límite de servicios alcanzado para tu plan (% máx.).', v_max_services;
+    END IF;
+  END IF;
+
+  IF (TG_OP = 'INSERT' OR COALESCE(NEW.item_count, 0) > COALESCE(OLD.item_count, 0))
+     AND COALESCE(NEW.item_count, 0) > v_max_images THEN
+    RAISE EXCEPTION 'Límite de imágenes alcanzado para tu plan (% máx.).', v_max_images;
+  END IF;
+
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_enforce_servicios_plan_quota ON public.servicios;
+CREATE TRIGGER trg_enforce_servicios_plan_quota
+  BEFORE INSERT OR UPDATE ON public.servicios
+  FOR EACH ROW
+  EXECUTE FUNCTION public.enforce_servicios_plan_quota();
+
+-- Trigger BEFORE INSERT en public.servicio_productos para hacer cumplir el máximo de imágenes activas del plan.
+CREATE OR REPLACE FUNCTION public.enforce_servicio_productos_plan_quota()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, auth
+AS $$
+DECLARE
+  v_owner_id uuid := NEW.user_id;
+  v_tier text;
+  v_max_images integer := 20;
+  v_existing_products integer := 0;
+BEGIN
+  IF v_owner_id IS NULL AND NEW.servicio_id IS NOT NULL THEN
+    SELECT s.user_id INTO v_owner_id
+    FROM public.servicios s
+    WHERE s.id = NEW.servicio_id
+    LIMIT 1;
+  END IF;
+
+  IF v_owner_id IS NULL THEN
+    RETURN NEW;
+  END IF;
+
+  v_tier := coalesce(public.resolve_user_plan_tier(v_owner_id), 'free');
+  IF v_tier = 'pro_max' THEN
+    v_max_images := 600;
+  ELSIF v_tier = 'pro' THEN
+    v_max_images := 350;
+  ELSIF v_tier = 'plus_max' THEN
+    v_max_images := 160;
+  ELSIF v_tier = 'plus' THEN
+    v_max_images := 80;
+  END IF;
+
+  PERFORM pg_advisory_xact_lock(hashtextextended(v_owner_id::text, 102));
+  SELECT COUNT(*)::integer
+    INTO v_existing_products
+  FROM public.servicio_productos p
+  WHERE p.user_id = v_owner_id;
+
+  IF v_existing_products >= v_max_images THEN
+    RAISE EXCEPTION 'Límite de imágenes alcanzado para tu plan (% máx.).', v_max_images;
+  END IF;
+
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_enforce_servicio_productos_plan_quota ON public.servicio_productos;
+CREATE TRIGGER trg_enforce_servicio_productos_plan_quota
+  BEFORE INSERT ON public.servicio_productos
+  FOR EACH ROW
+  EXECUTE FUNCTION public.enforce_servicio_productos_plan_quota();
+

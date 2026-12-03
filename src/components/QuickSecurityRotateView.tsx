@@ -60,10 +60,6 @@ export function QuickSecurityRotateView({
     };
   }, [service.id, initialSecret]);
 
-  if (isLoading) {
-    return <DataPanelSpinner />;
-  }
-
   const handleCopySecret = async () => {
     if (!secretKey) return;
     try {
@@ -127,20 +123,26 @@ export function QuickSecurityRotateView({
         <div
           className={`rounded-2xl border border-slate-200/90 bg-slate-50/75 flex items-center gap-1 px-3.5 ${boxHeightClass}`}
         >
-          <input
-            id={`quick-security-rotate-secret-${variant}-${service.id}`}
-            type={showSecretKey ? 'text' : 'password'}
-            readOnly
-            value={secretKey}
-            placeholder="••••••••••••••••••••••••••••••••••••••••••••••"
-            aria-label={t.org.trafficLimitSecretAria}
-            autoComplete="off"
-            className="flex-1 min-w-0 bg-transparent font-mono text-xs tracking-wide text-slate-800 placeholder:text-slate-400 focus:outline-none select-all"
-          />
+          {isLoading ? (
+            <div className="flex-1 min-w-0 flex items-center min-h-[20px]">
+              <DataPanelSpinner inline size="sm" />
+            </div>
+          ) : (
+            <input
+              id={`quick-security-rotate-secret-${variant}-${service.id}`}
+              type={showSecretKey ? 'text' : 'password'}
+              readOnly
+              value={secretKey}
+              placeholder="••••••••••••••••••••••••••••••••••••••••••••••"
+              aria-label={t.org.trafficLimitSecretAria}
+              autoComplete="off"
+              className="flex-1 min-w-0 bg-transparent font-mono text-xs tracking-wide text-slate-800 placeholder:text-slate-400 focus:outline-none select-all"
+            />
+          )}
 
           <button
             type="button"
-            disabled={!secretKey}
+            disabled={isLoading || !secretKey}
             onClick={() => setShowSecretKey((prev) => !prev)}
             aria-label={
               showSecretKey
@@ -163,7 +165,7 @@ export function QuickSecurityRotateView({
 
           <button
             type="button"
-            disabled={!secretKey}
+            disabled={isLoading || !secretKey}
             onClick={() => void handleCopySecret()}
             aria-label={t.org.trafficLimitCopySecretAria}
             title={secretCopied ? t.common.copiedFem : t.common.copy}
@@ -200,7 +202,7 @@ export function QuickSecurityRotateView({
       <div className="pt-4 border-t border-slate-200/75 shrink-0">
         <button
           type="button"
-          disabled={isRotating}
+          disabled={isLoading || isRotating}
           onClick={() => void handleRotate()}
           className={`w-full rounded-2xl bg-blue-600 hover:bg-blue-700 active:scale-[0.99] text-white text-sm font-semibold inline-flex items-center justify-center gap-2 transition-all cursor-pointer disabled:opacity-60 disabled:cursor-wait focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600/40 ${
             variant === 'mobile' ? 'min-h-[48px] py-3' : 'py-3'

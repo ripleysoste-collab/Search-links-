@@ -1,7 +1,7 @@
 import { resolveApiUrl } from './apiConfig';
 import { getSupabaseAccessToken } from './supabaseClient';
 
-export type PlanTier = 'free' | 'plus' | 'plus_max';
+export type PlanTier = 'free' | 'plus' | 'plus_max' | 'pro' | 'pro_max';
 
 export interface PlanLimitsSpec {
   maxImages: number;
@@ -45,7 +45,44 @@ export const CLIENT_PLAN_LIMITS_BY_TIER: Record<PlanTier, PlanLimitsSpec> = {
     maxRequestsPerHour: 1500,
     maxRequestsPerDay: 5000,
   },
+  pro: {
+    maxImages: 350,
+    maxServices: 20,
+    maxImageEditsMonthly: 75,
+    maxImageEditsDaily: 10,
+    maxApiRequestsMonthly: 75000,
+    maxRequestsPerMinute: 200,
+    maxRequestsPerHour: 3000,
+    maxRequestsPerDay: 12000,
+  },
+  pro_max: {
+    maxImages: 600,
+    maxServices: 50,
+    maxImageEditsMonthly: 150,
+    maxImageEditsDaily: 20,
+    maxApiRequestsMonthly: 150000,
+    maxRequestsPerMinute: 300,
+    maxRequestsPerHour: 6000,
+    maxRequestsPerDay: 25000,
+  },
 };
+
+export interface ClientAntiBurstSpec {
+  maxPerSecond: number;
+  maxIn3Seconds: number;
+}
+
+export const CLIENT_ANTI_BURST_BY_TIER: Record<PlanTier, ClientAntiBurstSpec> = {
+  free: { maxPerSecond: 8, maxIn3Seconds: 12 },
+  plus: { maxPerSecond: 15, maxIn3Seconds: 25 },
+  plus_max: { maxPerSecond: 25, maxIn3Seconds: 40 },
+  pro: { maxPerSecond: 40, maxIn3Seconds: 65 },
+  pro_max: { maxPerSecond: 60, maxIn3Seconds: 100 },
+};
+
+export function getClientPlanLimitsForTier(planTier: PlanTier): PlanLimitsSpec {
+  return CLIENT_PLAN_LIMITS_BY_TIER[planTier] ?? CLIENT_PLAN_LIMITS_BY_TIER.free;
+}
 
 export interface ServiceTrafficLimitRule {
   serviceId: string;
@@ -141,7 +178,7 @@ export interface DeleteAccountResponse {
   ok: true;
   deletedR2Count: number;
   authDeleted: boolean;
-  carriedPlan: 'free' | 'plus';
+  carriedPlan: PlanTier;
 }
 
 async function getRequiredAccessToken(): Promise<string> {

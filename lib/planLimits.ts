@@ -49,10 +49,53 @@ export const PLUS_MAX_PLAN_MAX_REQUESTS_PER_MINUTE = 120;
 export const PLUS_MAX_PLAN_MAX_REQUESTS_PER_HOUR = 1500;
 export const PLUS_MAX_PLAN_MAX_REQUESTS_PER_DAY = 5000;
 
+export const PRO_PLAN_MAX_IMAGES = 350;
+export const PRO_PLAN_MAX_SERVICES = 20;
+export const PRO_PLAN_MAX_IMAGE_EDITS_MONTHLY = 75;
+export const PRO_PLAN_MAX_IMAGE_EDITS_DAILY = 10;
+export const PRO_PLAN_MAX_API_REQUESTS_MONTHLY = 75000;
+export const PRO_PLAN_MAX_REQUESTS_PER_MINUTE = 200;
+export const PRO_PLAN_MAX_REQUESTS_PER_HOUR = 3000;
+export const PRO_PLAN_MAX_REQUESTS_PER_DAY = 12000;
+
+export const PRO_MAX_PLAN_MAX_IMAGES = 600;
+export const PRO_MAX_PLAN_MAX_SERVICES = 50;
+export const PRO_MAX_PLAN_MAX_IMAGE_EDITS_MONTHLY = 150;
+export const PRO_MAX_PLAN_MAX_IMAGE_EDITS_DAILY = 20;
+export const PRO_MAX_PLAN_MAX_API_REQUESTS_MONTHLY = 150000;
+export const PRO_MAX_PLAN_MAX_REQUESTS_PER_MINUTE = 300;
+export const PRO_MAX_PLAN_MAX_REQUESTS_PER_HOUR = 6000;
+export const PRO_MAX_PLAN_MAX_REQUESTS_PER_DAY = 25000;
+
 export const GUEST_EXTRACT_COOKIE_NAME = 'sl_guest_ext';
 export const GUEST_IMAGE_BANK_COOKIE_NAME = 'sl_guest_img_bank';
 
-export type PlanTier = 'free' | 'plus' | 'plus_max';
+export type PlanTier = 'free' | 'plus' | 'plus_max' | 'pro' | 'pro_max';
+
+export function isPlanTier(value: unknown): value is PlanTier {
+  return (
+    value === 'free' ||
+    value === 'plus' ||
+    value === 'plus_max' ||
+    value === 'pro' ||
+    value === 'pro_max'
+  );
+}
+
+export function getPlanDisplayName(planTier: PlanTier): string {
+  switch (planTier) {
+    case 'pro_max':
+      return 'Pro+';
+    case 'pro':
+      return 'Pro';
+    case 'plus_max':
+      return 'Plus+';
+    case 'plus':
+      return 'Plus';
+    default:
+      return 'Gratuito';
+  }
+}
 
 export interface PlanLimitsSpec {
   maxImages: number;
@@ -95,6 +138,26 @@ export const PLAN_LIMITS_BY_TIER: Record<PlanTier, PlanLimitsSpec> = {
     maxRequestsPerMinute: PLUS_MAX_PLAN_MAX_REQUESTS_PER_MINUTE,
     maxRequestsPerHour: PLUS_MAX_PLAN_MAX_REQUESTS_PER_HOUR,
     maxRequestsPerDay: PLUS_MAX_PLAN_MAX_REQUESTS_PER_DAY,
+  },
+  pro: {
+    maxImages: PRO_PLAN_MAX_IMAGES,
+    maxServices: PRO_PLAN_MAX_SERVICES,
+    maxImageEditsMonthly: PRO_PLAN_MAX_IMAGE_EDITS_MONTHLY,
+    maxImageEditsDaily: PRO_PLAN_MAX_IMAGE_EDITS_DAILY,
+    maxApiRequestsMonthly: PRO_PLAN_MAX_API_REQUESTS_MONTHLY,
+    maxRequestsPerMinute: PRO_PLAN_MAX_REQUESTS_PER_MINUTE,
+    maxRequestsPerHour: PRO_PLAN_MAX_REQUESTS_PER_HOUR,
+    maxRequestsPerDay: PRO_PLAN_MAX_REQUESTS_PER_DAY,
+  },
+  pro_max: {
+    maxImages: PRO_MAX_PLAN_MAX_IMAGES,
+    maxServices: PRO_MAX_PLAN_MAX_SERVICES,
+    maxImageEditsMonthly: PRO_MAX_PLAN_MAX_IMAGE_EDITS_MONTHLY,
+    maxImageEditsDaily: PRO_MAX_PLAN_MAX_IMAGE_EDITS_DAILY,
+    maxApiRequestsMonthly: PRO_MAX_PLAN_MAX_API_REQUESTS_MONTHLY,
+    maxRequestsPerMinute: PRO_MAX_PLAN_MAX_REQUESTS_PER_MINUTE,
+    maxRequestsPerHour: PRO_MAX_PLAN_MAX_REQUESTS_PER_HOUR,
+    maxRequestsPerDay: PRO_MAX_PLAN_MAX_REQUESTS_PER_DAY,
   },
 };
 
@@ -140,6 +203,18 @@ export const ANTI_BURST_BY_TIER: Record<PlanTier, AntiBurstSpec> = {
   plus_max: {
     maxPerSecond: 25,
     maxIn3Seconds: 40,
+    identicalMaxIn5Seconds: 5,
+    cooldownSeconds: 30,
+  },
+  pro: {
+    maxPerSecond: 40,
+    maxIn3Seconds: 65,
+    identicalMaxIn5Seconds: 5,
+    cooldownSeconds: 30,
+  },
+  pro_max: {
+    maxPerSecond: 60,
+    maxIn3Seconds: 100,
     identicalMaxIn5Seconds: 5,
     cooldownSeconds: 30,
   },
@@ -220,7 +295,7 @@ interface DeletedAccountLedgerFallback {
   apiRequestsUsed: number;
   chatDay: string;
   chatUsed: number;
-  lastDeletedPlan: 'free' | 'plus';
+  lastDeletedPlan: PlanTier;
 }
 
 const deletedEmailLedgerFallback = new Map<string, DeletedAccountLedgerFallback>();
@@ -595,7 +670,7 @@ export interface FreeUsageLedgerSnapshot {
   freeImagesUsed: number;
   freeApiRequestsUsed: number;
   freeChatUsed: number;
-  lastDeletedPlan: 'free' | 'plus';
+  lastDeletedPlan: PlanTier;
 }
 
 function getFallbackLedgerByEmail(email?: string | null): DeletedAccountLedgerFallback | null {
@@ -631,6 +706,7 @@ export function recordInMemoryR2PurgeLedger(
 export function recordInMemoryDeletedAccountLedger(input: {
   email?: string | null;
   hasPlus: boolean;
+  planTier?: PlanTier;
   activeImages: number;
   apiMonth: string;
   apiRequests: number;
@@ -639,14 +715,20 @@ export function recordInMemoryDeletedAccountLedger(input: {
 }): void {
   const emailHash = hashNormalizedEmail(input.email);
   if (!emailHash) return;
-  if (input.hasPlus) {
+  const resolvedDeletedPlan: PlanTier =
+    input.planTier && input.planTier !== 'free'
+      ? input.planTier
+      : input.hasPlus
+        ? 'plus'
+        : 'free';
+  if (input.hasPlus || resolvedDeletedPlan !== 'free') {
     deletedEmailLedgerFallback.set(emailHash, {
       freeImagesUsed: 0,
       apiMonth: input.apiMonth,
       apiRequestsUsed: 0,
       chatDay: input.chatDay,
       chatUsed: 0,
-      lastDeletedPlan: 'plus',
+      lastDeletedPlan: resolvedDeletedPlan,
     });
     return;
   }
@@ -718,11 +800,13 @@ export async function fetchUserFreeUsageLedger(
       typeof row.free_chat_used === 'number' && Number.isFinite(row.free_chat_used)
         ? Math.max(0, Math.trunc(row.free_chat_used))
         : 0;
-    const plan = row.last_deleted_plan === 'plus' ? 'plus' : 'free';
+    const plan: PlanTier = isPlanTier(row.last_deleted_plan)
+      ? row.last_deleted_plan
+      : 'free';
 
     return {
       freeImagesUsed:
-        plan === 'plus' && dbImages === 0
+        plan !== 'free' && dbImages === 0
           ? dbImages
           : Math.max(dbImages, fallbackResult.freeImagesUsed),
       freeApiRequestsUsed: Math.max(dbApi, fallbackResult.freeApiRequestsUsed),
@@ -922,12 +1006,22 @@ export function resolveUserPlanTier(
   const candidate = rawPlan || rawTier;
 
   if (
+    candidate === 'pro_max' ||
+    candidate === 'pro+' ||
+    candidate === 'pro-max' ||
+    candidate === 'pro_mas'
+  ) {
+    return 'pro_max';
+  }
+  if (candidate === 'pro') {
+    return 'pro';
+  }
+  if (
     candidate === 'plus_max' ||
     candidate === 'plus+' ||
     candidate === 'plus-max' ||
     candidate === 'plus_mas' ||
-    candidate === 'max' ||
-    candidate === 'pro'
+    candidate === 'max'
   ) {
     return 'plus_max';
   }
@@ -939,6 +1033,20 @@ export function resolveUserPlanTier(
   }
 
   const cleanEmail = (email || '').trim().toLowerCase();
+  const parseEnvEmails = (envVal?: string) =>
+    (envVal || '')
+      .trim()
+      .split(',')
+      .map((entry) => entry.trim().toLowerCase())
+      .filter(Boolean);
+
+  if (cleanEmail && parseEnvEmails(process.env.PRO_MAX_PLAN_EMAILS).includes(cleanEmail)) {
+    return 'pro_max';
+  }
+  if (cleanEmail && parseEnvEmails(process.env.PRO_PLAN_EMAILS).includes(cleanEmail)) {
+    return 'pro';
+  }
+
   if (
     cleanEmail &&
     (PLUS_MAX_PLAN_TEST_EMAILS as readonly string[]).includes(cleanEmail)
@@ -946,17 +1054,12 @@ export function resolveUserPlanTier(
     return 'plus_max';
   }
 
-  const extraPlusMaxEmails = (process.env.PLUS_MAX_PLAN_EMAILS || '')
-    .trim()
-    .split(',')
-    .map((entry) => entry.trim().toLowerCase())
-    .filter(Boolean);
-  if (cleanEmail && extraPlusMaxEmails.includes(cleanEmail)) {
+  if (cleanEmail && parseEnvEmails(process.env.PLUS_MAX_PLAN_EMAILS).includes(cleanEmail)) {
     return 'plus_max';
   }
 
   if (cleanEmail && isAdminTestEmail(cleanEmail)) {
-    return 'plus_max';
+    return 'pro_max';
   }
 
   if (
@@ -966,12 +1069,7 @@ export function resolveUserPlanTier(
     return 'plus';
   }
 
-  const extraPlusEmails = (process.env.PLUS_PLAN_EMAILS || '')
-    .trim()
-    .split(',')
-    .map((entry) => entry.trim().toLowerCase())
-    .filter(Boolean);
-  if (cleanEmail && extraPlusEmails.includes(cleanEmail)) {
+  if (cleanEmail && parseEnvEmails(process.env.PLUS_PLAN_EMAILS).includes(cleanEmail)) {
     return 'plus';
   }
 
@@ -1105,10 +1203,21 @@ export function promoteUpgradedDefaultTrafficLimits(
     minute === PLUS_PLAN_MAX_REQUESTS_PER_MINUTE &&
     hour === PLUS_PLAN_MAX_REQUESTS_PER_HOUR &&
     day === PLUS_PLAN_MAX_REQUESTS_PER_DAY;
+  const isExactPlusMaxDefaults =
+    minute === PLUS_MAX_PLAN_MAX_REQUESTS_PER_MINUTE &&
+    hour === PLUS_MAX_PLAN_MAX_REQUESTS_PER_HOUR &&
+    day === PLUS_MAX_PLAN_MAX_REQUESTS_PER_DAY;
+  const isExactProDefaults =
+    minute === PRO_PLAN_MAX_REQUESTS_PER_MINUTE &&
+    hour === PRO_PLAN_MAX_REQUESTS_PER_HOUR &&
+    day === PRO_PLAN_MAX_REQUESTS_PER_DAY;
 
   if (
     (planTier !== 'free' && isExactFreeDefaults) ||
-    (planTier === 'plus_max' && isExactPlusDefaults)
+    ((planTier === 'plus_max' || planTier === 'pro' || planTier === 'pro_max') &&
+      isExactPlusDefaults) ||
+    ((planTier === 'pro' || planTier === 'pro_max') && isExactPlusMaxDefaults) ||
+    (planTier === 'pro_max' && isExactProDefaults)
   ) {
     return {
       perMinuteLimit: limits.maxRequestsPerMinute,

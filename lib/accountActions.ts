@@ -21,6 +21,7 @@ import {
   invalidateServiceTrafficLimitRuleMemory,
   invalidateUserImageQuotaCache,
   isAdminTestEmail,
+  isPlanTier,
   normalizeSuspensionState,
   type PlanLimitsSpec,
   type PlanTier,
@@ -685,7 +686,7 @@ export async function permanentlyDeleteUserAccount(
       ok: true;
       deletedR2Count: number;
       authDeleted: boolean;
-      carriedPlan: 'free' | 'plus';
+      carriedPlan: PlanTier;
     }
   | { ok: false; status: number; error: string }
 > {
@@ -770,7 +771,9 @@ export async function permanentlyDeleteUserAccount(
     authUser.userId,
     remoteAddress,
   );
+  const planTier = resolveUserPlanTier(authUser.email, authUser.appMetadata);
   const hasPlus =
+    planTier !== 'free' ||
     hasImageBankPlusAccess(authUser.email, authUser.appMetadata) ||
     isAdminTestEmail(authUser.email);
 
@@ -780,6 +783,7 @@ export async function permanentlyDeleteUserAccount(
   // 2. Execute atomic SQL archival & complete account deletion RPC
   let authDeleted = false;
   let rpcAvailable = true;
+  let rpcCarriedPlan: PlanTier | null = null;
 
   const { data: rpcData, error: rpcError } = await userClient.rpc(
     'delete_my_account_permanently',
@@ -805,7 +809,11 @@ export async function permanentlyDeleteUserAccount(
     }
     rpcAvailable = false;
   } else if (rpcData && typeof rpcData === 'object') {
-    authDeleted = Boolean((rpcData as Record<string, unknown>).auth_deleted);
+    const rpcRecord = rpcData as Record<string, unknown>;
+    authDeleted = Boolean(rpcRecord.auth_deleted);
+    if (isPlanTier(rpcRecord.carried_plan)) {
+      rpcCarriedPlan = rpcRecord.carried_plan;
+    }
   }
 
   // Fallback row cleanup if the SQL migration hasn't been executed yet
@@ -842,6 +850,7 @@ export async function permanentlyDeleteUserAccount(
   recordInMemoryDeletedAccountLedger({
     email: authUser.email,
     hasPlus,
+    planTier,
     activeImages: activeImagesCount,
     apiMonth,
     apiRequests: totalApiRequests,
@@ -878,7 +887,7 @@ export async function permanentlyDeleteUserAccount(
     ok: true,
     deletedR2Count,
     authDeleted,
-    carriedPlan: hasPlus ? 'plus' : 'free',
+    carriedPlan: rpcCarriedPlan ?? (planTier !== 'free' ? planTier : hasPlus ? 'plus' : 'free'),
   };
 }
 

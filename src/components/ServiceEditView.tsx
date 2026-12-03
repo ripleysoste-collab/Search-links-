@@ -16,7 +16,10 @@ import {
   type ClientServiceImageEditJob,
   type ImageEditStage,
 } from '../lib/imageEditClient';
-import type { PlanTier } from '../lib/accountActionsClient';
+import {
+  getClientPlanLimitsForTier,
+  type PlanTier,
+} from '../lib/accountActionsClient';
 import { useI18n } from '../lib/i18n';
 
 export interface ProductImageUpdatedEvent {
@@ -81,16 +84,15 @@ export function ServiceEditView({
   const [editQuotaError, setEditQuotaError] = useState<string | null>(null);
 
   const isFreePlan = planTier === 'free';
-  const isPlusPlan = planTier === 'plus';
-  const isPlusMaxPlan = planTier === 'plus_max';
-  const isPaidWithEditCaps = isPlusPlan || isPlusMaxPlan;
+  const isPaidWithEditCaps = !isFreePlan;
+  const tierLimits = getClientPlanLimitsForTier(planTier);
   const effectiveFreeEditsLimit = Math.max(
     1,
-    freeEditsLimit || (isPlusMaxPlan ? 30 : isPlusPlan ? 12 : 2),
+    freeEditsLimit || tierLimits.maxImageEditsMonthly,
   );
   const effectiveDailyEditsLimit = Math.max(
     1,
-    dailyEditsLimit || (isPlusMaxPlan ? 5 : 2),
+    dailyEditsLimit || tierLimits.maxImageEditsDaily,
   );
   const isFreeEditLimitReached =
     isFreePlan && freeEditsUsed >= effectiveFreeEditsLimit;
@@ -103,12 +105,20 @@ export function ServiceEditView({
   const defaultQuotaErrorMessage = isFreePlan
     ? t.org.freeEditLimitReachedError
     : isDailyEditLimitReached && !isMonthlyEditLimitReached
-      ? isPlusMaxPlan
-        ? t.org.plusMaxEditDailyLimitReachedError
-        : t.org.plusEditDailyLimitReachedError
-      : isPlusMaxPlan
-        ? t.org.plusMaxEditMonthlyLimitReachedError
-        : t.org.plusEditMonthlyLimitReachedError;
+      ? planTier === 'pro_max'
+        ? t.org.proMaxEditDailyLimitReachedError
+        : planTier === 'pro'
+          ? t.org.proEditDailyLimitReachedError
+          : planTier === 'plus_max'
+            ? t.org.plusMaxEditDailyLimitReachedError
+            : t.org.plusEditDailyLimitReachedError
+      : planTier === 'pro_max'
+        ? t.org.proMaxEditMonthlyLimitReachedError
+        : planTier === 'pro'
+          ? t.org.proEditMonthlyLimitReachedError
+          : planTier === 'plus_max'
+            ? t.org.plusMaxEditMonthlyLimitReachedError
+            : t.org.plusEditMonthlyLimitReachedError;
 
   // Jobs keyed by productId: remote jobs synced from server + local red/error states
   const [jobsByProduct, setJobsByProduct] = useState<
@@ -607,10 +617,6 @@ export function ServiceEditView({
   const cols = variant === 'desktop' ? 10 : 2;
   const totalRows = Math.ceil(editableImages.length / cols);
 
-  if (isLoadingJobs) {
-    return <DataPanelSpinner />;
-  }
-
   return (
     <div
       className={`flex-1 min-h-0 bg-white overflow-y-auto flex flex-col justify-between gap-10 ${
@@ -627,18 +633,22 @@ export function ServiceEditView({
 
       {(isFreePlan || isPaidWithEditCaps) && (
         <div className="flex flex-wrap items-center justify-between gap-2 pb-1">
-          <span className="text-xs font-medium text-slate-500 tabular-nums">
-            {isPaidWithEditCaps
-              ? t.org.plusEditMonthlyDailyCounter(
-                  Math.min(freeEditsUsed, effectiveFreeEditsLimit),
-                  effectiveFreeEditsLimit,
-                  Math.min(dailyEditsUsed, effectiveDailyEditsLimit),
-                  effectiveDailyEditsLimit,
-                )
-              : t.org.freeEditMonthlyCounter(
-                  Math.min(freeEditsUsed, effectiveFreeEditsLimit),
-                  effectiveFreeEditsLimit,
-                )}
+          <span className="text-xs font-medium text-slate-500 tabular-nums inline-flex items-center gap-2 min-h-[18px]">
+            {isLoadingJobs ? (
+              <DataPanelSpinner inline size="xs" />
+            ) : isPaidWithEditCaps ? (
+              t.org.plusEditMonthlyDailyCounter(
+                Math.min(freeEditsUsed, effectiveFreeEditsLimit),
+                effectiveFreeEditsLimit,
+                Math.min(dailyEditsUsed, effectiveDailyEditsLimit),
+                effectiveDailyEditsLimit,
+              )
+            ) : (
+              t.org.freeEditMonthlyCounter(
+                Math.min(freeEditsUsed, effectiveFreeEditsLimit),
+                effectiveFreeEditsLimit,
+              )
+            )}
           </span>
           {(editQuotaError || isQuotaLimitReached) && (
             <span role="status" className="text-xs font-medium text-rose-600">
@@ -685,9 +695,9 @@ export function ServiceEditView({
               >
                 <button
                   type="button"
-                  disabled={isInFlight}
+                  disabled={isLoadingJobs || isInFlight}
                   onClick={() => {
-                    if (isInFlight) return;
+                    if (isLoadingJobs || isInFlight) return;
                     if (isQuotaLimitReached) {
                       setActiveItemId(null);
                       setEditQuotaError(defaultQuotaErrorMessage);
@@ -702,7 +712,7 @@ export function ServiceEditView({
                   aria-expanded={isMenuOpen}
                   aria-label={t.org.editImageAria(item.alt)}
                   className={`group relative block w-full aspect-square rounded-2xl overflow-hidden bg-slate-100 border-0 p-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
-                    isInFlight ? 'cursor-default' : 'cursor-pointer'
+                    isLoadingJobs || isInFlight ? 'cursor-default' : 'cursor-pointer'
                   }`}
                 >
                   {!isBroken && (
@@ -897,10 +907,10 @@ export function ServiceEditView({
                                   <button
                                     type="button"
                                     onClick={() => {
-                                      if (isFreeEditLimitReached) {
+                                      if (isQuotaLimitReached) {
                                         setPendingAction(null);
                                         setActiveItemId(null);
-                                        setEditQuotaError(t.org.freeEditLimitReachedError);
+                                        setEditQuotaError(defaultQuotaErrorMessage);
                                         return;
                                       }
                                       if (pendingAction === 'storage') {

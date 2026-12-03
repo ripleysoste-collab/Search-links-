@@ -15,10 +15,14 @@ export const IMAGE_BANK_COOKIE_NAME = 'sl_img_bank_cd';
 export const IMAGE_BANK_PLUS_WINDOW_MS = 60 * 1000;
 export const IMAGE_BANK_PLUS_MAX_PER_MINUTE = 8;
 export const IMAGE_BANK_PLUS_MAX_PLAN_MAX_PER_MINUTE = 15;
+export const IMAGE_BANK_PRO_MAX_PER_MINUTE = 20;
+export const IMAGE_BANK_PRO_MAX_PLAN_MAX_PER_MINUTE = 30;
 export const IMAGE_BANK_PLUS_COOKIE_NAME = 'sl_img_bank_plus_win';
 export const IMAGE_BANK_AI_GEN_COOKIE_NAME = 'sl_ai_gen_daily';
 export const PLUS_PLAN_MAX_AI_GEN_DAILY = 3;
 export const PLUS_MAX_PLAN_MAX_AI_GEN_DAILY = 8;
+export const PRO_PLAN_MAX_AI_GEN_DAILY = 15;
+export const PRO_MAX_PLAN_MAX_AI_GEN_DAILY = 30;
 export const CLOUDFLARE_FLUX_MODEL = '@cf/black-forest-labs/flux-1-schnell';
 
 export interface ImageBankSearchItem {
@@ -301,16 +305,23 @@ function verifyGenericJsonCookie<T>(raw: string | undefined): T | null {
 }
 
 /* ------------------------------------------------------------------ */
-/*  Plan Plus (8/min, 3 AI/day) & Plus+ (15/min, 8 AI/day)            */
+/*  Paid Bank Tiers: Plus (8/m), Plus+ (15/m), Pro (20/m), Pro+ (30/m) */
 /* ------------------------------------------------------------------ */
 
 const plusSearchWindowMemory = new Map<string, number[]>();
 const aiGenDailyMemory = new Map<string, number>();
 
 function getPaidSearchMaxPerMinute(planTier: PlanTier): number {
-  return planTier === 'plus_max'
-    ? IMAGE_BANK_PLUS_MAX_PLAN_MAX_PER_MINUTE
-    : IMAGE_BANK_PLUS_MAX_PER_MINUTE;
+  switch (planTier) {
+    case 'pro_max':
+      return IMAGE_BANK_PRO_MAX_PLAN_MAX_PER_MINUTE;
+    case 'pro':
+      return IMAGE_BANK_PRO_MAX_PER_MINUTE;
+    case 'plus_max':
+      return IMAGE_BANK_PLUS_MAX_PLAN_MAX_PER_MINUTE;
+    default:
+      return IMAGE_BANK_PLUS_MAX_PER_MINUTE;
+  }
 }
 
 function getMergedPlusSearchTimestamps(
@@ -368,7 +379,7 @@ export function checkImageBankRateLimit(
     };
   }
 
-  if ((planTier === 'plus' || planTier === 'plus_max') && userId) {
+  if (planTier !== 'free' && userId) {
     const maxPerMinute = getPaidSearchMaxPerMinute(planTier);
     const now = Date.now();
     const recent = getMergedPlusSearchTimestamps(headers, userId, now);
@@ -419,7 +430,7 @@ export function consumeImageBankRateLimit(
     };
   }
 
-  if ((planTier === 'plus' || planTier === 'plus_max') && userId) {
+  if (planTier !== 'free' && userId) {
     const maxPerMinute = getPaidSearchMaxPerMinute(planTier);
     const now = Date.now();
     const recent = getMergedPlusSearchTimestamps(headers, userId, now);
@@ -461,11 +472,15 @@ export function checkImageBankAiGenQuota(
   }
 
   const limit =
-    planTier === 'plus_max'
-      ? PLUS_MAX_PLAN_MAX_AI_GEN_DAILY
-      : planTier === 'plus'
-        ? PLUS_PLAN_MAX_AI_GEN_DAILY
-        : 0;
+    planTier === 'pro_max'
+      ? PRO_MAX_PLAN_MAX_AI_GEN_DAILY
+      : planTier === 'pro'
+        ? PRO_PLAN_MAX_AI_GEN_DAILY
+        : planTier === 'plus_max'
+          ? PLUS_MAX_PLAN_MAX_AI_GEN_DAILY
+          : planTier === 'plus'
+            ? PLUS_PLAN_MAX_AI_GEN_DAILY
+            : 0;
   const memKey = `${userId}:${day}`;
   const memUsed = aiGenDailyMemory.get(memKey) ?? 0;
 

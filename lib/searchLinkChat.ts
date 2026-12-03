@@ -15,13 +15,21 @@ export const SEARCH_LINK_CHAT_GROQ_MODELS = [
 export const SEARCH_LINK_IA_DAILY_LIMIT = 5;
 export const PLUS_SEARCH_LINK_IA_DAILY_LIMIT = 20;
 export const PLUS_MAX_SEARCH_LINK_IA_DAILY_LIMIT = 50;
+export const PRO_SEARCH_LINK_IA_DAILY_LIMIT = 120;
+export const PRO_MAX_SEARCH_LINK_IA_DAILY_LIMIT = 250;
 export const SEARCH_LINK_IA_COOKIE_NAME = 'sl_ia_daily';
 
 export function getSearchLinkIaDailyLimitForTier(
   planTier?: PlanTier | null,
   isAdmin = false,
 ): number {
-  if (isAdmin || planTier === 'plus_max') {
+  if (isAdmin || planTier === 'pro_max') {
+    return PRO_MAX_SEARCH_LINK_IA_DAILY_LIMIT;
+  }
+  if (planTier === 'pro') {
+    return PRO_SEARCH_LINK_IA_DAILY_LIMIT;
+  }
+  if (planTier === 'plus_max') {
     return PLUS_MAX_SEARCH_LINK_IA_DAILY_LIMIT;
   }
   if (planTier === 'plus') {

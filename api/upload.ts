@@ -2,11 +2,9 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { countInFlightMappingImagesForUser } from '../lib/mappingQueue.ts';
 import {
   checkAccountCatalogImageQuota,
-  FREE_PLAN_MAX_IMAGES,
+  getPlanDisplayName,
   isAdminTestEmail,
   markFreeAccountImageConsumed,
-  PLUS_MAX_PLAN_MAX_IMAGES,
-  PLUS_PLAN_MAX_IMAGES,
   resolveUserPlanTier,
   verifySupabaseBearerUser,
 } from '../lib/planLimits.ts';
@@ -137,11 +135,7 @@ export default async function handler(req: VercelLikeRequest, res: ServerRespons
     const { buffer, folder } = await readUploadPayload(req);
     const planTier = resolveUserPlanTier(authUser.email, authUser.appMetadata);
     const isAdminAccount = isAdminTestEmail(authUser.email);
-    if (
-      folder === 'catalog' &&
-      !isAdminAccount &&
-      (planTier === 'free' || planTier === 'plus' || planTier === 'plus_max')
-    ) {
+    if (folder === 'catalog' && !isAdminAccount) {
       const quota = await checkAccountCatalogImageQuota(authUser, planTier);
       const inFlightCount = countInFlightMappingImagesForUser(authUser.userId);
       if (!quota.allowed || inFlightCount >= quota.remaining) {
@@ -150,11 +144,9 @@ export default async function handler(req: VercelLikeRequest, res: ServerRespons
           used: Math.min(quota.limit, quota.used + inFlightCount),
           limit: quota.limit,
           error:
-            planTier === 'plus_max'
-              ? `Has alcanzado el límite de ${PLUS_MAX_PLAN_MAX_IMAGES} imágenes activas del plan Plus+.`
-              : planTier === 'plus'
-                ? `Has alcanzado el límite de ${PLUS_PLAN_MAX_IMAGES} imágenes activas del plan Plus.`
-                : `Has alcanzado el límite de ${FREE_PLAN_MAX_IMAGES} imágenes del plan gratuito.`,
+            planTier === 'free'
+              ? `Has alcanzado el límite de ${quota.limit} imágenes del plan gratuito.`
+              : `Has alcanzado el límite de ${quota.limit} imágenes activas del plan ${getPlanDisplayName(planTier)}.`,
         });
       }
     }
@@ -165,11 +157,7 @@ export default async function handler(req: VercelLikeRequest, res: ServerRespons
       folder,
     );
 
-    if (
-      folder === 'catalog' &&
-      !isAdminAccount &&
-      (planTier === 'free' || planTier === 'plus' || planTier === 'plus_max')
-    ) {
+    if (folder === 'catalog' && !isAdminAccount) {
       markFreeAccountImageConsumed(authUser, result.key);
     }
 

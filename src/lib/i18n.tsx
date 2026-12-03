@@ -84,6 +84,14 @@ export interface TranslationDictionary {
     plusMaxRemainingNotice: (remaining: number, total: number) => string;
     plusMaxImageQuotaExceededError: string;
     plusMaxServiceLimitExceededError: string;
+    proPlanLimitNotice: (maxImages: number) => string;
+    proRemainingNotice: (remaining: number, total: number) => string;
+    proImageQuotaExceededError: string;
+    proServiceLimitExceededError: string;
+    proMaxPlanLimitNotice: (maxImages: number) => string;
+    proMaxRemainingNotice: (remaining: number, total: number) => string;
+    proMaxImageQuotaExceededError: string;
+    proMaxServiceLimitExceededError: string;
     guestExtractOnlyNotice: string;
     guestIpBlockedError: string;
     adminExtractOnlyNotice: (count: number) => string;
@@ -310,7 +318,7 @@ export interface TranslationDictionary {
     dailyLimitNotice: string;
     dailyLimitNoticeForLimit: (
       limit: number,
-      planTier?: 'free' | 'plus' | 'plus_max',
+      planTier?: 'free' | 'plus' | 'plus_max' | 'pro' | 'pro_max',
     ) => string;
     dailyLimitPlaceholder: string;
     defaultRequestError: string;
@@ -452,6 +460,10 @@ export interface TranslationDictionary {
     plusEditDailyLimitReachedError: string;
     plusMaxEditMonthlyLimitReachedError: string;
     plusMaxEditDailyLimitReachedError: string;
+    proEditMonthlyLimitReachedError: string;
+    proEditDailyLimitReachedError: string;
+    proMaxEditMonthlyLimitReachedError: string;
+    proMaxEditDailyLimitReachedError: string;
     trafficActionsAria: string;
     trafficTotalLabel: string;
     trafficHourlyLabel: string;
@@ -471,6 +483,8 @@ export interface TranslationDictionary {
     trafficLimitFreePlanRemainingLabel: string;
     trafficLimitPlusPlanRemainingLabel: string;
     trafficLimitPlusMaxPlanRemainingLabel: string;
+    trafficLimitProPlanRemainingLabel: string;
+    trafficLimitProMaxPlanRemainingLabel: string;
     trafficLimitQuickSecurityLabel: string;
     trafficLimitAntiBurstLabel: string;
     trafficLimitAntiBurstDesc: (maxPerSec: number, maxIn3Sec?: number) => string;
@@ -862,6 +876,22 @@ const ES_DICTIONARY: TranslationDictionary = {
       'Has alcanzado el límite de 160 imágenes activas del plan Plus+.',
     plusMaxServiceLimitExceededError:
       'Has alcanzado el límite de 10 servicios activos del plan Plus+.',
+    proPlanLimitNotice: (max) =>
+      `Plan Pro: se procesarán ${max === 1 ? 'la imagen disponible' : `las primeras ${max} imágenes`}.`,
+    proRemainingNotice: (remaining, total) =>
+      `Plan Pro: te quedan ${remaining} de ${total} imágenes activas disponibles.`,
+    proImageQuotaExceededError:
+      'Has alcanzado el límite de 350 imágenes activas del plan Pro.',
+    proServiceLimitExceededError:
+      'Has alcanzado el límite de 20 servicios activos del plan Pro.',
+    proMaxPlanLimitNotice: (max) =>
+      `Plan Pro+: se procesarán ${max === 1 ? 'la imagen disponible' : `las primeras ${max} imágenes`}.`,
+    proMaxRemainingNotice: (remaining, total) =>
+      `Plan Pro+: te quedan ${remaining} de ${total} imágenes activas disponibles.`,
+    proMaxImageQuotaExceededError:
+      'Has alcanzado el límite de 600 imágenes activas del plan Pro+.',
+    proMaxServiceLimitExceededError:
+      'Has alcanzado el límite de 50 servicios activos del plan Pro+.',
     guestExtractOnlyNotice:
       'No has iniciado sesión, solo puedes probar este método.',
     guestIpBlockedError: 'Su IP ha sido bloqueado. Inicia sesión.',
@@ -1159,11 +1189,15 @@ const ES_DICTIONARY: TranslationDictionary = {
     dailyLimitNotice:
       'Has alcanzado el límite diario. Pasa a un plan premium.',
     dailyLimitNoticeForLimit: (limit, planTier) =>
-      planTier === 'plus'
-        ? `Has alcanzado el límite diario de ${limit} consultas del plan Plus.`
-        : planTier === 'plus_max'
-          ? `Has alcanzado el límite diario de ${limit} consultas del plan Plus+.`
-          : `Has alcanzado el límite diario de ${limit} consultas. Pasa a un plan premium.`,
+      planTier === 'pro_max'
+        ? `Has alcanzado el límite diario de ${limit} consultas del plan Pro+.`
+        : planTier === 'pro'
+          ? `Has alcanzado el límite diario de ${limit} consultas del plan Pro.`
+          : planTier === 'plus_max'
+            ? `Has alcanzado el límite diario de ${limit} consultas del plan Plus+.`
+            : planTier === 'plus'
+              ? `Has alcanzado el límite diario de ${limit} consultas del plan Plus.`
+              : `Has alcanzado el límite diario de ${limit} consultas. Pasa a un plan premium.`,
     dailyLimitPlaceholder: 'Límite diario alcanzado...',
     defaultRequestError: 'No se pudo obtener respuesta de Search Link IA.',
     defaultStreamError: 'Error durante la respuesta en vivo.',
@@ -1305,6 +1339,14 @@ const ES_DICTIONARY: TranslationDictionary = {
       'Has alcanzado el límite de 30 ediciones de imagen al mes del plan Plus+.',
     plusMaxEditDailyLimitReachedError:
       'Has alcanzado el límite de 5 ediciones de imagen al día del plan Plus+.',
+    proEditMonthlyLimitReachedError:
+      'Has alcanzado el límite de 75 ediciones de imagen al mes del plan Pro.',
+    proEditDailyLimitReachedError:
+      'Has alcanzado el límite de 10 ediciones de imagen al día del plan Pro.',
+    proMaxEditMonthlyLimitReachedError:
+      'Has alcanzado el límite de 150 ediciones de imagen al mes del plan Pro+.',
+    proMaxEditDailyLimitReachedError:
+      'Has alcanzado el límite de 20 ediciones de imagen al día del plan Pro+.',
     trafficActionsAria: 'Funciones de tráfico',
     trafficTotalLabel: 'En total',
     trafficHourlyLabel: 'Por hora',
@@ -1327,6 +1369,8 @@ const ES_DICTIONARY: TranslationDictionary = {
     trafficLimitFreePlanRemainingLabel: 'Plan gratuito',
     trafficLimitPlusPlanRemainingLabel: 'Plan Plus',
     trafficLimitPlusMaxPlanRemainingLabel: 'Plan Plus+',
+    trafficLimitProPlanRemainingLabel: 'Plan Pro',
+    trafficLimitProMaxPlanRemainingLabel: 'Plan Pro+',
     trafficLimitQuickSecurityLabel: 'Seguridad rápida',
     trafficLimitAntiBurstLabel: 'Bloqueo anti-ráfagas',
     trafficLimitAntiBurstDesc: (maxPerSec, maxIn3Sec) =>
@@ -2001,6 +2045,22 @@ const EN_DICTIONARY: TranslationDictionary = {
       'You have reached the 160-active-images limit for the Plus+ plan.',
     plusMaxServiceLimitExceededError:
       'You have reached the 10-active-services limit for the Plus+ plan.',
+    proPlanLimitNotice: (max) =>
+      `Pro plan: the first ${max} ${max === 1 ? 'image' : 'images'} will be processed.`,
+    proRemainingNotice: (remaining, total) =>
+      `Pro plan: ${remaining} of ${total} active images remaining.`,
+    proImageQuotaExceededError:
+      'You have reached the 350-active-images limit for the Pro plan.',
+    proServiceLimitExceededError:
+      'You have reached the 20-active-services limit for the Pro plan.',
+    proMaxPlanLimitNotice: (max) =>
+      `Pro+ plan: the first ${max} ${max === 1 ? 'image' : 'images'} will be processed.`,
+    proMaxRemainingNotice: (remaining, total) =>
+      `Pro+ plan: ${remaining} of ${total} active images remaining.`,
+    proMaxImageQuotaExceededError:
+      'You have reached the 600-active-images limit for the Pro+ plan.',
+    proMaxServiceLimitExceededError:
+      'You have reached the 50-active-services limit for the Pro+ plan.',
     guestExtractOnlyNotice:
       'You are not signed in, you can only test this method.',
     guestIpBlockedError: 'Your IP has been blocked. Sign in.',
@@ -2299,11 +2359,15 @@ const EN_DICTIONARY: TranslationDictionary = {
     dailyLimitNotice:
       'Your daily limit has been reached. Upgrade to a premium plan.',
     dailyLimitNoticeForLimit: (limit, planTier) =>
-      planTier === 'plus'
-        ? `You reached the daily limit of ${limit} queries on the Plus plan.`
-        : planTier === 'plus_max'
-          ? `You reached the daily limit of ${limit} queries on the Plus+ plan.`
-          : `You reached the daily limit of ${limit} queries. Upgrade to a premium plan.`,
+      planTier === 'pro_max'
+        ? `You reached the daily limit of ${limit} queries on the Pro+ plan.`
+        : planTier === 'pro'
+          ? `You reached the daily limit of ${limit} queries on the Pro plan.`
+          : planTier === 'plus_max'
+            ? `You reached the daily limit of ${limit} queries on the Plus+ plan.`
+            : planTier === 'plus'
+              ? `You reached the daily limit of ${limit} queries on the Plus plan.`
+              : `You reached the daily limit of ${limit} queries. Upgrade to a premium plan.`,
     dailyLimitPlaceholder: 'Daily limit reached...',
     defaultRequestError: 'Could not get a response from Search Link AI.',
     defaultStreamError: 'Error during live response stream.',
@@ -2446,6 +2510,14 @@ const EN_DICTIONARY: TranslationDictionary = {
       'You have reached the 30 monthly image edits limit on the Plus+ plan.',
     plusMaxEditDailyLimitReachedError:
       'You have reached the 5 daily image edits limit on the Plus+ plan.',
+    proEditMonthlyLimitReachedError:
+      'You have reached the 75 monthly image edits limit on the Pro plan.',
+    proEditDailyLimitReachedError:
+      'You have reached the 10 daily image edits limit on the Pro plan.',
+    proMaxEditMonthlyLimitReachedError:
+      'You have reached the 150 monthly image edits limit on the Pro+ plan.',
+    proMaxEditDailyLimitReachedError:
+      'You have reached the 20 daily image edits limit on the Pro+ plan.',
     trafficActionsAria: 'Traffic options',
     trafficTotalLabel: 'Total',
     trafficHourlyLabel: 'Per hour',
@@ -2468,6 +2540,8 @@ const EN_DICTIONARY: TranslationDictionary = {
     trafficLimitFreePlanRemainingLabel: 'Free plan',
     trafficLimitPlusPlanRemainingLabel: 'Plus plan',
     trafficLimitPlusMaxPlanRemainingLabel: 'Plus+ plan',
+    trafficLimitProPlanRemainingLabel: 'Pro plan',
+    trafficLimitProMaxPlanRemainingLabel: 'Pro+ plan',
     trafficLimitQuickSecurityLabel: 'Quick security',
     trafficLimitAntiBurstLabel: 'Anti-burst protection',
     trafficLimitAntiBurstDesc: (maxPerSec, maxIn3Sec) =>
@@ -3141,6 +3215,22 @@ const PT_DICTIONARY: TranslationDictionary = {
       'Você atingiu o limite de 160 imagens ativas do plano Plus+.',
     plusMaxServiceLimitExceededError:
       'Você atingiu o limite de 10 serviços ativos do plano Plus+.',
+    proPlanLimitNotice: (max) =>
+      `Plano Pro: ${max === 1 ? 'a imagem disponível será processada' : `as primeiras ${max} imagens serão processadas`}.`,
+    proRemainingNotice: (remaining, total) =>
+      `Plano Pro: restam ${remaining} de ${total} imagens ativas disponíveis.`,
+    proImageQuotaExceededError:
+      'Você atingiu o limite de 350 imagens ativas do plano Pro.',
+    proServiceLimitExceededError:
+      'Você atingiu o limite de 20 serviços ativos do plano Pro.',
+    proMaxPlanLimitNotice: (max) =>
+      `Plano Pro+: ${max === 1 ? 'a imagem disponível será processada' : `as primeiras ${max} imagens serão processadas`}.`,
+    proMaxRemainingNotice: (remaining, total) =>
+      `Plano Pro+: restam ${remaining} de ${total} imagens ativas disponíveis.`,
+    proMaxImageQuotaExceededError:
+      'Você atingiu o limite de 600 imagens ativas do plano Pro+.',
+    proMaxServiceLimitExceededError:
+      'Você atingiu o limite de 50 serviços ativos do plano Pro+.',
     guestExtractOnlyNotice:
       'Você não iniciou sessão, só pode testar este método.',
     guestIpBlockedError: 'Seu IP foi bloqueado. Inicie sessão.',
@@ -3440,11 +3530,15 @@ const PT_DICTIONARY: TranslationDictionary = {
     dailyLimitNotice:
       'Seu limite diário foi atingido. Mude para um plano premium.',
     dailyLimitNoticeForLimit: (limit, planTier) =>
-      planTier === 'plus'
-        ? `Você atingiu o limite diário de ${limit} consultas no plano Plus.`
-        : planTier === 'plus_max'
-          ? `Você atingiu o limite diário de ${limit} consultas no plano Plus+.`
-          : `Você atingiu o limite diário de ${limit} consultas. Mude para um plano premium.`,
+      planTier === 'pro_max'
+        ? `Você atingiu o limite diário de ${limit} consultas no plano Pro+.`
+        : planTier === 'pro'
+          ? `Você atingiu o limite diário de ${limit} consultas no plano Pro.`
+          : planTier === 'plus_max'
+            ? `Você atingiu o limite diário de ${limit} consultas no plano Plus+.`
+            : planTier === 'plus'
+              ? `Você atingiu o limite diário de ${limit} consultas no plano Plus.`
+              : `Você atingiu o limite diário de ${limit} consultas. Mude para um plano premium.`,
     dailyLimitPlaceholder: 'Limite diário atingido...',
     defaultRequestError: 'Não foi possível obter resposta do Search Link IA.',
     defaultStreamError: 'Erro durante a resposta ao vivo.',
@@ -3587,6 +3681,14 @@ const PT_DICTIONARY: TranslationDictionary = {
       'Você atingiu o limite de 30 edições de imagem por mês no plano Plus+.',
     plusMaxEditDailyLimitReachedError:
       'Você atingiu o limite de 5 edições de imagem por dia no plano Plus+.',
+    proEditMonthlyLimitReachedError:
+      'Você atingiu o limite de 75 edições de imagem por mês no plano Pro.',
+    proEditDailyLimitReachedError:
+      'Você atingiu o limite de 10 edições de imagem por dia no plano Pro.',
+    proMaxEditMonthlyLimitReachedError:
+      'Você atingiu o limite de 150 edições de imagem por mês no plano Pro+.',
+    proMaxEditDailyLimitReachedError:
+      'Você atingiu o limite de 20 edições de imagem por dia no plano Pro+.',
     trafficActionsAria: 'Opções de tráfego',
     trafficTotalLabel: 'No total',
     trafficHourlyLabel: 'Por hora',
@@ -3609,6 +3711,8 @@ const PT_DICTIONARY: TranslationDictionary = {
     trafficLimitFreePlanRemainingLabel: 'Plano gratuito',
     trafficLimitPlusPlanRemainingLabel: 'Plano Plus',
     trafficLimitPlusMaxPlanRemainingLabel: 'Plano Plus+',
+    trafficLimitProPlanRemainingLabel: 'Plano Pro',
+    trafficLimitProMaxPlanRemainingLabel: 'Plano Pro+',
     trafficLimitQuickSecurityLabel: 'Segurança rápida',
     trafficLimitAntiBurstLabel: 'Bloqueio anti-rajadas',
     trafficLimitAntiBurstDesc: (maxPerSec, maxIn3Sec) =>

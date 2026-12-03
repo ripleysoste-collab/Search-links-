@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { OrganizationServiceItem } from './DesktopOrganizationView';
 import { DataPanelSpinner } from './DataPanelSpinner';
 import {
@@ -6,6 +6,7 @@ import {
   type ServiceTrafficMetrics,
 } from '../lib/accountActionsClient';
 import type { TrafficFilterPeriod } from '../lib/appRoutes';
+import { supabase } from '../lib/supabaseClient';
 import { useI18n } from '../lib/i18n';
 
 interface ServiceTrafficFilterViewProps {
@@ -22,41 +23,145 @@ export function ServiceTrafficFilterView({
   const { t } = useI18n();
   const [metrics, setMetrics] = useState<ServiceTrafficMetrics | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [isUpdatingValue, setIsUpdatingValue] = useState(false);
+  const lastPeriodValueRef = useRef<number | null>(null);
+  const clearTimerRef = useRef<number | null>(null);
+  const baseRequestsRef = useRef(service.requestsCount);
+  baseRequestsRef.current = service.requestsCount;
+
+  const extractPeriodValue = (
+    nextMetrics: ServiceTrafficMetrics,
+    activePeriod: TrafficFilterPeriod,
+  ): number => {
+    const baseReq =
+      typeof baseRequestsRef.current === 'number' &&
+      Number.isFinite(baseRequestsRef.current)
+        ? Math.max(0, Math.trunc(baseRequestsRef.current))
+        : 0;
+    if (activePeriod === 'minute') return nextMetrics.minuteRequests;
+    if (activePeriod === 'hour') return nextMetrics.hourlyRequests;
+    if (activePeriod === 'day') return nextMetrics.dailyRequests;
+    return Math.max(baseReq, nextMetrics.totalRequests);
+  };
 
   useEffect(() => {
     let active = true;
     setIsLoading(true);
+    setIsUpdatingValue(false);
     setMetrics(null);
+    lastPeriodValueRef.current = null;
 
-    const loadMetrics = (isInitial = false) => {
+    const loadMetrics = (mode: 'initial' | 'silent' | 'live_order') => {
+      if (mode === 'live_order') {
+        if (clearTimerRef.current !== null) {
+          window.clearTimeout(clearTimerRef.current);
+          clearTimerRef.current = null;
+        }
+        setIsUpdatingValue(true);
+      }
+
       void fetchServiceTrafficMetrics(service.id)
         .then((res) => {
-          if (!active || !res) return;
-          setMetrics(res.metrics);
+          if (!active) return;
+          if (!res) {
+            if (mode === 'live_order') {
+              setIsUpdatingValue(false);
+            }
+            return;
+          }
+
+          const nextValue = extractPeriodValue(res.metrics, period);
+          const prevValue = lastPeriodValueRef.current;
+
+          if (mode === 'initial' || prevValue === null) {
+            lastPeriodValueRef.current = nextValue;
+            setMetrics(res.metrics);
+            setIsUpdatingValue(false);
+            return;
+          }
+
+          if (mode === 'live_order' || nextValue !== prevValue) {
+            if (clearTimerRef.current !== null) {
+              window.clearTimeout(clearTimerRef.current);
+            }
+            setIsUpdatingValue(true);
+            lastPeriodValueRef.current = nextValue;
+            setMetrics(res.metrics);
+            clearTimerRef.current = window.setTimeout(() => {
+              if (active) {
+                setIsUpdatingValue(false);
+              }
+            }, 320);
+          } else {
+            setMetrics(res.metrics);
+          }
         })
         .finally(() => {
-          if (active && isInitial) {
+          if (active && mode === 'initial') {
             setIsLoading(false);
           }
         });
     };
 
-    loadMetrics(true);
+    loadMetrics('initial');
+
+    const handleTrafficEvent = (event: Event) => {
+      const detail = (event as CustomEvent<{ serviceId?: string }>).detail;
+      if (!detail?.serviceId || detail.serviceId === service.id) {
+        loadMetrics('live_order');
+      }
+    };
+    window.addEventListener('searchlink:traffic-updated', handleTrafficEvent);
+
     const intervalId = window.setInterval(() => {
       if (document.visibilityState === 'visible') {
-        loadMetrics(false);
+        loadMetrics('silent');
       }
-    }, 5000);
+    }, 4000);
+
+    const realtimeChannel = supabase
+      ? supabase
+          .channel(`traffic-filter-live-${service.id}-${period}`)
+          .on(
+            'postgres_changes',
+            {
+              event: '*',
+              schema: 'public',
+              table: 'servicio_trafico_contadores',
+              filter: `servicio_id=eq.${service.id}`,
+            },
+            () => {
+              loadMetrics('live_order');
+            },
+          )
+          .on(
+            'postgres_changes',
+            {
+              event: 'UPDATE',
+              schema: 'public',
+              table: 'servicio_api_keys',
+              filter: `servicio_id=eq.${service.id}`,
+            },
+            () => {
+              loadMetrics('live_order');
+            },
+          )
+          .subscribe()
+      : null;
 
     return () => {
       active = false;
+      if (clearTimerRef.current !== null) {
+        window.clearTimeout(clearTimerRef.current);
+        clearTimerRef.current = null;
+      }
       window.clearInterval(intervalId);
+      window.removeEventListener('searchlink:traffic-updated', handleTrafficEvent);
+      if (realtimeChannel && supabase) {
+        void supabase.removeChannel(realtimeChannel);
+      }
     };
-  }, [service.id, service.requestsCount, period]);
-
-  if (isLoading) {
-    return <DataPanelSpinner />;
-  }
+  }, [service.id, period]);
 
   const baseRequests =
     typeof service.requestsCount === 'number' && Number.isFinite(service.requestsCount)
@@ -121,13 +226,25 @@ export function ServiceTrafficFilterView({
           >
             {label}
           </span>
-          <span
-            className={`font-semibold tracking-tight text-slate-950 tabular-nums leading-none ${
-              variant === 'desktop' ? 'text-6xl sm:text-[72px] mt-8' : 'text-[44px] mt-6'
+          <div
+            className={`flex items-center ${
+              variant === 'desktop'
+                ? 'mt-8 min-h-[72px]'
+                : 'mt-6 min-h-[44px]'
             }`}
           >
-            {value}
-          </span>
+            {isLoading || isUpdatingValue ? (
+              <DataPanelSpinner inline size={variant === 'desktop' ? 'lg' : 'md'} />
+            ) : (
+              <span
+                className={`font-semibold tracking-tight text-slate-950 tabular-nums leading-none ${
+                  variant === 'desktop' ? 'text-6xl sm:text-[72px]' : 'text-[44px]'
+                }`}
+              >
+                {value}
+              </span>
+            )}
+          </div>
         </div>
       </div>
     </div>

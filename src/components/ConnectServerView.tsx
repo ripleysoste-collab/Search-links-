@@ -355,10 +355,6 @@ export function ConnectServerView({
       ? 'w-7 h-7 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-900 hover:bg-slate-200/60 transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400'
       : 'w-9 h-9 rounded-xl flex items-center justify-center text-slate-500 active:text-slate-950 active:bg-slate-200/60 transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400';
 
-  if (isHydratingCloud) {
-    return <DataPanelSpinner />;
-  }
-
   return (
     <form
       onSubmit={handleRequestSync}
@@ -381,28 +377,35 @@ export function ConnectServerView({
                 : 'border-slate-200/90 bg-slate-50/75 focus-within:bg-white focus-within:border-blue-500/70'
             }`}
           >
-            <input
-              id={`connect-server-url-${variant}`}
-              type={showServerUrl ? 'text' : 'password'}
-              value={connState.serverUrl}
-              readOnly={isConnected}
-              disabled={isConnected}
-              onChange={(e) => {
-                if (isConnected) return;
-                updateConnectionDraft({ serverUrl: e.target.value });
-                if (formError) setFormError(null);
-                if (syncSuccessMessage) setSyncSuccessMessage(null);
-                if (pendingSyncConfirm) setPendingSyncConfirm(false);
-              }}
-              aria-label={t.connectServer.serverUrlAria}
-              autoComplete="new-password"
-              spellCheck={false}
-              inputMode="url"
-              data-lpignore="true"
-              className="flex-1 min-w-0 bg-transparent text-sm font-medium text-slate-900 focus:outline-none disabled:text-slate-600 disabled:cursor-default"
-            />
+            {isHydratingCloud ? (
+              <div className="flex-1 min-w-0 flex items-center min-h-[20px]">
+                <DataPanelSpinner inline size="sm" />
+              </div>
+            ) : (
+              <input
+                id={`connect-server-url-${variant}`}
+                type={showServerUrl ? 'text' : 'password'}
+                value={connState.serverUrl}
+                readOnly={isConnected}
+                disabled={isConnected}
+                onChange={(e) => {
+                  if (isConnected) return;
+                  updateConnectionDraft({ serverUrl: e.target.value });
+                  if (formError) setFormError(null);
+                  if (syncSuccessMessage) setSyncSuccessMessage(null);
+                  if (pendingSyncConfirm) setPendingSyncConfirm(false);
+                }}
+                aria-label={t.connectServer.serverUrlAria}
+                autoComplete="new-password"
+                spellCheck={false}
+                inputMode="url"
+                data-lpignore="true"
+                className="flex-1 min-w-0 bg-transparent text-sm font-medium text-slate-900 focus:outline-none disabled:text-slate-600 disabled:cursor-default"
+              />
+            )}
             <button
               type="button"
+              disabled={isHydratingCloud}
               onClick={() => setShowServerUrl((prev) => !prev)}
               aria-label={
                 showServerUrl
@@ -432,27 +435,33 @@ export function ConnectServerView({
           </span>
           <button
             type="button"
-            disabled={isConnected}
+            disabled={isConnected || isHydratingCloud}
             onClick={() => {
-              if (!isConnected) setServiceMenuOpen((prev) => !prev);
+              if (!isConnected && !isHydratingCloud) {
+                setServiceMenuOpen((prev) => !prev);
+              }
             }}
             aria-haspopup="menu"
-            aria-expanded={!isConnected && serviceMenuOpen}
+            aria-expanded={!isConnected && !isHydratingCloud && serviceMenuOpen}
             aria-label={t.connectServer.chooseServiceMenuAria}
             className={`w-full rounded-2xl border transition-colors flex items-center justify-between gap-2 px-3.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 ${boxHeightClass} ${
-              isConnected
+              isConnected || isHydratingCloud
                 ? 'border-slate-200/80 bg-slate-100/70 cursor-default opacity-80'
                 : serviceMenuOpen
                   ? 'border-blue-500/70 bg-white cursor-pointer'
                   : 'border-slate-200/90 bg-slate-50/75 hover:bg-white hover:border-slate-300 cursor-pointer'
             }`}
           >
-            <span className="text-sm font-medium text-slate-900 truncate min-h-[20px]">
-              {selectedServiceLabel}
+            <span className="text-sm font-medium text-slate-900 truncate min-h-[20px] flex items-center">
+              {isHydratingCloud ? (
+                <DataPanelSpinner inline size="sm" />
+              ) : (
+                selectedServiceLabel
+              )}
             </span>
 
             <div className="flex items-center gap-2 shrink-0">
-              {selectedService && (
+              {!isHydratingCloud && selectedService && (
                 <span className="text-[11px] font-medium text-slate-400 tabular-nums">
                   {selectedService.itemCount}
                 </span>
@@ -607,18 +616,25 @@ export function ConnectServerView({
           <div
             className={`rounded-2xl border border-slate-200/90 bg-slate-50/75 flex items-center gap-1 px-3.5 ${boxHeightClass}`}
           >
-            <input
-              id={`connect-server-secret-${variant}`}
-              type={showSecretKey ? 'text' : 'password'}
-              readOnly
-              value={connState.secretKey}
-              aria-label={t.connectServer.secretKeyAria}
-              autoComplete="off"
-              className="flex-1 min-w-0 bg-transparent font-mono text-xs tracking-wide text-slate-800 focus:outline-none select-all"
-            />
+            {isHydratingCloud ? (
+              <div className="flex-1 min-w-0 flex items-center min-h-[20px]">
+                <DataPanelSpinner inline size="sm" />
+              </div>
+            ) : (
+              <input
+                id={`connect-server-secret-${variant}`}
+                type={showSecretKey ? 'text' : 'password'}
+                readOnly
+                value={connState.secretKey}
+                aria-label={t.connectServer.secretKeyAria}
+                autoComplete="off"
+                className="flex-1 min-w-0 bg-transparent font-mono text-xs tracking-wide text-slate-800 focus:outline-none select-all"
+              />
+            )}
 
             <button
               type="button"
+              disabled={isHydratingCloud}
               onClick={() => setShowSecretKey((prev) => !prev)}
               aria-label={
                 showSecretKey
@@ -641,6 +657,7 @@ export function ConnectServerView({
 
             <button
               type="button"
+              disabled={isHydratingCloud || !connState.secretKey}
               onClick={() => void handleCopySecret()}
               aria-label={t.connectServer.copySecretAria}
               title={secretCopied ? t.common.copiedFem : t.common.copy}
@@ -849,7 +866,19 @@ export function ConnectServerView({
           )}
         </AnimatePresence>
 
-        {!isConnected ? (
+        {isHydratingCloud ? (
+          <div className="space-y-2">
+            <button
+              type="button"
+              disabled
+              className={`w-full rounded-2xl bg-slate-100 text-slate-500 text-sm font-semibold inline-flex items-center justify-center gap-2 cursor-wait ${
+                variant === 'mobile' ? 'min-h-[48px] py-3' : 'py-3'
+              }`}
+            >
+              <DataPanelSpinner inline size="sm" />
+            </button>
+          </div>
+        ) : !isConnected ? (
           <div className="space-y-2">
             <button
               type="submit"

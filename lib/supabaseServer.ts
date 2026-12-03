@@ -12,6 +12,7 @@ import {
   hasFreshKeyHashTrafficHydration,
   hydrateServiceTrafficLimitRuleFromDb,
   invalidateServiceLimitHydrationCache,
+  isPlanTier,
   markKeyHashRuleHydrated,
   markQuickSecurityEnabledForKeyHash,
   type PlanTier,
@@ -556,10 +557,9 @@ async function ensureServiceTrafficRuleHydrated(
 
           const rawPlan =
             typeof row.plan_tier === 'string' ? row.plan_tier.trim() : '';
-          const sqlPlanTier: PlanTier | undefined =
-            rawPlan === 'free' || rawPlan === 'plus' || rawPlan === 'plus_max'
-              ? rawPlan
-              : undefined;
+          const sqlPlanTier: PlanTier | undefined = isPlanTier(rawPlan)
+            ? rawPlan
+            : undefined;
           let resolvedOwnerUid = resolveServiceOwnerUserId(servicioId) || '';
           let effectivePlanTier: PlanTier | undefined =
             (resolvedOwnerUid
@@ -948,7 +948,7 @@ async function consumeServiceTrafficInSupabase(
         : null;
       if (cachedOwnerTier) {
         registerServicePlanTier(servicioId, cachedOwnerTier, cachedOwnerId || undefined);
-      } else if (rawPlan === 'free' || rawPlan === 'plus' || rawPlan === 'plus_max') {
+      } else if (isPlanTier(rawPlan)) {
         registerServicePlanTier(servicioId, rawPlan);
       }
       if (typeof row.anti_burst_enabled === 'boolean') {

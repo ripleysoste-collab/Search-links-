@@ -8,11 +8,18 @@ CREATE TABLE IF NOT EXISTS public.uso_historico_cuentas (
   free_api_requests_used integer NOT NULL DEFAULT 0 CHECK (free_api_requests_used >= 0),
   free_chat_day text,
   free_chat_used integer NOT NULL DEFAULT 0 CHECK (free_chat_used >= 0),
-  last_deleted_plan text NOT NULL DEFAULT 'free' CHECK (last_deleted_plan IN ('free', 'plus')),
+  last_deleted_plan text NOT NULL DEFAULT 'free' CHECK (last_deleted_plan IN ('free', 'plus', 'plus_max', 'pro', 'pro_max')),
   deletions_count integer NOT NULL DEFAULT 0 CHECK (deletions_count >= 0),
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()
 );
+
+ALTER TABLE public.uso_historico_cuentas
+  DROP CONSTRAINT IF EXISTS uso_historico_cuentas_last_deleted_plan_check;
+
+ALTER TABLE public.uso_historico_cuentas
+  ADD CONSTRAINT uso_historico_cuentas_last_deleted_plan_check
+  CHECK (last_deleted_plan IN ('free', 'plus', 'plus_max', 'pro', 'pro_max'));
 
 CREATE OR REPLACE FUNCTION public.set_uso_historico_cuentas_updated_at()
 RETURNS trigger
@@ -124,6 +131,8 @@ AS $$
 DECLARE
   v_uid uuid := auth.uid();
   v_email text := lower(trim(coalesce(auth.jwt() ->> 'email', '')));
+  v_raw_plan text := '';
+  v_is_paid boolean := false;
   v_hash text;
   v_added integer := GREATEST(0, coalesce(p_purged_images, 0));
   v_next integer := 0;
@@ -132,7 +141,28 @@ BEGIN
     RAISE EXCEPTION 'No autorizado';
   END IF;
 
-  IF coalesce(p_has_plus, false) OR v_added <= 0 THEN
+  SELECT lower(trim(coalesce(u.raw_app_meta_data ->> 'plan', u.raw_app_meta_data ->> 'tier', '')))
+    INTO v_raw_plan
+  FROM auth.users u
+  WHERE u.id = v_uid
+  LIMIT 1;
+
+  v_is_paid :=
+    v_raw_plan IN (
+      'plus', 'plus_max', 'plus+', 'plus-max', 'plus_mas', 'max',
+      'pro', 'pro_max', 'pro+', 'pro-max', 'pro_mas'
+    )
+    OR (
+      v_raw_plan NOT IN ('free', 'gratuito')
+      AND v_email IN (
+        'cristiancuerodiaz@gmail.com',
+        'cristiancuerodiaz@gmil.com',
+        'jonhn295@gmail.com',
+        'jonnh295@gmail.com'
+      )
+    );
+
+  IF v_is_paid OR v_added <= 0 THEN
     RETURN jsonb_build_object('ok', true, 'recorded', 0);
   END IF;
 
@@ -221,10 +251,36 @@ DECLARE
   v_month text := coalesce(NULLIF(trim(p_api_month), ''), to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM'));
   v_day text := coalesce(NULLIF(trim(p_chat_day), ''), to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD'));
   v_chat_used integer := GREATEST(0, coalesce(p_chat_used, 0));
+  v_raw_plan text := '';
+  v_deleted_plan text := 'free';
   v_auth_deleted boolean := false;
 BEGIN
   IF v_uid IS NULL THEN
     RAISE EXCEPTION 'No autorizado';
+  END IF;
+
+  SELECT lower(trim(coalesce(u.raw_app_meta_data ->> 'plan', u.raw_app_meta_data ->> 'tier', '')))
+    INTO v_raw_plan
+  FROM auth.users u
+  WHERE u.id = v_uid
+  LIMIT 1;
+
+  IF v_raw_plan IN ('pro_max', 'pro+', 'pro-max', 'pro_mas') THEN
+    v_deleted_plan := 'pro_max';
+  ELSIF v_raw_plan = 'pro' THEN
+    v_deleted_plan := 'pro';
+  ELSIF v_raw_plan IN ('plus_max', 'plus+', 'plus-max', 'plus_mas', 'max') THEN
+    v_deleted_plan := 'plus_max';
+  ELSIF v_raw_plan = 'plus' THEN
+    v_deleted_plan := 'plus';
+  ELSIF v_raw_plan IN ('free', 'gratuito') THEN
+    v_deleted_plan := 'free';
+  ELSIF v_email IN ('cristiancuerodiaz@gmail.com', 'cristiancuerodiaz@gmil.com') THEN
+    v_deleted_plan := 'plus_max';
+  ELSIF v_email IN ('jonhn295@gmail.com', 'jonnh295@gmail.com') THEN
+    v_deleted_plan := 'plus';
+  ELSE
+    v_deleted_plan := 'free';
   END IF;
 
   SELECT COALESCE(SUM(GREATEST(item_count, 0)), 0)::integer
@@ -251,7 +307,7 @@ BEGIN
   IF v_email <> '' THEN
     v_hash := public.compute_email_hash(v_email);
 
-    IF coalesce(p_has_plus, false) THEN
+    IF v_deleted_plan <> 'free' THEN
       INSERT INTO public.uso_historico_cuentas AS l (
         email_hash,
         free_images_used,
@@ -269,7 +325,7 @@ BEGIN
         0,
         v_day,
         0,
-        'plus',
+        v_deleted_plan,
         1
       )
       ON CONFLICT (email_hash) DO UPDATE
@@ -278,7 +334,7 @@ BEGIN
             free_api_requests_used = 0,
             free_chat_day = v_day,
             free_chat_used = 0,
-            last_deleted_plan = 'plus',
+            last_deleted_plan = v_deleted_plan,
             deletions_count = l.deletions_count + 1;
     ELSE
       INSERT INTO public.uso_historico_cuentas AS l (
@@ -356,7 +412,7 @@ BEGIN
   RETURN jsonb_build_object(
     'ok', true,
     'auth_deleted', v_auth_deleted,
-    'carried_plan', CASE WHEN coalesce(p_has_plus, false) THEN 'plus' ELSE 'free' END,
+    'carried_plan', v_deleted_plan,
     'archived_images', v_total_active_images
   );
 END;

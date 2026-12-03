@@ -108,3 +108,53 @@ $$;
 
 REVOKE ALL ON FUNCTION public.check_external_server_by_key_hash(text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.check_external_server_by_key_hash(text) TO anon, authenticated;
+
+-- Bloquea en base de datos la conexión de servidores externos para cuentas en plan gratuito.
+CREATE OR REPLACE FUNCTION public.enforce_servidores_externos_plan_tier()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, auth
+AS $$
+DECLARE
+  v_email text := '';
+  v_raw_plan text := '';
+  v_is_paid boolean := false;
+BEGIN
+  SELECT
+    lower(trim(coalesce(u.email, ''))),
+    lower(trim(coalesce(u.raw_app_meta_data ->> 'plan', u.raw_app_meta_data ->> 'tier', '')))
+    INTO v_email, v_raw_plan
+  FROM auth.users u
+  WHERE u.id = NEW.user_id
+  LIMIT 1;
+
+  v_is_paid :=
+    v_raw_plan IN (
+      'plus', 'plus_max', 'plus+', 'plus-max', 'plus_mas', 'max',
+      'pro', 'pro_max', 'pro+', 'pro-max', 'pro_mas'
+    )
+    OR (
+      v_raw_plan NOT IN ('free', 'gratuito')
+      AND v_email IN (
+        'cristiancuerodiaz@gmail.com',
+        'cristiancuerodiaz@gmil.com',
+        'jonhn295@gmail.com',
+        'jonnh295@gmail.com'
+      )
+    );
+
+  IF NOT v_is_paid THEN
+    RAISE EXCEPTION 'Conectar tu servidor externo requiere un plan de pago activo (Plus, Plus+, Pro o Pro+).';
+  END IF;
+
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_enforce_servidores_externos_plan_tier ON public.servidores_externos;
+CREATE TRIGGER trg_enforce_servidores_externos_plan_tier
+  BEFORE INSERT OR UPDATE ON public.servidores_externos
+  FOR EACH ROW
+  EXECUTE FUNCTION public.enforce_servidores_externos_plan_tier();
+

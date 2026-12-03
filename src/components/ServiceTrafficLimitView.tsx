@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Check, Copy, Crown, Eye, EyeOff, Loader2, Lock } from 'lucide-react';
 import type { OrganizationServiceItem } from './DesktopOrganizationView';
 import { DataPanelSpinner } from './DataPanelSpinner';
 import {
+  CLIENT_ANTI_BURST_BY_TIER,
   CLIENT_PLAN_LIMITS_BY_TIER,
   fetchServiceTrafficLimits,
   fetchServiceTrafficMetrics,
@@ -10,6 +11,7 @@ import {
   type PlanTier,
   type ServiceTrafficMetrics,
 } from '../lib/accountActionsClient';
+import { supabase } from '../lib/supabaseClient';
 import { useI18n } from '../lib/i18n';
 
 const QUICK_SECURITY_SIGNATURE_HEADER = 'X-SearchLink-Signature';
@@ -30,6 +32,7 @@ interface LimitInputBoxProps {
   label: string;
   value: string;
   maxLimit: number;
+  isLoading?: boolean;
   onChange: (nextValue: string) => void;
   variant: 'desktop' | 'mobile';
   glowDelay: string;
@@ -40,6 +43,7 @@ function LimitInputBox({
   label,
   value,
   maxLimit,
+  isLoading = false,
   onChange,
   variant,
   glowDelay,
@@ -64,33 +68,39 @@ function LimitInputBox({
         >
           {label}
         </label>
-        <input
-          id={id}
-          type="text"
-          inputMode="numeric"
-          pattern="[0-9]*"
-          value={value}
-          onChange={(e) => {
-            const digitsOnly = e.target.value.replace(/[^\d]/g, '');
-            if (!digitsOnly) {
-              onChange('');
-              return;
-            }
-            const numeric = Math.min(maxLimit, Number(digitsOnly));
-            onChange(String(numeric));
-          }}
-          onBlur={() => {
-            if (value === '') {
-              onChange(String(maxLimit));
-              return;
-            }
-            const numeric = Math.max(1, Math.min(maxLimit, Number(value) || maxLimit));
-            onChange(String(numeric));
-          }}
-          placeholder={String(maxLimit)}
-          autoComplete="off"
-          className="w-full bg-transparent text-2xl font-semibold tracking-tight text-slate-950 tabular-nums leading-none focus:outline-none mt-3"
-        />
+        <div className="mt-3 flex items-center min-h-[24px]">
+          {isLoading ? (
+            <DataPanelSpinner inline size="sm" />
+          ) : (
+            <input
+              id={id}
+              type="text"
+              inputMode="numeric"
+              pattern="[0-9]*"
+              value={value}
+              onChange={(e) => {
+                const digitsOnly = e.target.value.replace(/[^\d]/g, '');
+                if (!digitsOnly) {
+                  onChange('');
+                  return;
+                }
+                const numeric = Math.min(maxLimit, Number(digitsOnly));
+                onChange(String(numeric));
+              }}
+              onBlur={() => {
+                if (value === '') {
+                  onChange(String(maxLimit));
+                  return;
+                }
+                const numeric = Math.max(1, Math.min(maxLimit, Number(value) || maxLimit));
+                onChange(String(numeric));
+              }}
+              placeholder={String(maxLimit)}
+              autoComplete="off"
+              className="w-full bg-transparent text-2xl font-semibold tracking-tight text-slate-950 tabular-nums leading-none focus:outline-none"
+            />
+          )}
+        </div>
       </div>
     </div>
   );
@@ -99,6 +109,7 @@ function LimitInputBox({
 interface PlanAllowanceBoxProps {
   label: string;
   remainingValue: number;
+  isUpdating?: boolean;
   variant: 'desktop' | 'mobile';
   glowDelay: string;
 }
@@ -106,6 +117,7 @@ interface PlanAllowanceBoxProps {
 function PlanAllowanceBox({
   label,
   remainingValue,
+  isUpdating = false,
   variant,
   glowDelay,
 }: PlanAllowanceBoxProps) {
@@ -126,9 +138,15 @@ function PlanAllowanceBox({
         <span className="text-xs font-medium text-slate-500 leading-snug">
           {label}
         </span>
-        <span className="text-2xl font-semibold tracking-tight text-slate-950 tabular-nums leading-none mt-3">
-          {remainingValue}
-        </span>
+        <div className="mt-3 flex items-center min-h-[24px]">
+          {isUpdating ? (
+            <DataPanelSpinner inline size="sm" />
+          ) : (
+            <span className="text-2xl font-semibold tracking-tight text-slate-950 tabular-nums leading-none">
+              {remainingValue}
+            </span>
+          )}
+        </div>
       </div>
     </div>
   );
@@ -170,6 +188,11 @@ export function ServiceTrafficLimitView({
   const [saveError, setSaveError] = useState<string | null>(null);
   const [metrics, setMetrics] = useState<ServiceTrafficMetrics | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [isUpdatingRemaining, setIsUpdatingRemaining] = useState(false);
+  const lastRemainingRef = useRef<number | null>(null);
+  const remainingClearTimerRef = useRef<number | null>(null);
+  const fallbackAccountRef = useRef(totalAccountRequests);
+  fallbackAccountRef.current = totalAccountRequests;
 
   const isFreePlan = activePlanTier === 'free';
   const effectiveAntiBurstEnabled = isFreePlan ? true : antiBurstEnabled;
@@ -188,6 +211,8 @@ export function ServiceTrafficLimitView({
     let active = true;
     const defaults = CLIENT_PLAN_LIMITS_BY_TIER[planTier];
     setIsLoading(true);
+    setIsUpdatingRemaining(false);
+    lastRemainingRef.current = null;
     setPerMinuteLimit(String(defaults.maxRequestsPerMinute));
     setPerHourLimit(String(defaults.maxRequestsPerHour));
     setDailyLimit(String(defaults.maxRequestsPerDay));
@@ -201,13 +226,30 @@ export function ServiceTrafficLimitView({
     setSaveError(null);
     setMetrics(null);
 
+    const computeRemaining = (
+      nextTier: PlanTier,
+      nextMetrics: ServiceTrafficMetrics,
+    ) => {
+      const limits = CLIENT_PLAN_LIMITS_BY_TIER[nextTier];
+      const fallbackUsed = Number.isFinite(fallbackAccountRef.current)
+        ? Math.max(0, Math.trunc(fallbackAccountRef.current))
+        : 0;
+      const usedMonthly =
+        nextMetrics.hasCountersTable && nextMetrics.hasMonthCounter
+          ? nextMetrics.accountMonthlyRequests
+          : fallbackUsed;
+      return Math.max(0, limits.maxApiRequestsMonthly - usedMonthly);
+    };
+
     void Promise.all([
       fetchServiceTrafficLimits(service.id),
       fetchServiceTrafficMetrics(service.id),
     ])
       .then(([limitsRes, metricsRes]) => {
         if (!active) return;
+        let resolvedTier = planTier;
         if (limitsRes) {
+          resolvedTier = limitsRes.planTier;
           setActivePlanTier(limitsRes.planTier);
           setPerMinuteLimit(String(limitsRes.rule.perMinuteLimit));
           setPerHourLimit(String(limitsRes.rule.perHourLimit));
@@ -224,7 +266,13 @@ export function ServiceTrafficLimitView({
           );
         }
         if (metricsRes) {
+          resolvedTier = metricsRes.planTier;
+          setActivePlanTier(metricsRes.planTier);
           setMetrics(metricsRes.metrics);
+          lastRemainingRef.current = computeRemaining(
+            resolvedTier,
+            metricsRes.metrics,
+          );
         }
       })
       .finally(() => {
@@ -233,8 +281,106 @@ export function ServiceTrafficLimitView({
         }
       });
 
+    const refreshRemaining = (mode: 'silent' | 'live_order') => {
+      if (mode === 'live_order') {
+        if (remainingClearTimerRef.current !== null) {
+          window.clearTimeout(remainingClearTimerRef.current);
+          remainingClearTimerRef.current = null;
+        }
+        setIsUpdatingRemaining(true);
+      }
+
+      void fetchServiceTrafficMetrics(service.id).then((res) => {
+        if (!active) return;
+        if (!res) {
+          if (mode === 'live_order') {
+            setIsUpdatingRemaining(false);
+          }
+          return;
+        }
+
+        const nextRemaining = computeRemaining(res.planTier, res.metrics);
+        const prevRemaining = lastRemainingRef.current;
+
+        if (
+          mode === 'live_order' ||
+          (prevRemaining !== null && nextRemaining !== prevRemaining)
+        ) {
+          if (remainingClearTimerRef.current !== null) {
+            window.clearTimeout(remainingClearTimerRef.current);
+          }
+          setIsUpdatingRemaining(true);
+          lastRemainingRef.current = nextRemaining;
+          setActivePlanTier(res.planTier);
+          setMetrics(res.metrics);
+          remainingClearTimerRef.current = window.setTimeout(() => {
+            if (active) {
+              setIsUpdatingRemaining(false);
+            }
+          }, 320);
+        } else {
+          lastRemainingRef.current = nextRemaining;
+          setActivePlanTier(res.planTier);
+          setMetrics(res.metrics);
+        }
+      });
+    };
+
+    const handleTrafficEvent = (event: Event) => {
+      const detail = (event as CustomEvent<{ serviceId?: string }>).detail;
+      if (!detail?.serviceId || detail.serviceId === service.id) {
+        refreshRemaining('live_order');
+      }
+    };
+    window.addEventListener('searchlink:traffic-updated', handleTrafficEvent);
+
+    const intervalId = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        refreshRemaining('silent');
+      }
+    }, 4000);
+
+    const realtimeChannel = supabase
+      ? supabase
+          .channel(`traffic-limit-live-${service.id}`)
+          .on(
+            'postgres_changes',
+            {
+              event: '*',
+              schema: 'public',
+              table: 'servicio_trafico_contadores',
+              filter: `servicio_id=eq.${service.id}`,
+            },
+            () => {
+              refreshRemaining('live_order');
+            },
+          )
+          .on(
+            'postgres_changes',
+            {
+              event: 'UPDATE',
+              schema: 'public',
+              table: 'servicio_api_keys',
+              filter: `servicio_id=eq.${service.id}`,
+            },
+            () => {
+              refreshRemaining('live_order');
+            },
+          )
+          .subscribe()
+      : null;
+
     return () => {
       active = false;
+      if (remainingClearTimerRef.current !== null) {
+        window.clearTimeout(remainingClearTimerRef.current);
+        remainingClearTimerRef.current = null;
+      }
+      window.clearInterval(intervalId);
+      window.removeEventListener('searchlink:traffic-updated', handleTrafficEvent);
+      if (realtimeChannel && supabase) {
+        void supabase.removeChannel(realtimeChannel);
+      }
     };
   }, [service.id, planTier]);
 
@@ -258,11 +404,15 @@ export function ServiceTrafficLimitView({
   );
 
   const planRemainingLabel =
-    activePlanTier === 'plus_max'
-      ? t.org.trafficLimitPlusMaxPlanRemainingLabel
-      : activePlanTier === 'plus'
-        ? t.org.trafficLimitPlusPlanRemainingLabel
-        : t.org.trafficLimitFreePlanRemainingLabel;
+    activePlanTier === 'pro_max'
+      ? t.org.trafficLimitProMaxPlanRemainingLabel
+      : activePlanTier === 'pro'
+        ? t.org.trafficLimitProPlanRemainingLabel
+        : activePlanTier === 'plus_max'
+          ? t.org.trafficLimitPlusMaxPlanRemainingLabel
+          : activePlanTier === 'plus'
+            ? t.org.trafficLimitPlusPlanRemainingLabel
+            : t.org.trafficLimitFreePlanRemainingLabel;
 
   const handleCopySecret = async () => {
     if (isFreePlan) {
@@ -349,10 +499,10 @@ export function ServiceTrafficLimitView({
     }
   };
 
-  const antiBurstMaxPerSec =
-    activePlanTier === 'plus_max' ? 25 : activePlanTier === 'plus' ? 15 : 8;
-  const antiBurstMaxIn3Sec =
-    activePlanTier === 'plus_max' ? 40 : activePlanTier === 'plus' ? 25 : 12;
+  const activeAntiBurst =
+    CLIENT_ANTI_BURST_BY_TIER[activePlanTier] ?? CLIENT_ANTI_BURST_BY_TIER.free;
+  const antiBurstMaxPerSec = activeAntiBurst.maxPerSecond;
+  const antiBurstMaxIn3Sec = activeAntiBurst.maxIn3Seconds;
 
   const containerPadding = variant === 'desktop' ? 'px-8 py-7' : 'px-5 py-5';
   const secretBoxHeightClass =
@@ -361,10 +511,6 @@ export function ServiceTrafficLimitView({
     variant === 'desktop'
       ? 'w-7 h-7 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer shrink-0 disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400'
       : 'w-9 h-9 rounded-xl flex items-center justify-center text-slate-500 active:text-slate-950 active:bg-slate-100 transition-colors cursor-pointer shrink-0 disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400';
-
-  if (isLoading) {
-    return <DataPanelSpinner />;
-  }
 
   return (
     <div
@@ -383,6 +529,7 @@ export function ServiceTrafficLimitView({
             label={t.org.trafficLimitPerMinuteLabel}
             value={perMinuteLimit}
             maxLimit={activeLimits.maxRequestsPerMinute}
+            isLoading={isLoading}
             onChange={(val) => {
               setSaveError(null);
               setPerMinuteLimit(val);
@@ -395,6 +542,7 @@ export function ServiceTrafficLimitView({
             label={t.org.trafficLimitPerHourLabel}
             value={perHourLimit}
             maxLimit={activeLimits.maxRequestsPerHour}
+            isLoading={isLoading}
             onChange={(val) => {
               setSaveError(null);
               setPerHourLimit(val);
@@ -407,6 +555,7 @@ export function ServiceTrafficLimitView({
             label={t.org.trafficLimitDailyLabel}
             value={dailyLimit}
             maxLimit={activeLimits.maxRequestsPerDay}
+            isLoading={isLoading}
             onChange={(val) => {
               setSaveError(null);
               setDailyLimit(val);
@@ -417,6 +566,7 @@ export function ServiceTrafficLimitView({
           <PlanAllowanceBox
             label={planRemainingLabel}
             remainingValue={remainingPlanRequests}
+            isUpdating={isLoading || isUpdatingRemaining}
             variant={variant}
             glowDelay="-4.8s"
           />
@@ -446,17 +596,17 @@ export function ServiceTrafficLimitView({
             <button
               type="button"
               role="switch"
-              disabled={isFreePlan}
-              aria-disabled={isFreePlan}
+              disabled={isFreePlan || isLoading}
+              aria-disabled={isFreePlan || isLoading}
               aria-checked={effectiveAntiBurstEnabled}
               aria-label={t.org.trafficLimitAntiBurstLabel}
               onClick={() => {
-                if (isFreePlan) return;
+                if (isFreePlan || isLoading) return;
                 setSaveError(null);
                 setAntiBurstEnabled((prev) => !prev);
               }}
               className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600/40 ${
-                isFreePlan ? 'cursor-not-allowed opacity-75' : 'cursor-pointer'
+                isFreePlan || isLoading ? 'cursor-not-allowed opacity-75' : 'cursor-pointer'
               } ${effectiveAntiBurstEnabled ? 'bg-blue-600' : 'bg-slate-200'}`}
             >
               <span
@@ -500,22 +650,28 @@ export function ServiceTrafficLimitView({
                 isFreePlan ? 'cursor-pointer' : ''
               }`}
             >
-              <input
-                id={`traffic-limit-quick-secret-${variant}-${service.id}`}
-                type={!isFreePlan && showSecretKey ? 'text' : 'password'}
-                readOnly
-                value={effectiveQuickSecuritySecret}
-                placeholder="••••••••••••••••••••••••••••••••••••••••••••••"
-                aria-label={t.org.trafficLimitSecretAria}
-                autoComplete="off"
-                className={`flex-1 min-w-0 bg-transparent font-mono text-xs tracking-wide text-slate-800 placeholder:text-slate-400 focus:outline-none ${
-                  isFreePlan ? 'pointer-events-none select-none' : 'select-all'
-                }`}
-              />
+              {isLoading ? (
+                <div className="flex-1 min-w-0 flex items-center min-h-[20px]">
+                  <DataPanelSpinner inline size="sm" />
+                </div>
+              ) : (
+                <input
+                  id={`traffic-limit-quick-secret-${variant}-${service.id}`}
+                  type={!isFreePlan && showSecretKey ? 'text' : 'password'}
+                  readOnly
+                  value={effectiveQuickSecuritySecret}
+                  placeholder="••••••••••••••••••••••••••••••••••••••••••••••"
+                  aria-label={t.org.trafficLimitSecretAria}
+                  autoComplete="off"
+                  className={`flex-1 min-w-0 bg-transparent font-mono text-xs tracking-wide text-slate-800 placeholder:text-slate-400 focus:outline-none ${
+                    isFreePlan ? 'pointer-events-none select-none' : 'select-all'
+                  }`}
+                />
+              )}
 
               <button
                 type="button"
-                disabled={!isFreePlan && !effectiveQuickSecuritySecret}
+                disabled={isLoading || (!isFreePlan && !effectiveQuickSecuritySecret)}
                 onClick={(e) => {
                   e.stopPropagation();
                   if (isFreePlan) {
@@ -545,7 +701,7 @@ export function ServiceTrafficLimitView({
 
               <button
                 type="button"
-                disabled={!isFreePlan && !effectiveQuickSecuritySecret}
+                disabled={isLoading || (!isFreePlan && !effectiveQuickSecuritySecret)}
                 onClick={(e) => {
                   e.stopPropagation();
                   void handleCopySecret();
@@ -612,7 +768,7 @@ export function ServiceTrafficLimitView({
         <button
           type="button"
           onClick={() => void handleSave()}
-          disabled={saving}
+          disabled={saving || isLoading}
           className={`w-full rounded-2xl bg-blue-600 hover:bg-blue-700 active:scale-[0.99] disabled:opacity-70 text-white text-sm font-semibold inline-flex items-center justify-center gap-2 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600/40 ${
             variant === 'mobile' ? 'min-h-[48px] py-3' : 'py-3'
           }`}

@@ -73,6 +73,11 @@ export function ServiceEndpointTestView({
         effectiveKey,
       );
       setEndpointTestResult(result);
+      window.dispatchEvent(
+        new CustomEvent('searchlink:traffic-updated', {
+          detail: { serviceId: service.id },
+        }),
+      );
     } finally {
       setTestingEndpoint(false);
     }

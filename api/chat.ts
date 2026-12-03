@@ -1,6 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import {
   fetchUserFreeUsageLedger,
+  getPlanDisplayName,
   isAdminTestEmail,
   resolveUserPlanTier,
   verifySupabaseBearerUser,
@@ -111,12 +112,12 @@ export default async function handler(req: VercelLikeRequest, res: ServerRespons
       limit: limitStatus.limit,
       day: limitStatus.day,
       error:
-        planTier === 'plus' || planTier === 'plus_max'
+        planTier !== 'free'
           ? locale === 'en'
-            ? `You have reached your daily limit of ${limitStatus.limit} Search AI queries on the ${planTier === 'plus_max' ? 'Plus+' : 'Plus'} plan.`
+            ? `You have reached your daily limit of ${limitStatus.limit} Search AI queries on the ${getPlanDisplayName(planTier)} plan.`
             : locale === 'pt'
-              ? `Você atingiu seu limite diário de ${limitStatus.limit} consultas no Search IA no plano ${planTier === 'plus_max' ? 'Plus+' : 'Plus'}.`
-              : `Has alcanzado tu límite diario de ${limitStatus.limit} consultas de Search IA en el plan ${planTier === 'plus_max' ? 'Plus+' : 'Plus'}.`
+              ? `Você atingiu seu limite diário de ${limitStatus.limit} consultas no Search IA no plano ${getPlanDisplayName(planTier)}.`
+              : `Has alcanzado tu límite diario de ${limitStatus.limit} consultas de Search IA en el plan ${getPlanDisplayName(planTier)}.`
           : locale === 'en'
             ? 'Your daily limit has been reached, upgrade to a premium plan.'
             : locale === 'pt'

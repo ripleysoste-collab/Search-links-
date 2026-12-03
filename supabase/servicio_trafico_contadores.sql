@@ -173,8 +173,23 @@ BEGIN
   WHERE u.id = v_user_id
   LIMIT 1;
 
-  IF v_raw_plan IN ('plus_max', 'plus+', 'plus-max', 'plus_mas', 'max', 'pro')
-     OR v_email IN ('cristiancuerodiaz@gmail.com', 'cristiancuerodiaz@gmil.com') THEN
+  IF v_raw_plan IN ('pro_max', 'pro+', 'pro-max', 'pro_mas') THEN
+    v_plan_tier := 'pro_max';
+    v_plan_monthly := 150000;
+    v_plan_minute := 300;
+    v_plan_hour := 6000;
+    v_plan_day := 25000;
+    v_burst_max_1s := 60;
+    v_burst_max_3s := 100;
+  ELSIF v_raw_plan = 'pro' THEN
+    v_plan_tier := 'pro';
+    v_plan_monthly := 75000;
+    v_plan_minute := 200;
+    v_plan_hour := 3000;
+    v_plan_day := 12000;
+    v_burst_max_1s := 40;
+    v_burst_max_3s := 65;
+  ELSIF v_raw_plan IN ('plus_max', 'plus+', 'plus-max', 'plus_mas', 'max') THEN
     v_plan_tier := 'plus_max';
     v_plan_monthly := 25000;
     v_plan_minute := 120;
@@ -182,8 +197,31 @@ BEGIN
     v_plan_day := 5000;
     v_burst_max_1s := 25;
     v_burst_max_3s := 40;
-  ELSIF v_raw_plan = 'plus'
-     OR v_email IN ('jonhn295@gmail.com', 'jonnh295@gmail.com') THEN
+  ELSIF v_raw_plan = 'plus' THEN
+    v_plan_tier := 'plus';
+    v_plan_monthly := 8000;
+    v_plan_minute := 60;
+    v_plan_hour := 600;
+    v_plan_day := 2000;
+    v_burst_max_1s := 15;
+    v_burst_max_3s := 25;
+  ELSIF v_raw_plan IN ('free', 'gratuito') THEN
+    v_plan_tier := 'free';
+    v_plan_monthly := 1000;
+    v_plan_minute := 20;
+    v_plan_hour := 150;
+    v_plan_day := 400;
+    v_burst_max_1s := 8;
+    v_burst_max_3s := 12;
+  ELSIF v_email IN ('cristiancuerodiaz@gmail.com', 'cristiancuerodiaz@gmil.com') THEN
+    v_plan_tier := 'plus_max';
+    v_plan_monthly := 25000;
+    v_plan_minute := 120;
+    v_plan_hour := 1500;
+    v_plan_day := 5000;
+    v_burst_max_1s := 25;
+    v_burst_max_3s := 40;
+  ELSIF v_email IN ('jonhn295@gmail.com', 'jonnh295@gmail.com') THEN
     v_plan_tier := 'plus';
     v_plan_monthly := 8000;
     v_plan_minute := 60;
@@ -221,7 +259,11 @@ BEGIN
   WHERE sl.servicio_id = v_servicio_id
   LIMIT 1;
 
-  v_anti_burst_enabled := COALESCE(v_anti_burst_enabled, false);
+  IF v_plan_tier = 'free' THEN
+    v_anti_burst_enabled := true;
+  ELSE
+    v_anti_burst_enabled := COALESCE(v_anti_burst_enabled, false);
+  END IF;
   v_is_suspended := COALESCE(v_is_suspended, false);
   v_suspend_message := COALESCE(v_suspend_message, '');
 
@@ -623,12 +665,14 @@ BEGIN
     AND c.window_type = 'month'
     AND c.window_key = v_month_key;
 
-  IF v_email <> '' AND v_email <> 'cristiancuerodiaz@gmail.com' AND to_regclass('public.uso_historico_cuentas') IS NOT NULL THEN
+  IF v_email <> ''
+     AND v_email NOT IN ('cristiancuerodiaz@gmail.com', 'cristiancuerodiaz@gmil.com', 'jonhn295@gmail.com', 'jonnh295@gmail.com')
+     AND to_regclass('public.uso_historico_cuentas') IS NOT NULL THEN
     PERFORM 1
     FROM auth.users u
     WHERE u.id = v_uid
       AND lower(trim(coalesce(u.raw_app_meta_data ->> 'plan', u.raw_app_meta_data ->> 'tier', '')))
-          IN ('plus', 'plus_max', 'plus+', 'plus-max', 'plus_mas', 'max', 'pro');
+          IN ('plus', 'plus_max', 'plus+', 'plus-max', 'plus_mas', 'max', 'pro', 'pro_max', 'pro+', 'pro-max', 'pro_mas');
 
     IF NOT FOUND THEN
       SELECT
