@@ -81,15 +81,36 @@ export async function startRemoteServiceImageEdit(input: {
   );
 
   const json = (await response.json().catch(() => null)) as
-    | { ok?: boolean; job?: ClientServiceImageEditJob; error?: string; policyBlocked?: boolean }
+    | {
+        ok?: boolean;
+        job?: ClientServiceImageEditJob;
+        error?: string;
+        policyBlocked?: boolean;
+        quotaExceeded?: boolean;
+        editLimitReached?: boolean;
+        used?: number;
+        limit?: number;
+      }
     | null;
 
   if (!response.ok || !json?.ok || !json.job) {
     const err = new Error(
       json?.error || `No se pudo iniciar la edición (${response.status}).`,
-    ) as Error & { policyBlocked?: boolean };
+    ) as Error & {
+      policyBlocked?: boolean;
+      quotaExceeded?: boolean;
+      editLimitReached?: boolean;
+      used?: number;
+      limit?: number;
+    };
     if (json?.policyBlocked || response.status === 403) {
       err.policyBlocked = true;
+    }
+    if (json?.quotaExceeded || json?.editLimitReached || response.status === 429) {
+      err.quotaExceeded = true;
+      err.editLimitReached = Boolean(json?.editLimitReached ?? true);
+      if (typeof json?.used === 'number') err.used = json.used;
+      if (typeof json?.limit === 'number') err.limit = json.limit;
     }
     throw err;
   }

@@ -15,6 +15,7 @@ import {
   type ClientServiceImageEditJob,
   type ImageEditStage,
 } from '../lib/imageEditClient';
+import type { PlanTier } from '../lib/accountActionsClient';
 import { useI18n } from '../lib/i18n';
 
 export interface ProductImageUpdatedEvent {
@@ -33,6 +34,10 @@ export interface ProductImageUpdatedEvent {
 interface ServiceEditViewProps {
   service: OrganizationServiceItem;
   variant: 'desktop' | 'mobile';
+  planTier?: PlanTier;
+  freeEditsUsed?: number;
+  freeEditsLimit?: number;
+  onFreeEditConsumed?: () => void;
   onOpenEditDocumentation?: () => void;
   onProductImageUpdated?: (event: ProductImageUpdatedEvent) => void;
 }
@@ -52,6 +57,10 @@ const SEEN_FADE_DURATION_MS = 560;
 export function ServiceEditView({
   service,
   variant,
+  planTier = 'free',
+  freeEditsUsed = 0,
+  freeEditsLimit = 2,
+  onFreeEditConsumed,
   onOpenEditDocumentation,
   onProductImageUpdated,
 }: ServiceEditViewProps) {
@@ -64,6 +73,12 @@ export function ServiceEditView({
   const [urlInputModeItemId, setUrlInputModeItemId] = useState<string | null>(null);
   const [urlInputValue, setUrlInputValue] = useState('');
   const [failedIds, setFailedIds] = useState<Record<string, boolean>>({});
+  const [editQuotaError, setEditQuotaError] = useState<string | null>(null);
+
+  const isFreePlan = planTier === 'free';
+  const effectiveFreeEditsLimit = Math.max(1, freeEditsLimit || 2);
+  const isFreeEditLimitReached =
+    isFreePlan && freeEditsUsed >= effectiveFreeEditsLimit;
 
   // Jobs keyed by productId: remote jobs synced from server + local red/error states
   const [jobsByProduct, setJobsByProduct] = useState<
@@ -334,6 +349,12 @@ export function ServiceEditView({
     sourceType: EditImageSourceOption,
     loadBlob: () => Promise<{ blob: Blob; sourceUrl?: string }>,
   ) => {
+    if (isFreeEditLimitReached) {
+      setEditQuotaError(t.org.freeEditLimitReachedError);
+      return;
+    }
+    setEditQuotaError(null);
+
     const localJobId = `local-${item.id}-${Date.now()}`;
     const nowIso = new Date().toISOString();
 
@@ -378,6 +399,8 @@ export function ServiceEditView({
         savedPercent: compressed.savedPercent,
       });
 
+      onFreeEditConsumed?.();
+
       if (serviceIdRef.current !== service.id) return;
 
       setJobsByProduct((prev) => ({
@@ -386,7 +409,27 @@ export function ServiceEditView({
       }));
     } catch (err) {
       if (serviceIdRef.current !== service.id) return;
-      const errObj = err as Error & { policyBlocked?: boolean };
+      const errObj = err as Error & {
+        policyBlocked?: boolean;
+        quotaExceeded?: boolean;
+        editLimitReached?: boolean;
+      };
+      if (errObj?.quotaExceeded || errObj?.editLimitReached) {
+        setJobsByProduct((prev) => {
+          const copy = { ...prev };
+          if (copy[item.id]?.id === localJobId) {
+            delete copy[item.id];
+          }
+          return copy;
+        });
+        setEditQuotaError(
+          err instanceof Error && err.message
+            ? err.message
+            : t.org.freeEditLimitReachedError,
+        );
+        return;
+      }
+
       const isPolicy = Boolean(errObj?.policyBlocked);
       const errMsg =
         err instanceof Error
@@ -540,6 +583,22 @@ export function ServiceEditView({
         className="hidden"
       />
 
+      {isFreePlan && (
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-1">
+          <span className="text-xs font-medium text-slate-500 tabular-nums">
+            {t.org.freeEditMonthlyCounter(
+              Math.min(freeEditsUsed, effectiveFreeEditsLimit),
+              effectiveFreeEditsLimit,
+            )}
+          </span>
+          {(editQuotaError || isFreeEditLimitReached) && (
+            <span role="status" className="text-xs font-medium text-rose-600">
+              {editQuotaError || t.org.freeEditLimitReachedError}
+            </span>
+          )}
+        </div>
+      )}
+
       {editableImages.length > 0 && (
         <div
           className={
@@ -580,6 +639,11 @@ export function ServiceEditView({
                   disabled={isInFlight}
                   onClick={() => {
                     if (isInFlight) return;
+                    if (isFreeEditLimitReached) {
+                      setActiveItemId(null);
+                      setEditQuotaError(t.org.freeEditLimitReachedError);
+                      return;
+                    }
                     setPendingAction(null);
                     setUrlInputModeItemId(null);
                     setUrlInputValue('');
@@ -784,6 +848,12 @@ export function ServiceEditView({
                                   <button
                                     type="button"
                                     onClick={() => {
+                                      if (isFreeEditLimitReached) {
+                                        setPendingAction(null);
+                                        setActiveItemId(null);
+                                        setEditQuotaError(t.org.freeEditLimitReachedError);
+                                        return;
+                                      }
                                       if (pendingAction === 'storage') {
                                         fileTargetItemRef.current = item;
                                         setPendingAction(null);

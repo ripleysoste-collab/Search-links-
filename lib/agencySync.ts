@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import type { IncomingHttpHeaders } from 'node:http';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import {
+  resolveUserPlanTier,
   verifySupabaseBearerUser,
   type AuthenticatedRequestUser,
 } from './planLimits.ts';
@@ -180,6 +181,14 @@ export async function executeAgencyServerSync(
       ok: false,
       status: 401,
       error: 'Inicia sesión con Google para sincronizar tus servicios.',
+    };
+  }
+
+  if (resolveUserPlanTier(authUser.email, authUser.appMetadata) === 'free') {
+    return {
+      ok: false,
+      status: 403,
+      error: 'Conectar tu servidor es una función premium.',
     };
   }
 
@@ -653,6 +662,9 @@ export async function triggerServerAgencyAutoSyncOnServiceCreated(input: {
   fallbackService?: AgencySyncFallbackService;
 }): Promise<void> {
   if (!input.serviceId || !input.authUser.accessToken) return;
+  if (resolveUserPlanTier(input.authUser.email, input.authUser.appMetadata) === 'free') {
+    return;
+  }
   const { url: supabaseUrl, key: supabaseKey } = getSupabaseServerConfig();
   if (!supabaseUrl || !supabaseKey) return;
 
@@ -705,6 +717,9 @@ export async function triggerServerAgencyAutoSyncOnServiceUpdated(input: {
   dedupeKey?: string;
 }): Promise<void> {
   if (!input.serviceId || !input.authUser.accessToken) return;
+  if (resolveUserPlanTier(input.authUser.email, input.authUser.appMetadata) === 'free') {
+    return;
+  }
   const { url: supabaseUrl, key: supabaseKey } = getSupabaseServerConfig();
   if (!supabaseUrl || !supabaseKey) return;
 
@@ -773,6 +788,14 @@ export async function executeAgencyServerDisconnect(
       ok: false,
       status: 401,
       error: 'Inicia sesión con Google para desconectar tu servidor.',
+    };
+  }
+
+  if (resolveUserPlanTier(authUser.email, authUser.appMetadata) === 'free') {
+    return {
+      ok: false,
+      status: 403,
+      error: 'Conectar tu servidor es una función premium.',
     };
   }
 
@@ -991,6 +1014,14 @@ export async function executeAgencyServerTest(
       ok: false,
       status: 401,
       error: 'Inicia sesión con Google para evaluar tu servidor.',
+    };
+  }
+
+  if (resolveUserPlanTier(authUser.email, authUser.appMetadata) === 'free') {
+    return {
+      ok: false,
+      status: 403,
+      error: 'Conectar tu servidor es una función premium.',
     };
   }
 

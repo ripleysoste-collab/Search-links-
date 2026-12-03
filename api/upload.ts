@@ -1,8 +1,10 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { countInFlightMappingImagesForUser } from '../lib/mappingQueue.ts';
 import {
   checkFreeAccountImageQuota,
   FREE_PLAN_MAX_IMAGES,
   markFreeAccountImageConsumed,
+  resolveUserPlanTier,
   verifySupabaseBearerUser,
 } from '../lib/planLimits.ts';
 import {
@@ -130,12 +132,14 @@ export default async function handler(req: VercelLikeRequest, res: ServerRespons
     }
 
     const { buffer, folder } = await readUploadPayload(req);
-    if (folder === 'catalog') {
+    const planTier = resolveUserPlanTier(authUser.email, authUser.appMetadata);
+    if (folder === 'catalog' && planTier === 'free') {
       const quota = await checkFreeAccountImageQuota(authUser);
-      if (!quota.allowed) {
+      const inFlightCount = countInFlightMappingImagesForUser(authUser.userId);
+      if (!quota.allowed || inFlightCount >= quota.remaining) {
         return sendJson(res, 429, {
           quotaExceeded: true,
-          used: quota.used,
+          used: quota.used + inFlightCount,
           limit: quota.limit,
           error: `Has alcanzado el límite de ${FREE_PLAN_MAX_IMAGES} imágenes del plan gratuito.`,
         });

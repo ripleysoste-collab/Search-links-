@@ -8,6 +8,8 @@ import { extractImagesFromUrl } from './lib/extractor.ts';
 import { PolicyBlockedDomainError } from './lib/urlSafety.ts';
 import {
   cancelMappingJobForUser,
+  countActiveMappingJobsForUser,
+  countInFlightMappingImagesForUser,
   createAndStartMappingJob,
   getLatestMappingJobForUser,
   getMappingJobForUser,
@@ -15,6 +17,7 @@ import {
   type PendingR2UploadPayload,
 } from './lib/mappingQueue.ts';
 import {
+  FreeImageEditQuotaError,
   listServiceImageEditJobs,
   markServiceImageEditJobSeen,
   startServiceImageEditJob,
@@ -25,15 +28,19 @@ import {
   checkAndConsumeGuestExtractQuota,
   checkFreeAccountImageQuota,
   consumeGuestImageBankAttempt,
+  fetchUserActiveDbServicesCount,
   fetchUserFreeUsageLedger,
   FREE_PLAN_MAX_IMAGES,
+  FREE_PLAN_MAX_SERVICES,
   getClientIp,
   GUEST_EXTRACT_MAX_IMAGES,
   inspectGuestExtractStatus,
   inspectGuestImageBankStatus,
   invalidateUserImageQuotaCache,
   isAdminTestEmail,
+  isImageKeyTrackedForUser,
   markFreeAccountImageConsumed,
+  resolveUserPlanTier,
   verifySupabaseBearerUser,
 } from './lib/planLimits.ts';
 import {
@@ -421,7 +428,7 @@ async function startServer() {
     if (!authUser || !hasImageBankPlusAccess(authUser.email, authUser.appMetadata)) {
       return res.status(403).json({
         plusRequired: true,
-        error: 'Tienes que ser nivel Plus para generar.',
+        error: 'Es una función premium.',
       });
     }
 
@@ -514,12 +521,14 @@ async function startServer() {
                 : undefined;
 
         const folder = sanitizeUploadFolderPrefix(rawFolder);
-        if (folder === 'catalog') {
+        const planTier = resolveUserPlanTier(authUser.email, authUser.appMetadata);
+        if (folder === 'catalog' && planTier === 'free') {
           const quota = await checkFreeAccountImageQuota(authUser);
-          if (!quota.allowed) {
+          const inFlightCount = countInFlightMappingImagesForUser(authUser.userId);
+          if (!quota.allowed || inFlightCount >= quota.remaining) {
             return res.status(429).json({
               quotaExceeded: true,
-              used: quota.used,
+              used: Math.min(FREE_PLAN_MAX_IMAGES, quota.used + inFlightCount),
               limit: quota.limit,
               error: `Has alcanzado el límite de ${FREE_PLAN_MAX_IMAGES} imágenes del plan gratuito.`,
             });
@@ -532,7 +541,7 @@ async function startServer() {
           folder,
         );
 
-        if (folder === 'catalog') {
+        if (folder === 'catalog' && planTier === 'free') {
           markFreeAccountImageConsumed(authUser, result.key);
         }
 
@@ -670,24 +679,50 @@ async function startServer() {
           });
         }
 
-        const maxAllowed = isAdminTestEmail(authUser.email)
-          ? 50
-          : FREE_PLAN_MAX_IMAGES;
-        if (items.length > maxAllowed) {
-          return res.status(429).json({
-            quotaExceeded: true,
-            error: `El lote excede el máximo permitido (${maxAllowed} imágenes).`,
-          });
-        }
+        const isAdminAccount = isAdminTestEmail(authUser.email);
+        const planTier = resolveUserPlanTier(authUser.email, authUser.appMetadata);
 
-        if (pendingUploads.size > 0 && !isAdminTestEmail(authUser.email)) {
-          const quota = await checkFreeAccountImageQuota(authUser);
-          if (!quota.allowed || pendingUploads.size > quota.remaining) {
+        if (planTier === 'free' && !isAdminAccount) {
+          const dbServicesCount = await fetchUserActiveDbServicesCount(authUser);
+          const inFlightServicesCount = countActiveMappingJobsForUser(authUser.userId);
+          const totalActiveServices = dbServicesCount + inFlightServicesCount;
+          if (totalActiveServices >= FREE_PLAN_MAX_SERVICES) {
             return res.status(429).json({
               quotaExceeded: true,
-              used: quota.used,
+              serviceLimitExceeded: true,
+              used: totalActiveServices,
+              limit: FREE_PLAN_MAX_SERVICES,
+              error: `Has alcanzado el límite de ${FREE_PLAN_MAX_SERVICES} servicios activos del plan gratuito.`,
+            });
+          }
+
+          if (items.length > FREE_PLAN_MAX_IMAGES) {
+            return res.status(429).json({
+              quotaExceeded: true,
+              error: `El lote excede el máximo permitido (${FREE_PLAN_MAX_IMAGES} imágenes).`,
+            });
+          }
+
+          const quota = await checkFreeAccountImageQuota(authUser);
+          const inFlightImages = countInFlightMappingImagesForUser(authUser.userId);
+          const untrackedIncomingCount = items.filter(
+            (item) => !(item.r2Key && isImageKeyTrackedForUser(authUser.userId, item.r2Key)),
+          ).length;
+
+          if (!quota.allowed || untrackedIncomingCount + inFlightImages > quota.remaining) {
+            return res.status(429).json({
+              quotaExceeded: true,
+              used: Math.min(FREE_PLAN_MAX_IMAGES, quota.used + inFlightImages),
               limit: quota.limit,
               error: `Has alcanzado el límite de ${FREE_PLAN_MAX_IMAGES} imágenes del plan gratuito.`,
+            });
+          }
+        } else {
+          const maxAllowed = isAdminAccount ? 50 : 2000;
+          if (items.length > maxAllowed) {
+            return res.status(429).json({
+              quotaExceeded: true,
+              error: `El lote excede el máximo permitido (${maxAllowed} imágenes).`,
             });
           }
         }
@@ -852,6 +887,15 @@ async function startServer() {
 
         return res.status(202).json({ ok: true, job });
       } catch (err) {
+        if (err instanceof FreeImageEditQuotaError) {
+          return res.status(429).json({
+            quotaExceeded: true,
+            editLimitReached: true,
+            used: err.used,
+            limit: err.limit,
+            error: err.message,
+          });
+        }
         const message =
           err instanceof Error
             ? err.message
@@ -916,8 +960,7 @@ async function startServer() {
         typeof body.organizationName === 'string'
           ? body.organizationName
           : undefined;
-      const bodyUserId = typeof body.userId === 'string' ? body.userId : undefined;
-      const userId = authUser?.userId || bodyUserId;
+      const userId = authUser?.userId;
       const locale: SupportedLocale =
         body.locale === 'en' || body.locale === 'pt' || body.locale === 'es'
           ? body.locale
@@ -955,10 +998,10 @@ async function startServer() {
           day: limitStatus.day,
           error:
             locale === 'en'
-              ? 'Your limit has been reached, upgrade to the Plus plan.'
+              ? 'Your daily limit has been reached. Upgrade to a premium plan.'
               : locale === 'pt'
-                ? 'Seu limite foi atingido, mude para o plano Plus.'
-                : 'Su límite ha sido alcanzado, pase al plan Plus.',
+                ? 'Seu limite diário foi atingido. Mude para um plano premium.'
+                : 'Has alcanzado el límite diario. Pasa a un plan premium.',
         });
       }
 

@@ -17,6 +17,8 @@ export const GUEST_EXTRACT_MAX_IMAGES = 10;
 export const GUEST_IMAGE_BANK_MAX_ATTEMPTS = 2;
 export const GUEST_IP_BLOCK_MS = 24 * 60 * 60 * 1000;
 export const FREE_PLAN_MAX_IMAGES = 20;
+export const FREE_PLAN_MAX_SERVICES = 3;
+export const FREE_PLAN_MAX_IMAGE_EDITS_MONTHLY = 2;
 export const FREE_PLAN_MAX_API_REQUESTS_MONTHLY = 1000;
 export const FREE_PLAN_MAX_REQUESTS_PER_MINUTE = 20;
 export const FREE_PLAN_MAX_REQUESTS_PER_HOUR = 150;
@@ -28,6 +30,8 @@ export type PlanTier = 'free' | 'plus' | 'plus_max';
 
 export interface PlanLimitsSpec {
   maxImages: number;
+  maxServices: number;
+  maxImageEditsMonthly: number;
   maxApiRequestsMonthly: number;
   maxRequestsPerMinute: number;
   maxRequestsPerHour: number;
@@ -37,6 +41,8 @@ export interface PlanLimitsSpec {
 export const PLAN_LIMITS_BY_TIER: Record<PlanTier, PlanLimitsSpec> = {
   free: {
     maxImages: FREE_PLAN_MAX_IMAGES,
+    maxServices: FREE_PLAN_MAX_SERVICES,
+    maxImageEditsMonthly: FREE_PLAN_MAX_IMAGE_EDITS_MONTHLY,
     maxApiRequestsMonthly: FREE_PLAN_MAX_API_REQUESTS_MONTHLY,
     maxRequestsPerMinute: FREE_PLAN_MAX_REQUESTS_PER_MINUTE,
     maxRequestsPerHour: FREE_PLAN_MAX_REQUESTS_PER_HOUR,
@@ -44,6 +50,8 @@ export const PLAN_LIMITS_BY_TIER: Record<PlanTier, PlanLimitsSpec> = {
   },
   plus: {
     maxImages: 80,
+    maxServices: 999999,
+    maxImageEditsMonthly: 999999,
     maxApiRequestsMonthly: FREE_PLAN_MAX_API_REQUESTS_MONTHLY,
     maxRequestsPerMinute: FREE_PLAN_MAX_REQUESTS_PER_MINUTE,
     maxRequestsPerHour: FREE_PLAN_MAX_REQUESTS_PER_HOUR,
@@ -51,6 +59,8 @@ export const PLAN_LIMITS_BY_TIER: Record<PlanTier, PlanLimitsSpec> = {
   },
   plus_max: {
     maxImages: 150,
+    maxServices: 999999,
+    maxImageEditsMonthly: 999999,
     maxApiRequestsMonthly: 25000,
     maxRequestsPerMinute: 120,
     maxRequestsPerHour: 1500,
@@ -140,6 +150,7 @@ const guestImageBankMemory = new Map<string, GuestExtractRecord>();
 const accountImageMemory = new Map<string, AccountImageTracker>();
 const verifiedTokenCache = new Map<string, VerifiedTokenCacheEntry>();
 const monthlyApiCounterMemory = new Map<string, number>();
+const monthlyUserServiceCounts = new Map<string, Map<string, number>>();
 const minuteApiCounterMemory = new Map<string, number>();
 const hourApiCounterMemory = new Map<string, number>();
 const dayApiCounterMemory = new Map<string, number>();
@@ -724,6 +735,35 @@ export async function fetchUserActiveDbImageCount(
   }
 }
 
+export async function fetchUserActiveDbServicesCount(
+  user: AuthenticatedRequestUser,
+): Promise<number> {
+  const { url, key } = getSupabaseServerConfig();
+  if (!url || !key) return 0;
+
+  try {
+    const userClient = createClient(url, key, {
+      auth: { persistSession: false, autoRefreshToken: false },
+      global: {
+        headers: {
+          Authorization: `Bearer ${user.accessToken}`,
+        },
+      },
+    });
+    const { count, error } = await userClient
+      .from('servicios')
+      .select('id', { count: 'exact', head: true })
+      .eq('user_id', user.userId);
+
+    if (error || typeof count !== 'number' || !Number.isFinite(count)) {
+      return 0;
+    }
+    return Math.max(0, Math.trunc(count));
+  } catch {
+    return 0;
+  }
+}
+
 async function fetchUserDbImageCount(
   user: AuthenticatedRequestUser,
 ): Promise<number> {
@@ -776,6 +816,15 @@ export async function checkFreeAccountImageQuota(
     limit: FREE_PLAN_MAX_IMAGES,
     remaining: Math.max(0, FREE_PLAN_MAX_IMAGES - effectiveUsed),
   };
+}
+
+export function isImageKeyTrackedForUser(
+  userId: string,
+  uniqueKey?: string | null,
+): boolean {
+  if (!userId || !uniqueKey) return false;
+  const tracker = accountImageMemory.get(userId);
+  return Boolean(tracker?.recentKeys.has(uniqueKey));
 }
 
 export function markFreeAccountImageConsumed(
@@ -1001,6 +1050,7 @@ export function getServiceTrafficLimitRule(
 ): ServiceTrafficLimitRule {
   registerServicePlanTier(serviceId, planTier, userId);
   const limits = getPlanLimitsForTier(planTier);
+  const isFree = planTier === 'free';
   const existing = serviceTrafficRuleMemory.get(serviceId);
   if (!existing) {
     const generatedRule: ServiceTrafficLimitRule = {
@@ -1010,8 +1060,8 @@ export function getServiceTrafficLimitRule(
       perMinuteLimit: limits.maxRequestsPerMinute,
       perHourLimit: limits.maxRequestsPerHour,
       dailyLimit: limits.maxRequestsPerDay,
-      antiBurstEnabled: false,
-      quickSecuritySecret: generateQuickSecuritySecret(),
+      antiBurstEnabled: isFree ? true : false,
+      quickSecuritySecret: isFree ? '' : generateQuickSecuritySecret(),
       quickSecurityEnabled: false,
       isSuspended: false,
       suspendedUntil: null,
@@ -1025,20 +1075,30 @@ export function getServiceTrafficLimitRule(
     serviceTrafficRuleMemory.set(serviceId, generatedRule);
     return generatedRule;
   }
-  const secret = existing.quickSecuritySecret || generateQuickSecuritySecret();
+  const secret = isFree ? '' : existing.quickSecuritySecret || generateQuickSecuritySecret();
+  const resolvedAntiBurst = isFree ? true : Boolean(existing.antiBurstEnabled);
+  const resolvedQuickSecurityEnabled = isFree
+    ? false
+    : Boolean(existing.quickSecurityEnabled);
   const normalizedSuspend = normalizeSuspensionState(
     existing.isSuspended,
     existing.suspendedUntil,
     existing.suspendMessage,
   );
   if (
-    !existing.quickSecuritySecret ||
+    existing.planTier !== planTier ||
+    existing.quickSecuritySecret !== secret ||
+    existing.antiBurstEnabled !== resolvedAntiBurst ||
+    existing.quickSecurityEnabled !== resolvedQuickSecurityEnabled ||
     normalizedSuspend.isSuspended !== existing.isSuspended ||
     normalizedSuspend.suspendedUntil !== existing.suspendedUntil
   ) {
     serviceTrafficRuleMemory.set(serviceId, {
       ...existing,
+      planTier,
+      antiBurstEnabled: resolvedAntiBurst,
       quickSecuritySecret: secret,
+      quickSecurityEnabled: resolvedQuickSecurityEnabled,
       ...normalizedSuspend,
     });
   }
@@ -1061,9 +1121,9 @@ export function getServiceTrafficLimitRule(
       limits.maxRequestsPerDay,
       limits.maxRequestsPerDay,
     ),
-    antiBurstEnabled: Boolean(existing.antiBurstEnabled),
+    antiBurstEnabled: resolvedAntiBurst,
     quickSecuritySecret: secret,
-    quickSecurityEnabled: Boolean(existing.quickSecurityEnabled),
+    quickSecurityEnabled: resolvedQuickSecurityEnabled,
     ...normalizedSuspend,
     updatedAt: existing.updatedAt,
   };
@@ -1085,11 +1145,23 @@ export function saveServiceTrafficLimitRule(input: {
 }): ServiceTrafficLimitRule {
   registerServicePlanTier(input.serviceId, input.planTier, input.userId);
   const limits = getPlanLimitsForTier(input.planTier);
+  const isFree = input.planTier === 'free';
   const existing = serviceTrafficRuleMemory.get(input.serviceId);
-  const resolvedSecret =
-    (input.quickSecuritySecret || '').trim() ||
-    existing?.quickSecuritySecret ||
-    generateQuickSecuritySecret();
+  const resolvedSecret = isFree
+    ? ''
+    : (input.quickSecuritySecret || '').trim() ||
+      existing?.quickSecuritySecret ||
+      generateQuickSecuritySecret();
+  const resolvedAntiBurst = isFree
+    ? true
+    : typeof input.antiBurstEnabled === 'boolean'
+      ? input.antiBurstEnabled
+      : Boolean(existing?.antiBurstEnabled);
+  const resolvedQuickSecurityEnabled = isFree
+    ? false
+    : typeof input.quickSecurityEnabled === 'boolean'
+      ? input.quickSecurityEnabled
+      : Boolean(existing?.quickSecurityEnabled);
   const normalizedSuspend = normalizeSuspensionState(
     typeof input.isSuspended === 'boolean'
       ? input.isSuspended
@@ -1120,15 +1192,9 @@ export function saveServiceTrafficLimitRule(input: {
       limits.maxRequestsPerDay,
       limits.maxRequestsPerDay,
     ),
-    antiBurstEnabled:
-      typeof input.antiBurstEnabled === 'boolean'
-        ? input.antiBurstEnabled
-        : Boolean(existing?.antiBurstEnabled),
+    antiBurstEnabled: resolvedAntiBurst,
     quickSecuritySecret: resolvedSecret,
-    quickSecurityEnabled:
-      typeof input.quickSecurityEnabled === 'boolean'
-        ? input.quickSecurityEnabled
-        : Boolean(existing?.quickSecurityEnabled),
+    quickSecurityEnabled: resolvedQuickSecurityEnabled,
     ...normalizedSuspend,
     updatedAt: new Date().toISOString(),
   };
@@ -1219,11 +1285,23 @@ export function hydrateServiceTrafficLimitRuleFromDb(input: {
   const resolvedTier = input.planTier ?? resolveServicePlanTier(input.serviceId);
   registerServicePlanTier(input.serviceId, resolvedTier, input.userId);
   const limits = getPlanLimitsForTier(resolvedTier);
+  const isFree = resolvedTier === 'free';
   const existing = serviceTrafficRuleMemory.get(input.serviceId);
-  const resolvedSecret =
-    (input.quickSecuritySecret || '').trim() ||
-    existing?.quickSecuritySecret ||
-    generateQuickSecuritySecret();
+  const resolvedSecret = isFree
+    ? ''
+    : (input.quickSecuritySecret || '').trim() ||
+      existing?.quickSecuritySecret ||
+      generateQuickSecuritySecret();
+  const resolvedAntiBurst = isFree
+    ? true
+    : typeof input.antiBurstEnabled === 'boolean'
+      ? input.antiBurstEnabled
+      : Boolean(existing?.antiBurstEnabled);
+  const resolvedQuickSecurityEnabled = isFree
+    ? false
+    : typeof input.quickSecurityEnabled === 'boolean'
+      ? input.quickSecurityEnabled
+      : Boolean(existing?.quickSecurityEnabled);
   const normalizedSuspend = normalizeSuspensionState(
     typeof input.isSuspended === 'boolean'
       ? input.isSuspended
@@ -1255,15 +1333,9 @@ export function hydrateServiceTrafficLimitRuleFromDb(input: {
       limits.maxRequestsPerDay,
       limits.maxRequestsPerDay,
     ),
-    antiBurstEnabled:
-      typeof input.antiBurstEnabled === 'boolean'
-        ? input.antiBurstEnabled
-        : Boolean(existing?.antiBurstEnabled),
+    antiBurstEnabled: resolvedAntiBurst,
     quickSecuritySecret: resolvedSecret,
-    quickSecurityEnabled:
-      typeof input.quickSecurityEnabled === 'boolean'
-        ? input.quickSecurityEnabled
-        : Boolean(existing?.quickSecurityEnabled),
+    quickSecurityEnabled: resolvedQuickSecurityEnabled,
     ...normalizedSuspend,
     updatedAt: input.updatedAt || existing?.updatedAt || '',
   };
@@ -1283,6 +1355,7 @@ export function hydrateServiceTrafficLimitRuleFromDb(input: {
 export function markQuickSecurityEnabledForKeyHash(keyHash: string): string | null {
   const scopeId = keyHashToServiceScope.get(keyHash.trim());
   if (!scopeId) return null;
+  if (resolveServicePlanTier(scopeId) === 'free') return null;
   const existing = serviceTrafficRuleMemory.get(scopeId);
   if (existing && !existing.quickSecurityEnabled) {
     serviceTrafficRuleMemory.set(scopeId, {
@@ -1380,16 +1453,17 @@ export function syncAntiBurstEnabledFromDb(
 ): void {
   const cleanId = serviceId.trim();
   if (!cleanId) return;
+  const tier = resolveServicePlanTier(cleanId);
+  const effectiveAntiBurst = tier === 'free' ? true : antiBurstEnabled;
   const existing = serviceTrafficRuleMemory.get(cleanId);
   if (existing) {
-    if (existing.antiBurstEnabled !== antiBurstEnabled) {
+    if (existing.antiBurstEnabled !== effectiveAntiBurst) {
       serviceTrafficRuleMemory.set(cleanId, {
         ...existing,
-        antiBurstEnabled,
+        antiBurstEnabled: effectiveAntiBurst,
       });
     }
-  } else if (antiBurstEnabled) {
-    const tier = resolveServicePlanTier(cleanId);
+  } else if (effectiveAntiBurst) {
     const limits = getPlanLimitsForTier(tier);
     serviceTrafficRuleMemory.set(cleanId, {
       serviceId: cleanId,
@@ -1407,7 +1481,7 @@ export function syncAntiBurstEnabledFromDb(
       updatedAt: '',
     });
   }
-  if (!antiBurstEnabled) {
+  if (!effectiveAntiBurst) {
     serviceAntiBurstCooldownUntil.delete(cleanId);
     service429StrikeTimestamps.delete(cleanId);
   }
@@ -1434,8 +1508,9 @@ export function checkAntiBurstCooldownOnly(keyHash: string):
   | { blocked: true; status: 429; retryAfterSeconds: number; error: string } {
   const scopeId = keyHashToServiceScope.get(keyHash);
   if (!scopeId) return { blocked: false };
+  const tier = resolveServicePlanTier(scopeId);
   const rule = serviceTrafficRuleMemory.get(scopeId);
-  if (rule && !rule.antiBurstEnabled) return { blocked: false };
+  if (tier !== 'free' && rule && !rule.antiBurstEnabled) return { blocked: false };
 
   const cooldownUntil = serviceAntiBurstCooldownUntil.get(scopeId);
   if (!cooldownUntil) return { blocked: false };
@@ -1576,10 +1651,10 @@ export function recordUnauthorizedIpAttempt(clientIp?: string | null): void {
 export function recordServiceRateLimitStrike(keyHash: string): void {
   const scopeId = keyHashToServiceScope.get(keyHash);
   if (!scopeId) return;
-  const rule = serviceTrafficRuleMemory.get(scopeId);
-  if (!rule?.antiBurstEnabled) return;
-
   const tier = resolveServicePlanTier(scopeId);
+  const rule = serviceTrafficRuleMemory.get(scopeId);
+  if (tier !== 'free' && !rule?.antiBurstEnabled) return;
+
   const spec = ANTI_BURST_BY_TIER[tier] ?? ANTI_BURST_BY_TIER.free;
   const now = Date.now();
 
@@ -1628,10 +1703,10 @@ export function checkAndRecordAntiBurstProtection(input: {
   const scopeId = keyHashToServiceScope.get(input.keyHash);
   if (!scopeId) return { allowed: true };
 
-  const rule = serviceTrafficRuleMemory.get(scopeId);
-  if (!rule || !rule.antiBurstEnabled) return { allowed: true };
-
   const tier = resolveServicePlanTier(scopeId);
+  const rule = serviceTrafficRuleMemory.get(scopeId);
+  if (tier !== 'free' && (!rule || !rule.antiBurstEnabled)) return { allowed: true };
+
   const spec = ANTI_BURST_BY_TIER[tier] ?? ANTI_BURST_BY_TIER.free;
   const now = Date.now();
   const ownerId = resolveServiceOwnerUserId(scopeId);
@@ -1814,8 +1889,12 @@ export function verifyQuickSecuritySignature(input: {
   const scopeId = keyHashToServiceScope.get(input.keyHash);
   if (!scopeId) return { allowed: true };
 
+  if (resolveServicePlanTier(scopeId) === 'free') {
+    return { allowed: true };
+  }
+
   const rule = serviceTrafficRuleMemory.get(scopeId);
-  if (!rule || !rule.quickSecuritySecret) {
+  if (!rule || rule.planTier === 'free' || !rule.quickSecuritySecret) {
     return { allowed: true };
   }
 
@@ -1887,6 +1966,50 @@ export function verifyQuickSecuritySignature(input: {
   return { allowed: true, shouldArm: true, serviceId: scopeId };
 }
 
+function updateUserMonthlyServiceCount(
+  ownerId: string | null,
+  month: string,
+  scopeId: string,
+  count: number,
+): number {
+  if (!ownerId) return count;
+  const userMonthKey = `${month}:${ownerId}`;
+  let perService = monthlyUserServiceCounts.get(userMonthKey);
+  if (!perService) {
+    if (monthlyUserServiceCounts.size >= 10000) {
+      for (const k of monthlyUserServiceCounts.keys()) {
+        if (!k.startsWith(`${month}:`)) {
+          monthlyUserServiceCounts.delete(k);
+        }
+      }
+    }
+    perService = new Map<string, number>();
+    monthlyUserServiceCounts.set(userMonthKey, perService);
+  }
+  perService.set(scopeId, count);
+  let total = 0;
+  for (const val of perService.values()) {
+    total += val;
+  }
+  return total;
+}
+
+function getUserMonthlyTotalRequests(
+  ownerId: string | null,
+  month: string,
+  scopeId: string,
+  currentServiceCount: number,
+): number {
+  if (!ownerId) return currentServiceCount;
+  const perService = monthlyUserServiceCounts.get(`${month}:${ownerId}`);
+  if (!perService) return currentServiceCount;
+  let total = 0;
+  for (const [id, val] of perService.entries()) {
+    total += id === scopeId ? Math.max(val, currentServiceCount) : val;
+  }
+  return perService.has(scopeId) ? total : total + currentServiceCount;
+}
+
 export function syncWindowCountersFromDb(input: {
   serviceId: string;
   usedMinute?: number;
@@ -1903,9 +2026,13 @@ export function syncWindowCountersFromDb(input: {
   const minute = getCurrentMinuteKey();
 
   if (typeof input.usedMonth === 'number' && Number.isFinite(input.usedMonth)) {
-    monthlyApiCounterMemory.set(
-      `${month}:${scopeId}`,
-      Math.max(0, Math.trunc(input.usedMonth)),
+    const cleanMonth = Math.max(0, Math.trunc(input.usedMonth));
+    monthlyApiCounterMemory.set(`${month}:${scopeId}`, cleanMonth);
+    updateUserMonthlyServiceCount(
+      resolveServiceOwnerUserId(scopeId),
+      month,
+      scopeId,
+      cleanMonth,
     );
   }
   if (typeof input.usedDay === 'number' && Number.isFinite(input.usedDay)) {
@@ -2008,7 +2135,14 @@ export function checkPreResolutionServiceTraffic(input: {
   const ownerId = resolveServiceOwnerUserId(scopeId);
   const meta = resolveServiceMetadata(scopeId);
 
-  if ((monthlyApiCounterMemory.get(`${month}:${scopeId}`) ?? 0) >= tierLimits.maxApiRequestsMonthly) {
+  const serviceMonthUsed = monthlyApiCounterMemory.get(`${month}:${scopeId}`) ?? 0;
+  const userMonthUsed = getUserMonthlyTotalRequests(
+    ownerId,
+    month,
+    scopeId,
+    serviceMonthUsed,
+  );
+  if (Math.max(serviceMonthUsed, userMonthUsed) >= tierLimits.maxApiRequestsMonthly) {
     if (input.enforceTrafficRules && ownerId) {
       pushServerNotification({
         userId: ownerId,
@@ -2171,8 +2305,15 @@ export function checkAndConsumeServiceTraffic(input: {
     monthlyApiCounterMemory.get(monthKey) ?? 0,
     Math.max(0, Math.trunc(input.dbMonthlyRequestsHint ?? 0)),
   );
-  if (currentMonth >= tierLimits.maxApiRequestsMonthly) {
+  const effectiveUserMonth = getUserMonthlyTotalRequests(
+    ownerId,
+    month,
+    scopeId,
+    currentMonth,
+  );
+  if (Math.max(currentMonth, effectiveUserMonth) >= tierLimits.maxApiRequestsMonthly) {
     monthlyApiCounterMemory.set(monthKey, currentMonth);
+    updateUserMonthlyServiceCount(ownerId, month, scopeId, currentMonth);
     if (input.enforceTrafficRules && ownerId) {
       pushServerNotification({
         userId: ownerId,
@@ -2191,7 +2332,7 @@ export function checkAndConsumeServiceTraffic(input: {
       allowed: false,
       status: 429,
       error: `Límite mensual alcanzado: tu plan incluye hasta ${tierLimits.maxApiRequestsMonthly.toLocaleString('es-ES')} peticiones API por mes.`,
-      used: currentMonth,
+      used: Math.max(currentMonth, effectiveUserMonth),
       limit: tierLimits.maxApiRequestsMonthly,
     };
   }
@@ -2216,7 +2357,7 @@ export function checkAndConsumeServiceTraffic(input: {
       allowed: false,
       status: 429,
       error: `Límite diario alcanzado (${perDayCap} peticiones/día).`,
-      used: currentMonth,
+      used: Math.max(currentMonth, effectiveUserMonth),
       limit: tierLimits.maxApiRequestsMonthly,
     };
   }
@@ -2241,7 +2382,7 @@ export function checkAndConsumeServiceTraffic(input: {
       allowed: false,
       status: 429,
       error: `Límite por hora alcanzado (${perHourCap} peticiones/h).`,
-      used: currentMonth,
+      used: Math.max(currentMonth, effectiveUserMonth),
       limit: tierLimits.maxApiRequestsMonthly,
     };
   }
@@ -2252,13 +2393,19 @@ export function checkAndConsumeServiceTraffic(input: {
       allowed: false,
       status: 429,
       error: `Límite por minuto alcanzado (${perMinuteCap} peticiones/min).`,
-      used: currentMonth,
+      used: Math.max(currentMonth, effectiveUserMonth),
       limit: tierLimits.maxApiRequestsMonthly,
     };
   }
 
   const nextMonth = currentMonth + 1;
   monthlyApiCounterMemory.set(monthKey, nextMonth);
+  const nextUserMonth = updateUserMonthlyServiceCount(
+    ownerId,
+    month,
+    scopeId,
+    nextMonth,
+  );
   dayApiCounterMemory.set(dayKey, currentDay + 1);
   hourApiCounterMemory.set(hourKey, currentHour + 1);
   minuteApiCounterMemory.set(minuteKey, currentMinute + 1);
@@ -2270,7 +2417,7 @@ export function checkAndConsumeServiceTraffic(input: {
 
   return {
     allowed: true,
-    used: nextMonth,
+    used: Math.max(nextMonth, nextUserMonth),
     limit: tierLimits.maxApiRequestsMonthly,
   };
 }

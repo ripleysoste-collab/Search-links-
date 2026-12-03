@@ -8,6 +8,7 @@ import {
 import { fetchProxiedImage } from './imageProxy.ts';
 import {
   invalidateUserImageQuotaCache,
+  isImageKeyTrackedForUser,
   markFreeAccountImageConsumed,
   unmarkFreeAccountImageConsumed,
   type AuthenticatedRequestUser,
@@ -1311,4 +1312,47 @@ export async function cancelMappingJobForUser(
     existing.updatedAt = new Date().toISOString();
   }
   return existing;
+}
+
+export function countActiveMappingJobsForUser(userId: string): number {
+  if (!userId) return 0;
+  let activeCount = 0;
+  for (const job of jobsById.values()) {
+    if (job.userId !== userId) continue;
+    if (
+      !job.serviceId &&
+      (job.status === 'uploading_r2' ||
+        job.status === 'running' ||
+        job.status === 'cooling_down')
+    ) {
+      activeCount++;
+    }
+  }
+  return activeCount;
+}
+
+export function countInFlightMappingImagesForUser(userId: string): number {
+  if (!userId) return 0;
+  let count = 0;
+  for (const job of jobsById.values()) {
+    if (job.userId !== userId) continue;
+    if (
+      job.planBRolledBack ||
+      job.status === 'cancelled' ||
+      job.status === 'completed' ||
+      job.status === 'failed_rolled_back'
+    ) {
+      continue;
+    }
+    for (const item of job.items) {
+      if (item.persistedInService || item.r2Deleted || item.status === 'failed') {
+        continue;
+      }
+      if (item.r2Key && isImageKeyTrackedForUser(userId, item.r2Key)) {
+        continue;
+      }
+      count++;
+    }
+  }
+  return count;
 }

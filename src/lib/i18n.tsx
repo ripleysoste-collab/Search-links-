@@ -74,6 +74,7 @@ export interface TranslationDictionary {
     freePlanLimitNotice: (maxImages: number) => string;
     freeRemainingNotice: (remaining: number, total: number) => string;
     freeImageQuotaExceededError: string;
+    freeServiceLimitExceededError: string;
     guestExtractOnlyNotice: string;
     guestIpBlockedError: string;
     adminExtractOnlyNotice: (count: number) => string;
@@ -215,6 +216,8 @@ export interface TranslationDictionary {
     backToGoogleAccountAria: string;
     closeAdvancedSettingsAria: string;
     plans: string;
+    connectServerPremiumNotice: string;
+    premiumFeatureIconAria: string;
   };
   notifications: {
     title: string;
@@ -423,6 +426,8 @@ export interface TranslationDictionary {
     editStageCompletedAria: string;
     editStagePolicyAria: string;
     editStageFailedAria: string;
+    freeEditLimitReachedError: string;
+    freeEditMonthlyCounter: (used: number, limit: number) => string;
     trafficActionsAria: string;
     trafficTotalLabel: string;
     trafficHourlyLabel: string;
@@ -431,6 +436,9 @@ export interface TranslationDictionary {
     trafficMenuFilter: string;
     trafficMenuSuspend: string;
     trafficMenuDownload: string;
+    trafficDownloadPremiumNotice: string;
+    quickSecurityPremiumNotice: string;
+    trafficLimitFreeAntiBurstLockedNote: string;
     trafficLimitTitle: string;
     backToTrafficAria: string;
     trafficLimitPerMinuteLabel: string;
@@ -811,6 +819,8 @@ const ES_DICTIONARY: TranslationDictionary = {
       `Plan gratuito: te quedan ${remaining} de ${total} imágenes disponibles.`,
     freeImageQuotaExceededError:
       'Has alcanzado el límite de 20 imágenes del plan gratuito.',
+    freeServiceLimitExceededError:
+      'Has alcanzado el límite de 3 servicios activos del plan gratuito.',
     guestExtractOnlyNotice:
       'No has iniciado sesión, solo puedes probar este método.',
     guestIpBlockedError: 'Su IP ha sido bloqueado. Inicia sesión.',
@@ -887,9 +897,9 @@ const ES_DICTIONARY: TranslationDictionary = {
     cooldownNotice: (waitText) =>
       `Prohibido saturar servidores ajenos. Espera ${waitText}`,
     generateCardTitle: 'Generar con IA',
-    generateCardPlusBadge: 'Es una función Plus',
+    generateCardPlusBadge: 'Función premium',
     generatingAiLabel: 'Generando con IA...',
-    plusRequiredNotice: 'Tienes que ser nivel Plus para generar.',
+    plusRequiredNotice: 'Es una función premium.',
     generatedAutoSavedBadge: 'Guardado',
   },
   examples: {
@@ -1067,6 +1077,8 @@ const ES_DICTIONARY: TranslationDictionary = {
     backToGoogleAccountAria: 'Volver a Cuenta de Google',
     closeAdvancedSettingsAria: 'Cerrar Ajustes avanzados',
     plans: 'Planes',
+    connectServerPremiumNotice: 'Conectar tu servidor es una función premium.',
+    premiumFeatureIconAria: 'Función premium',
   },
   auth: {
     acceptTermsLabel: 'Acepto los términos y políticas de privacidad de Search Link.',
@@ -1103,7 +1115,7 @@ const ES_DICTIONARY: TranslationDictionary = {
     clearShort: 'Nueva conversación',
     closeAria: 'Cerrar chat de prueba',
     dailyLimitNotice:
-      'Su límite ha sido alcanzado, pase al plan Plus.',
+      'Has alcanzado el límite diario. Pasa a un plan premium.',
     dailyLimitPlaceholder: 'Límite diario alcanzado...',
     defaultRequestError: 'No se pudo obtener respuesta de Search Link IA.',
     defaultStreamError: 'Error durante la respuesta en vivo.',
@@ -1231,6 +1243,10 @@ const ES_DICTIONARY: TranslationDictionary = {
     editStageCompletedAria: 'Imagen actualizada correctamente',
     editStagePolicyAria: 'Imagen rechazada por políticas de contenido',
     editStageFailedAria: 'No se pudo completar la edición de imagen',
+    freeEditLimitReachedError:
+      'Has alcanzado el límite de 2 ediciones de imagen al mes del plan gratuito.',
+    freeEditMonthlyCounter: (used, limit) =>
+      `Ediciones este mes: ${used}/${limit}`,
     trafficActionsAria: 'Funciones de tráfico',
     trafficTotalLabel: 'En total',
     trafficHourlyLabel: 'Por hora',
@@ -1239,6 +1255,12 @@ const ES_DICTIONARY: TranslationDictionary = {
     trafficMenuFilter: 'Filtrar',
     trafficMenuSuspend: 'Suspender',
     trafficMenuDownload: 'Descargar',
+    trafficDownloadPremiumNotice:
+      'Descargar reportes PDF de tráfico es una función premium.',
+    quickSecurityPremiumNotice:
+      'Seguridad rápida es una función premium.',
+    trafficLimitFreeAntiBurstLockedNote:
+      'Siempre activo en el plan gratuito.',
     trafficLimitTitle: 'Limitar',
     backToTrafficAria: 'Volver a Tráfico',
     trafficLimitPerMinuteLabel: 'Peticiones por minuto',
@@ -1902,6 +1924,8 @@ const EN_DICTIONARY: TranslationDictionary = {
       `Free plan: ${remaining} of ${total} images remaining.`,
     freeImageQuotaExceededError:
       'You have reached the 20-image limit for the free plan.',
+    freeServiceLimitExceededError:
+      'You have reached the 3-active-services limit for the free plan.',
     guestExtractOnlyNotice:
       'You are not signed in, you can only test this method.',
     guestIpBlockedError: 'Your IP has been blocked. Sign in.',
@@ -1978,9 +2002,9 @@ const EN_DICTIONARY: TranslationDictionary = {
     cooldownNotice: (waitText) =>
       `Do not overload external servers. Wait ${waitText}`,
     generateCardTitle: 'Generate with AI',
-    generateCardPlusBadge: 'Plus plan feature',
+    generateCardPlusBadge: 'Premium feature',
     generatingAiLabel: 'Generating with AI...',
-    plusRequiredNotice: 'You need the Plus plan to generate.',
+    plusRequiredNotice: 'This is a premium feature.',
     generatedAutoSavedBadge: 'Saved',
   },
   examples: {
@@ -2159,6 +2183,8 @@ const EN_DICTIONARY: TranslationDictionary = {
     backToGoogleAccountAria: 'Back to Google Account',
     closeAdvancedSettingsAria: 'Close Advanced settings',
     plans: 'Plans',
+    connectServerPremiumNotice: 'Connect your server is a premium feature.',
+    premiumFeatureIconAria: 'Premium feature',
   },
   auth: {
     acceptTermsLabel: 'I accept the Search Link terms of service and privacy policy.',
@@ -2195,7 +2221,7 @@ const EN_DICTIONARY: TranslationDictionary = {
     clearShort: 'New chat',
     closeAria: 'Close test chat',
     dailyLimitNotice:
-      'Your limit has been reached, upgrade to the Plus plan.',
+      'Your daily limit has been reached. Upgrade to a premium plan.',
     dailyLimitPlaceholder: 'Daily limit reached...',
     defaultRequestError: 'Could not get a response from Search Link AI.',
     defaultStreamError: 'Error during live response stream.',
@@ -2324,6 +2350,10 @@ const EN_DICTIONARY: TranslationDictionary = {
     editStageCompletedAria: 'Image updated successfully',
     editStagePolicyAria: 'Image blocked by content policies',
     editStageFailedAria: 'Image edit could not be completed',
+    freeEditLimitReachedError:
+      'You have reached the 2 monthly image edits limit on the free plan.',
+    freeEditMonthlyCounter: (used, limit) =>
+      `Edits this month: ${used}/${limit}`,
     trafficActionsAria: 'Traffic options',
     trafficTotalLabel: 'Total',
     trafficHourlyLabel: 'Per hour',
@@ -2332,6 +2362,12 @@ const EN_DICTIONARY: TranslationDictionary = {
     trafficMenuFilter: 'Filter',
     trafficMenuSuspend: 'Suspend',
     trafficMenuDownload: 'Download',
+    trafficDownloadPremiumNotice:
+      'Downloading PDF traffic reports is a premium feature.',
+    quickSecurityPremiumNotice:
+      'Quick security is a premium feature.',
+    trafficLimitFreeAntiBurstLockedNote:
+      'Always enabled on the free plan.',
     trafficLimitTitle: 'Limit',
     backToTrafficAria: 'Back to Traffic',
     trafficLimitPerMinuteLabel: 'Requests per minute',
@@ -2994,6 +3030,8 @@ const PT_DICTIONARY: TranslationDictionary = {
       `Plano gratuito: restam ${remaining} de ${total} imagens disponíveis.`,
     freeImageQuotaExceededError:
       'Você atingiu o limite de 20 imagens do plano gratuito.',
+    freeServiceLimitExceededError:
+      'Você atingiu o limite de 3 serviços ativos do plano gratuito.',
     guestExtractOnlyNotice:
       'Você não iniciou sessão, só pode testar este método.',
     guestIpBlockedError: 'Seu IP foi bloqueado. Inicie sessão.',
@@ -3070,9 +3108,9 @@ const PT_DICTIONARY: TranslationDictionary = {
     cooldownNotice: (waitText) =>
       `Proibido sobrecarregar servidores externos. Aguarde ${waitText}`,
     generateCardTitle: 'Gerar com IA',
-    generateCardPlusBadge: 'Recurso do plano Plus',
+    generateCardPlusBadge: 'Recurso premium',
     generatingAiLabel: 'Gerando com IA...',
-    plusRequiredNotice: 'Você precisa estar no plano Plus para gerar.',
+    plusRequiredNotice: 'Este é um recurso premium.',
     generatedAutoSavedBadge: 'Salvo',
   },
   examples: {
@@ -3251,6 +3289,8 @@ const PT_DICTIONARY: TranslationDictionary = {
     backToGoogleAccountAria: 'Voltar para Conta Google',
     closeAdvancedSettingsAria: 'Fechar Configurações avançadas',
     plans: 'Planos',
+    connectServerPremiumNotice: 'Conectar seu servidor é um recurso premium.',
+    premiumFeatureIconAria: 'Recurso premium',
   },
   auth: {
     acceptTermsLabel:
@@ -3288,7 +3328,7 @@ const PT_DICTIONARY: TranslationDictionary = {
     clearShort: 'Nova conversa',
     closeAria: 'Fechar chat de teste',
     dailyLimitNotice:
-      'Seu limite foi atingido, mude para o plano Plus.',
+      'Seu limite diário foi atingido. Mude para um plano premium.',
     dailyLimitPlaceholder: 'Limite diário atingido...',
     defaultRequestError: 'Não foi possível obter resposta do Search Link IA.',
     defaultStreamError: 'Erro durante a resposta ao vivo.',
@@ -3417,6 +3457,10 @@ const PT_DICTIONARY: TranslationDictionary = {
     editStageCompletedAria: 'Imagem atualizada com sucesso',
     editStagePolicyAria: 'Imagem bloqueada pelas políticas de conteúdo',
     editStageFailedAria: 'Não foi possível concluir a edição da imagem',
+    freeEditLimitReachedError:
+      'Você atingiu o limite de 2 edições de imagem por mês no plano gratuito.',
+    freeEditMonthlyCounter: (used, limit) =>
+      `Edições neste mês: ${used}/${limit}`,
     trafficActionsAria: 'Opções de tráfego',
     trafficTotalLabel: 'No total',
     trafficHourlyLabel: 'Por hora',
@@ -3425,6 +3469,12 @@ const PT_DICTIONARY: TranslationDictionary = {
     trafficMenuFilter: 'Filtrar',
     trafficMenuSuspend: 'Suspender',
     trafficMenuDownload: 'Baixar',
+    trafficDownloadPremiumNotice:
+      'Baixar relatórios de tráfego em PDF é um recurso premium.',
+    quickSecurityPremiumNotice:
+      'Segurança rápida é um recurso premium.',
+    trafficLimitFreeAntiBurstLockedNote:
+      'Sempre ativo no plano gratuito.',
     trafficLimitTitle: 'Limitar',
     backToTrafficAria: 'Voltar para Tráfego',
     trafficLimitPerMinuteLabel: 'Requisições por minuto',

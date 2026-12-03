@@ -1,4 +1,4 @@
-import { Bookmark, Check, Loader2, X } from 'lucide-react';
+import { Bookmark, Check, Crown, Loader2, X } from 'lucide-react';
 import { motion, useReducedMotion } from 'motion/react';
 import type { ImageBankImageItem } from '../lib/imageBankClient';
 import { useI18n } from '../lib/i18n';
@@ -13,6 +13,7 @@ interface ImageBankResultsGridProps {
   onGenerateAi: () => void;
   isGeneratingAi: boolean;
   generatedAiImage: ImageBankImageItem | null;
+  hasPlusAccess?: boolean;
   variant: 'desktop' | 'mobile';
 }
 
@@ -26,6 +27,7 @@ export function ImageBankResultsGrid({
   onGenerateAi,
   isGeneratingAi,
   generatedAiImage,
+  hasPlusAccess = false,
   variant,
 }: ImageBankResultsGridProps) {
   const { t } = useI18n();
@@ -157,9 +159,12 @@ export function ImageBankResultsGrid({
                   <span className="text-[13px] font-semibold tracking-tight text-slate-900 group-hover:text-black">
                     {t.imageBank.generateCardTitle}
                   </span>
-                  <span className="mt-1 text-[10px] font-medium text-blue-600">
-                    {t.imageBank.generateCardPlusBadge}
-                  </span>
+                  {!hasPlusAccess && (
+                    <Crown
+                      className="w-3.5 h-3.5 text-amber-500 mt-1.5"
+                      aria-label={t.menu.premiumFeatureIconAria}
+                    />
+                  )}
                 </>
               )}
             </div>

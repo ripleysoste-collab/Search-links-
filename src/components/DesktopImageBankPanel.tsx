@@ -21,6 +21,7 @@ interface DesktopImageBankPanelProps {
   onGenerateAi: () => void;
   isGeneratingAi: boolean;
   generatedAiImage: ImageBankImageItem | null;
+  hasPlusAccess?: boolean;
   savedImages: ImageBankImageItem[];
   savedIds: Set<string>;
   onToggleSaveImage: (item: ImageBankImageItem) => void;
@@ -48,6 +49,7 @@ export function DesktopImageBankPanel({
   onGenerateAi,
   isGeneratingAi,
   generatedAiImage,
+  hasPlusAccess = false,
   savedImages,
   savedIds,
   onToggleSaveImage,
@@ -303,6 +305,7 @@ export function DesktopImageBankPanel({
                 onGenerateAi={onGenerateAi}
                 isGeneratingAi={isGeneratingAi}
                 generatedAiImage={generatedAiImage}
+                hasPlusAccess={hasPlusAccess}
                 variant="desktop"
               />
             </div>

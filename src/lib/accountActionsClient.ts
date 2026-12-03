@@ -5,6 +5,8 @@ export type PlanTier = 'free' | 'plus' | 'plus_max';
 
 export interface PlanLimitsSpec {
   maxImages: number;
+  maxServices: number;
+  maxImageEditsMonthly: number;
   maxApiRequestsMonthly: number;
   maxRequestsPerMinute: number;
   maxRequestsPerHour: number;
@@ -14,6 +16,8 @@ export interface PlanLimitsSpec {
 export const CLIENT_PLAN_LIMITS_BY_TIER: Record<PlanTier, PlanLimitsSpec> = {
   free: {
     maxImages: 20,
+    maxServices: 3,
+    maxImageEditsMonthly: 2,
     maxApiRequestsMonthly: 1000,
     maxRequestsPerMinute: 20,
     maxRequestsPerHour: 150,
@@ -21,6 +25,8 @@ export const CLIENT_PLAN_LIMITS_BY_TIER: Record<PlanTier, PlanLimitsSpec> = {
   },
   plus: {
     maxImages: 80,
+    maxServices: 999999,
+    maxImageEditsMonthly: 999999,
     maxApiRequestsMonthly: 1000,
     maxRequestsPerMinute: 20,
     maxRequestsPerHour: 150,
@@ -28,6 +34,8 @@ export const CLIENT_PLAN_LIMITS_BY_TIER: Record<PlanTier, PlanLimitsSpec> = {
   },
   plus_max: {
     maxImages: 150,
+    maxServices: 999999,
+    maxImageEditsMonthly: 999999,
     maxApiRequestsMonthly: 25000,
     maxRequestsPerMinute: 120,
     maxRequestsPerHour: 1500,
@@ -100,6 +108,9 @@ export interface AccountQuotaSummary {
   totalFreeImagesUsed: number;
   freeLimit: number;
   remainingFreeImages: number;
+  freeEditsUsed?: number;
+  freeEditsLimit?: number;
+  maxServices?: number;
 }
 
 export interface R2PurgeResponse {

@@ -1,6 +1,10 @@
 import crypto from 'node:crypto';
 import type { IncomingHttpHeaders } from 'node:http';
-import { getClientIp, isAdminTestEmail, parseCookies } from './planLimits.ts';
+import {
+  getClientIp,
+  parseCookies,
+  resolveUserPlanTier,
+} from './planLimits.ts';
 
 export type ImageBankProvider = 'pixabay' | 'pexels' | 'flux';
 
@@ -48,6 +52,7 @@ function cleanEnv(value: string | undefined): string {
   return (value || '').trim().replace(/^["']|["']$/g, '').trim();
 }
 
+
 function isUsableKey(key: string): boolean {
   return Boolean(key && !/^TU_/i.test(key) && !/^YOUR_/i.test(key));
 }
@@ -74,28 +79,7 @@ export function hasImageBankPlusAccess(
   email?: string | null,
   appMetadata?: Record<string, unknown> | null,
 ): boolean {
-  const cleanEmail = (email || '').trim().toLowerCase();
-  if (cleanEmail && isAdminTestEmail(cleanEmail)) {
-    return true;
-  }
-
-  const extraPlusEmails = cleanEnv(process.env.PLUS_PLAN_EMAILS)
-    .split(',')
-    .map((entry) => entry.trim().toLowerCase())
-    .filter(Boolean);
-  if (cleanEmail && extraPlusEmails.includes(cleanEmail)) {
-    return true;
-  }
-
-  const plan =
-    typeof appMetadata?.plan === 'string'
-      ? appMetadata.plan.trim().toLowerCase()
-      : '';
-  const tier =
-    typeof appMetadata?.tier === 'string'
-      ? appMetadata.tier.trim().toLowerCase()
-      : '';
-  return plan === 'plus' || plan === 'pro' || tier === 'plus' || tier === 'pro';
+  return resolveUserPlanTier(email, appMetadata) !== 'free';
 }
 
 export function getImageBankConfigStatus(): {

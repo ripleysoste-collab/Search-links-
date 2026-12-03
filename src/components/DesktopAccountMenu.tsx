@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import type { User } from '@supabase/supabase-js';
-import { ArrowLeft, Calendar, Check, ChevronDown, Copy, FileArchive, Loader2, Mail, MoreHorizontal, User as UserIcon, X } from 'lucide-react';
+import { ArrowLeft, Calendar, Check, ChevronDown, Copy, Crown, FileArchive, Loader2, Mail, MoreHorizontal, User as UserIcon, X } from 'lucide-react';
 
 import {
   DesktopOrganizationView,
@@ -124,6 +124,9 @@ interface DesktopAccountMenuProps {
   hasActiveApis: boolean;
   hasPausedApis: boolean;
   planTier?: PlanTier;
+  freeEditsUsed?: number;
+  freeEditsLimit?: number;
+  onFreeEditConsumed?: () => void;
 }
 
 function getUserDisplayInfo(
@@ -192,6 +195,9 @@ export function DesktopAccountMenu({
   hasActiveApis,
   hasPausedApis,
   planTier = 'free',
+  freeEditsUsed = 0,
+  freeEditsLimit = 2,
+  onFreeEditConsumed,
 }: DesktopAccountMenuProps) {
   const shouldReduceMotion = useReducedMotion();
   const { locale, source, countryCode, setManualLocale, t } = useI18n();
@@ -225,7 +231,14 @@ export function DesktopAccountMenu({
   const [selectedNotificationId, setSelectedNotificationId] = useState<string | null>(
     null,
   );
+  const [connectServerPremiumNotice, setConnectServerPremiumNotice] = useState<string | null>(
+    null,
+  );
+  const [trafficDownloadPremiumNotice, setTrafficDownloadPremiumNotice] = useState<string | null>(
+    null,
+  );
   const { unreadCount: unreadNotificationsCount } = useNotifications(user.id);
+  const isFreePlan = planTier === 'free';
 
   const info = getUserDisplayInfo(
     user,
@@ -254,7 +267,7 @@ export function DesktopAccountMenu({
   }, [user.id]);
 
   useEffect(() => {
-    if (!open || view !== 'connect-server') return;
+    if (!open || view !== 'connect-server' || isFreePlan) return;
     setServerConnState(loadAgencyConnectionState(user.id));
     let active = true;
     void hydrateAgencyConnectionFromCloud(user.id).then((cloudState) => {
@@ -265,7 +278,19 @@ export function DesktopAccountMenu({
     return () => {
       active = false;
     };
-  }, [open, view, user.id]);
+  }, [open, view, user.id, isFreePlan]);
+
+  useEffect(() => {
+    if (!open || view !== 'menu' || !isFreePlan) {
+      setConnectServerPremiumNotice(null);
+    }
+  }, [open, view, isFreePlan]);
+
+  useEffect(() => {
+    if (!open || (view !== 'traffic' && view !== 'traffic-filter') || !isFreePlan) {
+      setTrafficDownloadPremiumNotice(null);
+    }
+  }, [open, view, isFreePlan, selectedTrafficServiceId]);
 
   useEffect(() => {
     if (!open || view !== 'connect-server' || !serverConnState.autoSyncEnabled) {
@@ -446,7 +471,13 @@ export function DesktopAccountMenu({
   };
 
   const handleDownloadTrafficPdf = async () => {
+    if (isFreePlan) {
+      setTrafficDownloadPremiumNotice(t.org.trafficDownloadPremiumNotice);
+      setTrafficActionsMenuOpen(false);
+      return;
+    }
     if (!selectedTrafficService || downloadingTrafficPdf) return;
+    setTrafficDownloadPremiumNotice(null);
     setDownloadingTrafficPdf(true);
     try {
       await downloadServiceTrafficReportPdf({
@@ -500,8 +531,9 @@ export function DesktopAccountMenu({
     !isDesktopSecretKeyActive;
   const isDesktopApiHelpActive = view === 'api-key' && isHelpingApiKey;
   const isDesktopQuickSecuritySchemaActive =
-    view === 'traffic-limit' && isHelpingQuickSecurity;
+    !isFreePlan && view === 'traffic-limit' && isHelpingQuickSecurity;
   const isDesktopQuickSecurityRotateActive =
+    !isFreePlan &&
     view === 'traffic-limit' &&
     isRotatingQuickSecurity &&
     !isDesktopQuickSecuritySchemaActive;
@@ -966,11 +998,18 @@ export function DesktopAccountMenu({
                                     className="w-full px-3 py-2 rounded-xl text-left text-xs font-medium text-slate-800 hover:bg-slate-50 hover:text-slate-950 transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-wait flex items-center justify-between gap-2 whitespace-nowrap"
                                   >
                                     <span>{t.org.trafficMenuDownload}</span>
-                                    {downloadingTrafficPdf && (
+                                    {downloadingTrafficPdf ? (
                                       <Loader2
                                         className="w-3.5 h-3.5 animate-spin shrink-0 text-slate-400"
                                         aria-hidden="true"
                                       />
+                                    ) : (
+                                      isFreePlan && (
+                                        <Crown
+                                          className="w-3.5 h-3.5 text-amber-500 shrink-0"
+                                          aria-label={t.menu.premiumFeatureIconAria}
+                                        />
+                                      )
                                     )}
                                   </button>
                                 </li>
@@ -1068,6 +1107,21 @@ export function DesktopAccountMenu({
               </div>
             )}
 
+            {(view === 'traffic' || view === 'traffic-filter') &&
+              trafficDownloadPremiumNotice &&
+              isFreePlan && (
+                <div
+                  role="status"
+                  className="mx-6 mt-3 px-3.5 py-2 rounded-xl border border-amber-200/90 bg-amber-50/90 text-xs font-medium text-amber-800 flex items-center gap-2 shrink-0"
+                >
+                  <Crown
+                    className="w-3.5 h-3.5 text-amber-500 shrink-0"
+                    aria-hidden="true"
+                  />
+                  <span>{trafficDownloadPremiumNotice}</span>
+                </div>
+              )}
+
             <AnimatePresence mode="wait" initial={false}>
               {view === 'menu' ? (
                 <motion.nav
@@ -1122,11 +1176,32 @@ export function DesktopAccountMenu({
                     <li>
                       <button
                         type="button"
-                        onClick={() => onViewChange('connect-server')}
-                        className="w-full py-3 text-left text-[14px] font-medium text-slate-800 hover:text-slate-950 transition-colors duration-150 focus-visible:outline-none focus-visible:text-slate-950 cursor-pointer"
+                        onClick={() => {
+                          if (isFreePlan) {
+                            setConnectServerPremiumNotice(t.menu.connectServerPremiumNotice);
+                            return;
+                          }
+                          setConnectServerPremiumNotice(null);
+                          onViewChange('connect-server');
+                        }}
+                        className="w-full py-3 flex items-center justify-between gap-2 text-left text-[14px] font-medium text-slate-800 hover:text-slate-950 transition-colors duration-150 focus-visible:outline-none focus-visible:text-slate-950 cursor-pointer"
                       >
-                        {t.menu.connectServer}
+                        <span>{t.menu.connectServer}</span>
+                        {isFreePlan && (
+                          <Crown
+                            className="w-3.5 h-3.5 text-amber-500 shrink-0"
+                            aria-label={t.menu.premiumFeatureIconAria}
+                          />
+                        )}
                       </button>
+                      {isFreePlan && connectServerPremiumNotice && (
+                        <p
+                          role="status"
+                          className="pb-2.5 text-xs font-medium text-amber-700 leading-snug"
+                        >
+                          {connectServerPremiumNotice}
+                        </p>
+                      )}
                     </li>
                     <li>
                       <button
@@ -1361,7 +1436,7 @@ export function DesktopAccountMenu({
                     onDeleteService={onDeleteService}
                   />
                 </motion.div>
-              ) : view === 'connect-server' ? (
+              ) : view === 'connect-server' && !isFreePlan ? (
                 isDesktopServerTestActive ? (
                   <motion.div
                     key="desktop-server-test-view"
@@ -1592,10 +1667,12 @@ export function DesktopAccountMenu({
                           : undefined
                       }
                       onOpenQuickSecuritySchema={() => {
+                        if (isFreePlan) return;
                         setIsRotatingQuickSecurity(false);
                         setIsHelpingQuickSecurity(true);
                       }}
                       onOpenQuickSecurityRotate={(currentSecret) => {
+                        if (isFreePlan) return;
                         setIsHelpingQuickSecurity(false);
                         setQuickSecurityInitialSecret(currentSecret);
                         setIsRotatingQuickSecurity(true);
@@ -1652,6 +1729,10 @@ export function DesktopAccountMenu({
                   <ServiceEditView
                     service={selectedEditService}
                     variant="desktop"
+                    planTier={planTier}
+                    freeEditsUsed={freeEditsUsed}
+                    freeEditsLimit={freeEditsLimit}
+                    onFreeEditConsumed={onFreeEditConsumed}
                     onProductImageUpdated={onProductImageUpdated}
                     onOpenEditDocumentation={() => {
                       onClose();

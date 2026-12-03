@@ -4,7 +4,10 @@ import { triggerServerAgencyAutoSyncOnServiceUpdated } from './agencySync.ts';
 import { GeminiMapError, mapStoredImageWithGemini } from './geminiMapper.ts';
 import { runWithGlobalGeminiTurn } from './mappingQueue.ts';
 import {
+  FREE_PLAN_MAX_IMAGE_EDITS_MONTHLY,
+  getCurrentMonthKey,
   markFreeAccountImageConsumed,
+  resolveUserPlanTier,
   unmarkFreeAccountImageConsumed,
   type AuthenticatedRequestUser,
 } from './planLimits.ts';
@@ -717,12 +720,83 @@ async function runEditImageWorker(options: {
   }
 }
 
+export class FreeImageEditQuotaError extends Error {
+  used: number;
+  limit: number;
+  constructor(used: number, limit: number) {
+    super(
+      `Has alcanzado el límite de ${limit} ediciones de imagen este mes en el plan gratuito.`,
+    );
+    this.name = 'FreeImageEditQuotaError';
+    this.used = used;
+    this.limit = limit;
+  }
+}
+
+export async function countUserMonthlyImageEdits(
+  authUser: AuthenticatedRequestUser,
+): Promise<number> {
+  const monthPrefix = getCurrentMonthKey();
+  const monthStartIso = `${monthPrefix}-01T00:00:00.000Z`;
+  const countedJobIds = new Set<string>();
+
+  for (const job of editJobsById.values()) {
+    if (job.userId !== authUser.userId) continue;
+    if (!job.createdAt.startsWith(monthPrefix)) continue;
+    if (job.stage === 'failed' || job.stage === 'policy_blocked') continue;
+    countedJobIds.add(job.id);
+  }
+
+  if (!editJobsTableMissingByUser.get(authUser.userId)) {
+    const supabase = createUserSupabaseClient(authUser.accessToken);
+    if (supabase) {
+      try {
+        const { data, error } = await supabase
+          .from('servicio_edicion_trabajos')
+          .select('id, stage, created_at')
+          .eq('user_id', authUser.userId)
+          .gte('created_at', monthStartIso);
+
+        if (isMissingRelationError(error)) {
+          editJobsTableMissingByUser.set(authUser.userId, true);
+        } else if (Array.isArray(data)) {
+          for (const row of data) {
+            const id = typeof row?.id === 'string' ? row.id : '';
+            const stage = typeof row?.stage === 'string' ? row.stage : '';
+            if (!id) continue;
+            if (stage === 'failed' || stage === 'policy_blocked') continue;
+            countedJobIds.add(id);
+          }
+        }
+      } catch {
+        // Non-fatal DB read fallback; in-memory edits still count
+      }
+    }
+  }
+
+  return countedJobIds.size;
+}
+
 export async function startServiceImageEditJob(
   input: StartServiceImageEditInput,
 ): Promise<ServiceImageEditJob> {
   const activeKey = `${input.authUser.userId}:${input.serviceId}:${input.productId}`;
   if (activeJobKeys.has(activeKey)) {
     throw new Error('Ya hay una edición en curso para esta imagen.');
+  }
+
+  const planTier = resolveUserPlanTier(
+    input.authUser.email,
+    input.authUser.appMetadata,
+  );
+  if (planTier === 'free') {
+    const monthlyUsed = await countUserMonthlyImageEdits(input.authUser);
+    if (monthlyUsed >= FREE_PLAN_MAX_IMAGE_EDITS_MONTHLY) {
+      throw new FreeImageEditQuotaError(
+        monthlyUsed,
+        FREE_PLAN_MAX_IMAGE_EDITS_MONTHLY,
+      );
+    }
   }
 
   activeJobKeys.add(activeKey);

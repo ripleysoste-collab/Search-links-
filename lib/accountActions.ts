@@ -1,12 +1,15 @@
 import type { IncomingHttpHeaders } from 'node:http';
 import { createClient } from '@supabase/supabase-js';
 import { hasImageBankPlusAccess } from './imageBank.ts';
+import { countUserMonthlyImageEdits } from './imageEditQueue.ts';
 import {
   clearUserVerificationCacheByUserId,
   DEFAULT_SUSPEND_MESSAGE,
   fetchUserActiveDbImageCount,
   fetchUserFreeUsageLedger,
+  FREE_PLAN_MAX_IMAGE_EDITS_MONTHLY,
   FREE_PLAN_MAX_IMAGES,
+  FREE_PLAN_MAX_SERVICES,
   generateQuickSecuritySecret,
   getCurrentMonthKey,
   getMonthlyApiRequestsForServiceScope,
@@ -98,6 +101,9 @@ export interface UserQuotaSummary {
   totalFreeImagesUsed: number;
   freeLimit: number;
   remainingFreeImages: number;
+  freeEditsUsed: number;
+  freeEditsLimit: number;
+  maxServices: number;
 }
 
 export async function getUserQuotaSummary(
@@ -110,9 +116,10 @@ export async function getUserQuotaSummary(
   const hasPlusAccess =
     planTier !== 'free' ||
     hasImageBankPlusAccess(authUser.email, authUser.appMetadata);
-  const [activeImagesCount, ledger] = await Promise.all([
+  const [activeImagesCount, ledger, freeEditsUsed] = await Promise.all([
     fetchUserActiveDbImageCount(authUser),
     fetchUserFreeUsageLedger(authUser),
+    planTier === 'free' ? countUserMonthlyImageEdits(authUser) : Promise.resolve(0),
   ]);
   const carriedFreeImagesUsed = isAdmin ? 0 : ledger.freeImagesUsed;
   const totalFreeImagesUsed = isAdmin
@@ -132,6 +139,13 @@ export async function getUserQuotaSummary(
     totalFreeImagesUsed,
     freeLimit,
     remainingFreeImages,
+    freeEditsUsed,
+    freeEditsLimit:
+      planTier === 'free'
+        ? FREE_PLAN_MAX_IMAGE_EDITS_MONTHLY
+        : planLimits.maxImageEditsMonthly,
+    maxServices:
+      planTier === 'free' ? FREE_PLAN_MAX_SERVICES : planLimits.maxServices,
   };
 }
 
@@ -974,13 +988,15 @@ export async function getServiceTrafficLimitsForUser(
           }
         } else if (data) {
           let secret =
-            typeof data.quick_security_secret === 'string'
-              ? data.quick_security_secret.trim()
-              : '';
+            planTier === 'free'
+              ? ''
+              : typeof data.quick_security_secret === 'string'
+                ? data.quick_security_secret.trim()
+                : '';
           let updatedAt =
             typeof data.updated_at === 'string' ? data.updated_at : '';
 
-          if (!secret && !missingQuickSecColumns) {
+          if (planTier !== 'free' && !secret && !missingQuickSecColumns) {
             secret = generateQuickSecuritySecret();
             const { data: patched } = await userClient
               .from('servicio_limites')
@@ -1002,9 +1018,11 @@ export async function getServiceTrafficLimitsForUser(
             perMinuteLimit: Number(data.per_minute_limit),
             perHourLimit: Number(data.per_hour_limit),
             dailyLimit: Number(data.daily_limit),
-            antiBurstEnabled: data.anti_burst_enabled === true,
-            quickSecuritySecret: secret || undefined,
-            quickSecurityEnabled: data.quick_security_enabled === true,
+            antiBurstEnabled:
+              planTier === 'free' ? true : data.anti_burst_enabled === true,
+            quickSecuritySecret: planTier === 'free' ? '' : secret || undefined,
+            quickSecurityEnabled:
+              planTier === 'free' ? false : data.quick_security_enabled === true,
             updatedAt,
           });
           return {
@@ -1014,8 +1032,8 @@ export async function getServiceTrafficLimitsForUser(
             rule,
           };
         } else if (!missingQuickSecColumns) {
-          // Aún no existe fila en servicio_limites: la creamos de una vez con la clave secreta automática
-          // para que el servidor del cliente pueda firmar desde la primera prueba.
+          // Aún no existe fila en servicio_limites: para planes pagos pre-generamos clave secreta;
+          // en Plan Gratuito Seguridad rápida queda deshabilitada y Anti-ráfagas activo por defecto.
           const existingRule = getServiceTrafficLimitRule(
             cleanId,
             authUser.userId,
@@ -1030,8 +1048,9 @@ export async function getServiceTrafficLimitsForUser(
                 per_minute_limit: existingRule.perMinuteLimit,
                 per_hour_limit: existingRule.perHourLimit,
                 daily_limit: existingRule.dailyLimit,
-                anti_burst_enabled: false,
-                quick_security_secret: existingRule.quickSecuritySecret,
+                anti_burst_enabled: planTier === 'free',
+                quick_security_secret:
+                  planTier === 'free' ? '' : existingRule.quickSecuritySecret,
                 quick_security_enabled: false,
               },
               { onConflict: 'servicio_id' },
@@ -1058,12 +1077,18 @@ export async function getServiceTrafficLimitsForUser(
               perMinuteLimit: Number(insertedRow.per_minute_limit),
               perHourLimit: Number(insertedRow.per_hour_limit),
               dailyLimit: Number(insertedRow.daily_limit),
-              antiBurstEnabled: insertedRow.anti_burst_enabled === true,
+              antiBurstEnabled:
+                planTier === 'free' ? true : insertedRow.anti_burst_enabled === true,
               quickSecuritySecret:
-                typeof insertedRow.quick_security_secret === 'string'
-                  ? insertedRow.quick_security_secret
-                  : existingRule.quickSecuritySecret,
-              quickSecurityEnabled: insertedRow.quick_security_enabled === true,
+                planTier === 'free'
+                  ? ''
+                  : typeof insertedRow.quick_security_secret === 'string'
+                    ? insertedRow.quick_security_secret
+                    : existingRule.quickSecuritySecret,
+              quickSecurityEnabled:
+                planTier === 'free'
+                  ? false
+                  : insertedRow.quick_security_enabled === true,
               updatedAt:
                 typeof insertedRow.updated_at === 'string'
                   ? insertedRow.updated_at
@@ -1149,15 +1174,18 @@ export async function saveServiceTrafficLimitsForUser(
         : planLimits.maxRequestsPerDay,
     ),
   );
-  const antiBurstEnabled = input.antiBurstEnabled === true;
+  const antiBurstEnabled =
+    planTier === 'free' ? true : input.antiBurstEnabled === true;
 
   const existingMemoryRule = getServiceTrafficLimitRule(
     cleanId,
     authUser.userId,
     planTier,
   );
-  let resolvedSecret = existingMemoryRule.quickSecuritySecret;
-  let resolvedQuickSecurityEnabled = existingMemoryRule.quickSecurityEnabled;
+  let resolvedSecret =
+    planTier === 'free' ? '' : existingMemoryRule.quickSecuritySecret;
+  let resolvedQuickSecurityEnabled =
+    planTier === 'free' ? false : existingMemoryRule.quickSecurityEnabled;
   let persistedUpdatedAt: string | undefined;
 
   if (UUID_REGEX.test(cleanId)) {
@@ -1170,22 +1198,24 @@ export async function saveServiceTrafficLimitsForUser(
       };
     }
 
-    const { data: currentDbRow, error: currentDbErr } = await userClient
-      .from('servicio_limites')
-      .select('quick_security_secret, quick_security_enabled')
-      .eq('servicio_id', cleanId)
-      .eq('user_id', authUser.userId)
-      .maybeSingle();
+    if (planTier !== 'free') {
+      const { data: currentDbRow, error: currentDbErr } = await userClient
+        .from('servicio_limites')
+        .select('quick_security_secret, quick_security_enabled')
+        .eq('servicio_id', cleanId)
+        .eq('user_id', authUser.userId)
+        .maybeSingle();
 
-    if (!currentDbErr && currentDbRow) {
-      if (
-        typeof currentDbRow.quick_security_secret === 'string' &&
-        currentDbRow.quick_security_secret.trim()
-      ) {
-        resolvedSecret = currentDbRow.quick_security_secret.trim();
-      }
-      if (typeof currentDbRow.quick_security_enabled === 'boolean') {
-        resolvedQuickSecurityEnabled = currentDbRow.quick_security_enabled;
+      if (!currentDbErr && currentDbRow) {
+        if (
+          typeof currentDbRow.quick_security_secret === 'string' &&
+          currentDbRow.quick_security_secret.trim()
+        ) {
+          resolvedSecret = currentDbRow.quick_security_secret.trim();
+        }
+        if (typeof currentDbRow.quick_security_enabled === 'boolean') {
+          resolvedQuickSecurityEnabled = currentDbRow.quick_security_enabled;
+        }
       }
     }
 
@@ -1249,12 +1279,13 @@ export async function saveServiceTrafficLimitsForUser(
         persistedUpdatedAt = upsertedRow.updated_at;
       }
       if (
+        planTier !== 'free' &&
         typeof upsertedRow.quick_security_secret === 'string' &&
         upsertedRow.quick_security_secret.trim()
       ) {
         resolvedSecret = upsertedRow.quick_security_secret.trim();
       }
-      if (typeof upsertedRow.quick_security_enabled === 'boolean') {
+      if (planTier !== 'free' && typeof upsertedRow.quick_security_enabled === 'boolean') {
         resolvedQuickSecurityEnabled = upsertedRow.quick_security_enabled;
       }
     }
@@ -1318,6 +1349,13 @@ export async function rotateQuickSecuritySecretForUser(
   }
 
   const planTier = resolveUserPlanTier(authUser.email, authUser.appMetadata);
+  if (planTier === 'free') {
+    return {
+      ok: false,
+      status: 403,
+      error: 'Seguridad rápida es una función premium.',
+    };
+  }
   const planLimits = getPlanLimitsForTier(planTier);
   const existingMemoryRule = getServiceTrafficLimitRule(
     cleanId,

@@ -7,6 +7,7 @@ import {
   Check,
   ChevronDown,
   Copy,
+  Crown,
   FileArchive,
   Loader2,
   Mail,
@@ -153,6 +154,9 @@ interface MobileAccountMenuProps {
   hasActiveApis: boolean;
   hasPausedApis: boolean;
   planTier?: PlanTier;
+  freeEditsUsed?: number;
+  freeEditsLimit?: number;
+  onFreeEditConsumed?: () => void;
 }
 
 function getUserDisplayInfo(
@@ -249,6 +253,9 @@ export function MobileAccountMenu({
   hasActiveApis,
   hasPausedApis,
   planTier = 'free',
+  freeEditsUsed = 0,
+  freeEditsLimit = 2,
+  onFreeEditConsumed,
 }: MobileAccountMenuProps) {
   const shouldReduceMotion = useReducedMotion();
   const { locale, source, countryCode, setManualLocale, t } = useI18n();
@@ -284,7 +291,13 @@ export function MobileAccountMenu({
   const [mobileSecretKeyOpen, setMobileSecretKeyOpen] = useState(false);
   const [selectedMobileNotificationId, setSelectedMobileNotificationId] =
     useState<string | null>(null);
+  const [connectServerPremiumNotice, setConnectServerPremiumNotice] = useState<
+    string | null
+  >(null);
+  const [trafficDownloadPremiumNotice, setTrafficDownloadPremiumNotice] =
+    useState<string | null>(null);
   const { unreadCount: unreadNotificationsCount } = useNotifications(user.id);
+  const isFreePlan = planTier === 'free';
   const swipeTouchRef = useRef<{
     startX: number;
     startY: number;
@@ -398,7 +411,7 @@ export function MobileAccountMenu({
   }, [user.id]);
 
   useEffect(() => {
-    if (!connectServerModalOpen) {
+    if (!connectServerModalOpen || isFreePlan) {
       setConnectServerPage(0);
       setQuickServerCopied(false);
       setMobileTestOpen(false);
@@ -417,7 +430,7 @@ export function MobileAccountMenu({
     return () => {
       active = false;
     };
-  }, [connectServerModalOpen, user.id]);
+  }, [connectServerModalOpen, user.id, isFreePlan]);
 
   useEffect(() => {
     if (isServerConnected) {
@@ -431,7 +444,10 @@ export function MobileAccountMenu({
     if (!menuOpen) {
       setDocsExpanded(false);
     }
-  }, [menuOpen]);
+    if (!menuOpen || !isFreePlan) {
+      setConnectServerPremiumNotice(null);
+    }
+  }, [menuOpen, isFreePlan]);
 
   useEffect(() => {
     if (!accountModalOpen) {
@@ -456,7 +472,14 @@ export function MobileAccountMenu({
       setMobileTrafficMenuOpen(false);
       setMobileTrafficFilterSubmenuOpen(false);
     }
-  }, [panelOpen, panelSubView]);
+    if (
+      !panelOpen ||
+      (panelSubView !== 'traffic' && panelSubView !== 'traffic-filter') ||
+      !isFreePlan
+    ) {
+      setTrafficDownloadPremiumNotice(null);
+    }
+  }, [panelOpen, panelSubView, isFreePlan, selectedTrafficServiceId]);
 
   const mobileQuickSecuritySchemaJsonText = useMemo(
     () =>
@@ -483,7 +506,13 @@ export function MobileAccountMenu({
   };
 
   const handleDownloadTrafficPdf = async () => {
+    if (isFreePlan) {
+      setTrafficDownloadPremiumNotice(t.org.trafficDownloadPremiumNotice);
+      setMobileTrafficMenuOpen(false);
+      return;
+    }
     if (!selectedTrafficService || downloadingTrafficPdf) return;
+    setTrafficDownloadPremiumNotice(null);
     setDownloadingTrafficPdf(true);
     try {
       await downloadServiceTrafficReportPdf({
@@ -695,13 +724,32 @@ export function MobileAccountMenu({
                     <button
                       type="button"
                       onClick={() => {
+                        if (isFreePlan) {
+                          setConnectServerPremiumNotice(t.menu.connectServerPremiumNotice);
+                          return;
+                        }
+                        setConnectServerPremiumNotice(null);
                         onCloseMenu();
                         onOpenConnectServerModal();
                       }}
-                      className="w-full py-3 text-left text-[14px] font-medium text-slate-800 hover:text-slate-950 transition-colors cursor-pointer"
+                      className="w-full py-3 flex items-center justify-between gap-2 text-left text-[14px] font-medium text-slate-800 hover:text-slate-950 transition-colors cursor-pointer"
                     >
-                      {t.menu.connectServer}
+                      <span>{t.menu.connectServer}</span>
+                      {isFreePlan && (
+                        <Crown
+                          className="w-3.5 h-3.5 text-amber-500 shrink-0"
+                          aria-label={t.menu.premiumFeatureIconAria}
+                        />
+                      )}
                     </button>
+                    {isFreePlan && connectServerPremiumNotice && (
+                      <p
+                        role="status"
+                        className="pb-2.5 text-xs font-medium text-amber-700 leading-snug"
+                      >
+                        {connectServerPremiumNotice}
+                      </p>
+                    )}
                   </li>
                   <li>
                     <button
@@ -1392,11 +1440,18 @@ export function MobileAccountMenu({
                                   className="w-full px-3 py-2.5 rounded-xl text-left text-xs font-medium text-slate-800 active:bg-slate-50 cursor-pointer disabled:opacity-60 disabled:cursor-wait flex items-center justify-between gap-2 whitespace-nowrap"
                                 >
                                   <span>{t.org.trafficMenuDownload}</span>
-                                  {downloadingTrafficPdf && (
+                                  {downloadingTrafficPdf ? (
                                     <Loader2
                                       className="w-3.5 h-3.5 animate-spin shrink-0 text-slate-400"
                                       aria-hidden="true"
                                     />
+                                  ) : (
+                                    isFreePlan && (
+                                      <Crown
+                                        className="w-3.5 h-3.5 text-amber-500 shrink-0"
+                                        aria-label={t.menu.premiumFeatureIconAria}
+                                      />
+                                    )
                                   )}
                                 </button>
                               </li>
@@ -1422,6 +1477,21 @@ export function MobileAccountMenu({
                 </button>
               </div>
             </header>
+
+            {(panelSubView === 'traffic' || panelSubView === 'traffic-filter') &&
+              trafficDownloadPremiumNotice &&
+              isFreePlan && (
+                <div
+                  role="status"
+                  className="mx-4 mt-3 px-3.5 py-2 rounded-xl border border-amber-200/90 bg-amber-50/90 text-xs font-medium text-amber-800 flex items-center gap-2 shrink-0"
+                >
+                  <Crown
+                    className="w-3.5 h-3.5 text-amber-500 shrink-0"
+                    aria-hidden="true"
+                  />
+                  <span>{trafficDownloadPremiumNotice}</span>
+                </div>
+              )}
 
             {panelSubView === 'store' && selectedStoreService ? (
               <MobileStoreView
@@ -1460,8 +1530,12 @@ export function MobileAccountMenu({
                     ? mobileQuickSecurityRotatedSecret.secret
                     : undefined
                 }
-                onOpenQuickSecuritySchema={() => setMobileQuickSecuritySchemaOpen(true)}
+                onOpenQuickSecuritySchema={() => {
+                  if (isFreePlan) return;
+                  setMobileQuickSecuritySchemaOpen(true);
+                }}
                 onOpenQuickSecurityRotate={(currentSecret) => {
+                  if (isFreePlan) return;
                   setMobileQuickSecurityInitialSecret(currentSecret);
                   setMobileQuickSecurityRotateOpen(true);
                 }}
@@ -1489,6 +1563,10 @@ export function MobileAccountMenu({
               <ServiceEditView
                 service={selectedEditService}
                 variant="mobile"
+                planTier={planTier}
+                freeEditsUsed={freeEditsUsed}
+                freeEditsLimit={freeEditsLimit}
+                onFreeEditConsumed={onFreeEditConsumed}
                 onProductImageUpdated={onProductImageUpdated}
                 onOpenEditDocumentation={() => {
                   onClosePanel();
@@ -1538,7 +1616,7 @@ export function MobileAccountMenu({
 
       {/* 3b. Mobile full-screen white Conecta tu servidor + swipeable Rápido y ejecutable */}
       <AnimatePresence>
-        {connectServerModalOpen && (
+        {connectServerModalOpen && !isFreePlan && (
           <motion.section
             role="dialog"
             aria-modal="true"
@@ -1678,7 +1756,7 @@ export function MobileAccountMenu({
 
       {/* 3b-bis. Mobile full-screen Server Test dialog */}
       <AnimatePresence>
-        {connectServerModalOpen && isServerConnected && mobileTestOpen && (
+        {connectServerModalOpen && !isFreePlan && isServerConnected && mobileTestOpen && (
           <motion.section
             role="dialog"
             aria-modal="true"
@@ -1715,7 +1793,7 @@ export function MobileAccountMenu({
 
       {/* 3b-ter. Mobile full-screen Secret Key Help Manual dialog */}
       <AnimatePresence>
-        {connectServerModalOpen && mobileSecretHelpOpen && (
+        {connectServerModalOpen && !isFreePlan && mobileSecretHelpOpen && (
           <motion.section
             role="dialog"
             aria-modal="true"
@@ -1789,6 +1867,7 @@ export function MobileAccountMenu({
       {/* 3b-ter-ter. Mobile full-screen Quick Security Schema dialog */}
       <AnimatePresence>
         {panelOpen &&
+          !isFreePlan &&
           panelSubView === 'traffic-limit' &&
           selectedTrafficLimitService &&
           mobileQuickSecuritySchemaOpen && (
@@ -1847,6 +1926,7 @@ export function MobileAccountMenu({
       {/* 3b-ter-quater. Mobile full-screen Quick Security Rotate Secret dialog */}
       <AnimatePresence>
         {panelOpen &&
+          !isFreePlan &&
           panelSubView === 'traffic-limit' &&
           selectedTrafficLimitService &&
           mobileQuickSecurityRotateOpen && (
@@ -1897,7 +1977,7 @@ export function MobileAccountMenu({
 
       {/* 3b-quater. Mobile full-screen Tus actualizaciones dialog */}
       <AnimatePresence>
-        {connectServerModalOpen && mobileUpdatesOpen && (
+        {connectServerModalOpen && !isFreePlan && mobileUpdatesOpen && (
           <motion.section
             role="dialog"
             aria-modal="true"
@@ -1930,7 +2010,7 @@ export function MobileAccountMenu({
 
       {/* 3b-quinquies. Mobile full-screen Tu clave secreta dialog */}
       <AnimatePresence>
-        {connectServerModalOpen && mobileSecretKeyOpen && (
+        {connectServerModalOpen && !isFreePlan && mobileSecretKeyOpen && (
           <motion.section
             role="dialog"
             aria-modal="true"

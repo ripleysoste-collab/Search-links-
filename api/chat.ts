@@ -64,8 +64,7 @@ export default async function handler(req: VercelLikeRequest, res: ServerRespons
     typeof body.organizationName === 'string'
       ? body.organizationName
       : undefined;
-  const bodyUserId = typeof body.userId === 'string' ? body.userId : undefined;
-  const userId = authUser?.userId || bodyUserId;
+  const userId = authUser?.userId;
   const locale: SupportedLocale =
     body.locale === 'en' || body.locale === 'pt' || body.locale === 'es'
       ? body.locale
@@ -103,10 +102,10 @@ export default async function handler(req: VercelLikeRequest, res: ServerRespons
       day: limitStatus.day,
       error:
         locale === 'en'
-          ? 'Your limit has been reached, upgrade to the Plus plan.'
+          ? 'Your daily limit has been reached, upgrade to a premium plan.'
           : locale === 'pt'
-            ? 'Seu limite foi atingido, mude para o plano Plus.'
-            : 'Su límite ha sido alcanzado, pase al plan Plus.',
+            ? 'Seu limite diário foi atingido, assine um plano premium.'
+            : 'Su límite diario ha sido alcanzado, pasa a un plan premium.',
     });
   }
 
