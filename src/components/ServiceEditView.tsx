@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } f
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Check, X } from 'lucide-react';
 import type { OrganizationServiceItem } from './DesktopOrganizationView';
+import { DataPanelSpinner } from './DataPanelSpinner';
 import {
   blobToDataUrl,
   compressImageToWebp,
@@ -119,6 +120,7 @@ export function ServiceEditView({
   >({});
   // Terminal job IDs currently fading out or already dismissed after the 5-second seen timer
   const [dismissedJobIds, setDismissedJobIds] = useState<Record<string, boolean>>({});
+  const [isLoadingJobs, setIsLoadingJobs] = useState(true);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const fileTargetItemRef = useRef<EditableProductImage | null>(null);
@@ -232,11 +234,18 @@ export function ServiceEditView({
     seenTimersRef.current = {};
 
     let cancelled = false;
-    void fetchServiceImageEditJobs(service.id).then((jobs) => {
-      if (!cancelled) {
-        mergeRemoteJobs(jobs);
-      }
-    });
+    setIsLoadingJobs(true);
+    void fetchServiceImageEditJobs(service.id)
+      .then((jobs) => {
+        if (!cancelled) {
+          mergeRemoteJobs(jobs);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setIsLoadingJobs(false);
+        }
+      });
 
     return () => {
       cancelled = true;
@@ -597,6 +606,10 @@ export function ServiceEditView({
 
   const cols = variant === 'desktop' ? 10 : 2;
   const totalRows = Math.ceil(editableImages.length / cols);
+
+  if (isLoadingJobs) {
+    return <DataPanelSpinner />;
+  }
 
   return (
     <div

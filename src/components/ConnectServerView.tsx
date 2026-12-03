@@ -11,6 +11,7 @@ import {
   saveAgencyConnectionState,
   type AgencyConnectionState,
 } from '../lib/agencySyncClient';
+import { DataPanelSpinner } from './DataPanelSpinner';
 import { useI18n } from '../lib/i18n';
 
 interface ConnectServerViewProps {
@@ -55,6 +56,7 @@ export function ConnectServerView({
   const [isDisconnecting, setIsDisconnecting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [syncSuccessMessage, setSyncSuccessMessage] = useState<string | null>(null);
+  const [isHydratingCloud, setIsHydratingCloud] = useState(true);
 
   const isConnected = connState.autoSyncEnabled;
 
@@ -66,12 +68,19 @@ export function ConnectServerView({
     setDisconnectInput('');
     setFormError(null);
     setSyncSuccessMessage(null);
+    setIsHydratingCloud(true);
     let active = true;
-    void hydrateAgencyConnectionFromCloud(userId).then((cloudState) => {
-      if (active && cloudState) {
-        setConnState(cloudState);
-      }
-    });
+    void hydrateAgencyConnectionFromCloud(userId)
+      .then((cloudState) => {
+        if (active && cloudState) {
+          setConnState(cloudState);
+        }
+      })
+      .finally(() => {
+        if (active) {
+          setIsHydratingCloud(false);
+        }
+      });
     return () => {
       active = false;
     };
@@ -345,6 +354,10 @@ export function ConnectServerView({
     variant === 'desktop'
       ? 'w-7 h-7 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-900 hover:bg-slate-200/60 transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400'
       : 'w-9 h-9 rounded-xl flex items-center justify-center text-slate-500 active:text-slate-950 active:bg-slate-200/60 transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400';
+
+  if (isHydratingCloud) {
+    return <DataPanelSpinner />;
+  }
 
   return (
     <form

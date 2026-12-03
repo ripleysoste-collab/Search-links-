@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Check, Copy, Eye, EyeOff, Loader2 } from 'lucide-react';
 import type { OrganizationServiceItem } from './DesktopOrganizationView';
+import { DataPanelSpinner } from './DataPanelSpinner';
 import { isRawCoreApiKey } from '../lib/searchLinkCore';
 import {
   fetchServiceTrafficSuspend,
@@ -854,6 +855,10 @@ export function ServiceTrafficSuspendView({
       )}
     </div>
   );
+
+  if (loading) {
+    return <DataPanelSpinner />;
+  }
 
   // Full-screen clean desktop layout (no floating modals)
   if (variant === 'desktop') {

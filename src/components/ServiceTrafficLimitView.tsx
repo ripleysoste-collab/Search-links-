@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Check, Copy, Crown, Eye, EyeOff, Loader2, Lock } from 'lucide-react';
 import type { OrganizationServiceItem } from './DesktopOrganizationView';
+import { DataPanelSpinner } from './DataPanelSpinner';
 import {
   CLIENT_PLAN_LIMITS_BY_TIER,
   fetchServiceTrafficLimits,
@@ -168,6 +169,7 @@ export function ServiceTrafficLimitView({
   const [savedNotice, setSavedNotice] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [metrics, setMetrics] = useState<ServiceTrafficMetrics | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
 
   const isFreePlan = activePlanTier === 'free';
   const effectiveAntiBurstEnabled = isFreePlan ? true : antiBurstEnabled;
@@ -185,6 +187,7 @@ export function ServiceTrafficLimitView({
   useEffect(() => {
     let active = true;
     const defaults = CLIENT_PLAN_LIMITS_BY_TIER[planTier];
+    setIsLoading(true);
     setPerMinuteLimit(String(defaults.maxRequestsPerMinute));
     setPerHourLimit(String(defaults.maxRequestsPerHour));
     setDailyLimit(String(defaults.maxRequestsPerDay));
@@ -201,28 +204,34 @@ export function ServiceTrafficLimitView({
     void Promise.all([
       fetchServiceTrafficLimits(service.id),
       fetchServiceTrafficMetrics(service.id),
-    ]).then(([limitsRes, metricsRes]) => {
-      if (!active) return;
-      if (limitsRes) {
-        setActivePlanTier(limitsRes.planTier);
-        setPerMinuteLimit(String(limitsRes.rule.perMinuteLimit));
-        setPerHourLimit(String(limitsRes.rule.perHourLimit));
-        setDailyLimit(String(limitsRes.rule.dailyLimit));
-        setAntiBurstEnabled(
-          limitsRes.planTier === 'free'
-            ? true
-            : Boolean(limitsRes.rule.antiBurstEnabled),
-        );
-        setQuickSecuritySecret(
-          limitsRes.planTier === 'free'
-            ? ''
-            : limitsRes.rule.quickSecuritySecret || '',
-        );
-      }
-      if (metricsRes) {
-        setMetrics(metricsRes.metrics);
-      }
-    });
+    ])
+      .then(([limitsRes, metricsRes]) => {
+        if (!active) return;
+        if (limitsRes) {
+          setActivePlanTier(limitsRes.planTier);
+          setPerMinuteLimit(String(limitsRes.rule.perMinuteLimit));
+          setPerHourLimit(String(limitsRes.rule.perHourLimit));
+          setDailyLimit(String(limitsRes.rule.dailyLimit));
+          setAntiBurstEnabled(
+            limitsRes.planTier === 'free'
+              ? true
+              : Boolean(limitsRes.rule.antiBurstEnabled),
+          );
+          setQuickSecuritySecret(
+            limitsRes.planTier === 'free'
+              ? ''
+              : limitsRes.rule.quickSecuritySecret || '',
+          );
+        }
+        if (metricsRes) {
+          setMetrics(metricsRes.metrics);
+        }
+      })
+      .finally(() => {
+        if (active) {
+          setIsLoading(false);
+        }
+      });
 
     return () => {
       active = false;
@@ -352,6 +361,10 @@ export function ServiceTrafficLimitView({
     variant === 'desktop'
       ? 'w-7 h-7 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer shrink-0 disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400'
       : 'w-9 h-9 rounded-xl flex items-center justify-center text-slate-500 active:text-slate-950 active:bg-slate-100 transition-colors cursor-pointer shrink-0 disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400';
+
+  if (isLoading) {
+    return <DataPanelSpinner />;
+  }
 
   return (
     <div

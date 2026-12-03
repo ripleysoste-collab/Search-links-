@@ -56,6 +56,7 @@ export interface TranslationDictionary {
     copy: string;
     edit: string;
     generalCategory: string;
+    loading: string;
     nextBtn: string;
     productFallback: string;
     skip: string;
@@ -820,6 +821,7 @@ const ES_DICTIONARY: TranslationDictionary = {
     copy: 'Copiar',
     edit: 'Editar',
     generalCategory: 'General',
+    loading: 'Cargando',
     nextBtn: 'Siguiente',
     productFallback: 'Producto',
     skip: 'Omitir',
@@ -1958,6 +1960,7 @@ const EN_DICTIONARY: TranslationDictionary = {
     copy: 'Copy',
     edit: 'Edit',
     generalCategory: 'General',
+    loading: 'Loading',
     nextBtn: 'Next',
     productFallback: 'Product',
     skip: 'Skip',
@@ -3097,6 +3100,7 @@ const PT_DICTIONARY: TranslationDictionary = {
     copy: 'Copiar',
     edit: 'Editar',
     generalCategory: 'Geral',
+    loading: 'Carregando',
     nextBtn: 'Próximo',
     productFallback: 'Produto',
     skip: 'Pular',

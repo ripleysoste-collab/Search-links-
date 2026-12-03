@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { OrganizationServiceItem } from './DesktopOrganizationView';
+import { DataPanelSpinner } from './DataPanelSpinner';
 import {
   CLIENT_PLAN_LIMITS_BY_TIER,
   fetchServiceTrafficMetrics,
@@ -64,6 +65,7 @@ export function ServiceTrafficView({
   const { t } = useI18n();
   const [activePlanTier, setActivePlanTier] = useState<PlanTier>(planTier);
   const [metrics, setMetrics] = useState<ServiceTrafficMetrics | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
     setActivePlanTier(planTier);
@@ -71,20 +73,27 @@ export function ServiceTrafficView({
 
   useEffect(() => {
     let active = true;
+    setIsLoading(true);
     setMetrics(null);
 
-    const loadMetrics = () => {
-      void fetchServiceTrafficMetrics(service.id).then((res) => {
-        if (!active || !res) return;
-        setActivePlanTier(res.planTier);
-        setMetrics(res.metrics);
-      });
+    const loadMetrics = (isInitial = false) => {
+      void fetchServiceTrafficMetrics(service.id)
+        .then((res) => {
+          if (!active || !res) return;
+          setActivePlanTier(res.planTier);
+          setMetrics(res.metrics);
+        })
+        .finally(() => {
+          if (active && isInitial) {
+            setIsLoading(false);
+          }
+        });
     };
 
-    loadMetrics();
+    loadMetrics(true);
     const intervalId = window.setInterval(() => {
       if (document.visibilityState === 'visible') {
-        loadMetrics();
+        loadMetrics(false);
       }
     }, 5000);
 
@@ -93,6 +102,10 @@ export function ServiceTrafficView({
       window.clearInterval(intervalId);
     };
   }, [service.id, service.requestsCount]);
+
+  if (isLoading) {
+    return <DataPanelSpinner />;
+  }
 
   const baseRequests =
     typeof service.requestsCount === 'number' && Number.isFinite(service.requestsCount)

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Check, Copy, Eye, EyeOff, Loader2 } from 'lucide-react';
 import type { OrganizationServiceItem } from './DesktopOrganizationView';
+import { DataPanelSpinner } from './DataPanelSpinner';
 import {
   fetchServiceTrafficLimits,
   rotateQuickSecuritySecret,
@@ -24,6 +25,7 @@ export function QuickSecurityRotateView({
   const [secretKey, setSecretKey] = useState(initialSecret);
   const [showSecretKey, setShowSecretKey] = useState(false);
   const [secretCopied, setSecretCopied] = useState(false);
+  const [isLoading, setIsLoading] = useState(!initialSecret);
   const [isRotating, setIsRotating] = useState(false);
   const [rotateError, setRotateError] = useState<string | null>(null);
   const [rotateSuccess, setRotateSuccess] = useState<string | null>(null);
@@ -33,23 +35,34 @@ export function QuickSecurityRotateView({
     setSecretKey(initialSecret);
     setShowSecretKey(false);
     setSecretCopied(false);
+    setIsLoading(!initialSecret);
     setIsRotating(false);
     setRotateError(null);
     setRotateSuccess(null);
 
     if (!initialSecret) {
-      void fetchServiceTrafficLimits(service.id).then((res) => {
-        if (!active || !res) return;
-        if (res.rule.quickSecuritySecret) {
-          setSecretKey(res.rule.quickSecuritySecret);
-        }
-      });
+      void fetchServiceTrafficLimits(service.id)
+        .then((res) => {
+          if (!active || !res) return;
+          if (res.rule.quickSecuritySecret) {
+            setSecretKey(res.rule.quickSecuritySecret);
+          }
+        })
+        .finally(() => {
+          if (active) {
+            setIsLoading(false);
+          }
+        });
     }
 
     return () => {
       active = false;
     };
   }, [service.id, initialSecret]);
+
+  if (isLoading) {
+    return <DataPanelSpinner />;
+  }
 
   const handleCopySecret = async () => {
     if (!secretKey) return;

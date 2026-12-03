@@ -27,6 +27,7 @@ import { MobilePlatformSketchTour } from './components/MobilePlatformSketchTour'
 import { MobileHomeLegalFooter } from './components/MobileHomeLegalFooter';
 import { PlansSection } from './components/PlansSection';
 import { PlanesPage } from './components/PlanesPage';
+import { PageCloudLoader } from './components/PageCloudLoader';
 import {
   IMAGE_BANK_PATH,
   PLANS_PATH,
@@ -335,10 +336,20 @@ export default function App() {
   const [activeServiceCredentials, setActiveServiceCredentials] =
     useState<ServiceCredentialsDisplay | null>(null);
   const [guestIpBlocked, setGuestIpBlocked] = useState(false);
+  const [isRouteBootLoading, setIsRouteBootLoading] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    const path = window.location.pathname;
+    if (isAuthCallbackPathname(path)) return true;
+    return isProtectedAppRoute(parseAppRoute(path));
+  });
+  const [isInterfaceTransitionLoading, setIsInterfaceTransitionLoading] =
+    useState(false);
   const authUserRef = useRef<User | null>(null);
   const accountPlanTierRef = useRef<PlanTier>('free');
   const isPlanTierResolvedRef = useRef<boolean>(false);
   const authResolvedRef = useRef<boolean>(!supabase);
+  const pendingInitialHydrationRef = useRef<boolean>(isRouteBootLoading);
+  const interfaceNavSeqRef = useRef(0);
   const orgServicesRef = useRef<OrganizationServiceItem[]>([]);
   const isDesktopViewportRef = useRef<boolean>(isDesktopViewport);
   const pendingProtectedRouteRef = useRef<AppRoute | null>(
@@ -727,6 +738,168 @@ export default function App() {
   }, [authUser?.id]);
 
   useEffect(() => {
+    if (!isRouteBootLoading) return;
+    const safetyTimer = window.setTimeout(() => {
+      pendingInitialHydrationRef.current = false;
+      setIsRouteBootLoading(false);
+    }, 7000);
+    return () => window.clearTimeout(safetyTimer);
+  }, [isRouteBootLoading]);
+
+  useEffect(() => {
+    if (!isInterfaceTransitionLoading) return;
+    const safetyTimer = window.setTimeout(() => {
+      setIsInterfaceTransitionLoading(false);
+    }, 7000);
+    return () => window.clearTimeout(safetyTimer);
+  }, [isInterfaceTransitionLoading]);
+
+  const syncAccountWorkspaceFromServer = async (
+    currentUser: User,
+    localOrgFallback: OrganizationProfile | null = null,
+    localServicesFallback: OrganizationServiceItem[] = orgServicesRef.current,
+  ): Promise<{
+    resolvedTier: PlanTier;
+    latestServices: OrganizationServiceItem[];
+  }> => {
+    const [
+      { organization, tableMissing: orgMissing },
+      { services: remoteServices, tableMissing: srvMissing },
+      quotaSummary,
+    ] = await Promise.all([
+      fetchUserOrganizationSafe(),
+      fetchUserCoreServicesSafe(),
+      fetchAccountQuotaSummary(),
+    ]);
+
+    const resolvedTier: PlanTier = quotaSummary?.planTier ?? 'free';
+    accountPlanTierRef.current = resolvedTier;
+    setAccountPlanTier(resolvedTier);
+    isPlanTierResolvedRef.current = true;
+    setIsPlanTierResolved(true);
+    setHasImageBankPlusAccess(
+      resolvedTier !== 'free' ||
+        (Boolean(ADMIN_EXTRACT_ONLY_EMAIL) &&
+          currentUser.email?.trim().toLowerCase() === ADMIN_EXTRACT_ONLY_EMAIL),
+    );
+
+    if (quotaSummary) {
+      setCarriedFreeImagesUsed(quotaSummary.carriedFreeImagesUsed);
+      setFreeEditsUsed(quotaSummary.freeEditsUsed ?? 0);
+      setFreeEditsLimit(
+        quotaSummary.freeEditsLimit ??
+          (resolvedTier === 'plus_max' ? 30 : resolvedTier === 'plus' ? 12 : 2),
+      );
+      setDailyEditsUsed(quotaSummary.dailyEditsUsed ?? 0);
+      setDailyEditsLimit(
+        quotaSummary.dailyEditsLimit ?? (resolvedTier === 'plus_max' ? 5 : 2),
+      );
+    }
+
+    if (resolvedTier !== 'free') {
+      setImageBankCooldownUntilMs(0);
+      setImageBankCooldownRemainingSec(0);
+      setShowImageBankCooldownNotice(false);
+      void hydrateAgencyConnectionFromCloud(currentUser.id);
+    }
+
+    if (!orgMissing) {
+      if (organization) {
+        const remoteProfile: OrganizationProfile = {
+          name: organization.nombre?.trim() || 'Sin nombre',
+          logoUrl: organization.logo_url ?? null,
+          logoR2Key: organization.logo_r2_key ?? null,
+          hasCompletedSetup: Boolean(organization.has_completed_setup),
+        };
+        setOrgProfile(remoteProfile);
+        try {
+          window.localStorage.setItem(
+            `searchlink_org_${currentUser.id}`,
+            JSON.stringify(remoteProfile),
+          );
+        } catch {
+          // Ignore storage quota errors
+        }
+      } else if (localOrgFallback?.hasCompletedSetup) {
+        await upsertUserOrganization(localOrgFallback);
+      }
+    }
+
+    let latestServices = localServicesFallback;
+    if (!srvMissing && remoteServices.length > 0) {
+      const mergedServices: OrganizationServiceItem[] = remoteServices.map((row) => {
+        const activeKeyRow =
+          row.servicio_api_keys.find((k) => k.is_active) ??
+          row.servicio_api_keys[0] ??
+          null;
+        const localMatch = localServicesFallback.find(
+          (s) => s.id === row.id || (s.slug && s.slug === row.public_slug),
+        );
+        const preserveLocalRawKey =
+          localMatch &&
+          isRawCoreApiKey(localMatch.apiKey) &&
+          (!activeKeyRow || localMatch.keyPrefix === activeKeyRow.key_prefix);
+
+        const totalRequests = row.servicio_api_keys.reduce(
+          (sum, k) => sum + (k.requests_count || 0),
+          0,
+        );
+
+        return {
+          id: row.id,
+          slug: row.public_slug,
+          name: row.nombre,
+          apiKey: preserveLocalRawKey
+            ? localMatch!.apiKey
+            : activeKeyRow?.key_prefix || 'sl_core_...',
+          keyPrefix: activeKeyRow?.key_prefix,
+          endpointUrl: buildCoreServiceEndpointUrl(row.public_slug),
+          isActive: row.is_active,
+          requestsCount: totalRequests,
+          itemCount: row.item_count || row.servicio_productos.length,
+          createdAt: row.created_at,
+          products: row.servicio_productos.map((prod) => ({
+            id: prod.id,
+            nombre: prod.nombre,
+            categoria: prod.categoria,
+            descripcion: prod.descripcion,
+            url: prod.image_url,
+          })),
+          snapshot:
+            localMatch?.snapshot ??
+            ((row.snapshot_json as OrganizationServiceSnapshot | null) || undefined),
+        };
+      });
+
+      latestServices = mergedServices;
+      orgServicesRef.current = mergedServices;
+      setOrgServices(mergedServices);
+      try {
+        window.localStorage.setItem(
+          `searchlink_services_${currentUser.id}`,
+          JSON.stringify(mergedServices),
+        );
+      } catch {
+        // Ignore storage quota errors
+      }
+    } else if (!srvMissing && remoteServices.length === 0) {
+      latestServices = [];
+      orgServicesRef.current = [];
+      setOrgServices([]);
+      try {
+        window.localStorage.setItem(
+          `searchlink_services_${currentUser.id}`,
+          JSON.stringify([]),
+        );
+      } catch {
+        // Ignore storage quota errors
+      }
+    }
+
+    return { resolvedTier, latestServices };
+  };
+
+  useEffect(() => {
     if (!authUser) {
       setOrgProfile({
         name: 'Sin nombre',
@@ -734,6 +907,7 @@ export default function App() {
         logoR2Key: null,
         hasCompletedSetup: false,
       });
+      orgServicesRef.current = [];
       setOrgServices([]);
       setCarriedFreeImagesUsed(0);
       accountPlanTierRef.current = 'free';
@@ -776,8 +950,10 @@ export default function App() {
       if (savedServices) {
         const parsedServices = JSON.parse(savedServices) as OrganizationServiceItem[];
         localServicesList = Array.isArray(parsedServices) ? parsedServices : [];
+        orgServicesRef.current = localServicesList;
         setOrgServices(localServicesList);
       } else {
+        orgServicesRef.current = [];
         setOrgServices([]);
       }
     } catch {
@@ -787,149 +963,60 @@ export default function App() {
         logoR2Key: null,
         hasCompletedSetup: false,
       });
+      orgServicesRef.current = [];
       setOrgServices([]);
     }
 
     let active = true;
     void (async () => {
-      const [
-        { organization, tableMissing: orgMissing },
-        { services: remoteServices, tableMissing: srvMissing },
-        quotaSummary,
-      ] = await Promise.all([
-        fetchUserOrganizationSafe(),
-        fetchUserCoreServicesSafe(),
-        fetchAccountQuotaSummary(),
-      ]);
+      const { resolvedTier, latestServices } = await syncAccountWorkspaceFromServer(
+        authUser,
+        localOrgProfile,
+        localServicesList,
+      );
 
       if (!active) return;
 
-      const resolvedTier: PlanTier = quotaSummary?.planTier ?? 'free';
-      accountPlanTierRef.current = resolvedTier;
-      setAccountPlanTier(resolvedTier);
-      isPlanTierResolvedRef.current = true;
-      setIsPlanTierResolved(true);
-      setHasImageBankPlusAccess(
-        resolvedTier !== 'free' ||
-          (Boolean(ADMIN_EXTRACT_ONLY_EMAIL) &&
-            authUser.email?.trim().toLowerCase() === ADMIN_EXTRACT_ONLY_EMAIL),
-      );
-
-      if (quotaSummary) {
-        setCarriedFreeImagesUsed(quotaSummary.carriedFreeImagesUsed);
-        setFreeEditsUsed(quotaSummary.freeEditsUsed ?? 0);
-        setFreeEditsLimit(
-          quotaSummary.freeEditsLimit ??
-            (resolvedTier === 'plus_max' ? 30 : resolvedTier === 'plus' ? 12 : 2),
-        );
-        setDailyEditsUsed(quotaSummary.dailyEditsUsed ?? 0);
-        setDailyEditsLimit(
-          quotaSummary.dailyEditsLimit ?? (resolvedTier === 'plus_max' ? 5 : 2),
-        );
-      }
+      const currentPathnameRoute =
+        typeof window !== 'undefined' ? parseAppRoute(window.location.pathname) : null;
 
       if (resolvedTier !== 'free') {
-        setImageBankCooldownUntilMs(0);
-        setImageBankCooldownRemainingSec(0);
-        setShowImageBankCooldownNotice(false);
-        void hydrateAgencyConnectionFromCloud(authUser.id);
         if (pendingProtectedRouteRef.current?.kind === 'connect-server') {
           pendingProtectedRouteRef.current = null;
-          applyRouteToState({ kind: 'connect-server' });
+          applyRouteToState({ kind: 'connect-server' }, { services: latestServices });
         }
-      } else {
-        const currentPathnameRoute =
-          typeof window !== 'undefined' ? parseAppRoute(window.location.pathname) : null;
+      } else if (
+        pendingProtectedRouteRef.current?.kind === 'connect-server' ||
+        currentPathnameRoute?.kind === 'connect-server'
+      ) {
+        pendingProtectedRouteRef.current = null;
+        setIsDesktopMenuOpen(false);
+        setDesktopMenuView('menu');
+        setIsMobileConnectServerOpen(false);
+        pushRouteUrl({ kind: 'home' }, 'replace');
+        setExtractError(tRef.current.menu.connectServerPremiumNotice);
+      }
+
+      if (pendingInitialHydrationRef.current) {
+        const pendingRoute = pendingProtectedRouteRef.current;
+        pendingProtectedRouteRef.current = null;
         if (
-          pendingProtectedRouteRef.current?.kind === 'connect-server' ||
-          currentPathnameRoute?.kind === 'connect-server'
+          typeof window !== 'undefined' &&
+          isAuthCallbackPathname(window.location.pathname)
         ) {
-          pendingProtectedRouteRef.current = null;
-          setIsDesktopMenuOpen(false);
-          setDesktopMenuView('menu');
-          setIsMobileConnectServerOpen(false);
-          pushRouteUrl({ kind: 'home' }, 'replace');
-          setExtractError(tRef.current.menu.connectServerPremiumNotice);
+          window.history.replaceState(null, '', '/');
+          applyRouteToState({ kind: 'home' }, { services: latestServices });
+        } else if (pendingRoute) {
+          applyRouteToState(pendingRoute, { services: latestServices });
+        } else if (
+          currentPathnameRoute &&
+          isProtectedAppRoute(currentPathnameRoute) &&
+          (currentPathnameRoute.kind !== 'connect-server' || resolvedTier !== 'free')
+        ) {
+          applyRouteToState(currentPathnameRoute, { services: latestServices });
         }
-      }
-
-      if (!orgMissing) {
-        if (organization) {
-          const remoteProfile: OrganizationProfile = {
-            name: organization.nombre?.trim() || 'Sin nombre',
-            logoUrl: organization.logo_url ?? null,
-            logoR2Key: organization.logo_r2_key ?? null,
-            hasCompletedSetup: Boolean(organization.has_completed_setup),
-          };
-          setOrgProfile(remoteProfile);
-          try {
-            window.localStorage.setItem(
-              `searchlink_org_${authUser.id}`,
-              JSON.stringify(remoteProfile),
-            );
-          } catch {
-            // Ignore storage quota errors
-          }
-        } else if (localOrgProfile?.hasCompletedSetup) {
-          // Migrate existing local onboarding record into Supabase public.organizacion
-          await upsertUserOrganization(localOrgProfile);
-        }
-      }
-
-      if (!srvMissing && remoteServices.length > 0) {
-        const mergedServices: OrganizationServiceItem[] = remoteServices.map((row) => {
-          const activeKeyRow =
-            row.servicio_api_keys.find((k) => k.is_active) ??
-            row.servicio_api_keys[0] ??
-            null;
-          const localMatch = localServicesList.find(
-            (s) => s.id === row.id || (s.slug && s.slug === row.public_slug),
-          );
-          const preserveLocalRawKey =
-            localMatch &&
-            isRawCoreApiKey(localMatch.apiKey) &&
-            (!activeKeyRow || localMatch.keyPrefix === activeKeyRow.key_prefix);
-
-          const totalRequests = row.servicio_api_keys.reduce(
-            (sum, k) => sum + (k.requests_count || 0),
-            0,
-          );
-
-          return {
-            id: row.id,
-            slug: row.public_slug,
-            name: row.nombre,
-            apiKey: preserveLocalRawKey
-              ? localMatch!.apiKey
-              : activeKeyRow?.key_prefix || 'sl_core_...',
-            keyPrefix: activeKeyRow?.key_prefix,
-            endpointUrl: buildCoreServiceEndpointUrl(row.public_slug),
-            isActive: row.is_active,
-            requestsCount: totalRequests,
-            itemCount: row.item_count || row.servicio_productos.length,
-            createdAt: row.created_at,
-            products: row.servicio_productos.map((prod) => ({
-              id: prod.id,
-              nombre: prod.nombre,
-              categoria: prod.categoria,
-              descripcion: prod.descripcion,
-              url: prod.image_url,
-            })),
-            snapshot:
-              localMatch?.snapshot ??
-              ((row.snapshot_json as OrganizationServiceSnapshot | null) || undefined),
-          };
-        });
-
-        setOrgServices(mergedServices);
-        try {
-          window.localStorage.setItem(
-            `searchlink_services_${authUser.id}`,
-            JSON.stringify(mergedServices),
-          );
-        } catch {
-          // Ignore storage quota errors
-        }
+        pendingInitialHydrationRef.current = false;
+        setIsRouteBootLoading(false);
       }
 
       // Auto-resume any background mapping job running or just completed on Render
@@ -2248,14 +2335,65 @@ export default function App() {
     setIsMobileLanguageModalOpen(route.kind === 'language');
   };
 
+  const isProtectedWorkspaceCurrentlyOpen = (): boolean =>
+    Boolean(
+      (isDesktopMenuOpen && desktopMenuView !== 'menu') ||
+        isMobilePanelOpen ||
+        isMobileNotificationsOpen ||
+        isMobileAccountModalOpen ||
+        isMobileLanguageModalOpen ||
+        isMobileConnectServerOpen ||
+        isMobileAdvancedSettingsOpen ||
+        activeChatServiceId,
+    );
+
+  const navigateWithWorkspaceRefresh = (
+    route: AppRoute,
+    mode: 'push' | 'replace' = 'push',
+  ) => {
+    const currentUser = authUserRef.current;
+    if (!currentUser || !isProtectedAppRoute(route)) {
+      applyRouteToState(route);
+      pushRouteUrl(route, mode);
+      return;
+    }
+
+    const seq = ++interfaceNavSeqRef.current;
+    setIsInterfaceTransitionLoading(true);
+    setIsMobileMenuOpen(false);
+    pushRouteUrl(route, mode);
+
+    void syncAccountWorkspaceFromServer(currentUser)
+      .then(({ resolvedTier, latestServices }) => {
+        if (seq !== interfaceNavSeqRef.current) return;
+        if (route.kind === 'connect-server' && resolvedTier === 'free') {
+          applyRouteToState({ kind: 'connect-server' }, { services: latestServices });
+          pushRouteUrl({ kind: 'home' }, 'replace');
+          return;
+        }
+        applyRouteToState(route, { services: latestServices });
+      })
+      .finally(() => {
+        if (seq === interfaceNavSeqRef.current) {
+          setIsInterfaceTransitionLoading(false);
+        }
+      });
+  };
+
   const navigateToAppRoute = (
     route: AppRoute,
     mode: 'push' | 'replace' = 'push',
   ) => {
     if (
-      route.kind === 'connect-server' &&
-      (!isPlanTierResolvedRef.current || accountPlanTierRef.current === 'free')
+      authUserRef.current &&
+      isProtectedAppRoute(route) &&
+      (!isPlanTierResolvedRef.current || !isProtectedWorkspaceCurrentlyOpen())
     ) {
+      navigateWithWorkspaceRefresh(route, mode);
+      return;
+    }
+
+    if (route.kind === 'connect-server' && accountPlanTierRef.current === 'free') {
       applyRouteToState(route);
       pushRouteUrl({ kind: 'home' }, 'replace');
       return;
@@ -2694,6 +2832,8 @@ export default function App() {
   useEffect(() => {
     if (!supabase) {
       authResolvedRef.current = true;
+      pendingInitialHydrationRef.current = false;
+      setIsRouteBootLoading(false);
       if (pendingProtectedRouteRef.current) {
         pendingProtectedRouteRef.current = null;
         if (typeof window !== 'undefined') {
@@ -2715,20 +2855,30 @@ export default function App() {
       if (sessionUser) {
         setIsAuthOpen(false);
         const pendingRoute = pendingProtectedRouteRef.current;
-        pendingProtectedRouteRef.current = null;
         if (pendingRoute) {
-          applyRouteToState(pendingRoute);
+          if (!pendingInitialHydrationRef.current) {
+            pendingProtectedRouteRef.current = null;
+            applyRouteToState(pendingRoute);
+          }
         } else if (
           normalizePathname(window.location.pathname) === '/login' ||
           isAuthCallbackPathname(window.location.pathname)
         ) {
+          if (!pendingInitialHydrationRef.current) {
+            window.history.replaceState(null, '', '/');
+          }
+        }
+      } else {
+        if (pendingProtectedRouteRef.current) {
+          pendingProtectedRouteRef.current = null;
+          const isMobile = window.innerWidth < 1024;
+          window.history.replaceState(null, '', isMobile ? '/login' : '/');
+          setIsAuthOpen(true);
+        } else if (isAuthCallbackPathname(window.location.pathname)) {
           window.history.replaceState(null, '', '/');
         }
-      } else if (pendingProtectedRouteRef.current) {
-        pendingProtectedRouteRef.current = null;
-        const isMobile = window.innerWidth < 1024;
-        window.history.replaceState(null, '', isMobile ? '/login' : '/');
-        setIsAuthOpen(true);
+        pendingInitialHydrationRef.current = false;
+        setIsRouteBootLoading(false);
       }
     });
 
@@ -2743,20 +2893,29 @@ export default function App() {
         setIsAuthOpen(false);
         const pendingRoute = pendingProtectedRouteRef.current;
         if (pendingRoute) {
-          pendingProtectedRouteRef.current = null;
-          applyRouteToState(pendingRoute);
+          if (!pendingInitialHydrationRef.current) {
+            pendingProtectedRouteRef.current = null;
+            applyRouteToState(pendingRoute);
+          }
         } else {
           const currentRoute = parseAppRoute(window.location.pathname);
           if (isProtectedAppRoute(currentRoute)) {
-            applyRouteToState(currentRoute);
+            if (!pendingInitialHydrationRef.current) {
+              applyRouteToState(currentRoute);
+            }
           } else if (
             normalizePathname(window.location.pathname) === '/login' ||
             isAuthCallbackPathname(window.location.pathname)
           ) {
-            window.history.replaceState(null, '', '/');
+            if (!pendingInitialHydrationRef.current) {
+              window.history.replaceState(null, '', '/');
+            }
           }
         }
       } else {
+        pendingInitialHydrationRef.current = false;
+        setIsRouteBootLoading(false);
+        setIsInterfaceTransitionLoading(false);
         setIsDesktopMenuOpen(false);
         setDesktopMenuView('menu');
         setIsMobileMenuOpen(false);
@@ -2814,7 +2973,28 @@ export default function App() {
 
       if (isProtectedAppRoute(nextRoute)) {
         if (authUserRef.current) {
-          applyRouteToState(nextRoute);
+          if (!isPlanTierResolvedRef.current || !isProtectedWorkspaceCurrentlyOpen()) {
+            const currentUser = authUserRef.current;
+            const seq = ++interfaceNavSeqRef.current;
+            setIsInterfaceTransitionLoading(true);
+            void syncAccountWorkspaceFromServer(currentUser)
+              .then(({ resolvedTier, latestServices }) => {
+                if (seq !== interfaceNavSeqRef.current) return;
+                if (nextRoute.kind === 'connect-server' && resolvedTier === 'free') {
+                  applyRouteToState({ kind: 'connect-server' }, { services: latestServices });
+                  pushRouteUrl({ kind: 'home' }, 'replace');
+                  return;
+                }
+                applyRouteToState(nextRoute, { services: latestServices });
+              })
+              .finally(() => {
+                if (seq === interfaceNavSeqRef.current) {
+                  setIsInterfaceTransitionLoading(false);
+                }
+              });
+          } else {
+            applyRouteToState(nextRoute);
+          }
         } else if (authResolvedRef.current) {
           window.history.replaceState(
             null,
@@ -3885,30 +4065,37 @@ export default function App() {
   };
 
   const isDesktopSplitActive = isFileUploadFlow && showMapBox;
+  const isCloudPageLoading = isRouteBootLoading || isInterfaceTransitionLoading;
 
   if (activeDocRoute) {
     return (
-      <LegalDocumentPage
-        docId={activeDocRoute}
-        onClose={closeDocumentationRoute}
-        onNavigateDoc={(nextDocId) =>
-          openDocumentationRoute(nextDocId, {
-            fromAuth: docReturnToAuthRef.current,
-            fromPlans: docReturnToPlansRef.current,
-          })
-        }
-      />
+      <>
+        <PageCloudLoader visible={isCloudPageLoading} />
+        <LegalDocumentPage
+          docId={activeDocRoute}
+          onClose={closeDocumentationRoute}
+          onNavigateDoc={(nextDocId) =>
+            openDocumentationRoute(nextDocId, {
+              fromAuth: docReturnToAuthRef.current,
+              fromPlans: docReturnToPlansRef.current,
+            })
+          }
+        />
+      </>
     );
   }
 
   if (isPlansRoute) {
     return (
-      <PlanesPage
-        onClose={closePlansRoute}
-        onOpenDocumentation={(docId) =>
-          openDocumentationRoute(docId, { fromPlans: true })
-        }
-      />
+      <>
+        <PageCloudLoader visible={isCloudPageLoading} />
+        <PlanesPage
+          onClose={closePlansRoute}
+          onOpenDocumentation={(docId) =>
+            openDocumentationRoute(docId, { fromPlans: true })
+          }
+        />
+      </>
     );
   }
 
@@ -3918,6 +4105,7 @@ export default function App() {
         isDesktopSplitActive ? 'lg:h-dvh lg:overflow-hidden' : ''
       }`}
     >
+      <PageCloudLoader visible={isCloudPageLoading} />
       {/* Mobile-only unified lightweight ambient backdrop matching the bottom animation canvas */}
       <div
         aria-hidden="true"
@@ -4734,6 +4922,18 @@ export default function App() {
               setSelectedTrafficSuspendServiceId(null);
               setSelectedEditServiceId(null);
               pushRouteUrl({ kind: 'home' });
+              return;
+            }
+            if (
+              desktopMenuView === 'menu' &&
+              (nextView === 'notifications' ||
+                nextView === 'google-account' ||
+                nextView === 'advanced-settings' ||
+                nextView === 'organization' ||
+                nextView === 'connect-server' ||
+                nextView === 'language')
+            ) {
+              navigateToAppRoute({ kind: nextView });
               return;
             }
             if (nextView === 'store') {

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { OrganizationServiceItem } from './DesktopOrganizationView';
+import { DataPanelSpinner } from './DataPanelSpinner';
 import {
   fetchServiceTrafficMetrics,
   type ServiceTrafficMetrics,
@@ -20,22 +21,30 @@ export function ServiceTrafficFilterView({
 }: ServiceTrafficFilterViewProps) {
   const { t } = useI18n();
   const [metrics, setMetrics] = useState<ServiceTrafficMetrics | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
     let active = true;
+    setIsLoading(true);
     setMetrics(null);
 
-    const loadMetrics = () => {
-      void fetchServiceTrafficMetrics(service.id).then((res) => {
-        if (!active || !res) return;
-        setMetrics(res.metrics);
-      });
+    const loadMetrics = (isInitial = false) => {
+      void fetchServiceTrafficMetrics(service.id)
+        .then((res) => {
+          if (!active || !res) return;
+          setMetrics(res.metrics);
+        })
+        .finally(() => {
+          if (active && isInitial) {
+            setIsLoading(false);
+          }
+        });
     };
 
-    loadMetrics();
+    loadMetrics(true);
     const intervalId = window.setInterval(() => {
       if (document.visibilityState === 'visible') {
-        loadMetrics();
+        loadMetrics(false);
       }
     }, 5000);
 
@@ -43,7 +52,11 @@ export function ServiceTrafficFilterView({
       active = false;
       window.clearInterval(intervalId);
     };
-  }, [service.id, service.requestsCount]);
+  }, [service.id, service.requestsCount, period]);
+
+  if (isLoading) {
+    return <DataPanelSpinner />;
+  }
 
   const baseRequests =
     typeof service.requestsCount === 'number' && Number.isFinite(service.requestsCount)
