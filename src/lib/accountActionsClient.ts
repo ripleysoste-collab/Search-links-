@@ -209,6 +209,73 @@ export async function fetchAccountQuotaSummary(): Promise<AccountQuotaSummary | 
   }
 }
 
+export type BrowserEndpointResolutionClientResult =
+  | { ok: true; status: 200; data: unknown }
+  | { ok: false; status: 403 | 404 | 503; suspendMessage?: string; error?: string };
+
+export async function fetchBrowserEndpointResolution(
+  slug: string,
+  search = '',
+): Promise<BrowserEndpointResolutionClientResult> {
+  const cleanSlug = slug.trim();
+  if (!cleanSlug) {
+    return { ok: false, status: 404 };
+  }
+
+  try {
+    const token = await getSupabaseAccessToken();
+    const headers: Record<string, string> = {};
+    if (token) {
+      headers.Authorization = `Bearer ${token}`;
+    }
+    const cleanSearch = search && search.startsWith('?') ? search : search ? `?${search}` : '';
+    const response = await fetch(
+      resolveApiUrl(
+        `/api/v1/browser-endpoint/${encodeURIComponent(cleanSlug)}${cleanSearch}`,
+      ),
+      {
+        method: 'GET',
+        credentials: 'include',
+        headers,
+        cache: 'no-store',
+      },
+    );
+    if (!response.ok) {
+      return { ok: false, status: 404 };
+    }
+    const payload = (await response.json().catch(() => null)) as {
+      ok?: boolean;
+      status?: number;
+      suspendMessage?: string;
+      error?: string;
+      data?: unknown;
+    } | null;
+
+    if (!payload) {
+      return { ok: false, status: 404 };
+    }
+
+    if (payload.ok && payload.status === 200) {
+      return { ok: true, status: 200, data: payload.data };
+    }
+
+    const status =
+      payload.status === 403 || payload.status === 503 ? payload.status : 404;
+
+    return {
+      ok: false,
+      status,
+      suspendMessage:
+        typeof payload.suspendMessage === 'string'
+          ? payload.suspendMessage
+          : undefined,
+      error: typeof payload.error === 'string' ? payload.error : undefined,
+    };
+  } catch {
+    return { ok: false, status: 404 };
+  }
+}
+
 export async function fetchServiceTrafficLimits(
   serviceId: string,
 ): Promise<ServiceTrafficLimitsResponse | null> {

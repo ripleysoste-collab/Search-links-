@@ -61,6 +61,10 @@ export interface TranslationDictionary {
     productFallback: string;
     skip: string;
     userFallback: string;
+    notFoundTitle: string;
+    forbiddenTitle: string;
+    suspendedTitle: string;
+    backHome: string;
   };
   app: {
     uploadImagesAria: string;
@@ -840,6 +844,10 @@ const ES_DICTIONARY: TranslationDictionary = {
     productFallback: 'Producto',
     skip: 'Omitir',
     userFallback: 'Usuario',
+    notFoundTitle: 'Página no encontrada',
+    forbiddenTitle: 'No tienes acceso',
+    suspendedTitle: 'Servicio suspendido',
+    backHome: 'Volver al inicio',
   },
   app: {
     uploadImagesAria: 'Subir imágenes desde el dispositivo',
@@ -2009,6 +2017,10 @@ const EN_DICTIONARY: TranslationDictionary = {
     productFallback: 'Product',
     skip: 'Skip',
     userFallback: 'User',
+    notFoundTitle: 'Page not found',
+    forbiddenTitle: 'Access denied',
+    suspendedTitle: 'Service suspended',
+    backHome: 'Back to home',
   },
   app: {
     uploadImagesAria: 'Upload images from your device',
@@ -3179,6 +3191,10 @@ const PT_DICTIONARY: TranslationDictionary = {
     productFallback: 'Produto',
     skip: 'Pular',
     userFallback: 'Usuário',
+    notFoundTitle: 'Página não encontrada',
+    forbiddenTitle: 'Acesso negado',
+    suspendedTitle: 'Serviço suspenso',
+    backHome: 'Voltar ao início',
   },
   app: {
     uploadImagesAria: 'Enviar imagens do dispositivo',

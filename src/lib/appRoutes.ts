@@ -41,6 +41,8 @@ export type TrafficFilterPeriod = 'minute' | 'hour' | 'day' | 'total';
 
 export type AppRoute =
   | { kind: 'home' }
+  | { kind: 'not-found' }
+  | { kind: 'api-endpoint'; slug: string }
   | { kind: 'login' }
   | { kind: 'plans' }
   | { kind: 'image-bank' }
@@ -321,8 +323,40 @@ const FILTER_PERIOD_TO_CANONICAL_SEGMENT: Record<TrafficFilterPeriod, string> = 
   total: 'total',
 };
 
+function parseSingleSlug(
+  normalized: string,
+  basePath: string,
+): { matched: true; slug?: string } | { matched: false } {
+  if (normalized === basePath) {
+    return { matched: true };
+  }
+  if (!normalized.startsWith(`${basePath}/`)) {
+    return { matched: false };
+  }
+  const rest = normalized.slice(basePath.length).replace(/^\/+/, '');
+  const segments = rest ? rest.split('/').filter(Boolean) : [];
+  if (segments.length !== 1) {
+    return { matched: false };
+  }
+  return { matched: true, slug: decodeSlugSegment(segments[0]) };
+}
+
 export function parseAppRoute(pathname: string): AppRoute {
   const normalized = normalizePathname(pathname);
+
+  if (normalized === '/' || isAuthCallbackPathname(normalized)) {
+    return { kind: 'home' };
+  }
+
+  if (normalized.startsWith('/api/v1/services/')) {
+    const rest = normalized.slice('/api/v1/services/'.length).replace(/^\/+/, '');
+    const segments = rest ? rest.split('/').filter(Boolean) : [];
+    const decodedSlug = segments.length === 1 ? decodeSlugSegment(segments[0]) : undefined;
+    if (decodedSlug) {
+      return { kind: 'api-endpoint', slug: decodedSlug };
+    }
+    return { kind: 'not-found' };
+  }
 
   const docId = resolveLegalDocRouteFromPathname(normalized);
   if (docId) return { kind: 'doc', docId };
@@ -337,46 +371,26 @@ export function parseAppRoute(pathname: string): AppRoute {
   if (normalized === CONNECT_SERVER_PATH) return { kind: 'connect-server' };
   if (normalized === LANGUAGE_PATH) return { kind: 'language' };
 
-  if (normalized === STORE_PATH || normalized.startsWith(`${STORE_PATH}/`)) {
-    const rest = normalized.slice(STORE_PATH.length).replace(/^\/+/, '');
-    const firstSeg = rest.split('/')[0];
-    return { kind: 'store', slug: decodeSlugSegment(firstSeg) };
+  const storeMatch = parseSingleSlug(normalized, STORE_PATH);
+  if (storeMatch.matched) return { kind: 'store', slug: storeMatch.slug };
+
+  const schemaMatch = parseSingleSlug(normalized, SCHEMA_PATH);
+  if (schemaMatch.matched) return { kind: 'schema', slug: schemaMatch.slug };
+
+  const apiKeyMatch = parseSingleSlug(normalized, VIEW_API_PATH);
+  if (apiKeyMatch.matched) return { kind: 'api-key', slug: apiKeyMatch.slug };
+
+  const endpointTestMatch = parseSingleSlug(normalized, TEST_ENDPOINT_PATH);
+  if (endpointTestMatch.matched) {
+    return { kind: 'endpoint-test', slug: endpointTestMatch.slug };
   }
 
-  if (normalized === SCHEMA_PATH || normalized.startsWith(`${SCHEMA_PATH}/`)) {
-    const rest = normalized.slice(SCHEMA_PATH.length).replace(/^\/+/, '');
-    const firstSeg = rest.split('/')[0];
-    return { kind: 'schema', slug: decodeSlugSegment(firstSeg) };
-  }
+  const trafficMatch = parseSingleSlug(normalized, TRAFFIC_PATH);
+  if (trafficMatch.matched) return { kind: 'traffic', slug: trafficMatch.slug };
 
-  if (normalized === VIEW_API_PATH || normalized.startsWith(`${VIEW_API_PATH}/`)) {
-    const rest = normalized.slice(VIEW_API_PATH.length).replace(/^\/+/, '');
-    const firstSeg = rest.split('/')[0];
-    return { kind: 'api-key', slug: decodeSlugSegment(firstSeg) };
-  }
-
-  if (
-    normalized === TEST_ENDPOINT_PATH ||
-    normalized.startsWith(`${TEST_ENDPOINT_PATH}/`)
-  ) {
-    const rest = normalized.slice(TEST_ENDPOINT_PATH.length).replace(/^\/+/, '');
-    const firstSeg = rest.split('/')[0];
-    return { kind: 'endpoint-test', slug: decodeSlugSegment(firstSeg) };
-  }
-
-  if (normalized === TRAFFIC_PATH || normalized.startsWith(`${TRAFFIC_PATH}/`)) {
-    const rest = normalized.slice(TRAFFIC_PATH.length).replace(/^\/+/, '');
-    const firstSeg = rest.split('/')[0];
-    return { kind: 'traffic', slug: decodeSlugSegment(firstSeg) };
-  }
-
-  if (
-    normalized === TRAFFIC_LIMIT_PATH ||
-    normalized.startsWith(`${TRAFFIC_LIMIT_PATH}/`)
-  ) {
-    const rest = normalized.slice(TRAFFIC_LIMIT_PATH.length).replace(/^\/+/, '');
-    const firstSeg = rest.split('/')[0];
-    return { kind: 'traffic-limit', slug: decodeSlugSegment(firstSeg) };
+  const trafficLimitMatch = parseSingleSlug(normalized, TRAFFIC_LIMIT_PATH);
+  if (trafficLimitMatch.matched) {
+    return { kind: 'traffic-limit', slug: trafficLimitMatch.slug };
   }
 
   if (
@@ -385,6 +399,9 @@ export function parseAppRoute(pathname: string): AppRoute {
   ) {
     const rest = normalized.slice(TRAFFIC_FILTER_PATH.length).replace(/^\/+/, '');
     const segments = rest ? rest.split('/').filter(Boolean) : [];
+    if (segments.length > 2) {
+      return { kind: 'not-found' };
+    }
     const firstDecoded = decodeSlugSegment(segments[0]);
     const matchedPeriod = firstDecoded
       ? FILTER_PERIOD_SEGMENT_TO_PERIOD[firstDecoded.toLowerCase()]
@@ -398,44 +415,42 @@ export function parseAppRoute(pathname: string): AppRoute {
       };
     }
 
-    return {
-      kind: 'traffic-filter',
-      period: 'minute',
-      slug: firstDecoded,
-    };
+    if (segments.length <= 1) {
+      return {
+        kind: 'traffic-filter',
+        period: 'minute',
+        slug: firstDecoded,
+      };
+    }
+
+    return { kind: 'not-found' };
   }
 
-  if (
-    normalized === TRAFFIC_SUSPEND_PATH ||
-    normalized.startsWith(`${TRAFFIC_SUSPEND_PATH}/`)
-  ) {
-    const rest = normalized.slice(TRAFFIC_SUSPEND_PATH.length).replace(/^\/+/, '');
-    const firstSeg = rest.split('/')[0];
-    return { kind: 'traffic-suspend', slug: decodeSlugSegment(firstSeg) };
+  const trafficSuspendMatch = parseSingleSlug(normalized, TRAFFIC_SUSPEND_PATH);
+  if (trafficSuspendMatch.matched) {
+    return { kind: 'traffic-suspend', slug: trafficSuspendMatch.slug };
   }
 
-  if (
-    normalized === SERVICE_EDIT_PATH ||
-    normalized.startsWith(`${SERVICE_EDIT_PATH}/`)
-  ) {
-    const rest = normalized.slice(SERVICE_EDIT_PATH.length).replace(/^\/+/, '');
-    const firstSeg = rest.split('/')[0];
-    return { kind: 'service-edit', slug: decodeSlugSegment(firstSeg) };
+  const serviceEditMatch = parseSingleSlug(normalized, SERVICE_EDIT_PATH);
+  if (serviceEditMatch.matched) {
+    return { kind: 'service-edit', slug: serviceEditMatch.slug };
   }
 
-  if (normalized === SEARCH_IA_PATH || normalized.startsWith(`${SEARCH_IA_PATH}/`)) {
-    const rest = normalized.slice(SEARCH_IA_PATH.length).replace(/^\/+/, '');
-    const firstSeg = rest.split('/')[0];
-    return { kind: 'search-ia', slug: decodeSlugSegment(firstSeg) };
+  const searchIaMatch = parseSingleSlug(normalized, SEARCH_IA_PATH);
+  if (searchIaMatch.matched) {
+    return { kind: 'search-ia', slug: searchIaMatch.slug };
   }
 
-  return { kind: 'home' };
+  return { kind: 'not-found' };
 }
 
 export function buildAppRoutePath(route: AppRoute): string {
   switch (route.kind) {
     case 'home':
+    case 'not-found':
       return '/';
+    case 'api-endpoint':
+      return `/api/v1/services/${encodeURIComponent(route.slug)}`;
     case 'login':
       return LOGIN_PATH;
     case 'plans':

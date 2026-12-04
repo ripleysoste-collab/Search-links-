@@ -1592,3 +1592,266 @@ export function getSearchLinkCoreManifest(origin?: string) {
     },
   };
 }
+
+export interface BrowserEndpointResolutionInput {
+  slug: string;
+  apiKey?: string;
+  accessToken?: string;
+  query?: string;
+  categoria?: string;
+  limit?: number;
+  offset?: number;
+}
+
+export type BrowserEndpointResolutionResult =
+  | {
+      ok: true;
+      status: 200;
+      data: SearchLinkCoreResponse | PublicCatalogResult | Record<string, unknown>;
+    }
+  | {
+      ok: false;
+      status: 403 | 404 | 503;
+      suspendMessage?: string;
+      error?: string;
+    };
+
+export async function resolveBrowserEndpointAccess(
+  input: BrowserEndpointResolutionInput,
+): Promise<BrowserEndpointResolutionResult> {
+  const cleanSlug = (input.slug || '').trim().toLowerCase();
+  if (!cleanSlug) {
+    return { ok: false, status: 404 };
+  }
+
+  const { url, key } = getSupabaseServerConfig();
+  if (!url || !key) {
+    return { ok: false, status: 404 };
+  }
+
+  const cleanToken = (input.accessToken || '').trim();
+  const client = cleanToken
+    ? createClient(url, key, {
+        auth: {
+          persistSession: false,
+          autoRefreshToken: false,
+        },
+        global: {
+          headers: {
+            Authorization: `Bearer ${cleanToken}`,
+          },
+        },
+      })
+    : getSupabaseServerClient();
+
+  if (!client) {
+    return { ok: false, status: 404 };
+  }
+
+  const trimmedApiKey = (input.apiKey || '').trim();
+  const keyHash = trimmedApiKey ? sha256HexServer(trimmedApiKey) : null;
+
+  const { data: accessData, error: accessErr } = await client.rpc(
+    'resolve_browser_service_access',
+    {
+      p_slug: cleanSlug,
+      p_key_hash: keyHash,
+    },
+  );
+
+  if (accessErr || !accessData || typeof accessData !== 'object') {
+    return { ok: false, status: 404 };
+  }
+
+  const row = accessData as Record<string, unknown>;
+  const resolvedStatus = Number(row.status) || 404;
+
+  if (resolvedStatus === 404 || row.exists !== true) {
+    return { ok: false, status: 404 };
+  }
+
+  if (resolvedStatus === 403 || row.has_access !== true) {
+    return { ok: false, status: 403 };
+  }
+
+  if (resolvedStatus === 503 || row.is_suspended === true) {
+    const suspendMessage =
+      typeof row.suspend_message === 'string'
+        ? row.suspend_message.trim()
+        : '';
+    return {
+      ok: false,
+      status: 503,
+      suspendMessage: suspendMessage || undefined,
+    };
+  }
+
+  const safeQuery = (input.query || '').trim();
+  const safeCategoria = (input.categoria || '').trim();
+  const safeLimit =
+    typeof input.limit === 'number' && Number.isFinite(input.limit)
+      ? Math.min(Math.max(Math.trunc(input.limit), 1), 100)
+      : 50;
+  const safeOffset =
+    typeof input.offset === 'number' && Number.isFinite(input.offset)
+      ? Math.max(Math.trunc(input.offset), 0)
+      : 0;
+
+  if (trimmedApiKey && row.has_valid_key === true) {
+    const keyRes = await resolveSearchLinkCoreEndpoint({
+      apiKey: trimmedApiKey,
+      slug: cleanSlug,
+      query: safeQuery || undefined,
+      categoria: safeCategoria || undefined,
+      limit: safeLimit,
+      offset: safeOffset,
+      enforceTrafficRules: true,
+    });
+    if (!keyRes.ok) {
+      if (keyRes.status === 503) {
+        return {
+          ok: false,
+          status: 503,
+          suspendMessage: keyRes.error,
+        };
+      }
+      if (keyRes.status === 401 || keyRes.status === 403) {
+        return {
+          ok: false,
+          status: 403,
+          error: keyRes.error,
+        };
+      }
+      return {
+        ok: true,
+        status: 200,
+        data: {
+          ok: false,
+          system: SEARCH_LINK_CORE_NAME,
+          version: SEARCH_LINK_CORE_VERSION,
+          error: keyRes.error,
+        },
+      };
+    }
+    return {
+      ok: true,
+      status: 200,
+      data: {
+        ok: true,
+        ...keyRes.data,
+      },
+    };
+  }
+
+  const serviceId = typeof row.service_id === 'string' ? row.service_id : '';
+  if (!serviceId) {
+    return { ok: false, status: 404 };
+  }
+
+  const [{ data: srvRow }, { data: prodRows }] = await Promise.all([
+    client
+      .from('servicios')
+      .select('id, user_id, organizacion_id, public_slug, nombre, source_type, source_url, created_at')
+      .eq('id', serviceId)
+      .maybeSingle(),
+    client
+      .from('servicio_productos')
+      .select('id, nombre, categoria, descripcion, image_url, saved_percent, position')
+      .eq('servicio_id', serviceId)
+      .order('position', { ascending: true }),
+  ]);
+
+  if (!srvRow) {
+    return { ok: false, status: 403 };
+  }
+
+  const { data: orgRow } = await client
+    .from('organizacion')
+    .select('nombre, logo_url')
+    .eq('user_id', srvRow.user_id)
+    .maybeSingle();
+
+  const allProducts: SearchLinkCoreProduct[] = (prodRows ?? []).map((p) => ({
+    id: String(p.id),
+    nombre: typeof p.nombre === 'string' ? p.nombre : '',
+    categoria: typeof p.categoria === 'string' ? p.categoria : '',
+    descripcion: typeof p.descripcion === 'string' ? p.descripcion : '',
+    imagen_url: typeof p.image_url === 'string' ? p.image_url : '',
+    url: typeof p.image_url === 'string' ? p.image_url : '',
+    ahorro_porcentaje:
+      typeof p.saved_percent === 'number' ? p.saved_percent : 0,
+  }));
+
+  const categoriesSet = new Set<string>();
+  for (const prod of allProducts) {
+    const c = prod.categoria.trim();
+    if (c) categoriesSet.add(c);
+  }
+  const categoriasDisponibles = Array.from(categoriesSet).sort((a, b) =>
+    a.localeCompare(b),
+  );
+
+  const lowerQ = safeQuery.toLowerCase();
+  const lowerCat = safeCategoria.toLowerCase();
+  const filteredProducts = allProducts.filter((prod) => {
+    if (lowerCat && !prod.categoria.toLowerCase().includes(lowerCat)) {
+      return false;
+    }
+    if (lowerQ) {
+      const hay = `${prod.nombre} ${prod.categoria} ${prod.descripcion}`.toLowerCase();
+      if (!hay.includes(lowerQ)) return false;
+    }
+    return true;
+  });
+
+  const pagedProducts = filteredProducts.slice(
+    safeOffset,
+    safeOffset + safeLimit,
+  );
+
+  const payload: SearchLinkCoreResponse & { ok: true } = {
+    ok: true,
+    system: SEARCH_LINK_CORE_NAME,
+    version: SEARCH_LINK_CORE_VERSION,
+    organizacion: {
+      nombre:
+        orgRow && typeof orgRow.nombre === 'string' && orgRow.nombre.trim()
+          ? orgRow.nombre
+          : 'Search Link',
+      logo_url:
+        orgRow && typeof orgRow.logo_url === 'string' ? orgRow.logo_url : null,
+    },
+    servicio: {
+      id: String(srvRow.id),
+      slug:
+        typeof srvRow.public_slug === 'string' ? srvRow.public_slug : cleanSlug,
+      nombre: typeof srvRow.nombre === 'string' ? srvRow.nombre : '',
+      origen: typeof srvRow.source_type === 'string' ? srvRow.source_type : 'url',
+      origen_url:
+        typeof srvRow.source_url === 'string' ? srvRow.source_url : null,
+      creado_en:
+        typeof srvRow.created_at === 'string'
+          ? srvRow.created_at
+          : new Date().toISOString(),
+    },
+    filtros: {
+      q: safeQuery || null,
+      categoria: safeCategoria || null,
+      categorias_disponibles: categoriasDisponibles,
+    },
+    paginacion: {
+      total: filteredProducts.length,
+      devueltos: pagedProducts.length,
+      limit: safeLimit,
+      offset: safeOffset,
+    },
+    total_productos: allProducts.length,
+    productos: pagedProducts,
+  };
+
+  return {
+    ok: true,
+    status: 200,
+    data: payload,
+  };
+}

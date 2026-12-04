@@ -28,6 +28,8 @@ import { MobileHomeLegalFooter } from './components/MobileHomeLegalFooter';
 import { PlansSection } from './components/PlansSection';
 import { PlanesPage } from './components/PlanesPage';
 import { PageCloudLoader } from './components/PageCloudLoader';
+import { HttpStatusView } from './components/HttpStatusView';
+import { BrowserEndpointJsonView } from './components/BrowserEndpointJsonView';
 import {
   IMAGE_BANK_PATH,
   PLANS_PATH,
@@ -85,6 +87,7 @@ import {
 } from './lib/mappingQueueClient';
 import {
   fetchAccountQuotaSummary,
+  fetchBrowserEndpointResolution,
   getClientPlanLimitsForTier,
   type PlanTier,
   requestClearBrowserData,
@@ -196,6 +199,11 @@ export default function App() {
     initialRoute.kind === 'doc' ? initialRoute.docId : null,
   );
   const [isPlansRoute, setIsPlansRoute] = useState(initialRoute.kind === 'plans');
+  const [httpStatusPage, setHttpStatusPage] = useState<{
+    status: 403 | 404 | 503;
+    suspendMessage?: string;
+  } | null>(initialRoute.kind === 'not-found' ? { status: 404 } : null);
+  const [browserEndpointPayload, setBrowserEndpointPayload] = useState<unknown | null>(null);
   const [isDesktopMenuOpen, setIsDesktopMenuOpen] = useState(false);
   const [desktopMenuView, setDesktopMenuView] = useState<DesktopMenuView>('menu');
   const [isImageBankOpen, setIsImageBankOpen] = useState(
@@ -1045,16 +1053,68 @@ export default function App() {
 
     let active = true;
     void (async () => {
-      const { resolvedTier, latestServices } = await syncAccountWorkspaceFromServer(
-        authUser,
-        localOrgProfile,
-        localServicesList,
-      );
-
-      if (!active) return;
-
       const currentPathnameRoute =
         typeof window !== 'undefined' ? parseAppRoute(window.location.pathname) : null;
+
+      if (currentPathnameRoute?.kind === 'not-found') {
+        if (!active) return;
+        pendingProtectedRouteRef.current = null;
+        pendingServiceSlugRef.current = null;
+        setBrowserEndpointPayload(null);
+        setHttpStatusPage({ status: 404 });
+        if (pendingInitialHydrationRef.current) {
+          finishRouteBootLoading();
+        }
+        return;
+      }
+
+      if (currentPathnameRoute?.kind === 'api-endpoint') {
+        const endpointSearch =
+          typeof window !== 'undefined' ? window.location.search : '';
+        const [workspaceSync, endpointRes] = await Promise.all([
+          syncAccountWorkspaceFromServer(
+            authUser,
+            localOrgProfile,
+            localServicesList,
+          ),
+          fetchBrowserEndpointResolution(
+            currentPathnameRoute.slug,
+            endpointSearch,
+          ),
+        ]);
+        void workspaceSync;
+        if (!active) return;
+        pendingProtectedRouteRef.current = null;
+        pendingServiceSlugRef.current = null;
+        if (endpointRes.ok) {
+          setHttpStatusPage(null);
+          setBrowserEndpointPayload(endpointRes.data);
+        } else {
+          setBrowserEndpointPayload(null);
+          setHttpStatusPage({
+            status: endpointRes.status,
+            suspendMessage: endpointRes.suspendMessage,
+          });
+        }
+        if (pendingInitialHydrationRef.current) {
+          finishRouteBootLoading();
+        }
+        return;
+      }
+
+      const shouldCheckBackgroundJob = !activeJobIdRef.current;
+      const [{ resolvedTier, latestServices }, activeJob] = await Promise.all([
+        syncAccountWorkspaceFromServer(
+          authUser,
+          localOrgProfile,
+          localServicesList,
+        ),
+        shouldCheckBackgroundJob
+          ? fetchActiveMappingJob().catch(() => null)
+          : Promise.resolve(null),
+      ]);
+
+      if (!active) return;
 
       if (resolvedTier !== 'free') {
         if (pendingProtectedRouteRef.current?.kind === 'connect-server') {
@@ -1073,37 +1133,9 @@ export default function App() {
         setExtractError(tRef.current.menu.connectServerPremiumNotice);
       }
 
-      if (pendingInitialHydrationRef.current) {
-        const pendingRoute = pendingProtectedRouteRef.current;
-        pendingProtectedRouteRef.current = null;
-        const currentPath =
-          typeof window !== 'undefined' ? window.location.pathname : '/';
-        if (
-          isAuthCallbackPathname(currentPath) ||
-          normalizePathname(currentPath) === '/login'
-        ) {
-          window.history.replaceState(null, '', '/');
-          applyRouteToState({ kind: 'home' }, { services: latestServices });
-        } else if (pendingRoute) {
-          applyRouteToState(pendingRoute, { services: latestServices });
-        } else if (
-          currentPathnameRoute &&
-          isProtectedAppRoute(currentPathnameRoute) &&
-          (currentPathnameRoute.kind !== 'connect-server' || resolvedTier !== 'free')
-        ) {
-          applyRouteToState(currentPathnameRoute, { services: latestServices });
-        } else if (currentPathnameRoute && currentPathnameRoute.kind !== 'home') {
-          applyRouteToState(currentPathnameRoute, { services: latestServices });
-        }
-        finishRouteBootLoading();
-      }
-
-      // Auto-resume any background mapping job running or just completed on Render
-      if (!activeJobIdRef.current) {
+      // Restore or resume any background mapping job BEFORE dismissing the boot loader
+      if (activeJob && !activeJobIdRef.current) {
         try {
-          const activeJob = await fetchActiveMappingJob();
-          if (!active || !activeJob || activeJobIdRef.current) return;
-
           const pendingTrackedId = readUnacknowledgedJobId(authUser.id);
           const isRunning =
             activeJob.status === 'uploading_r2' ||
@@ -1132,6 +1164,53 @@ export default function App() {
         } catch {
           // Ignore non-critical resume errors
         }
+      }
+
+      if (!active) return;
+
+      if (pendingInitialHydrationRef.current) {
+        const pendingRoute = pendingProtectedRouteRef.current;
+        pendingProtectedRouteRef.current = null;
+        const currentPath =
+          typeof window !== 'undefined' ? window.location.pathname : '/';
+        if (
+          isAuthCallbackPathname(currentPath) ||
+          normalizePathname(currentPath) === '/login'
+        ) {
+          window.history.replaceState(null, '', '/');
+          applyRouteToState({ kind: 'home' }, { services: latestServices });
+        } else {
+          const routeToApply =
+            pendingRoute ??
+            (currentPathnameRoute && currentPathnameRoute.kind !== 'home'
+              ? currentPathnameRoute
+              : null);
+
+          const explicitSlug =
+            routeToApply && 'slug' in routeToApply ? routeToApply.slug : undefined;
+
+          if (
+            explicitSlug &&
+            !resolveServiceBySlug(explicitSlug, latestServices)
+          ) {
+            pendingServiceSlugRef.current = null;
+            const slugRes = await fetchBrowserEndpointResolution(explicitSlug);
+            if (!active) return;
+            setBrowserEndpointPayload(null);
+            setHttpStatusPage({
+              status: slugRes.status === 404 ? 404 : 403,
+            });
+          } else if (
+            routeToApply &&
+            isProtectedAppRoute(routeToApply) &&
+            (routeToApply.kind !== 'connect-server' || resolvedTier !== 'free')
+          ) {
+            applyRouteToState(routeToApply, { services: latestServices });
+          } else if (routeToApply && !isProtectedAppRoute(routeToApply)) {
+            applyRouteToState(routeToApply, { services: latestServices });
+          }
+        }
+        finishRouteBootLoading();
       }
     })();
 
@@ -1973,7 +2052,7 @@ export default function App() {
           (srv.slug ?? '').toLowerCase() === targetSlug ||
           srv.id.toLowerCase() === targetSlug,
       );
-      if (matched) return matched;
+      return matched ?? null;
     }
     return servicesList[0] ?? null;
   };
@@ -1984,6 +2063,26 @@ export default function App() {
   ) => {
     const isDesktop = options?.isDesktop ?? isDesktopViewportRef.current;
     const servicesList = options?.services ?? orgServicesRef.current;
+
+    if (route.kind === 'not-found') {
+      setIsDesktopMenuOpen(false);
+      setIsMobileMenuOpen(false);
+      setIsImageBankOpen(false);
+      setIsImageBankSavedView(false);
+      setActiveChatServiceId(null);
+      setIsPlansRoute(false);
+      setActiveDocRoute(null);
+      setBrowserEndpointPayload(null);
+      setHttpStatusPage({ status: 404 });
+      return;
+    }
+
+    if (route.kind === 'api-endpoint') {
+      return;
+    }
+
+    setHttpStatusPage(null);
+    setBrowserEndpointPayload(null);
 
     if (route.kind === 'doc') {
       setIsDesktopMenuOpen(false);
@@ -2922,8 +3021,58 @@ export default function App() {
   }, [authUser, orgServices]);
 
   useEffect(() => {
-    if (!supabase) {
-      authResolvedRef.current = true;
+    const handleUnauthenticatedBoot = async () => {
+      const currentRoute =
+        typeof window !== 'undefined'
+          ? parseAppRoute(window.location.pathname)
+          : { kind: 'home' as const };
+
+      if (currentRoute.kind === 'not-found') {
+        pendingProtectedRouteRef.current = null;
+        pendingServiceSlugRef.current = null;
+        setBrowserEndpointPayload(null);
+        setHttpStatusPage({ status: 404 });
+        finishRouteBootLoading();
+        return;
+      }
+
+      if (currentRoute.kind === 'api-endpoint') {
+        pendingProtectedRouteRef.current = null;
+        pendingServiceSlugRef.current = null;
+        const endpointSearch =
+          typeof window !== 'undefined' ? window.location.search : '';
+        const res = await fetchBrowserEndpointResolution(
+          currentRoute.slug,
+          endpointSearch,
+        );
+        if (res.ok) {
+          setHttpStatusPage(null);
+          setBrowserEndpointPayload(res.data);
+        } else {
+          setBrowserEndpointPayload(null);
+          setHttpStatusPage({
+            status: res.status,
+            suspendMessage: res.suspendMessage,
+          });
+        }
+        finishRouteBootLoading();
+        return;
+      }
+
+      const explicitSlug =
+        'slug' in currentRoute ? currentRoute.slug : undefined;
+      if (explicitSlug) {
+        const res = await fetchBrowserEndpointResolution(explicitSlug);
+        if (res.status === 404) {
+          pendingProtectedRouteRef.current = null;
+          pendingServiceSlugRef.current = null;
+          setBrowserEndpointPayload(null);
+          setHttpStatusPage({ status: 404 });
+          finishRouteBootLoading();
+          return;
+        }
+      }
+
       if (pendingProtectedRouteRef.current) {
         pendingProtectedRouteRef.current = null;
         if (typeof window !== 'undefined') {
@@ -2931,8 +3080,24 @@ export default function App() {
           window.history.replaceState(null, '', isMobile ? '/login' : '/');
         }
         setIsAuthOpen(true);
+      } else if (
+        typeof window !== 'undefined' &&
+        isAuthCallbackPathname(window.location.pathname)
+      ) {
+        window.history.replaceState(null, '', '/');
       }
-      finishRouteBootLoading();
+      const hasPendingOAuthHash =
+        typeof window !== 'undefined' &&
+        (window.location.hash.includes('access_token=') ||
+          window.location.search.includes('code='));
+      if (!hasPendingOAuthHash) {
+        finishRouteBootLoading();
+      }
+    };
+
+    if (!supabase) {
+      authResolvedRef.current = true;
+      void handleUnauthenticatedBoot();
       return;
     }
     let active = true;
@@ -2960,27 +3125,13 @@ export default function App() {
           }
         }
       } else {
-        if (pendingProtectedRouteRef.current) {
-          pendingProtectedRouteRef.current = null;
-          const isMobile = window.innerWidth < 1024;
-          window.history.replaceState(null, '', isMobile ? '/login' : '/');
-          setIsAuthOpen(true);
-        } else if (isAuthCallbackPathname(window.location.pathname)) {
-          window.history.replaceState(null, '', '/');
-        }
-        const hasPendingOAuthHash =
-          typeof window !== 'undefined' &&
-          (window.location.hash.includes('access_token=') ||
-            window.location.search.includes('code='));
-        if (!hasPendingOAuthHash) {
-          finishRouteBootLoading();
-        }
+        void handleUnauthenticatedBoot();
       }
     });
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
+    } = supabase.auth.onAuthStateChange((event, session) => {
       if (!active) return;
       const nextUser = session?.user ?? null;
       authUserRef.current = nextUser;
@@ -3009,9 +3160,10 @@ export default function App() {
           }
         }
       } else {
-        pendingInitialHydrationRef.current = false;
-        setIsRouteBootLoading(false);
-        setIsInterfaceTransitionLoading(false);
+        if (event !== 'INITIAL_SESSION' && !pendingInitialHydrationRef.current) {
+          setIsRouteBootLoading(false);
+          setIsInterfaceTransitionLoading(false);
+        }
         setIsDesktopMenuOpen(false);
         setDesktopMenuView('menu');
         setIsMobileMenuOpen(false);
@@ -3040,6 +3192,37 @@ export default function App() {
   useEffect(() => {
     const handlePopState = () => {
       const nextRoute = parseAppRoute(window.location.pathname);
+
+      if (nextRoute.kind === 'not-found') {
+        triggerBriefInterfaceLoader(() => {
+          applyRouteToState(nextRoute);
+        });
+        return;
+      }
+
+      if (nextRoute.kind === 'api-endpoint') {
+        const seq = ++interfaceNavSeqRef.current;
+        setIsInterfaceTransitionLoading(true);
+        const search = window.location.search || '';
+        void fetchBrowserEndpointResolution(nextRoute.slug, search)
+          .then((res) => {
+            if (seq !== interfaceNavSeqRef.current) return;
+            if (res.ok) {
+              setHttpStatusPage(null);
+              setBrowserEndpointPayload(res.data);
+            } else {
+              setBrowserEndpointPayload(null);
+              setHttpStatusPage({
+                status: res.status,
+                suspendMessage: res.suspendMessage,
+              });
+            }
+          })
+          .finally(() => {
+            finishInterfaceTransitionLoading(seq);
+          });
+        return;
+      }
 
       if (nextRoute.kind === 'doc') {
         triggerBriefInterfaceLoader(() => {
@@ -3082,11 +3265,25 @@ export default function App() {
             const seq = ++interfaceNavSeqRef.current;
             setIsInterfaceTransitionLoading(true);
             void syncAccountWorkspaceFromServer(currentUser)
-              .then(({ resolvedTier, latestServices }) => {
+              .then(async ({ resolvedTier, latestServices }) => {
                 if (seq !== interfaceNavSeqRef.current) return;
                 if (nextRoute.kind === 'connect-server' && resolvedTier === 'free') {
                   applyRouteToState({ kind: 'connect-server' }, { services: latestServices });
                   pushRouteUrl({ kind: 'home' }, 'replace');
+                  return;
+                }
+                const explicitSlug =
+                  'slug' in nextRoute ? nextRoute.slug : undefined;
+                if (
+                  explicitSlug &&
+                  !resolveServiceBySlug(explicitSlug, latestServices)
+                ) {
+                  const slugRes = await fetchBrowserEndpointResolution(explicitSlug);
+                  if (seq !== interfaceNavSeqRef.current) return;
+                  setBrowserEndpointPayload(null);
+                  setHttpStatusPage({
+                    status: slugRes.status === 404 ? 404 : 403,
+                  });
                   return;
                 }
                 applyRouteToState(nextRoute, { services: latestServices });
@@ -3095,7 +3292,28 @@ export default function App() {
                 finishInterfaceTransitionLoading(seq);
               });
           } else {
-            applyRouteToState(nextRoute);
+            const explicitSlug =
+              'slug' in nextRoute ? nextRoute.slug : undefined;
+            if (
+              explicitSlug &&
+              !resolveServiceBySlug(explicitSlug, orgServicesRef.current)
+            ) {
+              const seq = ++interfaceNavSeqRef.current;
+              setIsInterfaceTransitionLoading(true);
+              void fetchBrowserEndpointResolution(explicitSlug)
+                .then((slugRes) => {
+                  if (seq !== interfaceNavSeqRef.current) return;
+                  setBrowserEndpointPayload(null);
+                  setHttpStatusPage({
+                    status: slugRes.status === 404 ? 404 : 403,
+                  });
+                })
+                .finally(() => {
+                  finishInterfaceTransitionLoading(seq);
+                });
+            } else {
+              applyRouteToState(nextRoute);
+            }
           }
         } else if (authResolvedRef.current) {
           window.history.replaceState(
@@ -4132,10 +4350,30 @@ export default function App() {
   const isDesktopSplitActive = isFileUploadFlow && showMapBox;
   const isCloudPageLoading = isRouteBootLoading || isInterfaceTransitionLoading;
 
+  const handleReturnHomeFromStatus = () => {
+    triggerBriefInterfaceLoader(() => {
+      setHttpStatusPage(null);
+      setBrowserEndpointPayload(null);
+      applyRouteToState({ kind: 'home' });
+      pushRouteUrl({ kind: 'home' }, 'push');
+    });
+  };
+
   return (
     <>
       <PageCloudLoader visible={isCloudPageLoading} />
-      {isRouteBootLoading ? null : activeDocRoute ? (
+      {isRouteBootLoading ? null : httpStatusPage ? (
+        <HttpStatusView
+          status={httpStatusPage.status}
+          suspendMessage={httpStatusPage.suspendMessage}
+          onGoHome={handleReturnHomeFromStatus}
+        />
+      ) : browserEndpointPayload !== null ? (
+        <BrowserEndpointJsonView
+          data={browserEndpointPayload}
+          onGoHome={handleReturnHomeFromStatus}
+        />
+      ) : activeDocRoute ? (
         <LegalDocumentPage
           docId={activeDocRoute}
           onClose={closeDocumentationRoute}

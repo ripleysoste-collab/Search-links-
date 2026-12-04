@@ -92,6 +92,7 @@ import {
   extractCoreRequestParams,
   getSearchLinkCoreManifest,
   invalidateCoreCatalogCache,
+  resolveBrowserEndpointAccess,
   resolveSearchLinkCoreEndpoint,
   SEARCH_LINK_CORE_NAME,
   SEARCH_LINK_CORE_VERSION,
@@ -1233,11 +1234,81 @@ async function startServer() {
     });
   };
 
-  app.get(['/api/v1/catalog', '/api/v1/services/:slug'], async (req, res) => {
+  const isBrowserDocumentNavigation = (req: express.Request): boolean => {
+    if (req.method !== 'GET') return false;
+    if (req.headers['x-api-key'] || req.headers.authorization) return false;
+    if (req.headers['sec-fetch-dest'] === 'document') return true;
+    const acceptHeader =
+      typeof req.headers.accept === 'string' ? req.headers.accept.toLowerCase() : '';
+    return (
+      acceptHeader.includes('text/html') &&
+      !acceptHeader.includes('application/json')
+    );
+  };
+
+  app.get(['/api/v1/catalog', '/api/v1/services/:slug'], async (req, res, next) => {
+    if (req.params.slug && isBrowserDocumentNavigation(req)) {
+      return next();
+    }
     return handleCoreCatalogRequest(req, res, {
       method: 'GET',
       body: null,
       rawBody: '',
+    });
+  });
+
+  app.get('/api/v1/browser-endpoint/:slug', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const authUser = await verifySupabaseBearerUser(req.headers);
+    const slug = typeof req.params.slug === 'string' ? req.params.slug : '';
+    const apiKey =
+      typeof req.query?.key === 'string'
+        ? req.query.key
+        : typeof req.query?.apiKey === 'string'
+          ? req.query.apiKey
+          : typeof req.query?.api_key === 'string'
+            ? req.query.api_key
+            : '';
+    const query =
+      typeof req.query?.q === 'string'
+        ? req.query.q
+        : typeof req.query?.search === 'string'
+          ? req.query.search
+          : typeof req.query?.buscar === 'string'
+            ? req.query.buscar
+            : '';
+    const categoria =
+      typeof req.query?.categoria === 'string'
+        ? req.query.categoria
+        : typeof req.query?.category === 'string'
+          ? req.query.category
+          : '';
+    const limitNum = Number(req.query?.limit);
+    const offsetNum = Number(req.query?.offset);
+
+    const resolution = await resolveBrowserEndpointAccess({
+      slug,
+      apiKey,
+      accessToken: authUser?.accessToken,
+      query,
+      categoria,
+      limit: Number.isFinite(limitNum) ? limitNum : undefined,
+      offset: Number.isFinite(offsetNum) ? offsetNum : undefined,
+    });
+
+    if (!resolution.ok) {
+      return res.json({
+        ok: false,
+        status: resolution.status,
+        suspendMessage: resolution.suspendMessage,
+        error: resolution.error,
+      });
+    }
+
+    return res.json({
+      ok: true,
+      status: 200,
+      data: resolution.data,
     });
   });
 

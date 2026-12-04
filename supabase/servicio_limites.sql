@@ -460,3 +460,117 @@ CREATE TRIGGER trg_enforce_servicio_productos_plan_quota
   FOR EACH ROW
   EXECUTE FUNCTION public.enforce_servicio_productos_plan_quota();
 
+-- RPC segura para resolver desde el navegador si un endpoint (/api/v1/services/:slug)
+-- no existe (404), pertenece a otro dueño sin acceso (403), está suspendido (503) o está activo (200).
+CREATE OR REPLACE FUNCTION public.resolve_browser_service_access(
+  p_slug text,
+  p_key_hash text DEFAULT NULL
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_clean_slug text := lower(trim(coalesce(p_slug, '')));
+  v_clean_hash text := trim(coalesce(p_key_hash, ''));
+  v_uid uuid := auth.uid();
+  v_service public.servicios%ROWTYPE;
+  v_is_owner boolean := false;
+  v_has_valid_key boolean := false;
+  v_is_suspended boolean := false;
+  v_suspend_message text := '';
+BEGIN
+  IF v_clean_slug = '' THEN
+    RETURN jsonb_build_object(
+      'exists', false,
+      'has_access', false,
+      'is_suspended', false,
+      'status', 404
+    );
+  END IF;
+
+  SELECT s.*
+  INTO v_service
+  FROM public.servicios s
+  WHERE lower(trim(s.public_slug)) = v_clean_slug
+  LIMIT 1;
+
+  IF v_service.id IS NULL THEN
+    RETURN jsonb_build_object(
+      'exists', false,
+      'has_access', false,
+      'is_suspended', false,
+      'status', 404
+    );
+  END IF;
+
+  v_is_owner := (v_uid IS NOT NULL AND v_service.user_id = v_uid);
+
+  IF v_clean_hash <> '' THEN
+    SELECT EXISTS (
+      SELECT 1
+      FROM public.servicio_api_keys k
+      WHERE k.servicio_id = v_service.id
+        AND k.key_hash = v_clean_hash
+        AND k.is_active = true
+    ) INTO v_has_valid_key;
+  END IF;
+
+  IF NOT (v_is_owner OR v_has_valid_key) THEN
+    RETURN jsonb_build_object(
+      'exists', true,
+      'has_access', false,
+      'is_suspended', false,
+      'status', 403
+    );
+  END IF;
+
+  SELECT
+    (
+      COALESCE(sl.is_suspended, false)
+      AND (sl.suspended_until IS NULL OR sl.suspended_until > now())
+    ),
+    CASE
+      WHEN COALESCE(sl.is_suspended, false)
+        AND (sl.suspended_until IS NULL OR sl.suspended_until > now())
+        THEN COALESCE(sl.suspend_message, '')
+      ELSE ''
+    END
+  INTO v_is_suspended, v_suspend_message
+  FROM public.servicio_limites sl
+  WHERE sl.servicio_id = v_service.id
+  LIMIT 1;
+
+  v_is_suspended := COALESCE(v_is_suspended, false) OR (NOT COALESCE(v_service.is_active, true));
+  v_suspend_message := COALESCE(v_suspend_message, '');
+
+  IF v_is_suspended THEN
+    RETURN jsonb_build_object(
+      'exists', true,
+      'has_access', true,
+      'is_owner', v_is_owner,
+      'has_valid_key', v_has_valid_key,
+      'is_suspended', true,
+      'suspend_message', v_suspend_message,
+      'status', 503
+    );
+  END IF;
+
+  RETURN jsonb_build_object(
+    'exists', true,
+    'has_access', true,
+    'is_owner', v_is_owner,
+    'has_valid_key', v_has_valid_key,
+    'is_suspended', false,
+    'service_id', v_service.id,
+    'service_slug', v_service.public_slug,
+    'service_name', v_service.nombre,
+    'status', 200
+  );
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.resolve_browser_service_access(text, text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.resolve_browser_service_access(text, text) TO anon, authenticated;
