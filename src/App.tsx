@@ -246,6 +246,7 @@ export default function App() {
     | 'endpoint-test'
     | 'traffic'
     | 'traffic-limit'
+    | 'traffic-security'
     | 'traffic-filter'
     | 'traffic-suspend'
     | 'service-images'
@@ -269,6 +270,8 @@ export default function App() {
   const [selectedTrafficLimitServiceId, setSelectedTrafficLimitServiceId] = useState<
     string | null
   >(null);
+  const [selectedTrafficSecurityServiceId, setSelectedTrafficSecurityServiceId] =
+    useState<string | null>(null);
   const [selectedTrafficFilterServiceId, setSelectedTrafficFilterServiceId] = useState<
     string | null
   >(null);
@@ -372,6 +375,7 @@ export default function App() {
       | 'endpoint-test'
       | 'traffic'
       | 'traffic-limit'
+      | 'traffic-security'
       | 'traffic-filter'
       | 'traffic-suspend'
       | 'service-images'
@@ -385,6 +389,7 @@ export default function App() {
       initialRoute.kind === 'endpoint-test' ||
       initialRoute.kind === 'traffic' ||
       initialRoute.kind === 'traffic-limit' ||
+      initialRoute.kind === 'traffic-security' ||
       initialRoute.kind === 'traffic-filter' ||
       initialRoute.kind === 'traffic-suspend' ||
       initialRoute.kind === 'service-images' ||
@@ -1886,6 +1891,7 @@ export default function App() {
     setSelectedEndpointTestServiceId((prev) => (prev === serviceId ? null : prev));
     setSelectedTrafficServiceId((prev) => (prev === serviceId ? null : prev));
     setSelectedTrafficLimitServiceId((prev) => (prev === serviceId ? null : prev));
+    setSelectedTrafficSecurityServiceId((prev) => (prev === serviceId ? null : prev));
     setSelectedImagesServiceId((prev) => (prev === serviceId ? null : prev));
     setSelectedEditServiceId((prev) => (prev === serviceId ? null : prev));
     setActiveChatServiceId((prev) => (prev === serviceId ? null : prev));
@@ -2068,6 +2074,7 @@ export default function App() {
     setSelectedEndpointTestServiceId(null);
     setSelectedTrafficServiceId(null);
     setSelectedTrafficLimitServiceId(null);
+    setSelectedTrafficSecurityServiceId(null);
     setSelectedImagesServiceId(null);
     setSelectedEditServiceId(null);
     setActiveChatServiceId(null);
@@ -2382,6 +2389,7 @@ export default function App() {
       setSelectedEndpointTestServiceId(null);
       setSelectedTrafficServiceId(null);
       setSelectedTrafficLimitServiceId(null);
+      setSelectedTrafficSecurityServiceId(null);
       setSelectedTrafficFilterServiceId(null);
       setSelectedTrafficSuspendServiceId(null);
       setSelectedImagesServiceId(null);
@@ -2414,6 +2422,7 @@ export default function App() {
       setSelectedEndpointTestServiceId(null);
       setSelectedTrafficServiceId(null);
       setSelectedTrafficLimitServiceId(null);
+      setSelectedTrafficSecurityServiceId(null);
       setSelectedTrafficFilterServiceId(null);
       setSelectedTrafficSuspendServiceId(null);
       setSelectedImagesServiceId(null);
@@ -2446,6 +2455,7 @@ export default function App() {
       setSelectedEndpointTestServiceId(null);
       setSelectedTrafficServiceId(null);
       setSelectedTrafficLimitServiceId(null);
+      setSelectedTrafficSecurityServiceId(null);
       setSelectedTrafficFilterServiceId(null);
       setSelectedTrafficSuspendServiceId(null);
       setSelectedImagesServiceId(null);
@@ -2478,6 +2488,7 @@ export default function App() {
       setSelectedApiKeyServiceId(null);
       setSelectedTrafficServiceId(null);
       setSelectedTrafficLimitServiceId(null);
+      setSelectedTrafficSecurityServiceId(null);
       setSelectedTrafficFilterServiceId(null);
       setSelectedTrafficSuspendServiceId(null);
       setSelectedImagesServiceId(null);
@@ -2510,6 +2521,7 @@ export default function App() {
       setSelectedApiKeyServiceId(null);
       setSelectedEndpointTestServiceId(null);
       setSelectedTrafficLimitServiceId(null);
+      setSelectedTrafficSecurityServiceId(null);
       setSelectedTrafficFilterServiceId(null);
       setSelectedTrafficSuspendServiceId(null);
       setSelectedImagesServiceId(null);
@@ -2542,6 +2554,7 @@ export default function App() {
       setSelectedApiKeyServiceId(null);
       setSelectedEndpointTestServiceId(null);
       setSelectedTrafficServiceId(null);
+      setSelectedTrafficSecurityServiceId(null);
       setSelectedTrafficFilterServiceId(null);
       setSelectedTrafficSuspendServiceId(null);
       setSelectedImagesServiceId(null);
@@ -2556,6 +2569,42 @@ export default function App() {
         setIsMobileAdvancedSettingsOpen(false);
         setIsMobilePanelOpen(true);
         setMobilePanelSubView('traffic-limit');
+      }
+      return;
+    }
+
+    if (route.kind === 'traffic-security') {
+      const matched = resolveServiceBySlug(route.slug, servicesList);
+      if (matched) {
+        pendingServiceSlugRef.current = null;
+        setSelectedTrafficSecurityServiceId(matched.id);
+      } else {
+        pendingServiceSlugRef.current = {
+          kind: 'traffic-security',
+          slug: route.slug,
+        };
+        setSelectedTrafficSecurityServiceId(null);
+      }
+      setSelectedStoreServiceId(null);
+      setSelectedSchemaServiceId(null);
+      setSelectedApiKeyServiceId(null);
+      setSelectedEndpointTestServiceId(null);
+      setSelectedTrafficServiceId(null);
+      setSelectedTrafficLimitServiceId(null);
+      setSelectedTrafficFilterServiceId(null);
+      setSelectedTrafficSuspendServiceId(null);
+      setSelectedImagesServiceId(null);
+      setSelectedEditServiceId(null);
+      if (isDesktop) {
+        setIsDesktopMenuOpen(true);
+        setDesktopMenuView('traffic-security');
+      } else {
+        setIsMobileAccountModalOpen(false);
+        setIsMobileLanguageModalOpen(false);
+        setIsMobileConnectServerOpen(false);
+        setIsMobileAdvancedSettingsOpen(false);
+        setIsMobilePanelOpen(true);
+        setMobilePanelSubView('traffic-security');
       }
       return;
     }
@@ -2576,6 +2625,7 @@ export default function App() {
       setSelectedEndpointTestServiceId(null);
       setSelectedTrafficServiceId(null);
       setSelectedTrafficLimitServiceId(null);
+      setSelectedTrafficSecurityServiceId(null);
       setSelectedTrafficSuspendServiceId(null);
       setSelectedImagesServiceId(null);
       setSelectedEditServiceId(null);
@@ -2608,6 +2658,7 @@ export default function App() {
       setSelectedEndpointTestServiceId(null);
       setSelectedTrafficServiceId(null);
       setSelectedTrafficLimitServiceId(null);
+      setSelectedTrafficSecurityServiceId(null);
       setSelectedTrafficFilterServiceId(null);
       setSelectedImagesServiceId(null);
       setSelectedEditServiceId(null);
@@ -2640,6 +2691,7 @@ export default function App() {
       setSelectedEndpointTestServiceId(null);
       setSelectedTrafficServiceId(null);
       setSelectedTrafficLimitServiceId(null);
+      setSelectedTrafficSecurityServiceId(null);
       setSelectedTrafficFilterServiceId(null);
       setSelectedTrafficSuspendServiceId(null);
       setSelectedEditServiceId(null);
@@ -2672,6 +2724,7 @@ export default function App() {
       setSelectedEndpointTestServiceId(null);
       setSelectedTrafficServiceId(null);
       setSelectedTrafficLimitServiceId(null);
+      setSelectedTrafficSecurityServiceId(null);
       setSelectedTrafficFilterServiceId(null);
       setSelectedTrafficSuspendServiceId(null);
       setSelectedImagesServiceId(null);
@@ -2719,6 +2772,7 @@ export default function App() {
     setSelectedEndpointTestServiceId(null);
     setSelectedTrafficServiceId(null);
     setSelectedTrafficLimitServiceId(null);
+    setSelectedTrafficSecurityServiceId(null);
     setSelectedTrafficFilterServiceId(null);
     setSelectedTrafficSuspendServiceId(null);
     setSelectedImagesServiceId(null);
@@ -2846,6 +2900,12 @@ export default function App() {
         );
         return { kind: 'traffic-limit', slug: srv?.slug };
       }
+      if (desktopMenuView === 'traffic-security') {
+        const srv = orgServicesRef.current.find(
+          (s) => s.id === selectedTrafficSecurityServiceId,
+        );
+        return { kind: 'traffic-security', slug: srv?.slug };
+      }
       if (desktopMenuView === 'traffic-filter') {
         const srv = orgServicesRef.current.find(
           (s) => s.id === selectedTrafficFilterServiceId,
@@ -2902,6 +2962,12 @@ export default function App() {
           (s) => s.id === selectedTrafficLimitServiceId,
         );
         return { kind: 'traffic-limit', slug: srv?.slug };
+      }
+      if (mobilePanelSubView === 'traffic-security') {
+        const srv = orgServicesRef.current.find(
+          (s) => s.id === selectedTrafficSecurityServiceId,
+        );
+        return { kind: 'traffic-security', slug: srv?.slug };
       }
       if (mobilePanelSubView === 'traffic-filter') {
         const srv = orgServicesRef.current.find(
@@ -3245,6 +3311,8 @@ export default function App() {
           setSelectedTrafficServiceId(matched.id);
         } else if (pending.kind === 'traffic-limit') {
           setSelectedTrafficLimitServiceId(matched.id);
+        } else if (pending.kind === 'traffic-security') {
+          setSelectedTrafficSecurityServiceId(matched.id);
         } else if (pending.kind === 'traffic-filter') {
           setSelectedTrafficFilterServiceId(matched.id);
         } else if (pending.kind === 'traffic-suspend') {
@@ -3791,6 +3859,11 @@ export default function App() {
           navigateToAppRoute({ kind: 'traffic', slug: srv?.slug });
           return;
         }
+        if (isDesktopMenuOpen && desktopMenuView === 'traffic-security') {
+          const srv = orgServices.find((s) => s.id === selectedTrafficSecurityServiceId);
+          navigateToAppRoute({ kind: 'traffic', slug: srv?.slug });
+          return;
+        }
         if (isDesktopMenuOpen && desktopMenuView === 'traffic-filter') {
           const srv = orgServices.find((s) => s.id === selectedTrafficFilterServiceId);
           navigateToAppRoute({ kind: 'traffic', slug: srv?.slug });
@@ -3803,6 +3876,11 @@ export default function App() {
         }
         if (isMobilePanelOpen && mobilePanelSubView === 'traffic-limit') {
           const srv = orgServices.find((s) => s.id === selectedTrafficLimitServiceId);
+          navigateToAppRoute({ kind: 'traffic', slug: srv?.slug });
+          return;
+        }
+        if (isMobilePanelOpen && mobilePanelSubView === 'traffic-security') {
+          const srv = orgServices.find((s) => s.id === selectedTrafficSecurityServiceId);
           navigateToAppRoute({ kind: 'traffic', slug: srv?.slug });
           return;
         }
@@ -5699,6 +5777,7 @@ export default function App() {
           selectedEndpointTestServiceId={selectedEndpointTestServiceId}
           selectedTrafficServiceId={selectedTrafficServiceId}
           selectedTrafficLimitServiceId={selectedTrafficLimitServiceId}
+          selectedTrafficSecurityServiceId={selectedTrafficSecurityServiceId}
           selectedTrafficFilterServiceId={selectedTrafficFilterServiceId}
           trafficFilterPeriod={trafficFilterPeriod}
           selectedTrafficSuspendServiceId={selectedTrafficSuspendServiceId}
@@ -5720,6 +5799,7 @@ export default function App() {
               setSelectedEndpointTestServiceId(null);
               setSelectedTrafficServiceId(null);
               setSelectedTrafficLimitServiceId(null);
+              setSelectedTrafficSecurityServiceId(null);
               setSelectedTrafficFilterServiceId(null);
               setSelectedTrafficSuspendServiceId(null);
               setSelectedImagesServiceId(null);
@@ -5750,6 +5830,7 @@ export default function App() {
               setSelectedEndpointTestServiceId(null);
               setSelectedTrafficServiceId(null);
               setSelectedTrafficLimitServiceId(null);
+              setSelectedTrafficSecurityServiceId(null);
               setSelectedTrafficFilterServiceId(null);
               setSelectedTrafficSuspendServiceId(null);
               setSelectedImagesServiceId(null);
@@ -5769,6 +5850,7 @@ export default function App() {
               setSelectedEndpointTestServiceId(null);
               setSelectedTrafficServiceId(null);
               setSelectedTrafficLimitServiceId(null);
+              setSelectedTrafficSecurityServiceId(null);
               setSelectedTrafficFilterServiceId(null);
               setSelectedTrafficSuspendServiceId(null);
               setSelectedImagesServiceId(null);
@@ -5788,6 +5870,7 @@ export default function App() {
               setSelectedEndpointTestServiceId(null);
               setSelectedTrafficServiceId(null);
               setSelectedTrafficLimitServiceId(null);
+              setSelectedTrafficSecurityServiceId(null);
               setSelectedTrafficFilterServiceId(null);
               setSelectedTrafficSuspendServiceId(null);
               setSelectedImagesServiceId(null);
@@ -5807,6 +5890,7 @@ export default function App() {
               setSelectedApiKeyServiceId(null);
               setSelectedTrafficServiceId(null);
               setSelectedTrafficLimitServiceId(null);
+              setSelectedTrafficSecurityServiceId(null);
               setSelectedTrafficFilterServiceId(null);
               setSelectedTrafficSuspendServiceId(null);
               setSelectedImagesServiceId(null);
@@ -5826,6 +5910,7 @@ export default function App() {
               setSelectedApiKeyServiceId(null);
               setSelectedEndpointTestServiceId(null);
               setSelectedTrafficLimitServiceId(null);
+              setSelectedTrafficSecurityServiceId(null);
               setSelectedTrafficFilterServiceId(null);
               setSelectedTrafficSuspendServiceId(null);
               setSelectedImagesServiceId(null);
@@ -5845,12 +5930,35 @@ export default function App() {
               setSelectedApiKeyServiceId(null);
               setSelectedEndpointTestServiceId(null);
               setSelectedTrafficServiceId(null);
+              setSelectedTrafficSecurityServiceId(null);
               setSelectedTrafficFilterServiceId(null);
               setSelectedTrafficSuspendServiceId(null);
               setSelectedImagesServiceId(null);
               setSelectedEditServiceId(null);
               setDesktopMenuView('traffic-limit');
               pushRouteUrl({ kind: 'traffic-limit', slug: target?.slug });
+              return;
+            }
+            if (nextView === 'traffic-security') {
+              const target =
+                service ??
+                orgServices.find(
+                  (srv) => srv.id === selectedTrafficSecurityServiceId,
+                ) ??
+                orgServices[0];
+              setSelectedTrafficSecurityServiceId(target?.id ?? null);
+              setSelectedStoreServiceId(null);
+              setSelectedSchemaServiceId(null);
+              setSelectedApiKeyServiceId(null);
+              setSelectedEndpointTestServiceId(null);
+              setSelectedTrafficServiceId(null);
+              setSelectedTrafficLimitServiceId(null);
+              setSelectedTrafficFilterServiceId(null);
+              setSelectedTrafficSuspendServiceId(null);
+              setSelectedImagesServiceId(null);
+              setSelectedEditServiceId(null);
+              setDesktopMenuView('traffic-security');
+              pushRouteUrl({ kind: 'traffic-security', slug: target?.slug });
               return;
             }
             if (nextView === 'traffic-filter') {
@@ -5865,6 +5973,7 @@ export default function App() {
               setSelectedEndpointTestServiceId(null);
               setSelectedTrafficServiceId(null);
               setSelectedTrafficLimitServiceId(null);
+              setSelectedTrafficSecurityServiceId(null);
               setSelectedTrafficSuspendServiceId(null);
               setSelectedImagesServiceId(null);
               setSelectedEditServiceId(null);
@@ -5888,6 +5997,7 @@ export default function App() {
               setSelectedEndpointTestServiceId(null);
               setSelectedTrafficServiceId(null);
               setSelectedTrafficLimitServiceId(null);
+              setSelectedTrafficSecurityServiceId(null);
               setSelectedTrafficFilterServiceId(null);
               setSelectedImagesServiceId(null);
               setSelectedEditServiceId(null);
@@ -5907,6 +6017,7 @@ export default function App() {
               setSelectedEndpointTestServiceId(null);
               setSelectedTrafficServiceId(null);
               setSelectedTrafficLimitServiceId(null);
+              setSelectedTrafficSecurityServiceId(null);
               setSelectedTrafficFilterServiceId(null);
               setSelectedTrafficSuspendServiceId(null);
               setSelectedEditServiceId(null);
@@ -5926,6 +6037,7 @@ export default function App() {
               setSelectedEndpointTestServiceId(null);
               setSelectedTrafficServiceId(null);
               setSelectedTrafficLimitServiceId(null);
+              setSelectedTrafficSecurityServiceId(null);
               setSelectedTrafficFilterServiceId(null);
               setSelectedTrafficSuspendServiceId(null);
               setSelectedImagesServiceId(null);
@@ -5939,6 +6051,7 @@ export default function App() {
             setSelectedEndpointTestServiceId(null);
             setSelectedTrafficServiceId(null);
             setSelectedTrafficLimitServiceId(null);
+            setSelectedTrafficSecurityServiceId(null);
             setSelectedTrafficFilterServiceId(null);
             setSelectedTrafficSuspendServiceId(null);
             setSelectedImagesServiceId(null);
@@ -6009,6 +6122,7 @@ export default function App() {
           selectedEndpointTestServiceId={selectedEndpointTestServiceId}
           selectedTrafficServiceId={selectedTrafficServiceId}
           selectedTrafficLimitServiceId={selectedTrafficLimitServiceId}
+          selectedTrafficSecurityServiceId={selectedTrafficSecurityServiceId}
           selectedTrafficFilterServiceId={selectedTrafficFilterServiceId}
           trafficFilterPeriod={trafficFilterPeriod}
           selectedTrafficSuspendServiceId={selectedTrafficSuspendServiceId}
@@ -6061,6 +6175,9 @@ export default function App() {
           }
           onOpenTrafficLimit={(service) =>
             navigateToAppRoute({ kind: 'traffic-limit', slug: service.slug })
+          }
+          onOpenTrafficSecurity={(service) =>
+            navigateToAppRoute({ kind: 'traffic-security', slug: service.slug })
           }
           onOpenTrafficFilter={(service, period) =>
             navigateToAppRoute({

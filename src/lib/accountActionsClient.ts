@@ -338,10 +338,10 @@ export async function fetchServiceTrafficMetrics(
 
 export async function saveServiceTrafficLimits(input: {
   serviceId: string;
-  perMinuteLimit: number;
-  perHourLimit: number;
-  dailyLimit: number;
-  antiBurstEnabled: boolean;
+  perMinuteLimit?: number;
+  perHourLimit?: number;
+  dailyLimit?: number;
+  antiBurstEnabled?: boolean;
   quickSecurityEnabled?: boolean;
 }): Promise<ServiceTrafficLimitsResponse> {
   const token = await getRequiredAccessToken();

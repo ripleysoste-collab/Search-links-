@@ -1716,10 +1716,38 @@ async function startServer() {
       };
       const serviceId =
         typeof body.serviceId === 'string' ? body.serviceId.trim() : '';
-      const perMinuteLimit = Number(body.perMinuteLimit);
-      const perHourLimit = Number(body.perHourLimit);
-      const dailyLimit = Number(body.dailyLimit);
-      const antiBurstEnabled = body.antiBurstEnabled === true;
+      const perMinuteLimit =
+        typeof body.perMinuteLimit === 'number' &&
+        Number.isFinite(body.perMinuteLimit)
+          ? body.perMinuteLimit
+          : body.perMinuteLimit !== undefined &&
+              body.perMinuteLimit !== null &&
+              body.perMinuteLimit !== '' &&
+              Number.isFinite(Number(body.perMinuteLimit))
+            ? Number(body.perMinuteLimit)
+            : undefined;
+      const perHourLimit =
+        typeof body.perHourLimit === 'number' && Number.isFinite(body.perHourLimit)
+          ? body.perHourLimit
+          : body.perHourLimit !== undefined &&
+              body.perHourLimit !== null &&
+              body.perHourLimit !== '' &&
+              Number.isFinite(Number(body.perHourLimit))
+            ? Number(body.perHourLimit)
+            : undefined;
+      const dailyLimit =
+        typeof body.dailyLimit === 'number' && Number.isFinite(body.dailyLimit)
+          ? body.dailyLimit
+          : body.dailyLimit !== undefined &&
+              body.dailyLimit !== null &&
+              body.dailyLimit !== '' &&
+              Number.isFinite(Number(body.dailyLimit))
+            ? Number(body.dailyLimit)
+            : undefined;
+      const antiBurstEnabled =
+        typeof body.antiBurstEnabled === 'boolean'
+          ? body.antiBurstEnabled
+          : undefined;
       const quickSecurityEnabled =
         typeof body.quickSecurityEnabled === 'boolean'
           ? body.quickSecurityEnabled

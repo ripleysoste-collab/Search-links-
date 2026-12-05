@@ -33,6 +33,7 @@ export const VIEW_API_PATH = '/ver-api';
 export const TEST_ENDPOINT_PATH = '/probar-endpoint';
 export const TRAFFIC_PATH = '/trafico';
 export const TRAFFIC_LIMIT_PATH = '/limitar';
+export const TRAFFIC_SECURITY_PATH = '/seguridad';
 export const TRAFFIC_FILTER_PATH = '/filtrar';
 export const TRAFFIC_SUSPEND_PATH = '/suspender';
 export const SERVICE_IMAGES_PATH = '/imagenes';
@@ -61,6 +62,7 @@ export type AppRoute =
   | { kind: 'endpoint-test'; slug?: string }
   | { kind: 'traffic'; slug?: string }
   | { kind: 'traffic-limit'; slug?: string }
+  | { kind: 'traffic-security'; slug?: string }
   | { kind: 'traffic-filter'; period: TrafficFilterPeriod; slug?: string }
   | { kind: 'traffic-suspend'; slug?: string }
   | { kind: 'service-images'; slug?: string }
@@ -416,6 +418,11 @@ export function parseAppRoute(pathname: string): AppRoute {
     return { kind: 'traffic-limit', slug: trafficLimitMatch.slug };
   }
 
+  const trafficSecurityMatch = parseSingleSlug(normalized, TRAFFIC_SECURITY_PATH);
+  if (trafficSecurityMatch.matched) {
+    return { kind: 'traffic-security', slug: trafficSecurityMatch.slug };
+  }
+
   if (
     normalized === TRAFFIC_FILTER_PATH ||
     normalized.startsWith(`${TRAFFIC_FILTER_PATH}/`)
@@ -523,6 +530,10 @@ export function buildAppRoutePath(route: AppRoute): string {
       return route.slug
         ? `${TRAFFIC_LIMIT_PATH}/${encodeURIComponent(route.slug)}`
         : TRAFFIC_LIMIT_PATH;
+    case 'traffic-security':
+      return route.slug
+        ? `${TRAFFIC_SECURITY_PATH}/${encodeURIComponent(route.slug)}`
+        : TRAFFIC_SECURITY_PATH;
     case 'traffic-filter': {
       const periodSeg = FILTER_PERIOD_TO_CANONICAL_SEGMENT[route.period];
       return route.slug
@@ -562,6 +573,7 @@ export function isProtectedAppRoute(route: AppRoute): boolean {
     route.kind === 'endpoint-test' ||
     route.kind === 'traffic' ||
     route.kind === 'traffic-limit' ||
+    route.kind === 'traffic-security' ||
     route.kind === 'traffic-filter' ||
     route.kind === 'traffic-suspend' ||
     route.kind === 'service-images' ||

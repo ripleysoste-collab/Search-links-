@@ -25,6 +25,7 @@ import { ServiceApiHelpView } from './ServiceApiHelpView';
 import { ServiceEndpointTestView } from './ServiceEndpointTestView';
 import { ServiceTrafficView } from './ServiceTrafficView';
 import { ServiceTrafficLimitView } from './ServiceTrafficLimitView';
+import { ServiceTrafficSecurityView } from './ServiceTrafficSecurityView';
 import { ServiceTrafficFilterView } from './ServiceTrafficFilterView';
 import { ServiceTrafficSuspendView } from './ServiceTrafficSuspendView';
 import {
@@ -36,7 +37,6 @@ import {
   type ProductImageDeletedEvent,
 } from './ServiceImagesView';
 import { QuickSecuritySchemaView } from './QuickSecuritySchemaView';
-import { QuickSecurityRotateView } from './QuickSecurityRotateView';
 import type { PlanTier } from '../lib/accountActionsClient';
 import {
   resolveLegalDocRouteFromPathname,
@@ -80,6 +80,7 @@ export type DesktopMenuView =
   | 'endpoint-test'
   | 'traffic'
   | 'traffic-limit'
+  | 'traffic-security'
   | 'traffic-filter'
   | 'traffic-suspend'
   | 'service-images'
@@ -95,6 +96,7 @@ interface DesktopAccountMenuProps {
   selectedEndpointTestServiceId: string | null;
   selectedTrafficServiceId: string | null;
   selectedTrafficLimitServiceId: string | null;
+  selectedTrafficSecurityServiceId: string | null;
   selectedTrafficFilterServiceId: string | null;
   trafficFilterPeriod: TrafficFilterPeriod;
   selectedTrafficSuspendServiceId: string | null;
@@ -173,6 +175,7 @@ export function DesktopAccountMenu({
   selectedEndpointTestServiceId,
   selectedTrafficServiceId,
   selectedTrafficLimitServiceId,
+  selectedTrafficSecurityServiceId,
   selectedTrafficFilterServiceId,
   trafficFilterPeriod,
   selectedTrafficSuspendServiceId,
@@ -227,11 +230,6 @@ export function DesktopAccountMenu({
   const [isHelpingSecret, setIsHelpingSecret] = useState(false);
   const [isHelpingApiKey, setIsHelpingApiKey] = useState(false);
   const [isHelpingQuickSecurity, setIsHelpingQuickSecurity] = useState(false);
-  const [isRotatingQuickSecurity, setIsRotatingQuickSecurity] = useState(false);
-  const [quickSecurityInitialSecret, setQuickSecurityInitialSecret] = useState('');
-  const [quickSecurityRotatedSecret, setQuickSecurityRotatedSecret] = useState<
-    { serviceId: string; secret: string } | null
-  >(null);
   const [quickSecuritySchemaCopied, setQuickSecuritySchemaCopied] = useState(false);
   const [trafficActionsMenuOpen, setTrafficActionsMenuOpen] = useState(false);
   const [trafficFilterSubmenuOpen, setTrafficFilterSubmenuOpen] = useState(false);
@@ -320,11 +318,8 @@ export function DesktopAccountMenu({
     if (!open || view !== 'api-key') {
       setIsHelpingApiKey(false);
     }
-    if (!open || view !== 'traffic-limit') {
+    if (!open || view !== 'traffic-security') {
       setIsHelpingQuickSecurity(false);
-      setIsRotatingQuickSecurity(false);
-      setQuickSecurityInitialSecret('');
-      setQuickSecurityRotatedSecret(null);
       setQuickSecuritySchemaCopied(false);
     }
     if (!open || (view !== 'traffic' && view !== 'traffic-filter')) {
@@ -393,6 +388,11 @@ export function DesktopAccountMenu({
 
   const selectedTrafficLimitService =
     services.find((srv) => srv.id === selectedTrafficLimitServiceId) ?? services[0] ?? null;
+
+  const selectedTrafficSecurityService =
+    services.find((srv) => srv.id === selectedTrafficSecurityServiceId) ??
+    services[0] ??
+    null;
 
   const selectedTrafficFilterService =
     services.find((srv) => srv.id === selectedTrafficFilterServiceId) ?? services[0] ?? null;
@@ -465,15 +465,15 @@ export function DesktopAccountMenu({
 
   const quickSecuritySchemaJsonText = useMemo(
     () =>
-      selectedTrafficLimitService
+      selectedTrafficSecurityService
         ? buildQuickSecuritySchemaJson({
-            serviceName: selectedTrafficLimitService.name,
-            serviceSlug: selectedTrafficLimitService.slug,
-            endpointUrl: selectedTrafficLimitService.endpointUrl,
+            serviceName: selectedTrafficSecurityService.name,
+            serviceSlug: selectedTrafficSecurityService.slug,
+            endpointUrl: selectedTrafficSecurityService.endpointUrl,
             locale,
           })
         : '',
-    [selectedTrafficLimitService, locale],
+    [selectedTrafficSecurityService, locale],
   );
 
   const handleCopyQuickSecuritySchema = async () => {
@@ -524,6 +524,7 @@ export function DesktopAccountMenu({
     view === 'endpoint-test' ||
     view === 'traffic' ||
     view === 'traffic-limit' ||
+    view === 'traffic-security' ||
     view === 'traffic-filter' ||
     view === 'traffic-suspend' ||
     view === 'service-images' ||
@@ -549,12 +550,7 @@ export function DesktopAccountMenu({
     !isDesktopSecretKeyActive;
   const isDesktopApiHelpActive = view === 'api-key' && isHelpingApiKey;
   const isDesktopQuickSecuritySchemaActive =
-    !isFreePlan && view === 'traffic-limit' && isHelpingQuickSecurity;
-  const isDesktopQuickSecurityRotateActive =
-    !isFreePlan &&
-    view === 'traffic-limit' &&
-    isRotatingQuickSecurity &&
-    !isDesktopQuickSecuritySchemaActive;
+    !isFreePlan && view === 'traffic-security' && isHelpingQuickSecurity;
   const isConnectSplitView =
     view === 'connect-server' &&
     !isServerConnected &&
@@ -588,10 +584,12 @@ export function DesktopAccountMenu({
                       ? t.org.menuTraffic
                       : view === 'traffic-limit'
                         ? t.org.trafficLimitTitle
-                        : view === 'traffic-filter'
-                          ? t.org.trafficFilterTitle
-                          : view === 'traffic-suspend'
-                            ? t.org.trafficSuspendTitle
+                        : view === 'traffic-security'
+                          ? t.org.trafficSecurityTitle
+                          : view === 'traffic-filter'
+                            ? t.org.trafficFilterTitle
+                            : view === 'traffic-suspend'
+                              ? t.org.trafficSuspendTitle
                             : view === 'service-images'
                               ? t.org.imagesTitle
                               : view === 'service-edit'
@@ -637,8 +635,10 @@ export function DesktopAccountMenu({
                             ? t.org.menuTraffic
                             : view === 'traffic-limit'
                               ? t.org.trafficLimitTitle
-                              : view === 'traffic-filter'
-                                ? t.org.trafficFilterTitle
+                              : view === 'traffic-security'
+                                ? t.org.trafficSecurityTitle
+                                : view === 'traffic-filter'
+                                  ? t.org.trafficFilterTitle
                                 : view === 'traffic-suspend'
                                   ? t.org.trafficSuspendTitle
                                   : view === 'service-images'
@@ -761,7 +761,6 @@ export function DesktopAccountMenu({
                     !isDesktopSecretHelpActive &&
                     !isDesktopApiHelpActive &&
                     !isDesktopQuickSecuritySchemaActive &&
-                    !isDesktopQuickSecurityRotateActive &&
                     !isDesktopSecretKeyActive &&
                     (!isDesktopServerUpdatesActive || Boolean(selectedDesktopUpdate)) && (
                       <button
@@ -782,6 +781,13 @@ export function DesktopAccountMenu({
                             onViewChange(
                               'traffic',
                               selectedTrafficLimitService ?? undefined,
+                            );
+                            return;
+                          }
+                          if (view === 'traffic-security') {
+                            onViewChange(
+                              'traffic',
+                              selectedTrafficSecurityService ?? undefined,
                             );
                             return;
                           }
@@ -818,6 +824,7 @@ export function DesktopAccountMenu({
                             : isDesktopServerUpdatesActive && selectedDesktopUpdate
                             ? t.connectServer.updatesBackToListAria
                             : view === 'traffic-limit' ||
+                                view === 'traffic-security' ||
                                 view === 'traffic-filter' ||
                                 view === 'traffic-suspend'
                               ? t.org.backToTrafficAria
@@ -860,9 +867,7 @@ export function DesktopAccountMenu({
                                 ? t.org.apiHelpTitle
                                 : isDesktopQuickSecuritySchemaActive
                                   ? t.org.trafficLimitQuickSecuritySchemaTitle
-                                  : isDesktopQuickSecurityRotateActive
-                                    ? t.org.quickSecurityRotateTitle
-                                    : topTitle}
+                                  : topTitle}
                     </span>
                   )}
                 </div>
@@ -994,6 +999,22 @@ export function DesktopAccountMenu({
                                   <button
                                     type="button"
                                     role="menuitem"
+                                    onClick={() => {
+                                      setTrafficActionsMenuOpen(false);
+                                      onViewChange(
+                                        'traffic-security',
+                                        selectedTrafficService ?? undefined,
+                                      );
+                                    }}
+                                    className="w-full px-3 py-2 rounded-xl text-left text-xs font-medium text-slate-800 hover:bg-slate-50 hover:text-slate-950 transition-colors cursor-pointer whitespace-nowrap"
+                                  >
+                                    {t.org.trafficMenuSecurity}
+                                  </button>
+                                </li>
+                                <li>
+                                  <button
+                                    type="button"
+                                    role="menuitem"
                                     onClick={() => setTrafficFilterSubmenuOpen(true)}
                                     className="w-full px-3 py-2 rounded-xl text-left text-xs font-medium text-slate-800 hover:bg-slate-50 hover:text-slate-950 transition-colors cursor-pointer whitespace-nowrap"
                                   >
@@ -1103,8 +1124,6 @@ export function DesktopAccountMenu({
                         setIsHelpingApiKey(false);
                       } else if (isDesktopQuickSecuritySchemaActive) {
                         setIsHelpingQuickSecurity(false);
-                      } else if (isDesktopQuickSecurityRotateActive) {
-                        setIsRotatingQuickSecurity(false);
                       } else {
                         onClose();
                       }
@@ -1122,9 +1141,7 @@ export function DesktopAccountMenu({
                                 ? t.org.apiHelpCloseAria
                                 : isDesktopQuickSecuritySchemaActive
                                   ? t.org.trafficLimitQuickSecuritySchemaCloseAria
-                                  : isDesktopQuickSecurityRotateActive
-                                    ? t.org.quickSecurityRotateCloseAria
-                                    : t.menu.closeMenuAria
+                                  : t.menu.closeMenuAria
                     }
                     className="w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-900 hover:bg-slate-100/90 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 cursor-pointer shrink-0"
                   >
@@ -1661,12 +1678,30 @@ export function DesktopAccountMenu({
                 </motion.div>
               ) : view === 'traffic-limit' && selectedTrafficLimitService ? (
                 <motion.div
+                  key="desktop-traffic-limit-view"
+                  initial={shouldReduceMotion ? undefined : { opacity: 0, x: 16 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={shouldReduceMotion ? undefined : { opacity: 0, x: 16 }}
+                  transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+                  className="flex-1 min-h-0 bg-white flex flex-col"
+                >
+                  <ServiceTrafficLimitView
+                    service={selectedTrafficLimitService}
+                    totalAccountRequests={totalAccountRequests}
+                    planTier={planTier}
+                    variant="desktop"
+                    onOpenTrafficDocumentation={() => {
+                      onClose();
+                      onOpenDocumentation('traffic');
+                    }}
+                  />
+                </motion.div>
+              ) : view === 'traffic-security' && selectedTrafficSecurityService ? (
+                <motion.div
                   key={
                     isDesktopQuickSecuritySchemaActive
                       ? 'desktop-quick-security-schema-view'
-                      : isDesktopQuickSecurityRotateActive
-                        ? 'desktop-quick-security-rotate-view'
-                        : 'desktop-traffic-limit-view'
+                      : 'desktop-traffic-security-view'
                   }
                   initial={shouldReduceMotion ? undefined : { opacity: 0, x: 16 }}
                   animate={{ opacity: 1, x: 0 }}
@@ -1676,48 +1711,17 @@ export function DesktopAccountMenu({
                 >
                   {isDesktopQuickSecuritySchemaActive ? (
                     <QuickSecuritySchemaView
-                      service={selectedTrafficLimitService}
+                      service={selectedTrafficSecurityService}
                       variant="desktop"
-                    />
-                  ) : isDesktopQuickSecurityRotateActive ? (
-                    <QuickSecurityRotateView
-                      service={selectedTrafficLimitService}
-                      initialSecret={
-                        quickSecurityRotatedSecret?.serviceId ===
-                        selectedTrafficLimitService.id
-                          ? quickSecurityRotatedSecret.secret
-                          : quickSecurityInitialSecret
-                      }
-                      variant="desktop"
-                      onSecretRotated={(nextSecret) => {
-                        setQuickSecurityRotatedSecret({
-                          serviceId: selectedTrafficLimitService.id,
-                          secret: nextSecret,
-                        });
-                      }}
                     />
                   ) : (
-                    <ServiceTrafficLimitView
-                      service={selectedTrafficLimitService}
-                      totalAccountRequests={totalAccountRequests}
+                    <ServiceTrafficSecurityView
+                      service={selectedTrafficSecurityService}
                       planTier={planTier}
                       variant="desktop"
-                      syncedQuickSecuritySecret={
-                        quickSecurityRotatedSecret?.serviceId ===
-                        selectedTrafficLimitService.id
-                          ? quickSecurityRotatedSecret.secret
-                          : undefined
-                      }
                       onOpenQuickSecuritySchema={() => {
                         if (isFreePlan) return;
-                        setIsRotatingQuickSecurity(false);
                         setIsHelpingQuickSecurity(true);
-                      }}
-                      onOpenQuickSecurityRotate={(currentSecret) => {
-                        if (isFreePlan) return;
-                        setIsHelpingQuickSecurity(false);
-                        setQuickSecurityInitialSecret(currentSecret);
-                        setIsRotatingQuickSecurity(true);
                       }}
                       onOpenTrafficDocumentation={() => {
                         onClose();

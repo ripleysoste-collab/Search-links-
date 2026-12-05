@@ -493,6 +493,7 @@ export interface TranslationDictionary {
     trafficHourlyLabel: string;
     trafficDailyLabel: string;
     trafficMenuLimit: string;
+    trafficMenuSecurity: string;
     trafficMenuFilter: string;
     trafficMenuSuspend: string;
     trafficMenuDownload: string;
@@ -500,6 +501,8 @@ export interface TranslationDictionary {
     quickSecurityPremiumNotice: string;
     trafficLimitFreeAntiBurstLockedNote: string;
     trafficLimitTitle: string;
+    trafficSecurityTitle: string;
+    trafficSecuritySaveError: string;
     backToTrafficAria: string;
     trafficLimitPerMinuteLabel: string;
     trafficLimitPerHourLabel: string;
@@ -937,8 +940,7 @@ const ES_DICTIONARY: TranslationDictionary = {
       'Al confirmar, aceptas que estas imágenes son de tu propiedad o cuentas con licencia y permiso de uso, siendo tu responsabilidad y no de Search Link.',
     domainRightsPromptAccept: 'Aceptar',
     domainRightsPromptConfirm: 'Confirmar',
-    storageFirstDocLink:
-      'Extracción de catálogo · El almacenamiento es la opción principal',
+    storageFirstDocLink: 'Extracción de catálogo',
     domainPromptQuestion:
       'Si lo deseas, puedes detenerlo y subir desde almacenamiento.',
     domainPromptCancel: 'Cancelar',
@@ -1409,6 +1411,7 @@ const ES_DICTIONARY: TranslationDictionary = {
     trafficHourlyLabel: 'Por hora',
     trafficDailyLabel: 'En el día',
     trafficMenuLimit: 'Limitar',
+    trafficMenuSecurity: 'Seguridad',
     trafficMenuFilter: 'Filtrar',
     trafficMenuSuspend: 'Suspender',
     trafficMenuDownload: 'Descargar',
@@ -1419,6 +1422,8 @@ const ES_DICTIONARY: TranslationDictionary = {
     trafficLimitFreeAntiBurstLockedNote:
       'Siempre activo en el plan gratuito.',
     trafficLimitTitle: 'Limitar',
+    trafficSecurityTitle: 'Seguridad',
+    trafficSecuritySaveError: 'No se pudo actualizar la seguridad.',
     backToTrafficAria: 'Volver a Tráfico',
     trafficLimitPerMinuteLabel: 'Peticiones por minuto',
     trafficLimitPerHourLabel: 'Peticiones por hora',
@@ -1464,7 +1469,7 @@ const ES_DICTIONARY: TranslationDictionary = {
     quickSecurityGuideSteps: [
       {
         title: '1. Copia tu clave secreta (sl_core_...) en un lugar privado',
-        body: 'Cópiala desde Limitar → Seguridad rápida y guárdala solo en tu servidor, automatización o bot (nunca la expongas en código público del navegador).',
+        body: 'Cópiala desde Tráfico → Seguridad y guárdala solo en tu servidor, automatización o bot (nunca la expongas en código público del navegador).',
       },
       {
         title: '2. Envía esa clave en la cabecera HTTP X-SearchLink-Signature',
@@ -1472,7 +1477,7 @@ const ES_DICTIONARY: TranslationDictionary = {
       },
       {
         title: '3. Enciéndela manual o automáticamente',
-        body: 'Puedes encender Seguridad rápida con su interruptor y pulsar Guardar para bloquear de inmediato a terceros, o dejarla en espera: en cuanto llegue la primera petición con tu cabecera válida, se activa sola.',
+        body: 'Puedes encender Seguridad rápida con su interruptor para bloquear de inmediato a terceros (se guarda automáticamente), o dejarla en espera: en cuanto llegue la primera petición con tu cabecera válida, se activa sola.',
       },
     ],
     quickSecurityGuideAutoNote:
@@ -2144,8 +2149,7 @@ const EN_DICTIONARY: TranslationDictionary = {
       'By confirming, you agree that you own these images or hold a valid license and permission to use them, under your sole responsibility and not Search Link’s.',
     domainRightsPromptAccept: 'Accept',
     domainRightsPromptConfirm: 'Confirm',
-    storageFirstDocLink:
-      'Catalog Extraction · Storage upload is the primary option',
+    storageFirstDocLink: 'Catalog Extraction',
     domainPromptQuestion:
       "If you'd like, you can stop here and upload from storage.",
     domainPromptCancel: 'Cancel',
@@ -2618,6 +2622,7 @@ const EN_DICTIONARY: TranslationDictionary = {
     trafficHourlyLabel: 'Per hour',
     trafficDailyLabel: 'Today',
     trafficMenuLimit: 'Limit',
+    trafficMenuSecurity: 'Security',
     trafficMenuFilter: 'Filter',
     trafficMenuSuspend: 'Suspend',
     trafficMenuDownload: 'Download',
@@ -2628,6 +2633,8 @@ const EN_DICTIONARY: TranslationDictionary = {
     trafficLimitFreeAntiBurstLockedNote:
       'Always enabled on the free plan.',
     trafficLimitTitle: 'Limit',
+    trafficSecurityTitle: 'Security',
+    trafficSecuritySaveError: 'Could not update security.',
     backToTrafficAria: 'Back to Traffic',
     trafficLimitPerMinuteLabel: 'Requests per minute',
     trafficLimitPerHourLabel: 'Requests per hour',
@@ -2673,7 +2680,7 @@ const EN_DICTIONARY: TranslationDictionary = {
     quickSecurityGuideSteps: [
       {
         title: '1. Keep your secret key (sl_core_...) private',
-        body: 'Copy the key from Limit → Quick security and store it privately on your server, workflow, or bot (never expose it in public browser code).',
+        body: 'Copy the key from Traffic → Security and store it privately on your server, workflow, or bot (never expose it in public browser code).',
       },
       {
         title: '2. Send that key in the HTTP header X-SearchLink-Signature',
@@ -2681,7 +2688,7 @@ const EN_DICTIONARY: TranslationDictionary = {
       },
       {
         title: '3. Enable manually or auto-arm on first valid call',
-        body: 'Flip the Quick security toggle on and click Save to block third parties right away, or leave it on standby so it arms automatically on the first request bearing your valid header.',
+        body: 'Flip the Quick security toggle on to block third parties right away (saved automatically), or leave it on standby so it arms automatically on the first request bearing your valid header.',
       },
     ],
     quickSecurityGuideAutoNote:
@@ -3352,8 +3359,7 @@ const PT_DICTIONARY: TranslationDictionary = {
       'Ao confirmar, você concorda que estas imagens são de sua propriedade ou possui licença e permissão de uso, sob sua exclusiva responsabilidade e não do Search Link.',
     domainRightsPromptAccept: 'Aceitar',
     domainRightsPromptConfirm: 'Confirmar',
-    storageFirstDocLink:
-      'Extração de catálogo · O armazenamento é a opção principal',
+    storageFirstDocLink: 'Extração de catálogo',
     domainPromptQuestion:
       'Se quiser, você pode parar aqui e enviar do armazenamento.',
     domainPromptCancel: 'Cancelar',
@@ -3827,6 +3833,7 @@ const PT_DICTIONARY: TranslationDictionary = {
     trafficHourlyLabel: 'Por hora',
     trafficDailyLabel: 'No dia',
     trafficMenuLimit: 'Limitar',
+    trafficMenuSecurity: 'Segurança',
     trafficMenuFilter: 'Filtrar',
     trafficMenuSuspend: 'Suspender',
     trafficMenuDownload: 'Baixar',
@@ -3837,6 +3844,8 @@ const PT_DICTIONARY: TranslationDictionary = {
     trafficLimitFreeAntiBurstLockedNote:
       'Sempre ativo no plano gratuito.',
     trafficLimitTitle: 'Limitar',
+    trafficSecurityTitle: 'Segurança',
+    trafficSecuritySaveError: 'Não foi possível atualizar a segurança.',
     backToTrafficAria: 'Voltar para Tráfego',
     trafficLimitPerMinuteLabel: 'Requisições por minuto',
     trafficLimitPerHourLabel: 'Requisições por hora',
@@ -3882,7 +3891,7 @@ const PT_DICTIONARY: TranslationDictionary = {
     quickSecurityGuideSteps: [
       {
         title: '1. Guarde sua chave secreta (sl_core_...) em local privado',
-        body: 'Copie a chave em Limitar → Segurança rápida e mantenha-a apenas no seu servidor, automação ou bot (nunca em código público do navegador).',
+        body: 'Copie a chave em Tráfego → Segurança e mantenha-a apenas no seu servidor, automação ou bot (nunca em código público do navegador).',
       },
       {
         title: '2. Envie a chave no cabeçalho HTTP X-SearchLink-Signature',
@@ -3890,7 +3899,7 @@ const PT_DICTIONARY: TranslationDictionary = {
       },
       {
         title: '3. Ative manualmente ou no primeiro envio válido',
-        body: 'Ligue a chave de Segurança rápida e clique em Salvar para bloquear terceiros na hora, ou deixe em espera para ativar automaticamente na primeira requisição com o cabeçalho válido.',
+        body: 'Ligue a chave de Segurança rápida para bloquear terceiros na hora (salva automaticamente), ou deixe em espera para ativar automaticamente na primeira requisição com o cabeçalho válido.',
       },
     ],
     quickSecurityGuideAutoNote:

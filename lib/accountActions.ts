@@ -1590,9 +1590,9 @@ export async function saveServiceTrafficLimitsForUser(
   authUser: AuthenticatedRequestUser,
   input: {
     serviceId: string;
-    perMinuteLimit: number;
-    perHourLimit: number;
-    dailyLimit: number;
+    perMinuteLimit?: number;
+    perHourLimit?: number;
+    dailyLimit?: number;
     antiBurstEnabled?: boolean;
     quickSecurityEnabled?: boolean;
   },
@@ -1617,49 +1617,25 @@ export async function saveServiceTrafficLimitsForUser(
   const planTier = resolveUserPlanTier(authUser.email, authUser.appMetadata);
   const planLimits = getPlanLimitsForTier(planTier);
 
-  const clampedMinute = Math.max(
-    1,
-    Math.min(
-      planLimits.maxRequestsPerMinute,
-      Number.isFinite(input.perMinuteLimit)
-        ? Math.trunc(input.perMinuteLimit)
-        : planLimits.maxRequestsPerMinute,
-    ),
-  );
-  const clampedHour = Math.max(
-    1,
-    Math.min(
-      planLimits.maxRequestsPerHour,
-      Number.isFinite(input.perHourLimit)
-        ? Math.trunc(input.perHourLimit)
-        : planLimits.maxRequestsPerHour,
-    ),
-  );
-  const clampedDay = Math.max(
-    1,
-    Math.min(
-      planLimits.maxRequestsPerDay,
-      Number.isFinite(input.dailyLimit)
-        ? Math.trunc(input.dailyLimit)
-        : planLimits.maxRequestsPerDay,
-    ),
-  );
-  const antiBurstEnabled =
-    planTier === 'free' ? true : input.antiBurstEnabled === true;
-
   const existingMemoryRule = getServiceTrafficLimitRule(
     cleanId,
     authUser.userId,
     planTier,
   );
+  let baseMinute = existingMemoryRule.perMinuteLimit;
+  let baseHour = existingMemoryRule.perHourLimit;
+  let baseDay = existingMemoryRule.dailyLimit;
+  let baseAntiBurst =
+    planTier === 'free' ? true : existingMemoryRule.antiBurstEnabled;
   let resolvedSecret =
     planTier === 'free' ? '' : existingMemoryRule.quickSecuritySecret;
   let resolvedQuickSecurityEnabled =
     planTier === 'free' ? false : existingMemoryRule.quickSecurityEnabled;
   let persistedUpdatedAt: string | undefined;
 
+  let userClient: ReturnType<typeof createAuthenticatedUserClient> = null;
   if (UUID_REGEX.test(cleanId)) {
-    const userClient = createAuthenticatedUserClient(authUser.accessToken);
+    userClient = createAuthenticatedUserClient(authUser.accessToken);
     if (!userClient) {
       return {
         ok: false,
@@ -1668,15 +1644,41 @@ export async function saveServiceTrafficLimitsForUser(
       };
     }
 
-    if (planTier !== 'free') {
-      const { data: currentDbRow, error: currentDbErr } = await userClient
-        .from('servicio_limites')
-        .select('quick_security_secret, quick_security_enabled')
-        .eq('servicio_id', cleanId)
-        .eq('user_id', authUser.userId)
-        .maybeSingle();
+    const { data: currentDbRow, error: currentDbErr } = await userClient
+      .from('servicio_limites')
+      .select(
+        'per_minute_limit, per_hour_limit, daily_limit, anti_burst_enabled, quick_security_secret, quick_security_enabled',
+      )
+      .eq('servicio_id', cleanId)
+      .eq('user_id', authUser.userId)
+      .maybeSingle();
 
-      if (!currentDbErr && currentDbRow) {
+    if (!currentDbErr && currentDbRow) {
+      if (
+        typeof currentDbRow.per_minute_limit === 'number' &&
+        Number.isFinite(currentDbRow.per_minute_limit)
+      ) {
+        baseMinute = currentDbRow.per_minute_limit;
+      }
+      if (
+        typeof currentDbRow.per_hour_limit === 'number' &&
+        Number.isFinite(currentDbRow.per_hour_limit)
+      ) {
+        baseHour = currentDbRow.per_hour_limit;
+      }
+      if (
+        typeof currentDbRow.daily_limit === 'number' &&
+        Number.isFinite(currentDbRow.daily_limit)
+      ) {
+        baseDay = currentDbRow.daily_limit;
+      }
+      if (
+        planTier !== 'free' &&
+        typeof currentDbRow.anti_burst_enabled === 'boolean'
+      ) {
+        baseAntiBurst = currentDbRow.anti_burst_enabled;
+      }
+      if (planTier !== 'free') {
         if (
           typeof currentDbRow.quick_security_secret === 'string' &&
           currentDbRow.quick_security_secret.trim()
@@ -1687,15 +1689,53 @@ export async function saveServiceTrafficLimitsForUser(
           resolvedQuickSecurityEnabled = currentDbRow.quick_security_enabled;
         }
       }
-
-      if (typeof input.quickSecurityEnabled === 'boolean') {
-        resolvedQuickSecurityEnabled = input.quickSecurityEnabled;
-      }
-      if (!resolvedSecret) {
-        resolvedSecret = generateQuickSecuritySecret();
-      }
     }
+  }
 
+  const clampedMinute = Math.max(
+    1,
+    Math.min(
+      planLimits.maxRequestsPerMinute,
+      typeof input.perMinuteLimit === 'number' && Number.isFinite(input.perMinuteLimit)
+        ? Math.trunc(input.perMinuteLimit)
+        : Math.trunc(baseMinute) || planLimits.maxRequestsPerMinute,
+    ),
+  );
+  const clampedHour = Math.max(
+    1,
+    Math.min(
+      planLimits.maxRequestsPerHour,
+      typeof input.perHourLimit === 'number' && Number.isFinite(input.perHourLimit)
+        ? Math.trunc(input.perHourLimit)
+        : Math.trunc(baseHour) || planLimits.maxRequestsPerHour,
+    ),
+  );
+  const clampedDay = Math.max(
+    1,
+    Math.min(
+      planLimits.maxRequestsPerDay,
+      typeof input.dailyLimit === 'number' && Number.isFinite(input.dailyLimit)
+        ? Math.trunc(input.dailyLimit)
+        : Math.trunc(baseDay) || planLimits.maxRequestsPerDay,
+    ),
+  );
+  const antiBurstEnabled =
+    planTier === 'free'
+      ? true
+      : typeof input.antiBurstEnabled === 'boolean'
+        ? input.antiBurstEnabled
+        : baseAntiBurst;
+
+  if (planTier !== 'free') {
+    if (typeof input.quickSecurityEnabled === 'boolean') {
+      resolvedQuickSecurityEnabled = input.quickSecurityEnabled;
+    }
+    if (!resolvedSecret) {
+      resolvedSecret = generateQuickSecuritySecret();
+    }
+  }
+
+  if (UUID_REGEX.test(cleanId) && userClient) {
     let { data: upsertedRow, error: upsertErr } = await userClient
       .from('servicio_limites')
       .upsert(

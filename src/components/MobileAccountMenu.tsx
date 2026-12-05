@@ -33,6 +33,7 @@ import { ServiceApiHelpView } from './ServiceApiHelpView';
 import { ServiceEndpointTestView } from './ServiceEndpointTestView';
 import { ServiceTrafficView } from './ServiceTrafficView';
 import { ServiceTrafficLimitView } from './ServiceTrafficLimitView';
+import { ServiceTrafficSecurityView } from './ServiceTrafficSecurityView';
 import { ServiceTrafficFilterView } from './ServiceTrafficFilterView';
 import { ServiceTrafficSuspendView } from './ServiceTrafficSuspendView';
 import {
@@ -44,7 +45,6 @@ import {
   type ProductImageDeletedEvent,
 } from './ServiceImagesView';
 import { QuickSecuritySchemaView } from './QuickSecuritySchemaView';
-import { QuickSecurityRotateView } from './QuickSecurityRotateView';
 import type { PlanTier } from '../lib/accountActionsClient';
 import {
   resolveLegalDocRouteFromPathname,
@@ -93,6 +93,7 @@ interface MobileAccountMenuProps {
     | 'endpoint-test'
     | 'traffic'
     | 'traffic-limit'
+    | 'traffic-security'
     | 'traffic-filter'
     | 'traffic-suspend'
     | 'service-images'
@@ -103,6 +104,7 @@ interface MobileAccountMenuProps {
   selectedEndpointTestServiceId: string | null;
   selectedTrafficServiceId: string | null;
   selectedTrafficLimitServiceId: string | null;
+  selectedTrafficSecurityServiceId: string | null;
   selectedTrafficFilterServiceId: string | null;
   trafficFilterPeriod: TrafficFilterPeriod;
   selectedTrafficSuspendServiceId: string | null;
@@ -140,6 +142,7 @@ interface MobileAccountMenuProps {
   onOpenEndpointTest: (service: OrganizationServiceItem) => void;
   onOpenTraffic: (service: OrganizationServiceItem) => void;
   onOpenTrafficLimit: (service: OrganizationServiceItem) => void;
+  onOpenTrafficSecurity: (service: OrganizationServiceItem) => void;
   onOpenTrafficFilter: (
     service: OrganizationServiceItem,
     period: TrafficFilterPeriod,
@@ -210,6 +213,7 @@ export function MobileAccountMenu({
   selectedEndpointTestServiceId,
   selectedTrafficServiceId,
   selectedTrafficLimitServiceId,
+  selectedTrafficSecurityServiceId,
   selectedTrafficFilterServiceId,
   trafficFilterPeriod,
   selectedTrafficSuspendServiceId,
@@ -247,6 +251,7 @@ export function MobileAccountMenu({
   onOpenEndpointTest,
   onOpenTraffic,
   onOpenTrafficLimit,
+  onOpenTrafficSecurity,
   onOpenTrafficFilter,
   onOpenTrafficSuspend,
   onOpenImages,
@@ -290,12 +295,6 @@ export function MobileAccountMenu({
   const [mobileApiHelpOpen, setMobileApiHelpOpen] = useState(false);
   const [mobileQuickSecuritySchemaOpen, setMobileQuickSecuritySchemaOpen] =
     useState(false);
-  const [mobileQuickSecurityRotateOpen, setMobileQuickSecurityRotateOpen] =
-    useState(false);
-  const [mobileQuickSecurityInitialSecret, setMobileQuickSecurityInitialSecret] =
-    useState('');
-  const [mobileQuickSecurityRotatedSecret, setMobileQuickSecurityRotatedSecret] =
-    useState<{ serviceId: string; secret: string } | null>(null);
   const [mobileQuickSecuritySchemaCopied, setMobileQuickSecuritySchemaCopied] =
     useState(false);
   const [mobileTrafficMenuOpen, setMobileTrafficMenuOpen] = useState(false);
@@ -350,6 +349,11 @@ export function MobileAccountMenu({
 
   const selectedTrafficLimitService =
     services.find((srv) => srv.id === selectedTrafficLimitServiceId) ?? services[0] ?? null;
+
+  const selectedTrafficSecurityService =
+    services.find((srv) => srv.id === selectedTrafficSecurityServiceId) ??
+    services[0] ??
+    null;
 
   const selectedTrafficFilterService =
     services.find((srv) => srv.id === selectedTrafficFilterServiceId) ?? services[0] ?? null;
@@ -480,11 +484,8 @@ export function MobileAccountMenu({
     if (!panelOpen || panelSubView !== 'api-key') {
       setMobileApiHelpOpen(false);
     }
-    if (!panelOpen || panelSubView !== 'traffic-limit') {
+    if (!panelOpen || panelSubView !== 'traffic-security') {
       setMobileQuickSecuritySchemaOpen(false);
-      setMobileQuickSecurityRotateOpen(false);
-      setMobileQuickSecurityInitialSecret('');
-      setMobileQuickSecurityRotatedSecret(null);
       setMobileQuickSecuritySchemaCopied(false);
     }
     if (!panelOpen || (panelSubView !== 'traffic' && panelSubView !== 'traffic-filter')) {
@@ -502,15 +503,15 @@ export function MobileAccountMenu({
 
   const mobileQuickSecuritySchemaJsonText = useMemo(
     () =>
-      selectedTrafficLimitService
+      selectedTrafficSecurityService
         ? buildQuickSecuritySchemaJson({
-            serviceName: selectedTrafficLimitService.name,
-            serviceSlug: selectedTrafficLimitService.slug,
-            endpointUrl: selectedTrafficLimitService.endpointUrl,
+            serviceName: selectedTrafficSecurityService.name,
+            serviceSlug: selectedTrafficSecurityService.slug,
+            endpointUrl: selectedTrafficSecurityService.endpointUrl,
             locale,
           })
         : '',
-    [selectedTrafficLimitService, locale],
+    [selectedTrafficSecurityService, locale],
   );
 
   const handleCopyMobileQuickSecuritySchema = async () => {
@@ -1239,15 +1240,17 @@ export function MobileAccountMenu({
                       ? t.org.menuTraffic
                       : panelSubView === 'traffic-limit'
                         ? t.org.trafficLimitTitle
-                        : panelSubView === 'traffic-filter'
-                          ? t.org.trafficFilterTitle
-                          : panelSubView === 'traffic-suspend'
-                            ? t.org.trafficSuspendTitle
-                            : panelSubView === 'service-images'
-                              ? t.org.imagesTitle
-                              : panelSubView === 'service-edit'
-                                ? t.org.editTitle
-                                : t.menu.organization
+                        : panelSubView === 'traffic-security'
+                          ? t.org.trafficSecurityTitle
+                          : panelSubView === 'traffic-filter'
+                            ? t.org.trafficFilterTitle
+                            : panelSubView === 'traffic-suspend'
+                              ? t.org.trafficSuspendTitle
+                              : panelSubView === 'service-images'
+                                ? t.org.imagesTitle
+                                : panelSubView === 'service-edit'
+                                  ? t.org.editTitle
+                                  : t.menu.organization
             }
             initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 12 }}
             animate={shouldReduceMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
@@ -1262,6 +1265,7 @@ export function MobileAccountMenu({
                   panelSubView === 'endpoint-test' ||
                   panelSubView === 'traffic' ||
                   panelSubView === 'traffic-limit' ||
+                  panelSubView === 'traffic-security' ||
                   panelSubView === 'traffic-filter' ||
                   panelSubView === 'traffic-suspend' ||
                   panelSubView === 'service-images' ||
@@ -1274,6 +1278,13 @@ export function MobileAccountMenu({
                         selectedTrafficLimitService
                       ) {
                         onOpenTraffic(selectedTrafficLimitService);
+                        return;
+                      }
+                      if (
+                        panelSubView === 'traffic-security' &&
+                        selectedTrafficSecurityService
+                      ) {
+                        onOpenTraffic(selectedTrafficSecurityService);
                         return;
                       }
                       if (
@@ -1294,6 +1305,7 @@ export function MobileAccountMenu({
                     }}
                     aria-label={
                       panelSubView === 'traffic-limit' ||
+                      panelSubView === 'traffic-security' ||
                       panelSubView === 'traffic-filter' ||
                       panelSubView === 'traffic-suspend'
                         ? t.org.backToTrafficAria
@@ -1315,15 +1327,17 @@ export function MobileAccountMenu({
                           ? t.org.menuTraffic
                           : panelSubView === 'traffic-limit'
                             ? t.org.trafficLimitTitle
-                            : panelSubView === 'traffic-filter'
-                              ? t.org.trafficFilterTitle
-                              : panelSubView === 'traffic-suspend'
-                                ? t.org.trafficSuspendTitle
-                                : panelSubView === 'service-images'
-                                  ? t.org.imagesTitle
-                                  : panelSubView === 'service-edit'
-                                    ? t.org.editTitle
-                                    : t.menu.organization}
+                            : panelSubView === 'traffic-security'
+                              ? t.org.trafficSecurityTitle
+                              : panelSubView === 'traffic-filter'
+                                ? t.org.trafficFilterTitle
+                                : panelSubView === 'traffic-suspend'
+                                  ? t.org.trafficSuspendTitle
+                                  : panelSubView === 'service-images'
+                                    ? t.org.imagesTitle
+                                    : panelSubView === 'service-edit'
+                                      ? t.org.editTitle
+                                      : t.menu.organization}
                 </span>
               </div>
 
@@ -1458,6 +1472,21 @@ export function MobileAccountMenu({
                                 <button
                                   type="button"
                                   role="menuitem"
+                                  onClick={() => {
+                                    setMobileTrafficMenuOpen(false);
+                                    if (selectedTrafficService) {
+                                      onOpenTrafficSecurity(selectedTrafficService);
+                                    }
+                                  }}
+                                  className="w-full px-3 py-2.5 rounded-xl text-left text-xs font-medium text-slate-800 active:bg-slate-50 cursor-pointer whitespace-nowrap"
+                                >
+                                  {t.org.trafficMenuSecurity}
+                                </button>
+                              </li>
+                              <li>
+                                <button
+                                  type="button"
+                                  role="menuitem"
                                   onClick={() =>
                                     setMobileTrafficFilterSubmenuOpen(true)
                                   }
@@ -1574,20 +1603,19 @@ export function MobileAccountMenu({
                 totalAccountRequests={totalAccountRequests}
                 planTier={planTier}
                 variant="mobile"
-                syncedQuickSecuritySecret={
-                  mobileQuickSecurityRotatedSecret?.serviceId ===
-                  selectedTrafficLimitService.id
-                    ? mobileQuickSecurityRotatedSecret.secret
-                    : undefined
-                }
+                onOpenTrafficDocumentation={() => {
+                  onClosePanel();
+                  onOpenDocumentation('traffic');
+                }}
+              />
+            ) : panelSubView === 'traffic-security' && selectedTrafficSecurityService ? (
+              <ServiceTrafficSecurityView
+                service={selectedTrafficSecurityService}
+                planTier={planTier}
+                variant="mobile"
                 onOpenQuickSecuritySchema={() => {
                   if (isFreePlan) return;
                   setMobileQuickSecuritySchemaOpen(true);
-                }}
-                onOpenQuickSecurityRotate={(currentSecret) => {
-                  if (isFreePlan) return;
-                  setMobileQuickSecurityInitialSecret(currentSecret);
-                  setMobileQuickSecurityRotateOpen(true);
                 }}
                 onOpenTrafficDocumentation={() => {
                   onClosePanel();
@@ -1927,8 +1955,8 @@ export function MobileAccountMenu({
       <AnimatePresence>
         {panelOpen &&
           !isFreePlan &&
-          panelSubView === 'traffic-limit' &&
-          selectedTrafficLimitService &&
+          panelSubView === 'traffic-security' &&
+          selectedTrafficSecurityService &&
           mobileQuickSecuritySchemaOpen && (
             <motion.section
               role="dialog"
@@ -1975,60 +2003,8 @@ export function MobileAccountMenu({
               </header>
 
               <QuickSecuritySchemaView
-                service={selectedTrafficLimitService}
+                service={selectedTrafficSecurityService}
                 variant="mobile"
-              />
-            </motion.section>
-          )}
-      </AnimatePresence>
-
-      {/* 3b-ter-quater. Mobile full-screen Quick Security Rotate Secret dialog */}
-      <AnimatePresence>
-        {panelOpen &&
-          !isFreePlan &&
-          panelSubView === 'traffic-limit' &&
-          selectedTrafficLimitService &&
-          mobileQuickSecurityRotateOpen && (
-            <motion.section
-              role="dialog"
-              aria-modal="true"
-              aria-label={t.org.quickSecurityRotateTitle}
-              initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 12 }}
-              animate={shouldReduceMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
-              exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 10 }}
-              transition={{ duration: shouldReduceMotion ? 0 : 0.24, ease: [0.22, 1, 0.36, 1] }}
-              className="fixed inset-0 z-[55] lg:hidden bg-white flex flex-col"
-            >
-              <header className="flex items-center justify-between px-4 pt-3.5 pb-3 border-b border-slate-200/80 bg-white/95 backdrop-blur-sm shrink-0 z-20">
-                <span className="text-[15px] font-semibold tracking-tight text-slate-950 truncate">
-                  {t.org.quickSecurityRotateTitle}
-                </span>
-
-                <button
-                  type="button"
-                  onClick={() => setMobileQuickSecurityRotateOpen(false)}
-                  aria-label={t.org.quickSecurityRotateCloseAria}
-                  className="w-8 h-8 -mr-1 rounded-full flex items-center justify-center text-slate-500 hover:text-slate-900 hover:bg-slate-100/90 transition-colors cursor-pointer shrink-0"
-                >
-                  <X className="w-4.5 h-4.5" aria-hidden="true" />
-                </button>
-              </header>
-
-              <QuickSecurityRotateView
-                service={selectedTrafficLimitService}
-                initialSecret={
-                  mobileQuickSecurityRotatedSecret?.serviceId ===
-                  selectedTrafficLimitService.id
-                    ? mobileQuickSecurityRotatedSecret.secret
-                    : mobileQuickSecurityInitialSecret
-                }
-                variant="mobile"
-                onSecretRotated={(nextSecret) => {
-                  setMobileQuickSecurityRotatedSecret({
-                    serviceId: selectedTrafficLimitService.id,
-                    secret: nextSecret,
-                  });
-                }}
               />
             </motion.section>
           )}
