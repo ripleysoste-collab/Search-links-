@@ -22,6 +22,7 @@ import {
 } from './components/DualCatalogShowcase';
 import { MobileAccountMenu } from './components/MobileAccountMenu';
 import type { ProductImageUpdatedEvent } from './components/ServiceEditView';
+import type { ProductImageDeletedEvent } from './components/ServiceImagesView';
 import { LegalDocumentPage, type LegalDocId } from './components/LegalDocumentPage';
 import { MobilePlatformSketchTour } from './components/MobilePlatformSketchTour';
 import { MobileHomeLegalFooter } from './components/MobileHomeLegalFooter';
@@ -247,6 +248,7 @@ export default function App() {
     | 'traffic-limit'
     | 'traffic-filter'
     | 'traffic-suspend'
+    | 'service-images'
     | 'service-edit'
   >('organization');
   const [selectedStoreServiceId, setSelectedStoreServiceId] = useState<string | null>(
@@ -277,6 +279,9 @@ export default function App() {
   const [selectedTrafficSuspendServiceId, setSelectedTrafficSuspendServiceId] = useState<
     string | null
   >(null);
+  const [selectedImagesServiceId, setSelectedImagesServiceId] = useState<string | null>(
+    null,
+  );
   const [selectedEditServiceId, setSelectedEditServiceId] = useState<string | null>(
     null,
   );
@@ -369,6 +374,7 @@ export default function App() {
       | 'traffic-limit'
       | 'traffic-filter'
       | 'traffic-suspend'
+      | 'service-images'
       | 'service-edit'
       | 'search-ia';
     slug?: string;
@@ -381,6 +387,7 @@ export default function App() {
       initialRoute.kind === 'traffic-limit' ||
       initialRoute.kind === 'traffic-filter' ||
       initialRoute.kind === 'traffic-suspend' ||
+      initialRoute.kind === 'service-images' ||
       initialRoute.kind === 'service-edit' ||
       initialRoute.kind === 'search-ia'
       ? { kind: initialRoute.kind, slug: initialRoute.slug }
@@ -1879,6 +1886,8 @@ export default function App() {
     setSelectedEndpointTestServiceId((prev) => (prev === serviceId ? null : prev));
     setSelectedTrafficServiceId((prev) => (prev === serviceId ? null : prev));
     setSelectedTrafficLimitServiceId((prev) => (prev === serviceId ? null : prev));
+    setSelectedImagesServiceId((prev) => (prev === serviceId ? null : prev));
+    setSelectedEditServiceId((prev) => (prev === serviceId ? null : prev));
     setActiveChatServiceId((prev) => (prev === serviceId ? null : prev));
     if (deletedService) {
       setActiveServiceCredentials((prev) =>
@@ -1968,6 +1977,78 @@ export default function App() {
     }
   };
 
+  const handleProductImageDeleted = (event: ProductImageDeletedEvent) => {
+    const updated = orgServicesRef.current.map((srv) => {
+      if (srv.id !== event.serviceId) return srv;
+
+      const updatedProducts = srv.products
+        ? srv.products.filter((prod, idx) => {
+            const matches =
+              prod.id === event.productId ||
+              (event.productPosition !== null && idx === event.productPosition);
+            return !matches;
+          })
+        : undefined;
+
+      const updatedSnapshot = srv.snapshot
+        ? {
+            ...srv.snapshot,
+            images: srv.snapshot.images.filter((img, idx) => {
+              const matches =
+                img.id === event.productId ||
+                (event.productPosition !== null && idx === event.productPosition);
+              return !matches;
+            }),
+            mappedResults: srv.snapshot.mappedResults
+              ? Object.fromEntries(
+                  Object.entries(srv.snapshot.mappedResults).filter(
+                    ([key]) => key !== event.productId,
+                  ),
+                )
+              : srv.snapshot.mappedResults,
+          }
+        : undefined;
+
+      const nextCount =
+        typeof event.remainingCount === 'number'
+          ? event.remainingCount
+          : updatedProducts
+            ? updatedProducts.length
+            : Math.max(0, srv.itemCount - 1);
+
+      return {
+        ...srv,
+        itemCount: nextCount,
+        products: updatedProducts,
+        snapshot: updatedSnapshot,
+      };
+    });
+
+    orgServicesRef.current = updated;
+    setOrgServices(updated);
+
+    if (authUserRef.current) {
+      try {
+        window.localStorage.setItem(
+          `searchlink_services_${authUserRef.current.id}`,
+          JSON.stringify(updated),
+        );
+      } catch {
+        // Ignore storage quota errors
+      }
+      void fetchAccountQuotaSummary().then((summary) => {
+        if (!summary) return;
+        setCarriedFreeImagesUsed(summary.carriedFreeImagesUsed);
+        if (typeof summary.freeEditsUsed === 'number') {
+          setFreeEditsUsed(summary.freeEditsUsed);
+        }
+        if (typeof summary.dailyEditsUsed === 'number') {
+          setDailyEditsUsed(summary.dailyEditsUsed);
+        }
+      });
+    }
+  };
+
   const handleStartNewProduct = () => {
     extractAbortRef.current?.abort();
     cancelOngoingCompression();
@@ -1987,6 +2068,8 @@ export default function App() {
     setSelectedEndpointTestServiceId(null);
     setSelectedTrafficServiceId(null);
     setSelectedTrafficLimitServiceId(null);
+    setSelectedImagesServiceId(null);
+    setSelectedEditServiceId(null);
     setActiveChatServiceId(null);
     pushRouteUrl({ kind: 'home' });
     setIsExtracting(false);
@@ -2263,6 +2346,7 @@ export default function App() {
       setSelectedSchemaServiceId(null);
       setSelectedApiKeyServiceId(null);
       setSelectedEndpointTestServiceId(null);
+      setSelectedImagesServiceId(null);
       setSelectedEditServiceId(null);
       return;
     }
@@ -2300,6 +2384,7 @@ export default function App() {
       setSelectedTrafficLimitServiceId(null);
       setSelectedTrafficFilterServiceId(null);
       setSelectedTrafficSuspendServiceId(null);
+      setSelectedImagesServiceId(null);
       setSelectedEditServiceId(null);
       if (isDesktop) {
         setIsDesktopMenuOpen(true);
@@ -2331,6 +2416,7 @@ export default function App() {
       setSelectedTrafficLimitServiceId(null);
       setSelectedTrafficFilterServiceId(null);
       setSelectedTrafficSuspendServiceId(null);
+      setSelectedImagesServiceId(null);
       setSelectedEditServiceId(null);
       if (isDesktop) {
         setIsDesktopMenuOpen(true);
@@ -2362,6 +2448,7 @@ export default function App() {
       setSelectedTrafficLimitServiceId(null);
       setSelectedTrafficFilterServiceId(null);
       setSelectedTrafficSuspendServiceId(null);
+      setSelectedImagesServiceId(null);
       setSelectedEditServiceId(null);
       if (isDesktop) {
         setIsDesktopMenuOpen(true);
@@ -2393,6 +2480,7 @@ export default function App() {
       setSelectedTrafficLimitServiceId(null);
       setSelectedTrafficFilterServiceId(null);
       setSelectedTrafficSuspendServiceId(null);
+      setSelectedImagesServiceId(null);
       setSelectedEditServiceId(null);
       if (isDesktop) {
         setIsDesktopMenuOpen(true);
@@ -2424,6 +2512,7 @@ export default function App() {
       setSelectedTrafficLimitServiceId(null);
       setSelectedTrafficFilterServiceId(null);
       setSelectedTrafficSuspendServiceId(null);
+      setSelectedImagesServiceId(null);
       setSelectedEditServiceId(null);
       if (isDesktop) {
         setIsDesktopMenuOpen(true);
@@ -2455,6 +2544,7 @@ export default function App() {
       setSelectedTrafficServiceId(null);
       setSelectedTrafficFilterServiceId(null);
       setSelectedTrafficSuspendServiceId(null);
+      setSelectedImagesServiceId(null);
       setSelectedEditServiceId(null);
       if (isDesktop) {
         setIsDesktopMenuOpen(true);
@@ -2487,6 +2577,7 @@ export default function App() {
       setSelectedTrafficServiceId(null);
       setSelectedTrafficLimitServiceId(null);
       setSelectedTrafficSuspendServiceId(null);
+      setSelectedImagesServiceId(null);
       setSelectedEditServiceId(null);
       if (isDesktop) {
         setIsDesktopMenuOpen(true);
@@ -2518,6 +2609,7 @@ export default function App() {
       setSelectedTrafficServiceId(null);
       setSelectedTrafficLimitServiceId(null);
       setSelectedTrafficFilterServiceId(null);
+      setSelectedImagesServiceId(null);
       setSelectedEditServiceId(null);
       if (isDesktop) {
         setIsDesktopMenuOpen(true);
@@ -2529,6 +2621,38 @@ export default function App() {
         setIsMobileAdvancedSettingsOpen(false);
         setIsMobilePanelOpen(true);
         setMobilePanelSubView('traffic-suspend');
+      }
+      return;
+    }
+
+    if (route.kind === 'service-images') {
+      const matched = resolveServiceBySlug(route.slug, servicesList);
+      if (matched) {
+        pendingServiceSlugRef.current = null;
+        setSelectedImagesServiceId(matched.id);
+      } else {
+        pendingServiceSlugRef.current = { kind: 'service-images', slug: route.slug };
+        setSelectedImagesServiceId(null);
+      }
+      setSelectedStoreServiceId(null);
+      setSelectedSchemaServiceId(null);
+      setSelectedApiKeyServiceId(null);
+      setSelectedEndpointTestServiceId(null);
+      setSelectedTrafficServiceId(null);
+      setSelectedTrafficLimitServiceId(null);
+      setSelectedTrafficFilterServiceId(null);
+      setSelectedTrafficSuspendServiceId(null);
+      setSelectedEditServiceId(null);
+      if (isDesktop) {
+        setIsDesktopMenuOpen(true);
+        setDesktopMenuView('service-images');
+      } else {
+        setIsMobileAccountModalOpen(false);
+        setIsMobileLanguageModalOpen(false);
+        setIsMobileConnectServerOpen(false);
+        setIsMobileAdvancedSettingsOpen(false);
+        setIsMobilePanelOpen(true);
+        setMobilePanelSubView('service-images');
       }
       return;
     }
@@ -2550,6 +2674,7 @@ export default function App() {
       setSelectedTrafficLimitServiceId(null);
       setSelectedTrafficFilterServiceId(null);
       setSelectedTrafficSuspendServiceId(null);
+      setSelectedImagesServiceId(null);
       if (isDesktop) {
         setIsDesktopMenuOpen(true);
         setDesktopMenuView('service-edit');
@@ -2596,6 +2721,7 @@ export default function App() {
     setSelectedTrafficLimitServiceId(null);
     setSelectedTrafficFilterServiceId(null);
     setSelectedTrafficSuspendServiceId(null);
+    setSelectedImagesServiceId(null);
     setSelectedEditServiceId(null);
     setMobilePanelSubView('organization');
 
@@ -2732,6 +2858,12 @@ export default function App() {
         );
         return { kind: 'traffic-suspend', slug: srv?.slug };
       }
+      if (desktopMenuView === 'service-images') {
+        const srv = orgServicesRef.current.find(
+          (s) => s.id === selectedImagesServiceId,
+        );
+        return { kind: 'service-images', slug: srv?.slug };
+      }
       if (desktopMenuView === 'service-edit') {
         const srv = orgServicesRef.current.find(
           (s) => s.id === selectedEditServiceId,
@@ -2782,6 +2914,12 @@ export default function App() {
           (s) => s.id === selectedTrafficSuspendServiceId,
         );
         return { kind: 'traffic-suspend', slug: srv?.slug };
+      }
+      if (mobilePanelSubView === 'service-images') {
+        const srv = orgServicesRef.current.find(
+          (s) => s.id === selectedImagesServiceId,
+        );
+        return { kind: 'service-images', slug: srv?.slug };
       }
       if (mobilePanelSubView === 'service-edit') {
         const srv = orgServicesRef.current.find(
@@ -3111,6 +3249,8 @@ export default function App() {
           setSelectedTrafficFilterServiceId(matched.id);
         } else if (pending.kind === 'traffic-suspend') {
           setSelectedTrafficSuspendServiceId(matched.id);
+        } else if (pending.kind === 'service-images') {
+          setSelectedImagesServiceId(matched.id);
         } else if (pending.kind === 'service-edit') {
           setSelectedEditServiceId(matched.id);
         } else if (pending.kind === 'search-ia') {
@@ -3276,6 +3416,8 @@ export default function App() {
         setMobilePanelSubView('organization');
         setSelectedStoreServiceId(null);
         setSelectedSchemaServiceId(null);
+        setSelectedImagesServiceId(null);
+        setSelectedEditServiceId(null);
         setActiveChatServiceId(null);
         if (authResolvedRef.current && isProtectedAppRoute(parseAppRoute(window.location.pathname))) {
           window.history.replaceState(null, '', '/');
@@ -3471,6 +3613,8 @@ export default function App() {
     setMobilePanelSubView('organization');
     setSelectedStoreServiceId(null);
     setSelectedSchemaServiceId(null);
+    setSelectedImagesServiceId(null);
+    setSelectedEditServiceId(null);
     pushRouteUrl({ kind: 'home' }, 'replace');
   };
 
@@ -3678,6 +3822,7 @@ export default function App() {
             desktopMenuView === 'api-key' ||
             desktopMenuView === 'endpoint-test' ||
             desktopMenuView === 'traffic' ||
+            desktopMenuView === 'service-images' ||
             desktopMenuView === 'service-edit')
         ) {
           navigateToAppRoute({ kind: 'organization' });
@@ -3689,6 +3834,7 @@ export default function App() {
             mobilePanelSubView === 'api-key' ||
             mobilePanelSubView === 'endpoint-test' ||
             mobilePanelSubView === 'traffic' ||
+            mobilePanelSubView === 'service-images' ||
             mobilePanelSubView === 'service-edit')
         ) {
           navigateToAppRoute({ kind: 'organization' });
@@ -5556,6 +5702,7 @@ export default function App() {
           selectedTrafficFilterServiceId={selectedTrafficFilterServiceId}
           trafficFilterPeriod={trafficFilterPeriod}
           selectedTrafficSuspendServiceId={selectedTrafficSuspendServiceId}
+          selectedImagesServiceId={selectedImagesServiceId}
           selectedEditServiceId={selectedEditServiceId}
           onSelectTrafficFilter={(service, period) =>
             navigateToAppRoute({
@@ -5575,6 +5722,7 @@ export default function App() {
               setSelectedTrafficLimitServiceId(null);
               setSelectedTrafficFilterServiceId(null);
               setSelectedTrafficSuspendServiceId(null);
+              setSelectedImagesServiceId(null);
               setSelectedEditServiceId(null);
               pushRouteUrl({ kind: 'home' });
               return;
@@ -5604,6 +5752,7 @@ export default function App() {
               setSelectedTrafficLimitServiceId(null);
               setSelectedTrafficFilterServiceId(null);
               setSelectedTrafficSuspendServiceId(null);
+              setSelectedImagesServiceId(null);
               setSelectedEditServiceId(null);
               setDesktopMenuView('store');
               pushRouteUrl({ kind: 'store', slug: target?.slug });
@@ -5622,6 +5771,7 @@ export default function App() {
               setSelectedTrafficLimitServiceId(null);
               setSelectedTrafficFilterServiceId(null);
               setSelectedTrafficSuspendServiceId(null);
+              setSelectedImagesServiceId(null);
               setSelectedEditServiceId(null);
               setDesktopMenuView('schema');
               pushRouteUrl({ kind: 'schema', slug: target?.slug });
@@ -5640,6 +5790,7 @@ export default function App() {
               setSelectedTrafficLimitServiceId(null);
               setSelectedTrafficFilterServiceId(null);
               setSelectedTrafficSuspendServiceId(null);
+              setSelectedImagesServiceId(null);
               setSelectedEditServiceId(null);
               setDesktopMenuView('api-key');
               pushRouteUrl({ kind: 'api-key', slug: target?.slug });
@@ -5658,6 +5809,7 @@ export default function App() {
               setSelectedTrafficLimitServiceId(null);
               setSelectedTrafficFilterServiceId(null);
               setSelectedTrafficSuspendServiceId(null);
+              setSelectedImagesServiceId(null);
               setSelectedEditServiceId(null);
               setDesktopMenuView('endpoint-test');
               pushRouteUrl({ kind: 'endpoint-test', slug: target?.slug });
@@ -5676,6 +5828,7 @@ export default function App() {
               setSelectedTrafficLimitServiceId(null);
               setSelectedTrafficFilterServiceId(null);
               setSelectedTrafficSuspendServiceId(null);
+              setSelectedImagesServiceId(null);
               setSelectedEditServiceId(null);
               setDesktopMenuView('traffic');
               pushRouteUrl({ kind: 'traffic', slug: target?.slug });
@@ -5694,6 +5847,7 @@ export default function App() {
               setSelectedTrafficServiceId(null);
               setSelectedTrafficFilterServiceId(null);
               setSelectedTrafficSuspendServiceId(null);
+              setSelectedImagesServiceId(null);
               setSelectedEditServiceId(null);
               setDesktopMenuView('traffic-limit');
               pushRouteUrl({ kind: 'traffic-limit', slug: target?.slug });
@@ -5712,6 +5866,7 @@ export default function App() {
               setSelectedTrafficServiceId(null);
               setSelectedTrafficLimitServiceId(null);
               setSelectedTrafficSuspendServiceId(null);
+              setSelectedImagesServiceId(null);
               setSelectedEditServiceId(null);
               setDesktopMenuView('traffic-filter');
               pushRouteUrl({
@@ -5734,9 +5889,29 @@ export default function App() {
               setSelectedTrafficServiceId(null);
               setSelectedTrafficLimitServiceId(null);
               setSelectedTrafficFilterServiceId(null);
+              setSelectedImagesServiceId(null);
               setSelectedEditServiceId(null);
               setDesktopMenuView('traffic-suspend');
               pushRouteUrl({ kind: 'traffic-suspend', slug: target?.slug });
+              return;
+            }
+            if (nextView === 'service-images') {
+              const target =
+                service ??
+                orgServices.find((srv) => srv.id === selectedImagesServiceId) ??
+                orgServices[0];
+              setSelectedImagesServiceId(target?.id ?? null);
+              setSelectedStoreServiceId(null);
+              setSelectedSchemaServiceId(null);
+              setSelectedApiKeyServiceId(null);
+              setSelectedEndpointTestServiceId(null);
+              setSelectedTrafficServiceId(null);
+              setSelectedTrafficLimitServiceId(null);
+              setSelectedTrafficFilterServiceId(null);
+              setSelectedTrafficSuspendServiceId(null);
+              setSelectedEditServiceId(null);
+              setDesktopMenuView('service-images');
+              pushRouteUrl({ kind: 'service-images', slug: target?.slug });
               return;
             }
             if (nextView === 'service-edit') {
@@ -5753,6 +5928,7 @@ export default function App() {
               setSelectedTrafficLimitServiceId(null);
               setSelectedTrafficFilterServiceId(null);
               setSelectedTrafficSuspendServiceId(null);
+              setSelectedImagesServiceId(null);
               setDesktopMenuView('service-edit');
               pushRouteUrl({ kind: 'service-edit', slug: target?.slug });
               return;
@@ -5765,6 +5941,7 @@ export default function App() {
             setSelectedTrafficLimitServiceId(null);
             setSelectedTrafficFilterServiceId(null);
             setSelectedTrafficSuspendServiceId(null);
+            setSelectedImagesServiceId(null);
             setSelectedEditServiceId(null);
             setDesktopMenuView(nextView);
             pushRouteUrl({ kind: nextView });
@@ -5781,6 +5958,7 @@ export default function App() {
           onToggleServiceActive={handleToggleServiceActive}
           onDeleteService={handleDeleteService}
           onProductImageUpdated={handleProductImageUpdated}
+          onProductImageDeleted={handleProductImageDeleted}
           onOpenDocumentation={openDocumentationRoute}
           onOpenPlans={openPlansRoute}
           onClose={() => navigateToAppRoute({ kind: 'home' })}
@@ -5834,6 +6012,7 @@ export default function App() {
           selectedTrafficFilterServiceId={selectedTrafficFilterServiceId}
           trafficFilterPeriod={trafficFilterPeriod}
           selectedTrafficSuspendServiceId={selectedTrafficSuspendServiceId}
+          selectedImagesServiceId={selectedImagesServiceId}
           selectedEditServiceId={selectedEditServiceId}
           user={authUser}
           orgProfile={orgProfile}
@@ -5847,6 +6026,7 @@ export default function App() {
           onToggleServiceActive={handleToggleServiceActive}
           onDeleteService={handleDeleteService}
           onProductImageUpdated={handleProductImageUpdated}
+          onProductImageDeleted={handleProductImageDeleted}
           onCloseMenu={() => setIsMobileMenuOpen(false)}
           onOpenNotificationsModal={() =>
             navigateToAppRoute({ kind: 'notifications' })
@@ -5891,6 +6071,9 @@ export default function App() {
           }
           onOpenTrafficSuspend={(service) =>
             navigateToAppRoute({ kind: 'traffic-suspend', slug: service.slug })
+          }
+          onOpenImages={(service) =>
+            navigateToAppRoute({ kind: 'service-images', slug: service.slug })
           }
           onOpenEdit={(service) =>
             navigateToAppRoute({ kind: 'service-edit', slug: service.slug })

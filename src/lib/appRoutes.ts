@@ -35,6 +35,7 @@ export const TRAFFIC_PATH = '/trafico';
 export const TRAFFIC_LIMIT_PATH = '/limitar';
 export const TRAFFIC_FILTER_PATH = '/filtrar';
 export const TRAFFIC_SUSPEND_PATH = '/suspender';
+export const SERVICE_IMAGES_PATH = '/imagenes';
 export const SERVICE_EDIT_PATH = '/edicion';
 export const SEARCH_IA_PATH = '/search-ia';
 
@@ -62,6 +63,7 @@ export type AppRoute =
   | { kind: 'traffic-limit'; slug?: string }
   | { kind: 'traffic-filter'; period: TrafficFilterPeriod; slug?: string }
   | { kind: 'traffic-suspend'; slug?: string }
+  | { kind: 'service-images'; slug?: string }
   | { kind: 'service-edit'; slug?: string }
   | { kind: 'search-ia'; slug?: string };
 
@@ -452,6 +454,11 @@ export function parseAppRoute(pathname: string): AppRoute {
     return { kind: 'traffic-suspend', slug: trafficSuspendMatch.slug };
   }
 
+  const serviceImagesMatch = parseSingleSlug(normalized, SERVICE_IMAGES_PATH);
+  if (serviceImagesMatch.matched) {
+    return { kind: 'service-images', slug: serviceImagesMatch.slug };
+  }
+
   const serviceEditMatch = parseSingleSlug(normalized, SERVICE_EDIT_PATH);
   if (serviceEditMatch.matched) {
     return { kind: 'service-edit', slug: serviceEditMatch.slug };
@@ -526,6 +533,10 @@ export function buildAppRoutePath(route: AppRoute): string {
       return route.slug
         ? `${TRAFFIC_SUSPEND_PATH}/${encodeURIComponent(route.slug)}`
         : TRAFFIC_SUSPEND_PATH;
+    case 'service-images':
+      return route.slug
+        ? `${SERVICE_IMAGES_PATH}/${encodeURIComponent(route.slug)}`
+        : SERVICE_IMAGES_PATH;
     case 'service-edit':
       return route.slug
         ? `${SERVICE_EDIT_PATH}/${encodeURIComponent(route.slug)}`
@@ -553,6 +564,7 @@ export function isProtectedAppRoute(route: AppRoute): boolean {
     route.kind === 'traffic-limit' ||
     route.kind === 'traffic-filter' ||
     route.kind === 'traffic-suspend' ||
+    route.kind === 'service-images' ||
     route.kind === 'service-edit' ||
     route.kind === 'search-ia'
   );

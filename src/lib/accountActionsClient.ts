@@ -499,6 +499,170 @@ export async function requestDeleteCoreService(
   return data as DeleteCoreServiceResponse;
 }
 
+export interface DeleteServiceProductImageResponse {
+  ok: true;
+  deletedProductId: string;
+  remainingCount: number | null;
+  deletedR2: boolean;
+}
+
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+function sanitizeDownloadFilenameBase(raw: string): string {
+  const cleaned = raw
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9._-]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 64);
+  return cleaned || 'imagen-producto';
+}
+
+function extensionFromMimeType(mime: string | null | undefined): string {
+  const lower = (mime || '').toLowerCase();
+  if (lower.includes('png')) return 'png';
+  if (lower.includes('jpeg') || lower.includes('jpg')) return 'jpg';
+  if (lower.includes('avif')) return 'avif';
+  if (lower.includes('gif')) return 'gif';
+  return 'webp';
+}
+
+function triggerBlobBrowserDownload(blob: Blob, filename: string): void {
+  const objectUrl = URL.createObjectURL(blob);
+  try {
+    const link = document.createElement('a');
+    link.href = objectUrl;
+    link.download = filename;
+    link.rel = 'noopener noreferrer';
+    link.style.display = 'none';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  } finally {
+    window.setTimeout(() => {
+      URL.revokeObjectURL(objectUrl);
+    }, 1500);
+  }
+}
+
+export async function requestDeleteServiceProductImage(input: {
+  serviceId: string;
+  productId: string;
+  productPosition?: number | null;
+}): Promise<DeleteServiceProductImageResponse> {
+  const cleanServiceId = input.serviceId.trim();
+  const cleanProductId = input.productId.trim();
+
+  // If the service or product exists only in local unpersisted browser state,
+  // allow clean local removal without failing on non-UUID IDs.
+  if (!UUID_REGEX.test(cleanServiceId) || !UUID_REGEX.test(cleanProductId)) {
+    return {
+      ok: true,
+      deletedProductId: cleanProductId,
+      remainingCount: null,
+      deletedR2: false,
+    };
+  }
+
+  const token = await getRequiredAccessToken();
+  const response = await fetch(
+    resolveApiUrl('/api/account/services/images/delete'),
+    {
+      method: 'POST',
+      credentials: 'include',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        serviceId: cleanServiceId,
+        productId: cleanProductId,
+        ...(typeof input.productPosition === 'number'
+          ? { productPosition: input.productPosition }
+          : {}),
+      }),
+    },
+  );
+  const data = (await response.json().catch(() => ({}))) as Partial<DeleteServiceProductImageResponse> & {
+    error?: string;
+  };
+  if (!response.ok || !data.ok) {
+    throw new Error(data.error || 'No se pudo eliminar la imagen.');
+  }
+  return data as DeleteServiceProductImageResponse;
+}
+
+export async function downloadServiceProductImage(input: {
+  serviceId: string;
+  productId: string;
+  fallbackUrl?: string;
+  filenameBase?: string;
+}): Promise<void> {
+  const cleanServiceId = input.serviceId.trim();
+  const cleanProductId = input.productId.trim();
+  const safeBase = sanitizeDownloadFilenameBase(
+    input.filenameBase || cleanProductId,
+  );
+
+  if (UUID_REGEX.test(cleanServiceId) && UUID_REGEX.test(cleanProductId)) {
+    const token = await getRequiredAccessToken();
+    const response = await fetch(
+      resolveApiUrl(
+        `/api/account/services/images/download?serviceId=${encodeURIComponent(cleanServiceId)}&productId=${encodeURIComponent(cleanProductId)}`,
+      ),
+      {
+        method: 'GET',
+        credentials: 'include',
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+        cache: 'no-store',
+      },
+    );
+    if (!response.ok) {
+      const errData = (await response.json().catch(() => ({}))) as {
+        error?: string;
+      };
+      throw new Error(errData.error || 'No se pudo descargar la imagen.');
+    }
+    const blob = await response.blob();
+    const ext = extensionFromMimeType(
+      blob.type || response.headers.get('Content-Type'),
+    );
+    triggerBlobBrowserDownload(blob, `${safeBase}.${ext}`);
+    return;
+  }
+
+  const rawFallback = (input.fallbackUrl || '').trim();
+  if (!rawFallback) {
+    throw new Error('No se pudo descargar la imagen.');
+  }
+  let parsedUrl: URL;
+  try {
+    parsedUrl = new URL(rawFallback, window.location.origin);
+  } catch {
+    throw new Error('No se pudo descargar la imagen.');
+  }
+  if (
+    parsedUrl.protocol !== 'https:' &&
+    parsedUrl.protocol !== 'http:' &&
+    parsedUrl.protocol !== 'blob:'
+  ) {
+    throw new Error('No se pudo descargar la imagen.');
+  }
+  const response = await fetch(parsedUrl.toString(), { mode: 'cors' });
+  if (!response.ok) {
+    throw new Error('No se pudo descargar la imagen.');
+  }
+  const blob = await response.blob();
+  const ext = extensionFromMimeType(
+    blob.type || response.headers.get('Content-Type'),
+  );
+  triggerBlobBrowserDownload(blob, `${safeBase}.${ext}`);
+}
+
 export async function requestPauseAllApis(): Promise<PauseAllApisResponse> {
   const token = await getRequiredAccessToken();
   const response = await fetch(resolveApiUrl('/api/account/pause-all-apis'), {

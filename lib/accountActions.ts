@@ -34,9 +34,18 @@ import {
   saveServiceTrafficLimitRule,
   type ServiceTrafficLimitRule,
   syncServiceSuspensionFromDb,
+  unmarkFreeAccountImageConsumed,
   type AuthenticatedRequestUser,
 } from './planLimits.ts';
-import { deleteImagesFromR2, isValidMediaKey } from './r2Storage.ts';
+import {
+  deleteImageFromR2,
+  deleteImagesFromR2,
+  isR2Configured,
+  isValidMediaKey,
+  readImageFromR2,
+} from './r2Storage.ts';
+import { fetchProxiedImage } from './imageProxy.ts';
+import { triggerServerAgencyAutoSyncOnServiceUpdated } from './agencySync.ts';
 import {
   checkDailyLimit,
   getTodayUtcDateString,
@@ -495,6 +504,417 @@ export async function deleteUserCoreService(
     ok: true,
     deletedR2Count,
   };
+}
+
+function buildSnapshotWithoutProduct(
+  rawSnapshot: unknown,
+  options: {
+    productId: string;
+    productPosition: number | null;
+    productImageUrl: string;
+  },
+): Record<string, unknown> | null {
+  if (!rawSnapshot || typeof rawSnapshot !== 'object' || Array.isArray(rawSnapshot)) {
+    return null;
+  }
+
+  const snapshot = rawSnapshot as Record<string, unknown>;
+  const nextSnapshot: Record<string, unknown> = { ...snapshot };
+  const rawImages = Array.isArray(snapshot.images) ? snapshot.images : [];
+  const removedKeys = new Set<string>([options.productId]);
+
+  const filteredImages = rawImages.filter((entry, idx) => {
+    if (!entry || typeof entry !== 'object') return true;
+    const img = entry as Record<string, unknown>;
+    const imgId = typeof img.id === 'string' ? img.id : '';
+    const imgUrl = typeof img.url === 'string' ? img.url : '';
+    const imgClean = typeof img.cleanUrl === 'string' ? img.cleanUrl : '';
+
+    const isMatch =
+      imgId === options.productId ||
+      (options.productPosition !== null && idx === options.productPosition) ||
+      (options.productImageUrl &&
+        (imgUrl === options.productImageUrl || imgClean === options.productImageUrl));
+
+    if (isMatch && imgId) {
+      removedKeys.add(imgId);
+    }
+    return !isMatch;
+  });
+
+  nextSnapshot.images = filteredImages;
+
+  const statusMapFields = [
+    'compressionStatuses',
+    'uploadStatuses',
+    'receiveStatuses',
+    'mapStatuses',
+    'mappedResults',
+    'compressionResults',
+  ] as const;
+
+  for (const field of statusMapFields) {
+    const rawMap = snapshot[field];
+    if (rawMap && typeof rawMap === 'object' && !Array.isArray(rawMap)) {
+      const copy = { ...(rawMap as Record<string, unknown>) };
+      for (const k of removedKeys) {
+        delete copy[k];
+      }
+      nextSnapshot[field] = copy;
+    }
+  }
+
+  return nextSnapshot;
+}
+
+export async function deleteServiceProductImageForUser(
+  authUser: AuthenticatedRequestUser,
+  input: {
+    serviceId: string;
+    productId: string;
+    productPosition?: number | null;
+  },
+): Promise<
+  | {
+      ok: true;
+      deletedProductId: string;
+      remainingCount: number | null;
+      deletedR2: boolean;
+    }
+  | { ok: false; status: number; error: string }
+> {
+  const cleanServiceId = input.serviceId.trim();
+  const cleanProductId = input.productId.trim();
+  const validPosition =
+    typeof input.productPosition === 'number' &&
+    Number.isFinite(input.productPosition) &&
+    input.productPosition >= 0
+      ? Math.trunc(input.productPosition)
+      : null;
+
+  if (!cleanServiceId || !cleanProductId) {
+    return {
+      ok: false,
+      status: 400,
+      error: 'Faltan los identificadores del servicio o la imagen.',
+    };
+  }
+
+  // Local-only fallback services do not exist in Supabase
+  if (!UUID_REGEX.test(cleanServiceId)) {
+    return {
+      ok: true,
+      deletedProductId: cleanProductId,
+      remainingCount: null,
+      deletedR2: false,
+    };
+  }
+
+  const userClient = createAuthenticatedUserClient(authUser.accessToken);
+  if (!userClient) {
+    return {
+      ok: false,
+      status: 500,
+      error: 'Configuración de Supabase no disponible en el servidor.',
+    };
+  }
+
+  const [{ data: serviceRow, error: srvErr }, { data: productRows, error: prodErr }] =
+    await Promise.all([
+      userClient
+        .from('servicios')
+        .select('id, public_slug, item_count, snapshot_json')
+        .eq('id', cleanServiceId)
+        .eq('user_id', authUser.userId)
+        .maybeSingle(),
+      userClient
+        .from('servicio_productos')
+        .select('id, position, image_url, r2_key')
+        .eq('servicio_id', cleanServiceId)
+        .eq('user_id', authUser.userId)
+        .order('position', { ascending: true }),
+    ]);
+
+  if (srvErr || prodErr) {
+    return {
+      ok: false,
+      status: 500,
+      error: 'No se pudo consultar el servicio en Supabase.',
+    };
+  }
+
+  if (!serviceRow) {
+    return {
+      ok: false,
+      status: 404,
+      error: 'Servicio no encontrado.',
+    };
+  }
+
+  const productsList = Array.isArray(productRows) ? productRows : [];
+  let target =
+    productsList.find((p) => String(p.id) === cleanProductId) ?? null;
+
+  if (!target && !UUID_REGEX.test(cleanProductId) && validPosition !== null) {
+    target =
+      productsList.find((p) => Number(p.position) === validPosition) ??
+      productsList[validPosition] ??
+      null;
+  }
+
+  if (!target) {
+    return {
+      ok: false,
+      status: 404,
+      error: 'No se encontró la imagen en este servicio.',
+    };
+  }
+
+  const targetId = String(target.id);
+  const targetPosition =
+    typeof target.position === 'number' && Number.isFinite(target.position)
+      ? Math.trunc(target.position)
+      : validPosition;
+  const targetImageUrl =
+    typeof target.image_url === 'string' ? target.image_url.trim() : '';
+
+  const { error: delErr } = await userClient
+    .from('servicio_productos')
+    .delete()
+    .eq('id', targetId)
+    .eq('servicio_id', cleanServiceId)
+    .eq('user_id', authUser.userId);
+
+  if (delErr) {
+    return {
+      ok: false,
+      status: 500,
+      error: 'No se pudo eliminar la imagen del servicio.',
+    };
+  }
+
+  const remainingRows = productsList.filter((p) => String(p.id) !== targetId);
+  const remainingCount = remainingRows.length;
+  const updatedSnapshot = buildSnapshotWithoutProduct(serviceRow.snapshot_json, {
+    productId: targetId,
+    productPosition: targetPosition,
+    productImageUrl: targetImageUrl,
+  });
+
+  await userClient
+    .from('servicios')
+    .update({
+      item_count: remainingCount,
+      ...(updatedSnapshot ? { snapshot_json: updatedSnapshot } : {}),
+      updated_at: new Date().toISOString(),
+    })
+    .eq('id', cleanServiceId)
+    .eq('user_id', authUser.userId);
+
+  let deletedR2 = false;
+  const r2Key = extractSafeMediaKey(target.r2_key, targetImageUrl);
+  if (r2Key) {
+    const stillReferencedLocally = remainingRows.some(
+      (p) => extractSafeMediaKey(p.r2_key, p.image_url) === r2Key,
+    );
+    let stillReferencedElsewhere = false;
+    if (!stillReferencedLocally) {
+      const { count } = await userClient
+        .from('servicio_productos')
+        .select('id', { count: 'exact', head: true })
+        .eq('user_id', authUser.userId)
+        .eq('r2_key', r2Key);
+      stillReferencedElsewhere = typeof count === 'number' && count > 0;
+    }
+    if (!stillReferencedLocally && !stillReferencedElsewhere) {
+      deletedR2 = await deleteImageFromR2(r2Key);
+      if (deletedR2) {
+        unmarkFreeAccountImageConsumed(authUser.userId, r2Key);
+      }
+    }
+  }
+
+  const hasPlus =
+    hasImageBankPlusAccess(authUser.email, authUser.appMetadata) ||
+    isAdminTestEmail(authUser.email);
+
+  if (!hasPlus) {
+    recordInMemoryR2PurgeLedger(authUser.email, 1, false);
+    await userClient
+      .rpc('record_my_r2_purge_usage', {
+        p_purged_images: 1,
+        p_has_plus: false,
+      })
+      .then(() => undefined, () => undefined);
+  }
+
+  invalidateCoreCatalogCache(
+    typeof serviceRow.public_slug === 'string'
+      ? { slug: serviceRow.public_slug }
+      : undefined,
+  );
+  invalidateUserImageQuotaCache(authUser.userId);
+
+  void triggerServerAgencyAutoSyncOnServiceUpdated({
+    authUser,
+    serviceId: cleanServiceId,
+    dedupeKey: `service.updated:img_del:${targetId}:${Date.now()}`,
+  });
+
+  return {
+    ok: true,
+    deletedProductId: targetId,
+    remainingCount,
+    deletedR2,
+  };
+}
+
+function extensionForImageContentType(contentType: string, key?: string | null): string {
+  const lower = contentType.toLowerCase();
+  if (lower.includes('png')) return 'png';
+  if (lower.includes('jpeg') || lower.includes('jpg')) return 'jpg';
+  if (lower.includes('gif')) return 'gif';
+  if (lower.includes('avif')) return 'avif';
+  if (lower.includes('webp')) return 'webp';
+  if (key) {
+    const ext = key.split('.').pop()?.toLowerCase();
+    if (ext && ['webp', 'jpg', 'jpeg', 'png', 'gif', 'avif'].includes(ext)) {
+      return ext === 'jpeg' ? 'jpg' : ext;
+    }
+  }
+  return 'webp';
+}
+
+function sanitizeDownloadBaseName(rawName: unknown, fallback = 'imagen'): string {
+  if (typeof rawName !== 'string' || !rawName.trim()) return fallback;
+  const ascii = rawName
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 48);
+  return ascii || fallback;
+}
+
+export async function downloadServiceProductImageForUser(
+  authUser: AuthenticatedRequestUser,
+  input: {
+    serviceId: string;
+    productId: string;
+  },
+): Promise<
+  | { ok: true; buffer: Buffer; contentType: string; filename: string }
+  | { ok: false; status: number; error: string }
+> {
+  const cleanServiceId = input.serviceId.trim();
+  const cleanProductId = input.productId.trim();
+
+  if (!cleanServiceId || !cleanProductId) {
+    return {
+      ok: false,
+      status: 400,
+      error: 'Faltan los identificadores del servicio o la imagen.',
+    };
+  }
+
+  if (!UUID_REGEX.test(cleanServiceId) || !UUID_REGEX.test(cleanProductId)) {
+    return {
+      ok: false,
+      status: 400,
+      error: 'Identificador inválido para descarga.',
+    };
+  }
+
+  const userClient = createAuthenticatedUserClient(authUser.accessToken);
+  if (!userClient) {
+    return {
+      ok: false,
+      status: 500,
+      error: 'Configuración de Supabase no disponible en el servidor.',
+    };
+  }
+
+  const [{ data: serviceRow, error: srvErr }, { data: productRow, error: prodErr }] =
+    await Promise.all([
+      userClient
+        .from('servicios')
+        .select('id, nombre')
+        .eq('id', cleanServiceId)
+        .eq('user_id', authUser.userId)
+        .maybeSingle(),
+      userClient
+        .from('servicio_productos')
+        .select('id, nombre, image_url, r2_key')
+        .eq('id', cleanProductId)
+        .eq('servicio_id', cleanServiceId)
+        .eq('user_id', authUser.userId)
+        .maybeSingle(),
+    ]);
+
+  if (srvErr || prodErr) {
+    return {
+      ok: false,
+      status: 500,
+      error: 'No se pudo consultar la imagen en Supabase.',
+    };
+  }
+
+  if (!serviceRow || !productRow) {
+    return {
+      ok: false,
+      status: 404,
+      error: 'Imagen no encontrada en este servicio.',
+    };
+  }
+
+  const r2Key = extractSafeMediaKey(productRow.r2_key, productRow.image_url);
+  const baseName = sanitizeDownloadBaseName(
+    productRow.nombre || serviceRow.nombre,
+    'imagen',
+  );
+
+  if (r2Key && isR2Configured()) {
+    try {
+      const stored = await readImageFromR2(r2Key);
+      const ext = extensionForImageContentType(stored.contentType, r2Key);
+      return {
+        ok: true,
+        buffer: stored.buffer,
+        contentType: stored.contentType,
+        filename: `${baseName}.${ext}`,
+      };
+    } catch {
+      // Fallback to verified public URL if R2 read failed
+    }
+  }
+
+  const rawImageUrl =
+    typeof productRow.image_url === 'string' ? productRow.image_url.trim() : '';
+  if (!rawImageUrl || !/^https?:\/\//i.test(rawImageUrl)) {
+    return {
+      ok: false,
+      status: 404,
+      error: 'El archivo de imagen no está disponible.',
+    };
+  }
+
+  try {
+    const fetched = await fetchProxiedImage(rawImageUrl);
+    const ext = extensionForImageContentType(fetched.contentType, r2Key);
+    return {
+      ok: true,
+      buffer: fetched.buffer,
+      contentType: fetched.contentType,
+      filename: `${baseName}.${ext}`,
+    };
+  } catch {
+    return {
+      ok: false,
+      status: 502,
+      error: 'No se pudo descargar el archivo de imagen.',
+    };
+  }
 }
 
 export async function pauseAllUserApis(

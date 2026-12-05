@@ -428,6 +428,15 @@ export interface TranslationDictionary {
     testBtn: string;
     testingBtn: string;
     missingKeyForTestNote: string;
+    menuImages: string;
+    imagesTitle: string;
+    imagesTileAria: (name: string) => string;
+    imagesMenuAria: string;
+    imagesActionDownload: string;
+    imagesActionDelete: string;
+    imagesEmptyTitle: string;
+    imagesDeleteError: string;
+    imagesDownloadError: string;
     menuViewApi: string;
     menuTestEndpoint: string;
     apiHelpLink: string;
@@ -1342,6 +1351,15 @@ const ES_DICTIONARY: TranslationDictionary = {
     testBtn: 'Probar',
     testingBtn: 'Probando…',
     missingKeyForTestNote: 'Pega tu API Key completa arriba o rótala desde Ver API para ejecutar la prueba.',
+    menuImages: 'Imágenes',
+    imagesTitle: 'Imágenes',
+    imagesTileAria: (name) => `Opciones para ${name}`,
+    imagesMenuAria: 'Opciones de imagen',
+    imagesActionDownload: 'Descargar',
+    imagesActionDelete: 'Eliminar',
+    imagesEmptyTitle: 'No hay imágenes en este servicio',
+    imagesDeleteError: 'No se pudo eliminar la imagen. Intenta de nuevo.',
+    imagesDownloadError: 'No se pudo descargar la imagen. Intenta de nuevo.',
     menuViewApi: 'Ver API',
     menuTestEndpoint: 'Probar endpoint',
     menuTraffic: 'Tráfico',
@@ -2542,6 +2560,15 @@ const EN_DICTIONARY: TranslationDictionary = {
     testBtn: 'Test',
     testingBtn: 'Testing…',
     missingKeyForTestNote: 'Paste your full API Key above or rotate it in View API to run the test.',
+    menuImages: 'Images',
+    imagesTitle: 'Images',
+    imagesTileAria: (name) => `Options for ${name}`,
+    imagesMenuAria: 'Image options',
+    imagesActionDownload: 'Download',
+    imagesActionDelete: 'Delete',
+    imagesEmptyTitle: 'No images in this service',
+    imagesDeleteError: 'Could not delete the image. Try again.',
+    imagesDownloadError: 'Could not download the image. Try again.',
     menuViewApi: 'View API',
     menuTestEndpoint: 'Test endpoint',
     menuTraffic: 'Traffic',
@@ -3742,6 +3769,15 @@ const PT_DICTIONARY: TranslationDictionary = {
     testBtn: 'Testar',
     testingBtn: 'Testando…',
     missingKeyForTestNote: 'Cole sua API Key completa acima ou rotacione em Ver API para executar o teste.',
+    menuImages: 'Imagens',
+    imagesTitle: 'Imagens',
+    imagesTileAria: (name) => `Opções para ${name}`,
+    imagesMenuAria: 'Opções da imagem',
+    imagesActionDownload: 'Baixar',
+    imagesActionDelete: 'Excluir',
+    imagesEmptyTitle: 'Não há imagens neste serviço',
+    imagesDeleteError: 'Não foi possível excluir a imagem. Tente novamente.',
+    imagesDownloadError: 'Não foi possível baixar a imagem. Tente novamente.',
     menuViewApi: 'Ver API',
     menuTestEndpoint: 'Testar endpoint',
     menuTraffic: 'Tráfego',

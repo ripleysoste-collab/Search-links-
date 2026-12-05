@@ -26,6 +26,7 @@ interface MobileOrganizationViewProps {
   onRenameService: (serviceId: string, nextName: string) => void;
   onNewProduct: () => void;
   onOpenStore: (service: OrganizationServiceItem) => void;
+  onOpenImages?: (service: OrganizationServiceItem) => void;
   onOpenApiKey: (service: OrganizationServiceItem) => void;
   onOpenEndpointTest: (service: OrganizationServiceItem) => void;
   onOpenTraffic?: (service: OrganizationServiceItem) => void;
@@ -47,6 +48,7 @@ export function MobileOrganizationView({
   onRenameService,
   onNewProduct,
   onOpenStore,
+  onOpenImages,
   onOpenApiKey,
   onOpenEndpointTest,
   onOpenTraffic,
@@ -135,7 +137,7 @@ export function MobileOrganizationView({
     const vw = window.innerWidth;
     const safeTop = 64; // Keeps menu clear of the mobile header bar
     const edgeMargin = 12;
-    const estimatedMenuHeight = 310;
+    const estimatedMenuHeight = 348;
 
     const spaceBelow = vh - edgeMargin - (rect.bottom + 6);
     const spaceAbove = rect.top - 6 - safeTop;
@@ -898,6 +900,21 @@ export function MobileOrganizationView({
                     className="w-48 max-w-[calc(100vw-24px)] rounded-2xl border border-slate-200/95 bg-white shadow-[0_18px_44px_-12px_rgba(15,23,42,0.28)] p-1 z-[80] overflow-y-auto overscroll-contain lg:hidden"
                   >
                     <ul className="divide-y divide-slate-100">
+                      {onOpenImages && (
+                        <li>
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                              setOpenActionMenuServiceId(null);
+                              onOpenImages(activeService);
+                            }}
+                            className="w-full px-3 py-2.5 rounded-xl text-left text-xs font-medium text-slate-800 active:bg-slate-50 cursor-pointer whitespace-nowrap"
+                          >
+                            {t.org.menuImages}
+                          </button>
+                        </li>
+                      )}
                       <li>
                         <button
                           type="button"

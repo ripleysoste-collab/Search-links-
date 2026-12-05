@@ -49,7 +49,9 @@ import {
 } from './lib/planLimits.ts';
 import {
   buildClearQuotaCookiesHeaders,
+  deleteServiceProductImageForUser,
   deleteUserCoreService,
+  downloadServiceProductImageForUser,
   getServiceTrafficLimitsForUser,
   getServiceTrafficMetricsForUser,
   getServiceTrafficSuspendForUser,
@@ -1598,6 +1600,72 @@ async function startServer() {
       return res.json(result);
     },
   );
+
+  app.post(
+    '/api/account/services/images/delete',
+    express.json({ limit: '16kb' }),
+    async (req, res) => {
+      res.setHeader('Cache-Control', 'no-store');
+      const authUser = await verifySupabaseBearerUser(req.headers);
+      if (!authUser) {
+        return res.status(401).json({ error: 'No autorizado.' });
+      }
+      const rawServiceId =
+        typeof req.body?.serviceId === 'string' ? req.body.serviceId.trim() : '';
+      const rawProductId =
+        typeof req.body?.productId === 'string' ? req.body.productId.trim() : '';
+      const rawPosition =
+        typeof req.body?.productPosition === 'number' &&
+        Number.isFinite(req.body.productPosition)
+          ? Math.trunc(req.body.productPosition)
+          : undefined;
+      if (!rawServiceId || !rawProductId) {
+        return res.status(400).json({
+          error: 'Falta el identificador del servicio o del producto.',
+        });
+      }
+      const result = await deleteServiceProductImageForUser(authUser, {
+        serviceId: rawServiceId,
+        productId: rawProductId,
+        productPosition: rawPosition,
+      });
+      if (!result.ok) {
+        return res.status(result.status).json({ error: result.error });
+      }
+      return res.json(result);
+    },
+  );
+
+  app.get('/api/account/services/images/download', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const authUser = await verifySupabaseBearerUser(req.headers);
+    if (!authUser) {
+      return res.status(401).json({ error: 'No autorizado.' });
+    }
+    const rawServiceId =
+      typeof req.query?.serviceId === 'string' ? req.query.serviceId.trim() : '';
+    const rawProductId =
+      typeof req.query?.productId === 'string' ? req.query.productId.trim() : '';
+    if (!rawServiceId || !rawProductId) {
+      return res.status(400).json({
+        error: 'Falta el identificador del servicio o del producto.',
+      });
+    }
+    const result = await downloadServiceProductImageForUser(authUser, {
+      serviceId: rawServiceId,
+      productId: rawProductId,
+    });
+    if (!result.ok) {
+      return res.status(result.status).json({ error: result.error });
+    }
+    res.setHeader('Content-Type', result.contentType);
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename="${result.filename}"`,
+    );
+    return res.send(result.buffer);
+  });
 
   app.get('/api/account/services/traffic-metrics', async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');

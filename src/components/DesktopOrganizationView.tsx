@@ -72,6 +72,7 @@ interface DesktopOrganizationViewProps {
   onRenameService: (serviceId: string, nextName: string) => void;
   onNewProduct: () => void;
   onOpenStore: (service: OrganizationServiceItem) => void;
+  onOpenImages?: (service: OrganizationServiceItem) => void;
   onOpenApiKey: (service: OrganizationServiceItem) => void;
   onOpenEndpointTest: (service: OrganizationServiceItem) => void;
   onOpenTraffic?: (service: OrganizationServiceItem) => void;
@@ -93,6 +94,7 @@ export function DesktopOrganizationView({
   onRenameService,
   onNewProduct,
   onOpenStore,
+  onOpenImages,
   onOpenApiKey,
   onOpenEndpointTest,
   onOpenTraffic,
@@ -873,6 +875,21 @@ export function DesktopOrganizationView({
                             } w-44 rounded-2xl border border-slate-200/95 bg-white shadow-[0_18px_44px_-12px_rgba(15,23,42,0.24)] p-1 z-30`}
                           >
                             <ul className="divide-y divide-slate-100">
+                              {onOpenImages && (
+                                <li>
+                                  <button
+                                    type="button"
+                                    role="menuitem"
+                                    onClick={() => {
+                                      setOpenActionMenuServiceId(null);
+                                      onOpenImages(service);
+                                    }}
+                                    className="w-full px-3 py-2 rounded-xl text-left text-xs font-medium text-slate-800 hover:bg-slate-50 hover:text-slate-950 transition-colors cursor-pointer whitespace-nowrap"
+                                  >
+                                    {t.org.menuImages}
+                                  </button>
+                                </li>
+                              )}
                               <li>
                                 <button
                                   type="button"

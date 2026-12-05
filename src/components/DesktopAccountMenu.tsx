@@ -31,6 +31,10 @@ import {
   ServiceEditView,
   type ProductImageUpdatedEvent,
 } from './ServiceEditView';
+import {
+  ServiceImagesView,
+  type ProductImageDeletedEvent,
+} from './ServiceImagesView';
 import { QuickSecuritySchemaView } from './QuickSecuritySchemaView';
 import { QuickSecurityRotateView } from './QuickSecurityRotateView';
 import type { PlanTier } from '../lib/accountActionsClient';
@@ -78,6 +82,7 @@ export type DesktopMenuView =
   | 'traffic-limit'
   | 'traffic-filter'
   | 'traffic-suspend'
+  | 'service-images'
   | 'service-edit'
   | 'language';
 
@@ -93,6 +98,7 @@ interface DesktopAccountMenuProps {
   selectedTrafficFilterServiceId: string | null;
   trafficFilterPeriod: TrafficFilterPeriod;
   selectedTrafficSuspendServiceId: string | null;
+  selectedImagesServiceId: string | null;
   selectedEditServiceId: string | null;
   onViewChange: (nextView: DesktopMenuView, service?: OrganizationServiceItem) => void;
   onSelectTrafficFilter: (
@@ -111,6 +117,7 @@ interface DesktopAccountMenuProps {
   onToggleServiceActive?: (serviceId: string, nextActive: boolean) => Promise<void>;
   onDeleteService?: (serviceId: string) => Promise<void>;
   onProductImageUpdated?: (event: ProductImageUpdatedEvent) => void;
+  onProductImageDeleted?: (event: ProductImageDeletedEvent) => void;
   onOpenDocumentation: (docId: LegalDocId) => void;
   onOpenPlans: () => void;
   onClose: () => void;
@@ -169,6 +176,7 @@ export function DesktopAccountMenu({
   selectedTrafficFilterServiceId,
   trafficFilterPeriod,
   selectedTrafficSuspendServiceId,
+  selectedImagesServiceId,
   selectedEditServiceId,
   onViewChange,
   onSelectTrafficFilter,
@@ -184,6 +192,7 @@ export function DesktopAccountMenu({
   onToggleServiceActive,
   onDeleteService,
   onProductImageUpdated,
+  onProductImageDeleted,
   onOpenDocumentation,
   onOpenPlans,
   onClose,
@@ -391,6 +400,9 @@ export function DesktopAccountMenu({
   const selectedTrafficSuspendService =
     services.find((srv) => srv.id === selectedTrafficSuspendServiceId) ?? services[0] ?? null;
 
+  const selectedImagesService =
+    services.find((srv) => srv.id === selectedImagesServiceId) ?? services[0] ?? null;
+
   const selectedEditService =
     services.find((srv) => srv.id === selectedEditServiceId) ?? services[0] ?? null;
 
@@ -514,6 +526,7 @@ export function DesktopAccountMenu({
     view === 'traffic-limit' ||
     view === 'traffic-filter' ||
     view === 'traffic-suspend' ||
+    view === 'service-images' ||
     view === 'service-edit' ||
     view === 'language';
   const isServerConnected = serverConnState.autoSyncEnabled;
@@ -548,7 +561,10 @@ export function DesktopAccountMenu({
     !isDesktopServerUpdatesActive &&
     !isDesktopSecretKeyActive;
   const isFullWorkspaceView =
-    isConnectSplitView || view === 'traffic-suspend' || view === 'service-edit';
+    isConnectSplitView ||
+    view === 'traffic-suspend' ||
+    view === 'service-images' ||
+    view === 'service-edit';
   const topTitle =
     view === 'notifications'
       ? t.notifications.title
@@ -576,11 +592,13 @@ export function DesktopAccountMenu({
                           ? t.org.trafficFilterTitle
                           : view === 'traffic-suspend'
                             ? t.org.trafficSuspendTitle
-                            : view === 'service-edit'
-                              ? t.org.editTitle
-                              : view === 'language'
-                                ? t.menu.language
-                                : t.menu.account;
+                            : view === 'service-images'
+                              ? t.org.imagesTitle
+                              : view === 'service-edit'
+                                ? t.org.editTitle
+                                : view === 'language'
+                                  ? t.menu.language
+                                  : t.menu.account;
 
   const handleConfirmSignOut = async () => {
     if (signingOut) return;
@@ -623,11 +641,13 @@ export function DesktopAccountMenu({
                                 ? t.org.trafficFilterTitle
                                 : view === 'traffic-suspend'
                                   ? t.org.trafficSuspendTitle
-                                  : view === 'service-edit'
-                                    ? t.org.editTitle
-                                    : view === 'language'
-                                      ? t.menu.languagesTitle
-                                      : t.menu.accountMenuAria
+                                  : view === 'service-images'
+                                    ? t.org.imagesTitle
+                                    : view === 'service-edit'
+                                      ? t.org.editTitle
+                                      : view === 'language'
+                                        ? t.menu.languagesTitle
+                                        : t.menu.accountMenuAria
           }
           initial={
             shouldReduceMotion
@@ -784,6 +804,7 @@ export function DesktopAccountMenu({
                               view === 'api-key' ||
                               view === 'endpoint-test' ||
                               view === 'traffic' ||
+                              view === 'service-images' ||
                               view === 'service-edit'
                               ? 'organization'
                               : view === 'advanced-settings'
@@ -804,6 +825,7 @@ export function DesktopAccountMenu({
                                   view === 'api-key' ||
                                   view === 'endpoint-test' ||
                                   view === 'traffic' ||
+                                  view === 'service-images' ||
                                   view === 'service-edit'
                                 ? t.menu.backToOrgAria
                                 : view === 'advanced-settings'
@@ -1432,6 +1454,9 @@ export function DesktopAccountMenu({
                     onOpenStore={(service) => {
                       onViewChange('store', service);
                     }}
+                    onOpenImages={(service) => {
+                      onViewChange('service-images', service);
+                    }}
                     onOpenApiKey={(service) => {
                       onViewChange('api-key', service);
                     }}
@@ -1732,6 +1757,21 @@ export function DesktopAccountMenu({
                       onClose();
                       onOpenDocumentation('traffic');
                     }}
+                  />
+                </motion.div>
+              ) : view === 'service-images' && selectedImagesService ? (
+                <motion.div
+                  key="desktop-service-images-view"
+                  initial={shouldReduceMotion ? undefined : { opacity: 0, x: 16 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={shouldReduceMotion ? undefined : { opacity: 0, x: 16 }}
+                  transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+                  className="flex-1 min-h-0 bg-white flex flex-col"
+                >
+                  <ServiceImagesView
+                    service={selectedImagesService}
+                    variant="desktop"
+                    onProductImageDeleted={onProductImageDeleted}
                   />
                 </motion.div>
               ) : view === 'service-edit' && selectedEditService ? (
@@ -2130,6 +2170,9 @@ export function DesktopAccountMenu({
                     onNewProduct={onNewProduct}
                     onOpenStore={(service) => {
                       onViewChange('store', service);
+                    }}
+                    onOpenImages={(service) => {
+                      onViewChange('service-images', service);
                     }}
                     onOpenApiKey={(service) => {
                       onViewChange('api-key', service);
