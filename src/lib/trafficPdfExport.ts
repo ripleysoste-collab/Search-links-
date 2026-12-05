@@ -459,7 +459,7 @@ export async function downloadServiceTrafficReportPdf(input: {
   const dailyRequests = metrics ? metrics.dailyRequests : 0;
   const monthlyServiceRequests = metrics ? metrics.monthlyServiceRequests : 0;
   const accountMonthlyRequests =
-    metrics && metrics.hasCountersTable && metrics.hasMonthCounter
+    metrics && metrics.hasCountersTable
       ? metrics.accountMonthlyRequests
       : fallbackAccountUsed;
   const remainingPlanRequests = Math.max(

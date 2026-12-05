@@ -40,11 +40,12 @@ const MAX_HTML_BYTES = 4 * 1024 * 1024;
 const MAX_JS_BUNDLE_BYTES = 1_500_000;
 const MAX_PROBE_CANDIDATES = 80;
 const MAX_RESULTS = 24;
-const MAX_ALLOWED_RESULTS = 50;
+const MAX_ALLOWED_RESULTS = 150;
 const PROBE_WAVE_SIZE = 28;
 const PROBE_CONCURRENCY = 16;
 const MAX_IMAGE_PROBE_BYTES = 160 * 1024;
 const MAX_SUBPAGES_TO_CRAWL = 3;
+const MAX_SUBPAGE_LINKS_COLLECTED = 12;
 const MAX_JS_BUNDLES_TO_SCAN = 2;
 
 const EXTRACT_CACHE_TTL_MS = 5 * 60_000;
@@ -731,8 +732,9 @@ function collectJsonTreeImages(
   out: RawCandidate[],
   inheritedTitle = '',
   depth = 0,
+  maxOut = 250,
 ) {
-  if (!node || depth > 10 || out.length > 250) return;
+  if (!node || depth > 10 || out.length >= maxOut) return;
 
   if (typeof node === 'string') {
     if (looksLikeImageUrlString(node)) {
@@ -750,8 +752,10 @@ function collectJsonTreeImages(
   }
 
   if (Array.isArray(node)) {
-    for (const item of node.slice(0, 80)) {
-      collectJsonTreeImages(item, baseUrl, out, inheritedTitle, depth + 1);
+    const sliceLimit = Math.max(80, Math.min(220, Math.ceil(maxOut * 0.6)));
+    for (const item of node.slice(0, sliceLimit)) {
+      if (out.length >= maxOut) break;
+      collectJsonTreeImages(item, baseUrl, out, inheritedTitle, depth + 1, maxOut);
     }
     return;
   }
@@ -800,14 +804,15 @@ function collectJsonTreeImages(
           }
         }
       } else {
-        collectJsonTreeImages(val, baseUrl, out, label, depth + 1);
+        collectJsonTreeImages(val, baseUrl, out, label, depth + 1, maxOut);
       }
     }
 
     for (const [key, val] of Object.entries(record)) {
+      if (out.length >= maxOut) break;
       if (priorityImageKeys.includes(key)) continue;
       if (val && typeof val === 'object') {
-        collectJsonTreeImages(val, baseUrl, out, label, depth + 1);
+        collectJsonTreeImages(val, baseUrl, out, label, depth + 1, maxOut);
       }
     }
   }
@@ -1161,7 +1166,7 @@ function collectCandidatesFromHtml(
   const catalogLinks = Array.from(linkScores.entries())
     .sort((a, b) => b[1] - a[1])
     .map(([u]) => u)
-    .slice(0, MAX_SUBPAGES_TO_CRAWL);
+    .slice(0, MAX_SUBPAGE_LINKS_COLLECTED);
 
   const visibleBodyTextLen = $('body').text().replace(/\s+/g, ' ').trim().length;
   const hasSpaMountNode =
@@ -1180,9 +1185,10 @@ async function tryPlatformJsonApis(
   const candidates: RawCandidate[] = [];
   const lowerHint = htmlHint.toLowerCase();
   const parsedPage = new URL(pageUrl);
-  const shopifyLimit = targetMaxResults > 24 ? 60 : 30;
-  const wpLimit = targetMaxResults > 24 ? 50 : 24;
-  const vtexEnd = targetMaxResults > 24 ? 49 : 23;
+  const shopifyLimit = Math.min(250, Math.max(30, Math.ceil(targetMaxResults * 1.4)));
+  const wpLimit = Math.min(100, Math.max(24, Math.ceil(targetMaxResults * 1.25)));
+  const vtexFirstEnd = targetMaxResults > 24 ? 49 : 23;
+  const maxJsonOut = Math.max(250, Math.ceil(targetMaxResults * 2.5));
 
   const endpointsToTry: Array<{
     kind: 'shopify' | 'woo-store' | 'wp-media' | 'squarespace' | 'vtex' | 'generic-json';
@@ -1220,6 +1226,12 @@ async function tryPlatformJsonApis(
       kind: 'woo-store',
       url: `${origin}/wp-json/wc/store/v1/products?per_page=${wpLimit}`,
     });
+    if (targetMaxResults > 80 && lowerHint.includes('woocommerce')) {
+      endpointsToTry.push({
+        kind: 'woo-store',
+        url: `${origin}/wp-json/wc/store/v1/products?per_page=${wpLimit}&page=2`,
+      });
+    }
     if (lowerHint.includes('woocommerce')) {
       endpointsToTry.push({
         kind: 'woo-store',
@@ -1231,6 +1243,12 @@ async function tryPlatformJsonApis(
         kind: 'wp-media',
         url: `${origin}/wp-json/wp/v2/media?per_page=${wpLimit}`,
       });
+      if (targetMaxResults > 80) {
+        endpointsToTry.push({
+          kind: 'wp-media',
+          url: `${origin}/wp-json/wp/v2/media?per_page=${wpLimit}&page=2`,
+        });
+      }
     }
   }
 
@@ -1241,12 +1259,24 @@ async function tryPlatformJsonApis(
     endpointsToTry.push({ kind: 'squarespace', url: sqspUrl.href });
   }
 
-  // VTEX catalog API
+  // VTEX catalog API (50 products max per search window)
   if (lowerHint.includes('vtex')) {
     endpointsToTry.push({
       kind: 'vtex',
-      url: `${origin}/api/catalog_system/pub/products/search?_from=0&_to=${vtexEnd}`,
+      url: `${origin}/api/catalog_system/pub/products/search?_from=0&_to=${vtexFirstEnd}`,
     });
+    if (targetMaxResults > 50) {
+      endpointsToTry.push({
+        kind: 'vtex',
+        url: `${origin}/api/catalog_system/pub/products/search?_from=50&_to=99`,
+      });
+    }
+    if (targetMaxResults > 100) {
+      endpointsToTry.push({
+        kind: 'vtex',
+        url: `${origin}/api/catalog_system/pub/products/search?_from=100&_to=149`,
+      });
+    }
   }
 
   // Magento 2 GraphQL catalog query
@@ -1376,7 +1406,7 @@ async function tryPlatformJsonApis(
           return;
         }
 
-        collectJsonTreeImages(parsed, origin, candidates);
+        collectJsonTreeImages(parsed, origin, candidates, '', 0, maxJsonOut);
       } catch {
         // Platform API not available on this domain
       }
@@ -1386,7 +1416,10 @@ async function tryPlatformJsonApis(
   return candidates;
 }
 
-async function discoverSitemapCatalogUrls(origin: string): Promise<string[]> {
+async function discoverSitemapCatalogUrls(
+  origin: string,
+  maxUrls = MAX_SUBPAGES_TO_CRAWL,
+): Promise<string[]> {
   try {
     const { response } = await safeFetch(`${origin}/sitemap.xml`, {
       headers: { 'User-Agent': BROWSER_HEADER_PROFILES[0]['User-Agent'] },
@@ -1402,7 +1435,7 @@ async function discoverSitemapCatalogUrls(origin: string): Promise<string[]> {
       .filter((u) => u.startsWith(origin) && !EXCLUDED_LINK_KEYWORDS.test(u));
 
     const prioritized = locs.filter((u) => CATALOG_LINK_KEYWORDS.test(u));
-    return (prioritized.length > 0 ? prioritized : locs.slice(1)).slice(0, MAX_SUBPAGES_TO_CRAWL);
+    return (prioritized.length > 0 ? prioritized : locs.slice(1)).slice(0, maxUrls);
   } catch {
     return [];
   }
@@ -1744,7 +1777,8 @@ export async function extractImagesFromUrl(
   if (cached && cached.expiresAt > Date.now()) {
     const hasEnoughImages =
       cached.maxResultsRequested >= targetMaxResults ||
-      cached.result.images.length < cached.maxResultsRequested;
+      (cached.result.images.length < cached.maxResultsRequested &&
+        targetMaxResults <= MAX_RESULTS);
     if (hasEnoughImages) {
       return {
         ...cached.result,
@@ -1787,8 +1821,16 @@ async function runExtractionPipeline(
   rawUrl: string,
   targetMaxResults: number,
 ): Promise<ExtractImagesResult> {
-  const probeCap = targetMaxResults > MAX_RESULTS ? 135 : MAX_PROBE_CANDIDATES;
-  const subpageCap = targetMaxResults > MAX_RESULTS ? 6 : MAX_SUBPAGES_TO_CRAWL;
+  const probeCap = Math.min(
+    340,
+    Math.max(MAX_PROBE_CANDIDATES, Math.ceil(targetMaxResults * 2.2)),
+  );
+  const subpageCap =
+    targetMaxResults <= MAX_RESULTS
+      ? MAX_SUBPAGES_TO_CRAWL
+      : targetMaxResults <= 60
+        ? 6
+        : Math.min(10, Math.ceil(targetMaxResults / 15));
 
   const initialFetch = await fetchHtmlWithFallback(rawUrl);
   const finalUrl = initialFetch.finalUrl;
@@ -1838,7 +1880,7 @@ async function runExtractionPipeline(
       (async () => {
         let subpages = htmlInfo.catalogLinks;
         if (subpages.length === 0) {
-          subpages = await discoverSitemapCatalogUrls(origin);
+          subpages = await discoverSitemapCatalogUrls(origin, subpageCap);
         }
         if (subpages.length === 0) return;
 
@@ -1972,12 +2014,16 @@ async function runExtractionPipeline(
     return false;
   };
 
+  const waveSize = targetMaxResults > 60 ? 36 : PROBE_WAVE_SIZE;
+  const probeDeadlineMs = Date.now() + (targetMaxResults > 60 ? 25_000 : 18_000);
+
   for (
     let i = 0;
     i < orderedCandidates.length && validItems.length < targetMaxResults;
-    i += PROBE_WAVE_SIZE
+    i += waveSize
   ) {
-    const wave = orderedCandidates.slice(i, i + PROBE_WAVE_SIZE);
+    if (i > 0 && Date.now() > probeDeadlineMs) break;
+    const wave = orderedCandidates.slice(i, i + waveSize);
     const probed = await mapWithConcurrency(wave, PROBE_CONCURRENCY, async (candidate) => {
       const result = await probeCandidateWithHdUpgrade(candidate.url, candidate.sourcePageUrl);
       if (!result) return null;
@@ -1996,9 +2042,10 @@ async function runExtractionPipeline(
     const jsFallback = await tryJsRenderedFallback(finalUrl);
     if (jsFallback.candidates.length > 0) {
       usedJsFallback = jsFallback.usedJsFallback;
+      const fallbackProbeLimit = Math.max(48, Math.min(220, Math.ceil(targetMaxResults * 1.6)));
       const fallbackOnly = jsFallback.candidates
         .filter((c) => !dedupedMap.has(computeCanonicalImageKey(c.url)))
-        .slice(0, 48);
+        .slice(0, fallbackProbeLimit);
       const probed = await mapWithConcurrency(fallbackOnly, PROBE_CONCURRENCY, async (candidate) => {
         const result = await probeCandidateWithHdUpgrade(candidate.url, candidate.sourcePageUrl);
         if (!result) return null;

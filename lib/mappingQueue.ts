@@ -24,7 +24,10 @@ import {
   invalidateCoreCatalogCache,
 } from './supabaseServer.ts';
 import { processAndStoreUploadedImage } from './uploadHandler.ts';
-import { triggerServerAgencyAutoSyncOnServiceCreated } from './agencySync.ts';
+import {
+  triggerServerAgencyAutoSyncOnServiceCreated,
+  triggerServerAgencyAutoSyncOnServiceUpdated,
+} from './agencySync.ts';
 
 export const R2_UPLOAD_CONCURRENCY = 4;
 export const QUEUE_BATCH_BEFORE_PAUSE = 6;
@@ -95,12 +98,25 @@ export interface MappingQueueItem {
   mapped: MappedImageMetadata | null;
 }
 
+export interface ExistingServiceProductSnapshot {
+  id: string;
+  position: number;
+  nombre: string;
+  categoria: string;
+  descripcion: string;
+  imageUrl: string;
+  r2Key: string | null;
+  savedPercent: number;
+}
+
 export interface MappingQueueJob {
   id: string;
   userId: string;
   sourceType: 'url' | 'files';
   sourceUrl: string | null;
   serviceId: string | null;
+  appendToExistingService?: boolean;
+  existingItemCount?: number;
   serviceSlug: string;
   serviceName: string | null;
   keyPrefix: string;
@@ -126,6 +142,12 @@ export interface CreateMappingJobInput {
   requestOrigin?: string;
   sourceType: 'url' | 'files';
   sourceUrl?: string | null;
+  targetServiceId?: string | null;
+  targetServiceName?: string | null;
+  existingBasePosition?: number;
+  existingItemCount?: number;
+  existingProducts?: ExistingServiceProductSnapshot[];
+  additionalKeyHashes?: string[];
   serviceSlug: string;
   keyPrefix: string;
   keyHash: string;
@@ -140,6 +162,11 @@ interface JobRuntimeContext {
   cancelled: boolean;
   running: boolean;
   mappingJobsTableMissing: boolean;
+  appendToExistingService: boolean;
+  existingBasePosition: number;
+  existingItemCount: number;
+  existingProductsSnapshot: ExistingServiceProductSnapshot[];
+  additionalKeyHashes: string[];
 }
 
 const NO_ACTIVE_JOB_CACHE_TTL_MS = 30_000;
@@ -217,19 +244,34 @@ function recomputeCounters(job: MappingQueueJob): void {
   job.updatedAt = new Date().toISOString();
 }
 
-function buildServiceSnapshotPayload(job: MappingQueueJob) {
-  const images = job.items.map((item) => ({
-    id: item.clientItemId,
-    url: item.imageUrl,
-    cleanUrl: item.imageUrl,
-    sourcePageUrl: item.originalUrl,
-    alt: item.mapped?.nombre || 'Producto catalogado',
-  }));
+function invalidateJobServiceCaches(
+  job: MappingQueueJob,
+  ctx?: JobRuntimeContext,
+): void {
+  invalidateCoreCatalogCache({ slug: job.serviceSlug, keyHash: job.keyHash });
+  if (ctx?.additionalKeyHashes) {
+    for (const extraHash of ctx.additionalKeyHashes) {
+      if (extraHash && extraHash !== job.keyHash) {
+        invalidateCoreCatalogCache({ keyHash: extraHash });
+      }
+    }
+  }
+}
 
-  const compressionStatuses: Record<string, 'done' | 'error'> = {};
-  const uploadStatuses: Record<string, 'done' | 'error'> = {};
-  const receiveStatuses: Record<string, 'received' | 'error'> = {};
-  const mapStatuses: Record<string, 'waiting' | 'mapping' | 'mapped' | 'error'> = {};
+function buildExistingOnlySnapshot(
+  existingProducts: ExistingServiceProductSnapshot[],
+) {
+  const sorted = [...existingProducts].sort((a, b) => a.position - b.position);
+  const images = sorted.map((prod) => ({
+    id: prod.id,
+    url: prod.imageUrl,
+    cleanUrl: prod.imageUrl,
+    alt: prod.nombre || 'Producto catalogado',
+  }));
+  const compressionStatuses: Record<string, 'done'> = {};
+  const uploadStatuses: Record<string, 'done'> = {};
+  const receiveStatuses: Record<string, 'received'> = {};
+  const mapStatuses: Record<string, 'mapped'> = {};
   const mappedResults: Record<string, MappedImageMetadata> = {};
   const compressionResults: Record<
     string,
@@ -240,6 +282,83 @@ function buildServiceSnapshotPayload(job: MappingQueueJob) {
       compressedBytes: number;
     }
   > = {};
+
+  for (const prod of sorted) {
+    compressionStatuses[prod.id] = 'done';
+    uploadStatuses[prod.id] = 'done';
+    receiveStatuses[prod.id] = 'received';
+    mapStatuses[prod.id] = 'mapped';
+    mappedResults[prod.id] = {
+      nombre: prod.nombre,
+      categoria: prod.categoria,
+      descripcion: prod.descripcion,
+      url: prod.imageUrl,
+    };
+    compressionResults[prod.id] = {
+      url: prod.imageUrl,
+      cleanUrl: prod.imageUrl,
+      savedPercent: prod.savedPercent || 0,
+      compressedBytes: 0,
+    };
+  }
+
+  return {
+    images,
+    compressionStatuses,
+    uploadStatuses,
+    receiveStatuses,
+    mapStatuses,
+    mappedResults,
+    compressionResults,
+  };
+}
+
+function buildServiceSnapshotPayload(
+  job: MappingQueueJob,
+  ctx?: JobRuntimeContext,
+) {
+  const existingBase =
+    ctx?.appendToExistingService && ctx.existingProductsSnapshot.length > 0
+      ? buildExistingOnlySnapshot(ctx.existingProductsSnapshot)
+      : null;
+
+  const images = [
+    ...(existingBase?.images ?? []),
+    ...job.items.map((item) => ({
+      id: item.clientItemId,
+      url: item.imageUrl,
+      cleanUrl: item.imageUrl,
+      sourcePageUrl: item.originalUrl,
+      alt: item.mapped?.nombre || 'Producto catalogado',
+    })),
+  ];
+
+  const compressionStatuses: Record<string, 'done' | 'error'> = {
+    ...(existingBase?.compressionStatuses ?? {}),
+  };
+  const uploadStatuses: Record<string, 'done' | 'error'> = {
+    ...(existingBase?.uploadStatuses ?? {}),
+  };
+  const receiveStatuses: Record<string, 'received' | 'error'> = {
+    ...(existingBase?.receiveStatuses ?? {}),
+  };
+  const mapStatuses: Record<string, 'waiting' | 'mapping' | 'mapped' | 'error'> = {
+    ...(existingBase?.mapStatuses ?? {}),
+  };
+  const mappedResults: Record<string, MappedImageMetadata> = {
+    ...(existingBase?.mappedResults ?? {}),
+  };
+  const compressionResults: Record<
+    string,
+    {
+      url: string;
+      cleanUrl: string;
+      savedPercent: number;
+      compressedBytes: number;
+    }
+  > = {
+    ...(existingBase?.compressionResults ?? {}),
+  };
 
   for (const item of job.items) {
     const uploadFailed = item.r2Deleted || item.uploadStatus === 'error' || !item.imageUrl;
@@ -335,7 +454,7 @@ async function persistSingleMappedProductToSupabase(
 
   try {
     if (!job.serviceId) {
-      const snapshot = buildServiceSnapshotPayload(job);
+      const snapshot = buildServiceSnapshotPayload(job, ctx);
       const firstName = item.mapped.nombre.trim() || 'Producto catalogado';
       const defaultServiceName = `Servicio · ${firstName}`;
       job.serviceName = defaultServiceName;
@@ -377,15 +496,18 @@ async function persistSingleMappedProductToSupabase(
         is_active: true,
       });
 
-      invalidateCoreCatalogCache({ slug: job.serviceSlug, keyHash: job.keyHash });
+      invalidateJobServiceCaches(job, ctx);
     } else {
+      const totalItemCount =
+        (ctx.appendToExistingService ? ctx.existingItemCount : 0) +
+        job.mappedCount;
       // Throttle heavy snapshot_json writes to every 5th mapped item (final snapshot is synced on completion)
       const updatePayload: Record<string, unknown> = {
-        item_count: job.mappedCount,
+        item_count: totalItemCount,
         updated_at: new Date().toISOString(),
       };
       if (job.mappedCount % 5 === 0) {
-        updatePayload.snapshot_json = buildServiceSnapshotPayload(job);
+        updatePayload.snapshot_json = buildServiceSnapshotPayload(job, ctx);
       }
       await supabase
         .from('servicios')
@@ -425,11 +547,14 @@ async function syncFinalSnapshotToSupabase(
   if (!supabase) return;
 
   try {
+    const totalItemCount =
+      (ctx.appendToExistingService ? ctx.existingItemCount : 0) +
+      job.mappedCount;
     await supabase
       .from('servicios')
       .update({
-        item_count: job.mappedCount,
-        snapshot_json: buildServiceSnapshotPayload(job),
+        item_count: totalItemCount,
+        snapshot_json: buildServiceSnapshotPayload(job, ctx),
         updated_at: new Date().toISOString(),
       })
       .eq('id', job.serviceId)
@@ -448,6 +573,27 @@ async function rollbackDraftServiceInSupabase(
   if (!supabase) return;
 
   try {
+    if (ctx.appendToExistingService) {
+      // Never delete the pre-existing service on append Plan B: remove only this batch's appended products and restore original count/snapshot
+      await supabase
+        .from('servicio_productos')
+        .delete()
+        .eq('servicio_id', job.serviceId)
+        .eq('user_id', job.userId)
+        .gte('position', ctx.existingBasePosition);
+
+      await supabase
+        .from('servicios')
+        .update({
+          item_count: ctx.existingItemCount,
+          snapshot_json: buildExistingOnlySnapshot(ctx.existingProductsSnapshot),
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', job.serviceId)
+        .eq('user_id', job.userId);
+      return;
+    }
+
     await supabase
       .from('servicios')
       .delete()
@@ -494,7 +640,7 @@ async function executePlanBForSevereBatchFailure(
   }
 
   await rollbackDraftServiceInSupabase(job, ctx);
-  invalidateCoreCatalogCache({ slug: job.serviceSlug, keyHash: job.keyHash });
+  invalidateJobServiceCaches(job, ctx);
   invalidateUserImageQuotaCache(job.userId);
 
   job.planBRolledBack = true;
@@ -879,7 +1025,7 @@ async function runQueueWorker(jobId: string): Promise<void> {
       } else {
         await syncFinalSnapshotToSupabase(job, ctx);
       }
-      invalidateCoreCatalogCache({ slug: job.serviceSlug, keyHash: job.keyHash });
+      invalidateJobServiceCaches(job, ctx);
       invalidateUserImageQuotaCache(job.userId);
       recomputeCounters(job);
       await persistJobRecordToSupabase(job, ctx);
@@ -895,8 +1041,11 @@ async function runQueueWorker(jobId: string): Promise<void> {
     );
 
     if (job.mappedCount === 0 || (hasFatalFailure && successRatio <= 0.6)) {
-      const reason =
-        job.mappedCount === 0
+      const reason = ctx.appendToExistingService
+        ? job.mappedCount === 0
+          ? 'Plan B activado: ninguna imagen nueva pudo mapearse; se limpiaron de R2 sin afectar tu servicio existente.'
+          : `Plan B activado: el lote nuevo cayó por debajo del umbral mínimo (${job.mappedCount}/${job.totalItems} válidas); se limpiaron solo las imágenes nuevas sin afectar tu servicio existente.`
+        : job.mappedCount === 0
           ? 'Plan B activado: ninguna imagen pudo mapearse correctamente; se eliminaron de R2 automáticamente para no dejar archivos huérfanos.'
           : `Plan B activado: el lote cayó por debajo del umbral mínimo (${job.mappedCount}/${job.totalItems} válidas) por fallos definitivos; se limpiaron las imágenes de R2.`;
       await executePlanBForSevereBatchFailure(job, ctx, reason);
@@ -904,36 +1053,46 @@ async function runQueueWorker(jobId: string): Promise<void> {
     }
 
     await syncFinalSnapshotToSupabase(job, ctx);
-    invalidateCoreCatalogCache({ slug: job.serviceSlug, keyHash: job.keyHash });
+    invalidateJobServiceCaches(job, ctx);
     invalidateUserImageQuotaCache(job.userId);
     job.status = 'completed';
     job.cooldownUntil = null;
     job.notice =
       job.failedCount > 0
-        ? `Catálogo guardado con ${job.mappedCount} productos válidos. Plan B eliminó ${job.planBDeletedKeys} imagen(es) inválida(s) de R2.`
+        ? ctx.appendToExistingService
+          ? `Servicio actualizado con ${job.mappedCount} productos nuevos válidos. Plan B eliminó ${job.planBDeletedKeys} imagen(es) inválida(s) de R2.`
+          : `Catálogo guardado con ${job.mappedCount} productos válidos. Plan B eliminó ${job.planBDeletedKeys} imagen(es) inválida(s) de R2.`
         : null;
     recomputeCounters(job);
     await persistJobRecordToSupabase(job, ctx);
     if (job.serviceId) {
-      void triggerServerAgencyAutoSyncOnServiceCreated({
-        authUser: ctx.authUser,
-        serviceId: job.serviceId,
-        fallbackService: {
-          id: job.serviceId,
-          slug: job.serviceSlug,
-          name: job.serviceName || 'Servicio Search Link',
-          createdAt: job.createdAt,
-          products: job.items
-            .filter((it) => it.status === 'mapped' && Boolean(it.mapped))
-            .map((it) => ({
-              id: it.clientItemId,
-              nombre: it.mapped!.nombre,
-              categoria: it.mapped!.categoria,
-              descripcion: it.mapped!.descripcion,
-              url: it.imageUrl,
-            })),
-        },
-      });
+      if (ctx.appendToExistingService) {
+        void triggerServerAgencyAutoSyncOnServiceUpdated({
+          authUser: ctx.authUser,
+          serviceId: job.serviceId,
+          dedupeKey: `service.updated:${job.serviceId}:${job.id}`,
+        });
+      } else {
+        void triggerServerAgencyAutoSyncOnServiceCreated({
+          authUser: ctx.authUser,
+          serviceId: job.serviceId,
+          fallbackService: {
+            id: job.serviceId,
+            slug: job.serviceSlug,
+            name: job.serviceName || 'Servicio Search Link',
+            createdAt: job.createdAt,
+            products: job.items
+              .filter((it) => it.status === 'mapped' && Boolean(it.mapped))
+              .map((it) => ({
+                id: it.clientItemId,
+                nombre: it.mapped!.nombre,
+                categoria: it.mapped!.categoria,
+                descripcion: it.mapped!.descripcion,
+                url: it.imageUrl,
+              })),
+          },
+        });
+      }
     }
   } finally {
     ctx.pendingUploads.clear();
@@ -977,11 +1136,21 @@ export async function createAndStartMappingJob(
   const nowIso = new Date().toISOString();
   const jobId = `job_${crypto.randomUUID().replace(/-/g, '').slice(0, 18)}`;
 
+  const appendToExistingService = Boolean(
+    input.targetServiceId && input.targetServiceId.trim(),
+  );
+  const existingBasePosition = appendToExistingService
+    ? Math.max(0, Math.trunc(input.existingBasePosition ?? 0))
+    : 0;
+  const existingItemCount = appendToExistingService
+    ? Math.max(0, Math.trunc(input.existingItemCount ?? 0))
+    : 0;
+
   const items: MappingQueueItem[] = input.items.map((item, idx) => {
     const alreadyInR2 = Boolean(item.r2Key && item.imageUrl);
     return {
       clientItemId: item.clientItemId,
-      position: idx,
+      position: existingBasePosition + idx,
       r2Key: item.r2Key || '',
       imageUrl: item.imageUrl || '',
       originalUrl: item.originalUrl,
@@ -1007,9 +1176,11 @@ export async function createAndStartMappingJob(
     userId: input.authUser.userId,
     sourceType: input.sourceType,
     sourceUrl: input.sourceUrl ?? null,
-    serviceId: null,
+    serviceId: appendToExistingService ? input.targetServiceId!.trim() : null,
+    appendToExistingService,
+    existingItemCount: appendToExistingService ? existingItemCount : undefined,
     serviceSlug: input.serviceSlug,
-    serviceName: null,
+    serviceName: appendToExistingService ? input.targetServiceName ?? null : null,
     keyPrefix: input.keyPrefix,
     keyHash: input.keyHash,
     status: needsR2Upload ? 'uploading_r2' : 'running',
@@ -1037,11 +1208,20 @@ export async function createAndStartMappingJob(
     cancelled: false,
     running: false,
     mappingJobsTableMissing: false,
+    appendToExistingService,
+    existingBasePosition,
+    existingItemCount,
+    existingProductsSnapshot: appendToExistingService
+      ? [...(input.existingProducts ?? [])]
+      : [],
+    additionalKeyHashes: appendToExistingService
+      ? [...(input.additionalKeyHashes ?? [])]
+      : [],
   };
 
   noActiveJobCache.delete(input.authUser.userId);
   invalidateUserImageQuotaCache(input.authUser.userId);
-  invalidateCoreCatalogCache({ slug: input.serviceSlug, keyHash: input.keyHash });
+  invalidateJobServiceCaches(job, ctx);
 
   jobsById.set(jobId, job);
   if (latestJobIdByUser.size > 2000) {
@@ -1235,6 +1415,14 @@ export async function getLatestMappingJobForUser(
         cancelled: false,
         running: false,
         mappingJobsTableMissing: false,
+        appendToExistingService: Boolean(hydrated.serviceId),
+        existingBasePosition: hydrated.items.reduce(
+          (minPos, it) => Math.min(minPos, it.position),
+          hydrated.items[0]?.position ?? 0,
+        ),
+        existingItemCount: 0,
+        existingProductsSnapshot: [],
+        additionalKeyHashes: [],
       };
       runtimeByJobId.set(hydrated.id, ctx);
 
@@ -1275,6 +1463,14 @@ export async function getLatestMappingJobForUser(
         cancelled: false,
         running: false,
         mappingJobsTableMissing: false,
+        appendToExistingService: Boolean(hydrated.serviceId),
+        existingBasePosition: hydrated.items.reduce(
+          (minPos, it) => Math.min(minPos, it.position),
+          hydrated.items[0]?.position ?? 0,
+        ),
+        existingItemCount: 0,
+        existingProductsSnapshot: [],
+        additionalKeyHashes: [],
       });
       void runQueueWorker(hydrated.id);
     }
@@ -1321,6 +1517,7 @@ export function countActiveMappingJobsForUser(userId: string): number {
     if (job.userId !== userId) continue;
     if (
       !job.serviceId &&
+      !job.appendToExistingService &&
       (job.status === 'uploading_r2' ||
         job.status === 'running' ||
         job.status === 'cooling_down')
@@ -1329,6 +1526,24 @@ export function countActiveMappingJobsForUser(userId: string): number {
     }
   }
   return activeCount;
+}
+
+export function hasActiveAppendJobForService(
+  userId: string,
+  serviceId: string,
+): boolean {
+  if (!userId || !serviceId) return false;
+  for (const job of jobsById.values()) {
+    if (job.userId !== userId || job.serviceId !== serviceId) continue;
+    if (
+      job.status === 'uploading_r2' ||
+      job.status === 'running' ||
+      job.status === 'cooling_down'
+    ) {
+      return true;
+    }
+  }
+  return false;
 }
 
 export function countInFlightMappingImagesForUser(userId: string): number {

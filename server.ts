@@ -3,6 +3,7 @@ import express from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createClient } from '@supabase/supabase-js';
 import { isBlockedPolicyDomain } from './lib/blockedDomains.ts';
 import { extractImagesFromUrl } from './lib/extractor.ts';
 import { PolicyBlockedDomainError } from './lib/urlSafety.ts';
@@ -13,6 +14,8 @@ import {
   createAndStartMappingJob,
   getLatestMappingJobForUser,
   getMappingJobForUser,
+  hasActiveAppendJobForService,
+  type ExistingServiceProductSnapshot,
   type MappingQueueItemInput,
   type PendingR2UploadPayload,
 } from './lib/mappingQueue.ts';
@@ -24,6 +27,7 @@ import {
 } from './lib/imageEditQueue.ts';
 import { pullServerNotifications } from './lib/serverNotificationsFeed.ts';
 import {
+  ADMIN_EXTRACT_MAX_IMAGES,
   checkAccountCatalogImageQuota,
   checkAndBlockExhaustedGuestImageBank,
   checkAndConsumeGuestExtractQuota,
@@ -91,6 +95,7 @@ import {
 import {
   extractCoreRequestParams,
   getSearchLinkCoreManifest,
+  getSupabaseServerConfig,
   invalidateCoreCatalogCache,
   resolveBrowserEndpointAccess,
   resolveSearchLinkCoreEndpoint,
@@ -276,15 +281,15 @@ async function startServer() {
       const extractPlanTier = authUser
         ? resolveUserPlanTier(authUser.email, authUser.appMetadata)
         : 'free';
-      const tierMaxImages = authUser
-        ? getPlanLimitsForTier(extractPlanTier).maxImages
+      const tierExtractMaxImages = authUser
+        ? getPlanLimitsForTier(extractPlanTier).maxExtractImagesPerUrl
         : GUEST_EXTRACT_MAX_IMAGES;
 
       const maxResults = !authUser
         ? GUEST_EXTRACT_MAX_IMAGES
         : isAdminTestEmail(authUser.email)
-          ? Math.min(requestedMax ?? 50, 50)
-          : Math.min(requestedMax ?? tierMaxImages, tierMaxImages);
+          ? Math.min(requestedMax ?? ADMIN_EXTRACT_MAX_IMAGES, ADMIN_EXTRACT_MAX_IMAGES)
+          : Math.min(requestedMax ?? tierExtractMaxImages, tierExtractMaxImages);
 
       const result = await extractImagesFromUrl(rawUrl, { maxResults });
 
@@ -296,7 +301,11 @@ async function startServer() {
         });
       }
 
-      return res.json(result);
+      return res.json({
+        ...result,
+        extractLimit: maxResults,
+        planTier: extractPlanTier,
+      });
     } catch (err) {
       if (err instanceof PolicyBlockedDomainError) {
         return res.status(403).json({
@@ -636,15 +645,22 @@ async function startServer() {
           typeof body.sourceUrl === 'string' && body.sourceUrl.trim()
             ? body.sourceUrl.trim()
             : null;
-        const serviceSlug =
+        const targetServiceId =
+          typeof body.targetServiceId === 'string' && body.targetServiceId.trim()
+            ? body.targetServiceId.trim()
+            : null;
+        let serviceSlug =
           typeof body.serviceSlug === 'string' ? body.serviceSlug.trim() : '';
-        const keyPrefix =
+        let keyPrefix =
           typeof body.keyPrefix === 'string' ? body.keyPrefix.trim() : '';
-        const keyHash =
+        let keyHash =
           typeof body.keyHash === 'string' ? body.keyHash.trim() : '';
         const rawItems = Array.isArray(body.items) ? body.items : [];
 
-        if (!serviceSlug || !keyPrefix || !keyHash || rawItems.length === 0) {
+        if (
+          rawItems.length === 0 ||
+          (!targetServiceId && (!serviceSlug || !keyPrefix || !keyHash))
+        ) {
           return res.status(400).json({
             error: 'Faltan datos válidos del lote para iniciar en segundo plano.',
           });
@@ -741,25 +757,133 @@ async function startServer() {
           });
         }
 
+        let targetServiceName: string | null = null;
+        let existingBasePosition = 0;
+        let existingItemCount = 0;
+        let existingProducts: ExistingServiceProductSnapshot[] = [];
+        let additionalKeyHashes: string[] = [];
+
+        if (targetServiceId) {
+          if (hasActiveAppendJobForService(authUser.userId, targetServiceId)) {
+            return res.status(409).json({
+              error:
+                'Ese servicio ya tiene una actualización en curso. Espera a que termine.',
+            });
+          }
+
+          const { url: supabaseUrl, key: supabaseAnonKey } =
+            getSupabaseServerConfig();
+          if (!supabaseUrl || !supabaseAnonKey) {
+            return res.status(503).json({
+              error: 'Configuración de base de datos no disponible temporalmente.',
+            });
+          }
+
+          const userClient = createClient(supabaseUrl, supabaseAnonKey, {
+            auth: { persistSession: false, autoRefreshToken: false },
+            global: {
+              headers: {
+                Authorization: `Bearer ${authUser.accessToken}`,
+              },
+            },
+          });
+
+          const { data: existingService, error: existingServiceErr } =
+            await userClient
+              .from('servicios')
+              .select(
+                'id, public_slug, nombre, item_count, servicio_productos(id, position, nombre, categoria, descripcion, image_url, r2_key, saved_percent), servicio_api_keys(key_prefix, key_hash, is_active)',
+              )
+              .eq('id', targetServiceId)
+              .eq('user_id', authUser.userId)
+              .maybeSingle();
+
+          if (existingServiceErr || !existingService?.id) {
+            return res.status(404).json({
+              error: 'El servicio seleccionado no existe o no pertenece a tu cuenta.',
+            });
+          }
+
+          serviceSlug = String(existingService.public_slug || serviceSlug || '');
+          targetServiceName =
+            typeof existingService.nombre === 'string' && existingService.nombre.trim()
+              ? existingService.nombre.trim()
+              : 'Servicio Search Link';
+
+          const rawProds = Array.isArray(existingService.servicio_productos)
+            ? (existingService.servicio_productos as Array<Record<string, unknown>>)
+            : [];
+          existingProducts = rawProds.map((p, idx) => ({
+            id: String(p.id || `existing-${idx}`),
+            position:
+              typeof p.position === 'number' && Number.isFinite(p.position)
+                ? Math.trunc(p.position)
+                : idx,
+            nombre: String(p.nombre || ''),
+            categoria: String(p.categoria || ''),
+            descripcion: String(p.descripcion || ''),
+            imageUrl: String(p.image_url || ''),
+            r2Key: typeof p.r2_key === 'string' && p.r2_key ? p.r2_key : null,
+            savedPercent:
+              typeof p.saved_percent === 'number' && Number.isFinite(p.saved_percent)
+                ? Math.trunc(p.saved_percent)
+                : 0,
+          }));
+
+          const maxExistingPos = existingProducts.reduce(
+            (maxPos, p) => Math.max(maxPos, p.position),
+            -1,
+          );
+          existingBasePosition = maxExistingPos + 1;
+          existingItemCount = Math.max(
+            typeof existingService.item_count === 'number' &&
+              Number.isFinite(existingService.item_count)
+              ? Math.max(0, Math.trunc(existingService.item_count))
+              : 0,
+            existingProducts.length,
+          );
+
+          const rawKeys = Array.isArray(existingService.servicio_api_keys)
+            ? (existingService.servicio_api_keys as Array<Record<string, unknown>>)
+            : [];
+          const activeKeys = rawKeys.filter((k) => k.is_active !== false);
+          const primaryKey = activeKeys[0] || rawKeys[0];
+          if (primaryKey) {
+            keyPrefix =
+              typeof primaryKey.key_prefix === 'string' && primaryKey.key_prefix
+                ? primaryKey.key_prefix
+                : keyPrefix;
+            keyHash =
+              typeof primaryKey.key_hash === 'string' && primaryKey.key_hash
+                ? primaryKey.key_hash
+                : keyHash;
+          }
+          additionalKeyHashes = rawKeys
+            .map((k) => (typeof k.key_hash === 'string' ? k.key_hash : ''))
+            .filter(Boolean);
+        }
+
         const isAdminAccount = isAdminTestEmail(authUser.email);
         const planTier = resolveUserPlanTier(authUser.email, authUser.appMetadata);
 
         if (!isAdminAccount) {
           const tierLimits = getPlanLimitsForTier(planTier);
-          const dbServicesCount = await fetchUserActiveDbServicesCount(authUser);
-          const inFlightServicesCount = countActiveMappingJobsForUser(authUser.userId);
-          const totalActiveServices = dbServicesCount + inFlightServicesCount;
-          if (totalActiveServices >= tierLimits.maxServices) {
-            return res.status(429).json({
-              quotaExceeded: true,
-              serviceLimitExceeded: true,
-              used: totalActiveServices,
-              limit: tierLimits.maxServices,
-              error:
-                planTier === 'free'
-                  ? `Has alcanzado el límite de ${tierLimits.maxServices} servicios activos del plan gratuito.`
-                  : `Has alcanzado el límite de ${tierLimits.maxServices} servicios activos del plan ${getPlanDisplayName(planTier)}.`,
-            });
+          if (!targetServiceId) {
+            const dbServicesCount = await fetchUserActiveDbServicesCount(authUser);
+            const inFlightServicesCount = countActiveMappingJobsForUser(authUser.userId);
+            const totalActiveServices = dbServicesCount + inFlightServicesCount;
+            if (totalActiveServices >= tierLimits.maxServices) {
+              return res.status(429).json({
+                quotaExceeded: true,
+                serviceLimitExceeded: true,
+                used: totalActiveServices,
+                limit: tierLimits.maxServices,
+                error:
+                  planTier === 'free'
+                    ? `Has alcanzado el límite de ${tierLimits.maxServices} servicios activos del plan gratuito.`
+                    : `Has alcanzado el límite de ${tierLimits.maxServices} servicios activos del plan ${getPlanDisplayName(planTier)}.`,
+              });
+            }
           }
 
           if (items.length > tierLimits.maxImages) {
@@ -787,10 +911,10 @@ async function startServer() {
             });
           }
         } else {
-          if (items.length > 50) {
+          if (items.length > ADMIN_EXTRACT_MAX_IMAGES) {
             return res.status(429).json({
               quotaExceeded: true,
-              error: 'El lote excede el máximo permitido (50 imágenes).',
+              error: `El lote excede el máximo permitido (${ADMIN_EXTRACT_MAX_IMAGES} imágenes).`,
             });
           }
         }
@@ -800,6 +924,12 @@ async function startServer() {
           requestOrigin: getRequestOrigin(req.headers),
           sourceType,
           sourceUrl,
+          targetServiceId,
+          targetServiceName,
+          existingBasePosition,
+          existingItemCount,
+          existingProducts,
+          additionalKeyHashes,
           serviceSlug,
           keyPrefix,
           keyHash,

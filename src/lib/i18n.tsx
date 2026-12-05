@@ -101,11 +101,17 @@ export interface TranslationDictionary {
     adminExtractOnlyNotice: (count: number) => string;
     domainRightsPromptQuestion: string;
     domainRightsPromptAccept: string;
+    domainRightsPromptConfirm: string;
     domainPromptQuestion: string;
     domainPromptCancel: string;
     domainPromptContinue: string;
     savedCatalogPromptQuestion: string;
     savedCatalogPromptAccept: string;
+    serviceDestinationPromptQuestion: string;
+    serviceDestinationNewOption: string;
+    serviceDestinationChange: string;
+    serviceDestinationConfirmNew: string;
+    serviceDestinationConfirmExisting: (serviceName: string) => string;
     noSavedCatalogImagesError: string;
     savedCatalogAuthRequiredError: string;
     invalidImageFilesError: string;
@@ -113,6 +119,7 @@ export interface TranslationDictionary {
     mapImageError: string;
     serviceDefaultPrefix: (productName: string) => string;
     coreSavedNotice: string;
+    coreUpdatedNotice: string;
     imageFallbackAlt: (index: number) => string;
     openAccountMenuAria: (name: string) => string;
     openAuthAria: string;
@@ -258,6 +265,8 @@ export interface TranslationDictionary {
     serviceFirstBody: (serviceName: string, productCount: number) => string;
     serviceCreatedTitle: (serviceName: string) => string;
     serviceCreatedBody: (serviceName: string, productCount: number) => string;
+    serviceUpdatedTitle: (serviceName: string) => string;
+    serviceUpdatedBody: (serviceName: string, addedCount: number, totalCount: number) => string;
     serviceRejectedTitle: string;
     serviceRejectedBody: (reason?: string) => string;
     serviceErrorTitle: string;
@@ -908,12 +917,20 @@ const ES_DICTIONARY: TranslationDictionary = {
     domainRightsPromptQuestion:
       'Al confirmar, aceptas que estas imágenes son de tu propiedad o cuentas con licencia y permiso de uso, siendo tu responsabilidad y no de Search Link.',
     domainRightsPromptAccept: 'Aceptar',
+    domainRightsPromptConfirm: 'Confirmar',
     domainPromptQuestion:
       'Si lo deseas, puedes detenerlo y subir desde almacenamiento.',
     domainPromptCancel: 'Cancelar',
     domainPromptContinue: 'Continuar',
     savedCatalogPromptQuestion: '¿Estás seguro de usar las imágenes del catálogo?',
     savedCatalogPromptAccept: 'Aceptar',
+    serviceDestinationPromptQuestion: '¿Dónde quieres alojar este servicio?',
+    serviceDestinationNewOption: 'Nuevo',
+    serviceDestinationChange: 'Cambiar',
+    serviceDestinationConfirmNew:
+      '¿Confirmas crear un nuevo servicio con estas imágenes?',
+    serviceDestinationConfirmExisting: (name) =>
+      `¿Confirmas agregar estas imágenes a «${name}»?`,
     noSavedCatalogImagesError: 'No encontramos imágenes guardadas.',
     savedCatalogAuthRequiredError: 'Inicia sesión con Google para procesar tu catálogo.',
     invalidImageFilesError: 'Por favor selecciona archivos de imagen válidos.',
@@ -921,6 +938,7 @@ const ES_DICTIONARY: TranslationDictionary = {
     mapImageError: 'Error al renderizar y mapear la imagen con IA.',
     serviceDefaultPrefix: (name) => `Servicio ${name}`,
     coreSavedNotice: 'Servicio y API guardados en Search Link Core.',
+    coreUpdatedNotice: 'Servicio actualizado con los nuevos productos.',
     imageFallbackAlt: (index) => `Imagen ${index}`,
     openAccountMenuAria: (name) => `Abrir menú de cuenta (${name})`,
     openAuthAria: 'Abrir registro de cuenta',
@@ -1941,6 +1959,9 @@ const ES_DICTIONARY: TranslationDictionary = {
     serviceCreatedTitle: (name) => `Nuevo servicio creado: ${name}`,
     serviceCreatedBody: (name, count) =>
       `El servicio «${name}» se creó correctamente con ${count} producto${count === 1 ? '' : 's'} mapeado${count === 1 ? '' : 's'} y su endpoint ya está disponible.`,
+    serviceUpdatedTitle: (name) => `Servicio actualizado: ${name}`,
+    serviceUpdatedBody: (name, added, total) =>
+      `Se agregaron ${added} producto${added === 1 ? '' : 's'} nuevo${added === 1 ? '' : 's'} a «${name}» (total: ${total}). Tu endpoint y API Key siguen iguales.`,
     serviceRejectedTitle: 'No pudimos aprobar tu nuevo servicio',
     serviceRejectedBody: (reason) =>
       reason?.trim()
@@ -2081,12 +2102,20 @@ const EN_DICTIONARY: TranslationDictionary = {
     domainRightsPromptQuestion:
       'By confirming, you agree that you own these images or hold a valid license and permission to use them, under your sole responsibility and not Search Link’s.',
     domainRightsPromptAccept: 'Accept',
+    domainRightsPromptConfirm: 'Confirm',
     domainPromptQuestion:
       "If you'd like, you can stop here and upload from storage.",
     domainPromptCancel: 'Cancel',
     domainPromptContinue: 'Continue',
     savedCatalogPromptQuestion: 'Are you sure you want to use the catalog images?',
     savedCatalogPromptAccept: 'Accept',
+    serviceDestinationPromptQuestion: 'Where do you want to host this service?',
+    serviceDestinationNewOption: 'New',
+    serviceDestinationChange: 'Change',
+    serviceDestinationConfirmNew:
+      'Confirm creating a new service with these images?',
+    serviceDestinationConfirmExisting: (name) =>
+      `Confirm adding these images to "${name}"?`,
     noSavedCatalogImagesError: 'No saved images found.',
     savedCatalogAuthRequiredError: 'Sign in with Google to process your catalog.',
     invalidImageFilesError: 'Please select valid image files.',
@@ -2094,6 +2123,7 @@ const EN_DICTIONARY: TranslationDictionary = {
     mapImageError: 'Failed to render and map image with AI.',
     serviceDefaultPrefix: (name) => `${name} Service`,
     coreSavedNotice: 'Service & API saved to Search Link Core.',
+    coreUpdatedNotice: 'Service updated with your new products.',
     imageFallbackAlt: (index) => `Image ${index}`,
     openAccountMenuAria: (name) => `Open account menu (${name})`,
     openAuthAria: 'Open account sign in',
@@ -3115,6 +3145,9 @@ const EN_DICTIONARY: TranslationDictionary = {
     serviceCreatedTitle: (name) => `New service created: ${name}`,
     serviceCreatedBody: (name, count) =>
       `Your service “${name}” was created with ${count} mapped product${count === 1 ? '' : 's'} and its endpoint is now live.`,
+    serviceUpdatedTitle: (name) => `Service updated: ${name}`,
+    serviceUpdatedBody: (name, added, total) =>
+      `Added ${added} new product${added === 1 ? '' : 's'} to “${name}” (${total} total). Your endpoint URL and API key remain unchanged.`,
     serviceRejectedTitle: 'We could not approve your new service',
     serviceRejectedBody: (reason) =>
       reason?.trim()
@@ -3255,12 +3288,20 @@ const PT_DICTIONARY: TranslationDictionary = {
     domainRightsPromptQuestion:
       'Ao confirmar, você concorda que estas imagens são de sua propriedade ou possui licença e permissão de uso, sob sua exclusiva responsabilidade e não do Search Link.',
     domainRightsPromptAccept: 'Aceitar',
+    domainRightsPromptConfirm: 'Confirmar',
     domainPromptQuestion:
       'Se quiser, você pode parar aqui e enviar do armazenamento.',
     domainPromptCancel: 'Cancelar',
     domainPromptContinue: 'Continuar',
     savedCatalogPromptQuestion: 'Tem certeza de que deseja usar as imagens do catálogo?',
     savedCatalogPromptAccept: 'Aceitar',
+    serviceDestinationPromptQuestion: 'Onde você quer hospedar este serviço?',
+    serviceDestinationNewOption: 'Novo',
+    serviceDestinationChange: 'Alterar',
+    serviceDestinationConfirmNew:
+      'Confirmar a criação de um novo serviço com estas imagens?',
+    serviceDestinationConfirmExisting: (name) =>
+      `Confirmar adicionar estas imagens a "${name}"?`,
     noSavedCatalogImagesError: 'Não encontramos imagens salvas.',
     savedCatalogAuthRequiredError: 'Entre com o Google para processar seu catálogo.',
     invalidImageFilesError: 'Por favor, selecione arquivos de imagem válidos.',
@@ -3268,6 +3309,7 @@ const PT_DICTIONARY: TranslationDictionary = {
     mapImageError: 'Erro ao renderizar e mapear a imagem com IA.',
     serviceDefaultPrefix: (name) => `Serviço ${name}`,
     coreSavedNotice: 'Serviço e API salvos no Search Link Core.',
+    coreUpdatedNotice: 'Serviço atualizado com os novos produtos.',
     imageFallbackAlt: (index) => `Imagem ${index}`,
     openAccountMenuAria: (name) => `Abrir menu da conta (${name})`,
     openAuthAria: 'Abrir cadastro de conta',
@@ -4291,6 +4333,9 @@ const PT_DICTIONARY: TranslationDictionary = {
     serviceCreatedTitle: (name) => `Novo serviço criado: ${name}`,
     serviceCreatedBody: (name, count) =>
       `O serviço “${name}” foi criado com ${count} produto${count === 1 ? '' : 's'} mapeado${count === 1 ? '' : 's'} e seu endpoint já está ativo.`,
+    serviceUpdatedTitle: (name) => `Serviço atualizado: ${name}`,
+    serviceUpdatedBody: (name, added, total) =>
+      `Adicionamos ${added} novo${added === 1 ? '' : 's'} produto${added === 1 ? '' : 's'} em “${name}” (total: ${total}). Seu endpoint e chave de API continuam os mesmos.`,
     serviceRejectedTitle: 'Não foi possível aprovar seu novo serviço',
     serviceRejectedBody: (reason) =>
       reason?.trim()

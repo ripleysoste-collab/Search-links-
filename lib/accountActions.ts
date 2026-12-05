@@ -1987,8 +1987,14 @@ export async function saveServiceTrafficSuspendForUser(
     }
   }
 
+  let finalNormalized = normalizeSuspensionState(
+    nextIsSuspended,
+    nextSuspendedUntil,
+    nextSuspendMessage,
+  );
+
   if (userClient && !sqlMigrationMissing) {
-    const { error: upsertErr } = await userClient
+    const { data: upsertedRow, error: upsertErr } = await userClient
       .from('servicio_limites')
       .upsert(
         {
@@ -2005,7 +2011,9 @@ export async function saveServiceTrafficSuspendForUser(
           suspend_message: nextSuspendMessage,
         },
         { onConflict: 'servicio_id' },
-      );
+      )
+      .select('is_suspended, suspended_until, suspend_message')
+      .maybeSingle();
 
     if (upsertErr) {
       if (
@@ -2020,6 +2028,16 @@ export async function saveServiceTrafficSuspendForUser(
           error: `No se pudo actualizar la suspensión en Supabase: ${upsertErr.message}`,
         };
       }
+    } else if (upsertedRow) {
+      finalNormalized = normalizeSuspensionState(
+        upsertedRow.is_suspended === true,
+        typeof upsertedRow.suspended_until === 'string'
+          ? upsertedRow.suspended_until
+          : null,
+        typeof upsertedRow.suspend_message === 'string'
+          ? upsertedRow.suspend_message
+          : '',
+      );
     }
   }
 
@@ -2033,15 +2051,15 @@ export async function saveServiceTrafficSuspendForUser(
     antiBurstEnabled: resolvedAntiBurst,
     quickSecuritySecret: resolvedSecret,
     quickSecurityEnabled: resolvedQuickSecurityEnabled,
-    isSuspended: nextIsSuspended,
-    suspendedUntil: nextSuspendedUntil,
-    suspendMessage: nextSuspendMessage,
+    isSuspended: finalNormalized.isSuspended,
+    suspendedUntil: finalNormalized.suspendedUntil,
+    suspendMessage: finalNormalized.suspendMessage,
   });
   syncServiceSuspensionFromDb({
     serviceId: cleanId,
-    isSuspended: nextIsSuspended,
-    suspendedUntil: nextSuspendedUntil,
-    suspendMessage: nextSuspendMessage,
+    isSuspended: finalNormalized.isSuspended,
+    suspendedUntil: finalNormalized.suspendedUntil,
+    suspendMessage: finalNormalized.suspendMessage,
   });
 
   invalidateServiceLimitHydrationCache(cleanId);
@@ -2051,10 +2069,10 @@ export async function saveServiceTrafficSuspendForUser(
     ok: true,
     suspend: {
       serviceId: cleanId,
-      isSuspended: nextIsSuspended,
-      suspendedUntil: nextSuspendedUntil,
-      remainingSeconds: computeRemainingSeconds(nextSuspendedUntil),
-      suspendMessage: nextSuspendMessage,
+      isSuspended: finalNormalized.isSuspended,
+      suspendedUntil: finalNormalized.suspendedUntil,
+      remainingSeconds: computeRemainingSeconds(finalNormalized.suspendedUntil),
+      suspendMessage: finalNormalized.suspendMessage,
       defaultMessage: DEFAULT_SUSPEND_MESSAGE,
       ...(sqlMigrationMissing ? { sqlMigrationMissing: true } : {}),
     },

@@ -234,10 +234,9 @@ export function ServiceTrafficLimitView({
       const fallbackUsed = Number.isFinite(fallbackAccountRef.current)
         ? Math.max(0, Math.trunc(fallbackAccountRef.current))
         : 0;
-      const usedMonthly =
-        nextMetrics.hasCountersTable && nextMetrics.hasMonthCounter
-          ? nextMetrics.accountMonthlyRequests
-          : fallbackUsed;
+      const usedMonthly = nextMetrics.hasCountersTable
+        ? nextMetrics.accountMonthlyRequests
+        : fallbackUsed;
       return Math.max(0, limits.maxApiRequestsMonthly - usedMonthly);
     };
 
@@ -395,7 +394,7 @@ export function ServiceTrafficLimitView({
     ? Math.max(0, Math.trunc(totalAccountRequests))
     : 0;
   const usedMonthlyRequests =
-    metrics && metrics.hasCountersTable && metrics.hasMonthCounter
+    metrics && metrics.hasCountersTable
       ? metrics.accountMonthlyRequests
       : fallbackAccountUsed;
   const remainingPlanRequests = Math.max(

@@ -5,6 +5,7 @@ export type PlanTier = 'free' | 'plus' | 'plus_max' | 'pro' | 'pro_max';
 
 export interface PlanLimitsSpec {
   maxImages: number;
+  maxExtractImagesPerUrl: number;
   maxServices: number;
   maxImageEditsMonthly: number;
   maxImageEditsDaily: number;
@@ -17,6 +18,7 @@ export interface PlanLimitsSpec {
 export const CLIENT_PLAN_LIMITS_BY_TIER: Record<PlanTier, PlanLimitsSpec> = {
   free: {
     maxImages: 20,
+    maxExtractImagesPerUrl: 20,
     maxServices: 3,
     maxImageEditsMonthly: 2,
     maxImageEditsDaily: 2,
@@ -27,6 +29,7 @@ export const CLIENT_PLAN_LIMITS_BY_TIER: Record<PlanTier, PlanLimitsSpec> = {
   },
   plus: {
     maxImages: 80,
+    maxExtractImagesPerUrl: 40,
     maxServices: 5,
     maxImageEditsMonthly: 12,
     maxImageEditsDaily: 2,
@@ -37,6 +40,7 @@ export const CLIENT_PLAN_LIMITS_BY_TIER: Record<PlanTier, PlanLimitsSpec> = {
   },
   plus_max: {
     maxImages: 160,
+    maxExtractImagesPerUrl: 60,
     maxServices: 10,
     maxImageEditsMonthly: 30,
     maxImageEditsDaily: 5,
@@ -47,6 +51,7 @@ export const CLIENT_PLAN_LIMITS_BY_TIER: Record<PlanTier, PlanLimitsSpec> = {
   },
   pro: {
     maxImages: 350,
+    maxExtractImagesPerUrl: 100,
     maxServices: 20,
     maxImageEditsMonthly: 75,
     maxImageEditsDaily: 10,
@@ -57,6 +62,7 @@ export const CLIENT_PLAN_LIMITS_BY_TIER: Record<PlanTier, PlanLimitsSpec> = {
   },
   pro_max: {
     maxImages: 600,
+    maxExtractImagesPerUrl: 150,
     maxServices: 50,
     maxImageEditsMonthly: 150,
     maxImageEditsDaily: 20,

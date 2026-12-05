@@ -336,9 +336,6 @@ BEGIN
     NEW.daily_limit := LEAST(GREATEST(coalesce(NEW.daily_limit, 400), 1), 400);
     NEW.anti_burst_enabled := true;
     NEW.quick_security_enabled := false;
-    NEW.is_suspended := false;
-    NEW.suspended_until := NULL;
-    NEW.suspend_message := '';
   END IF;
 
   RETURN NEW;

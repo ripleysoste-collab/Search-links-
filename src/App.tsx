@@ -133,7 +133,7 @@ import {
 } from './lib/notificationsStore';
 
 const MAX_GUEST_EXTRACT_IMAGES = 10;
-const MAX_ADMIN_EXTRACT_IMAGES = 50;
+const MAX_ADMIN_EXTRACT_IMAGES = 150;
 const ADMIN_EXTRACT_ONLY_EMAIL = '';
 const PLUS_TEST_EMAILS = ['jonhn295@gmail.com', 'jonnh295@gmail.com'];
 const PLUS_MAX_TEST_EMAILS = [
@@ -314,10 +314,13 @@ export default function App() {
   );
   const [pendingDomainBatch, setPendingDomainBatch] = useState<{
     items: CatalogImageItem[];
-    originUrl: string;
+    sources: BatchImageSource[];
+    originUrl: string | null;
     overflowNotice: string | null;
-    promptKind?: 'domain' | 'savedCatalog';
-    legalAccepted?: boolean;
+    promptKind: 'domain' | 'savedCatalog' | 'files';
+    step: 'rights' | 'continue' | 'destination' | 'confirm_destination';
+    selectedTargetServiceId: string | null;
+    selectedTargetServiceName: string | null;
   } | null>(null);
   const [authUser, setAuthUser] = useState<User | null>(null);
   const [orgProfile, setOrgProfile] = useState<OrganizationProfile>({
@@ -571,6 +574,12 @@ export default function App() {
       accountPlanTierRef.current,
     ).maxServices;
     return totalServices >= maxServices;
+  };
+
+  const canCreateOrAppendService = (user: User | null): boolean => {
+    if (!user) return true;
+    if (!isFreeServiceLimitReached(user)) return true;
+    return orgServicesRef.current.length > 0;
   };
 
   const getServiceLimitErrorText = (): string => {
@@ -1405,21 +1414,39 @@ export default function App() {
       return;
     }
 
+    const isAppendJob = Boolean(job.appendToExistingService);
+    const existingLocalMatch = orgServicesRef.current.find(
+      (srv) =>
+        (job.serviceId && srv.id === job.serviceId) ||
+        (srv.slug && srv.slug === job.serviceSlug),
+    );
+
     const cachedCreds = readPendingJobCredentials(userId, job.id);
     const endpointUrl =
       mintedCredentials?.endpointUrl ||
       cachedCreds?.endpointUrl ||
+      existingLocalMatch?.endpointUrl ||
       buildCoreServiceEndpointUrl(job.serviceSlug);
     const displayKey =
+      (isAppendJob &&
+      existingLocalMatch &&
+      isRawCoreApiKey(existingLocalMatch.apiKey)
+        ? existingLocalMatch.apiKey
+        : null) ||
       mintedCredentials?.rawKey ||
       cachedCreds?.apiKey ||
+      existingLocalMatch?.keyPrefix ||
       'sl_core_...';
     const keyPrefix =
-      mintedCredentials?.keyPrefix || cachedCreds?.keyPrefix || '';
+      mintedCredentials?.keyPrefix ||
+      cachedCreds?.keyPrefix ||
+      existingLocalMatch?.keyPrefix ||
+      '';
 
     const firstProductName =
       mappedItems[0]?.nombre?.trim() || t.common.productFallback;
     const defaultServiceName =
+      (isAppendJob && existingLocalMatch?.name) ||
       job.serviceName?.trim() ||
       (/^(?:servicio|service|serviço)\s+/i.test(firstProductName)
         ? firstProductName
@@ -1442,7 +1469,7 @@ export default function App() {
       alt: item.mapped?.nombre || t.app.imageFallbackAlt(idx + 1),
     }));
 
-    const serviceSnapshot: OrganizationServiceSnapshot = {
+    const batchSnapshot: OrganizationServiceSnapshot = {
       images: snapshotImages,
       compressionStatuses: Object.fromEntries(
         job.items.map((i) => [i.clientItemId, i.r2Deleted ? 'error' : 'done']),
@@ -1486,8 +1513,42 @@ export default function App() {
       return u;
     }
 
+    const serviceSnapshot: OrganizationServiceSnapshot =
+      isAppendJob && existingLocalMatch?.snapshot
+        ? {
+            images: [
+              ...existingLocalMatch.snapshot.images,
+              ...batchSnapshot.images,
+            ],
+            compressionStatuses: {
+              ...existingLocalMatch.snapshot.compressionStatuses,
+              ...batchSnapshot.compressionStatuses,
+            },
+            uploadStatuses: {
+              ...existingLocalMatch.snapshot.uploadStatuses,
+              ...batchSnapshot.uploadStatuses,
+            },
+            receiveStatuses: {
+              ...existingLocalMatch.snapshot.receiveStatuses,
+              ...batchSnapshot.receiveStatuses,
+            },
+            mapStatuses: {
+              ...existingLocalMatch.snapshot.mapStatuses,
+              ...batchSnapshot.mapStatuses,
+            },
+            mappedResults: {
+              ...existingLocalMatch.snapshot.mappedResults,
+              ...batchSnapshot.mappedResults,
+            },
+            compressionResults: {
+              ...existingLocalMatch.snapshot.compressionResults,
+              ...batchSnapshot.compressionResults,
+            },
+          }
+        : batchSnapshot;
+
     let resolvedServiceId = job.serviceId;
-    if (!resolvedServiceId && mintedCredentials) {
+    if (!isAppendJob && !resolvedServiceId && mintedCredentials) {
       const coreSave = await createCoreServiceInSupabase({
         publicSlug: job.serviceSlug,
         nombre: defaultServiceName,
@@ -1506,6 +1567,28 @@ export default function App() {
     const finalServiceId =
       resolvedServiceId || `srv-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 
+    const newlyAddedProducts = mappedItems.map((item, idx) => ({
+      id: `prod-${Date.now()}-${idx}`,
+      nombre: item.nombre,
+      categoria: item.categoria,
+      descripcion: item.descripcion,
+      url: item.url,
+    }));
+
+    const combinedProducts =
+      isAppendJob && existingLocalMatch
+        ? [...(existingLocalMatch.products ?? []), ...newlyAddedProducts]
+        : newlyAddedProducts;
+
+    const updatedItemCount =
+      isAppendJob && existingLocalMatch
+        ? Math.max(
+            combinedProducts.length,
+            (job.existingItemCount ?? existingLocalMatch.itemCount) +
+              mappedItems.length,
+          )
+        : mappedItems.length;
+
     const newService: OrganizationServiceItem = {
       id: finalServiceId,
       slug: job.serviceSlug,
@@ -1514,16 +1597,10 @@ export default function App() {
       keyPrefix: keyPrefix || undefined,
       endpointUrl,
       isActive: true,
-      requestsCount: 0,
-      itemCount: mappedItems.length,
-      createdAt: job.createdAt || new Date().toISOString(),
-      products: mappedItems.map((item, idx) => ({
-        id: `prod-${Date.now()}-${idx}`,
-        nombre: item.nombre,
-        categoria: item.categoria,
-        descripcion: item.descripcion,
-        url: item.url,
-      })),
+      requestsCount: existingLocalMatch?.requestsCount ?? 0,
+      itemCount: updatedItemCount,
+      createdAt: existingLocalMatch?.createdAt || job.createdAt || new Date().toISOString(),
+      products: combinedProducts,
       snapshot: serviceSnapshot,
     };
 
@@ -1531,12 +1608,19 @@ export default function App() {
       (srv) => srv.id !== finalServiceId && srv.slug !== job.serviceSlug,
     ).length;
 
-    const nextServicesList = [
-      newService,
-      ...orgServicesRef.current.filter(
-        (srv) => srv.id !== finalServiceId && srv.slug !== job.serviceSlug,
-      ),
-    ];
+    const nextServicesList =
+      isAppendJob && existingLocalMatch
+        ? orgServicesRef.current.map((srv) =>
+            srv.id === finalServiceId || srv.slug === job.serviceSlug
+              ? newService
+              : srv,
+          )
+        : [
+            newService,
+            ...orgServicesRef.current.filter(
+              (srv) => srv.id !== finalServiceId && srv.slug !== job.serviceSlug,
+            ),
+          ];
     orgServicesRef.current = nextServicesList;
     setOrgServices(nextServicesList);
     try {
@@ -1550,55 +1634,71 @@ export default function App() {
 
     if (!hasHandledJobNotification(userId, job.id)) {
       markHandledJobNotification(userId, job.id);
-      const firstSrvKey = `searchlink_notif_first_srv_${userId}`;
-      let isFirstService = false;
-      try {
-        isFirstService =
-          priorCountBeforeAdd === 0 &&
-          window.localStorage.getItem(firstSrvKey) !== '1';
-        if (isFirstService) {
-          window.localStorage.setItem(firstSrvKey, '1');
-        }
-      } catch {
-        isFirstService = priorCountBeforeAdd === 0;
-      }
-
-      if (isFirstService) {
+      if (isAppendJob) {
         addNotification(userId, {
-          dedupeId: `job-first:${job.id}`,
-          category: 'service_first',
-          emoji: '🎉',
-          title: tRef.current.notifications.serviceFirstTitle(defaultServiceName),
-          body: tRef.current.notifications.serviceFirstBody(
+          dedupeId: `job-updated:${job.id}`,
+          category: 'service_created',
+          emoji: '✨',
+          title: tRef.current.notifications.serviceUpdatedTitle(defaultServiceName),
+          body: tRef.current.notifications.serviceUpdatedBody(
             defaultServiceName,
             mappedItems.length,
+            updatedItemCount,
           ),
         });
       } else {
-        addNotification(userId, {
-          dedupeId: `job-created:${job.id}`,
-          category: 'service_created',
-          emoji: '✨',
-          title: tRef.current.notifications.serviceCreatedTitle(defaultServiceName),
-          body: tRef.current.notifications.serviceCreatedBody(
-            defaultServiceName,
-            mappedItems.length,
-          ),
-        });
+        const firstSrvKey = `searchlink_notif_first_srv_${userId}`;
+        let isFirstService = false;
+        try {
+          isFirstService =
+            priorCountBeforeAdd === 0 &&
+            window.localStorage.getItem(firstSrvKey) !== '1';
+          if (isFirstService) {
+            window.localStorage.setItem(firstSrvKey, '1');
+          }
+        } catch {
+          isFirstService = priorCountBeforeAdd === 0;
+        }
+
+        if (isFirstService) {
+          addNotification(userId, {
+            dedupeId: `job-first:${job.id}`,
+            category: 'service_first',
+            emoji: '🎉',
+            title: tRef.current.notifications.serviceFirstTitle(defaultServiceName),
+            body: tRef.current.notifications.serviceFirstBody(
+              defaultServiceName,
+              mappedItems.length,
+            ),
+          });
+        } else {
+          addNotification(userId, {
+            dedupeId: `job-created:${job.id}`,
+            category: 'service_created',
+            emoji: '✨',
+            title: tRef.current.notifications.serviceCreatedTitle(defaultServiceName),
+            body: tRef.current.notifications.serviceCreatedBody(
+              defaultServiceName,
+              mappedItems.length,
+            ),
+          });
+        }
       }
     }
 
     if (mappedItems.length > 0 && accountPlanTierRef.current !== 'free') {
       void triggerAgencyAutoSyncIfMatched({
         userId,
-        eventType: 'service.created',
+        eventType: isAppendJob ? 'service.updated' : 'service.created',
         serviceId: finalServiceId,
         services: nextServicesList,
       });
     }
 
     if (!job.notice) {
-      setBatchNotice(t.app.coreSavedNotice);
+      setBatchNotice(
+        isAppendJob ? t.app.coreUpdatedNotice : t.app.coreSavedNotice,
+      );
     }
     clearPendingJobTracking(userId, job.id);
   };
@@ -3672,7 +3772,7 @@ export default function App() {
       }
 
       const currentUser = authUserRef.current;
-      if (currentUser && isFreeServiceLimitReached(currentUser)) {
+      if (currentUser && !canCreateOrAppendService(currentUser)) {
         setExtractError(getServiceLimitErrorText());
         return;
       }
@@ -3746,10 +3846,13 @@ export default function App() {
       setCatalogVersion((prev) => prev + 1);
       setPendingDomainBatch({
         items: preparedImages,
+        sources: preparedImages.map((img) => ({ kind: 'url', url: img.url })),
         originUrl: trimmed.toLowerCase(),
         overflowNotice,
         promptKind: 'savedCatalog',
-        legalAccepted: true,
+        step: 'continue',
+        selectedTargetServiceId: null,
+        selectedTargetServiceName: null,
       });
       inputRef.current?.blur();
       return;
@@ -3765,7 +3868,7 @@ export default function App() {
       return;
     }
 
-    if (currentUser && isFreeServiceLimitReached(currentUser)) {
+    if (currentUser && !canCreateOrAppendService(currentUser)) {
       setExtractError(getServiceLimitErrorText());
       return;
     }
@@ -3774,8 +3877,9 @@ export default function App() {
       Boolean(ADMIN_EXTRACT_ONLY_EMAIL) &&
       currentUser?.email?.trim().toLowerCase() === ADMIN_EXTRACT_ONLY_EMAIL;
     const activeTier = accountPlanTierRef.current;
-    const tierMaxImagesForExtract =
-      getClientPlanLimitsForTier(activeTier).maxImages;
+    const tierLimitsForExtract = getClientPlanLimitsForTier(activeTier);
+    const tierExtractMaxForUrl = tierLimitsForExtract.maxExtractImagesPerUrl;
+    const tierAccountMaxImages = tierLimitsForExtract.maxImages;
     const remainingQuota = getRemainingFreeImages(currentUser);
 
     if (currentUser && !isAdminExtractAccount && remainingQuota <= 0) {
@@ -3817,7 +3921,7 @@ export default function App() {
       ? MAX_GUEST_EXTRACT_IMAGES
       : isAdminExtractAccount
         ? MAX_ADMIN_EXTRACT_IMAGES
-        : Math.min(tierMaxImagesForExtract, remainingQuota);
+        : Math.min(tierExtractMaxForUrl, remainingQuota);
 
     try {
       const accessToken = currentUser ? await getSupabaseAccessToken() : null;
@@ -3837,6 +3941,8 @@ export default function App() {
 
       const data = (await response.json().catch(() => ({}))) as {
         images?: CatalogImageItem[];
+        totalCandidates?: number;
+        extractLimit?: number;
         ipBlocked?: boolean;
         policyBlocked?: boolean;
         error?: string;
@@ -3896,16 +4002,19 @@ export default function App() {
         return;
       }
 
-      const tierActiveUsed =
-        activeTier !== 'free' ? activeOrgImages : usedFreeImages;
-      const overflowNotice =
-        data.images.length > activeLimit
-          ? getOverflowLimitNoticeText(
-              activeLimit,
-              tierMaxImagesForExtract,
-              tierActiveUsed > 0,
-            )
-          : null;
+      const serverFoundMore =
+        (typeof data.totalCandidates === 'number' &&
+          data.totalCandidates > extractedImages.length &&
+          extractedImages.length >= activeLimit) ||
+        data.images.length > activeLimit;
+      const isRemainingAccountLimitTighter = remainingQuota < tierExtractMaxForUrl;
+      const overflowNotice = serverFoundMore
+        ? getOverflowLimitNoticeText(
+            activeLimit,
+            tierAccountMaxImages,
+            isRemainingAccountLimitTighter,
+          )
+        : null;
 
       // Pause after domain extraction: show extracted images and wait for Continuar / Cancelar
       setIsFileUploadFlow(false);
@@ -3920,10 +4029,13 @@ export default function App() {
       setCatalogVersion((prev) => prev + 1);
       setPendingDomainBatch({
         items: extractedImages,
+        sources: extractedImages.map((img) => ({ kind: 'url', url: img.url })),
         originUrl: normalized,
         overflowNotice,
         promptKind: 'domain',
-        legalAccepted: false,
+        step: 'rights',
+        selectedTargetServiceId: null,
+        selectedTargetServiceName: null,
       });
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') return;
@@ -3935,24 +4047,13 @@ export default function App() {
     }
   };
 
-  const handleAcceptDomainRights = () => {
-    setPendingDomainBatch((prev) =>
-      prev ? { ...prev, legalAccepted: true } : prev,
-    );
-  };
-
-  const handleConfirmDomainContinue = () => {
-    if (!pendingDomainBatch) return;
-    if (
-      pendingDomainBatch.promptKind !== 'savedCatalog' &&
-      !pendingDomainBatch.legalAccepted
-    ) {
-      handleAcceptDomainRights();
-      return;
-    }
+  const launchConfirmedBatch = (
+    batch: NonNullable<typeof pendingDomainBatch>,
+    targetServiceId: string | null,
+  ) => {
     const currentUser = authUserRef.current;
     if (!currentUser) {
-      const wasSavedCatalog = pendingDomainBatch.promptKind === 'savedCatalog';
+      const wasSavedCatalog = batch.promptKind === 'savedCatalog';
       setPendingDomainBatch(null);
       if (wasSavedCatalog) {
         setExtractError(t.app.savedCatalogAuthRequiredError);
@@ -3964,7 +4065,7 @@ export default function App() {
     const isAdmin =
       Boolean(ADMIN_EXTRACT_ONLY_EMAIL) &&
       currentUser.email?.trim().toLowerCase() === ADMIN_EXTRACT_ONLY_EMAIL;
-    if (!isAdmin && isFreeServiceLimitReached(currentUser)) {
+    if (!targetServiceId && !isAdmin && isFreeServiceLimitReached(currentUser)) {
       setPendingDomainBatch(null);
       setExtractError(getServiceLimitErrorText());
       return;
@@ -3974,17 +4075,92 @@ export default function App() {
       setExtractError(getImageQuotaErrorText());
       return;
     }
-    const batch = pendingDomainBatch;
+
     setPendingDomainBatch(null);
     startAutomatedBatchPipeline(
       batch.items,
-      batch.items.map((img) => ({ kind: 'url', url: img.url })),
+      batch.sources,
       batch.overflowNotice,
       batch.originUrl,
+      targetServiceId,
+    );
+  };
+
+  const handleAcceptDomainRights = () => {
+    if (!pendingDomainBatch) return;
+    if (pendingDomainBatch.promptKind === 'files') {
+      if (orgServicesRef.current.length === 0) {
+        launchConfirmedBatch(pendingDomainBatch, null);
+        return;
+      }
+      setPendingDomainBatch((prev) =>
+        prev ? { ...prev, step: 'destination' } : prev,
+      );
+      return;
+    }
+    setPendingDomainBatch((prev) =>
+      prev ? { ...prev, step: 'continue' } : prev,
+    );
+  };
+
+  const handleConfirmDomainContinue = () => {
+    if (!pendingDomainBatch) return;
+    if (pendingDomainBatch.step === 'rights') {
+      handleAcceptDomainRights();
+      return;
+    }
+    if (orgServicesRef.current.length === 0) {
+      launchConfirmedBatch(pendingDomainBatch, null);
+      return;
+    }
+    setPendingDomainBatch((prev) =>
+      prev ? { ...prev, step: 'destination' } : prev,
+    );
+  };
+
+  const handleSelectBatchDestination = (
+    targetService: OrganizationServiceItem | null,
+  ) => {
+    setPendingDomainBatch((prev) =>
+      prev
+        ? {
+            ...prev,
+            step: 'confirm_destination',
+            selectedTargetServiceId: targetService?.id ?? null,
+            selectedTargetServiceName: targetService?.name ?? null,
+          }
+        : prev,
+    );
+  };
+
+  const handleBackToDestinationSelection = () => {
+    setPendingDomainBatch((prev) =>
+      prev
+        ? {
+            ...prev,
+            step: 'destination',
+          }
+        : prev,
+    );
+  };
+
+  const handleConfirmBatchDestination = () => {
+    if (!pendingDomainBatch) return;
+    launchConfirmedBatch(
+      pendingDomainBatch,
+      pendingDomainBatch.selectedTargetServiceId,
     );
   };
 
   const handleCancelDomainBatch = () => {
+    const activeBgUrl = activeBgImage?.url ?? null;
+    objectUrlsRef.current.forEach((oldUrl) => {
+      if (oldUrl !== activeBgUrl && oldUrl.startsWith('blob:')) {
+        URL.revokeObjectURL(oldUrl);
+      }
+    });
+    objectUrlsRef.current =
+      activeBgUrl && activeBgUrl.startsWith('blob:') ? [activeBgUrl] : [];
     setPendingDomainBatch(null);
     cancelOngoingCompression();
     setBatchNotice(null);
@@ -4002,6 +4178,7 @@ export default function App() {
     sources: BatchImageSource[],
     initialNotice: string | null = null,
     originPageUrl: string | null = null,
+    targetServiceId: string | null = null,
   ) => {
     const initialCompressionStatuses: Record<string, ImageCompressionStatus> = {};
     const initialUploadStatuses: Record<string, ImageUploadStatus> = {};
@@ -4167,29 +4344,53 @@ export default function App() {
         const currentUserId = authUserRef.current?.id;
         if (!currentUserId) return;
 
-        const serviceSlug = generateCoreServiceSlug();
-        const mintedKey = await generateCoreApiKey();
-        const endpointUrl = buildCoreServiceEndpointUrl(serviceSlug);
+        const targetExistingService = targetServiceId
+          ? orgServicesRef.current.find((srv) => srv.id === targetServiceId) ?? null
+          : null;
+
+        const existingSlugFallback = targetExistingService
+          ? targetExistingService.slug?.trim() ||
+            targetExistingService.endpointUrl.split('/').filter(Boolean).pop() ||
+            ''
+          : '';
+        const serviceSlug = existingSlugFallback || generateCoreServiceSlug();
+        const mintedKey = targetExistingService ? null : await generateCoreApiKey();
+        const endpointUrl = targetExistingService
+          ? targetExistingService.endpointUrl
+          : buildCoreServiceEndpointUrl(serviceSlug);
+        const jobKeyPrefix = targetExistingService
+          ? targetExistingService.keyPrefix || ''
+          : mintedKey!.keyPrefix;
+        const jobKeyHash = targetExistingService ? '' : mintedKey!.keyHash;
 
         try {
           const startedJob = await startBackgroundMappingJob(
             {
               sourceType: originPageUrl ? 'url' : 'files',
               sourceUrl: originPageUrl,
+              targetServiceId: targetExistingService?.id ?? null,
               serviceSlug,
-              keyPrefix: mintedKey.keyPrefix,
-              keyHash: mintedKey.keyHash,
+              keyPrefix: jobKeyPrefix,
+              keyHash: jobKeyHash,
               items: queueItems,
             },
             controller.signal,
           );
 
           activeJobIdRef.current = startedJob.id;
+          const displayCreds = {
+            rawKey: targetExistingService
+              ? targetExistingService.apiKey
+              : mintedKey!.rawKey,
+            keyPrefix: jobKeyPrefix,
+            keyHash: jobKeyHash,
+            endpointUrl,
+          };
           savePendingJobCredentials(currentUserId, {
             jobId: startedJob.id,
             slug: serviceSlug,
-            apiKey: mintedKey.rawKey,
-            keyPrefix: mintedKey.keyPrefix,
+            apiKey: displayCreds.rawKey,
+            keyPrefix: jobKeyPrefix,
             endpointUrl,
           });
 
@@ -4197,12 +4398,7 @@ export default function App() {
             startedJob,
             controller.signal,
             currentUserId,
-            {
-              rawKey: mintedKey.rawKey,
-              keyPrefix: mintedKey.keyPrefix,
-              keyHash: mintedKey.keyHash,
-              endpointUrl,
-            },
+            displayCreds,
           );
         } catch (err) {
           if (
@@ -4258,7 +4454,7 @@ export default function App() {
     }
 
     const currentUser = authUserRef.current;
-    if (isFreeServiceLimitReached(currentUser)) {
+    if (!canCreateOrAppendService(currentUser)) {
       setExtractError(getServiceLimitErrorText());
       return;
     }
@@ -4330,11 +4526,37 @@ export default function App() {
         ? [activeBgUrl, ...newBlobUrls]
         : newBlobUrls;
 
-    startAutomatedBatchPipeline(
-      uploadedItems,
-      validFiles.map((file) => ({ kind: 'file', file })),
+    setIsFileUploadFlow(false);
+    setIsReadOnlyReplay(false);
+    setShowCompressionBox(false);
+    setCompressionStatuses({});
+    setShowUploadBox(false);
+    setUploadStatuses({});
+    setShowReceiveBox(false);
+    setReceiveStatuses({});
+    setShowMapBox(false);
+    setMapStatuses({});
+    setMappedResults({});
+    setCompressionResults({});
+    setActiveJobStatus(null);
+    setJobPlanBRolledBack(false);
+    setJobPolicyBlocked(false);
+    setJobLifecycleNotice(null);
+    setActiveServiceCredentials(null);
+    setBatchNotice(overflowNotice);
+    setHasSearched(true);
+    setCatalogImages(uploadedItems);
+    setCatalogVersion((prev) => prev + 1);
+    setPendingDomainBatch({
+      items: uploadedItems,
+      sources: validFiles.map((file) => ({ kind: 'file', file })),
+      originUrl: null,
       overflowNotice,
-    );
+      promptKind: 'files',
+      step: 'rights',
+      selectedTargetServiceId: null,
+      selectedTargetServiceName: null,
+    });
   };
 
   const handleSelectBackground = (item: CatalogImageItem) => {
@@ -4928,8 +5150,7 @@ export default function App() {
                   {extractError}
                 </p>
               ) : pendingDomainBatch ? (
-                pendingDomainBatch.promptKind !== 'savedCatalog' &&
-                !pendingDomainBatch.legalAccepted ? (
+                pendingDomainBatch.step === 'rights' ? (
                   <p
                     role="status"
                     className="mt-2 px-3 text-[11px] sm:text-xs font-normal leading-snug text-black lg:text-white lg:drop-shadow-[0_1px_5px_rgba(0,0,0,0.9)] text-center"
@@ -4948,11 +5169,11 @@ export default function App() {
                         onClick={handleAcceptDomainRights}
                         className="bg-transparent border-0 p-0 text-[11px] sm:text-xs font-semibold text-blue-600 lg:text-sky-400 hover:underline focus-visible:outline-none focus-visible:underline cursor-pointer"
                       >
-                        {t.app.domainRightsPromptAccept}
+                        {t.app.domainRightsPromptConfirm}
                       </button>
                     </span>
                   </p>
-                ) : (
+                ) : pendingDomainBatch.step === 'continue' ? (
                   <p
                     role="status"
                     className="mt-2 px-3 text-[11px] sm:text-xs font-normal leading-snug text-black lg:text-white lg:drop-shadow-[0_1px_5px_rgba(0,0,0,0.9)] text-center"
@@ -4976,8 +5197,89 @@ export default function App() {
                         className="bg-transparent border-0 p-0 text-[11px] sm:text-xs font-semibold text-blue-600 lg:text-sky-400 hover:underline focus-visible:outline-none focus-visible:underline cursor-pointer"
                       >
                         {pendingDomainBatch.promptKind === 'savedCatalog'
-                          ? t.app.savedCatalogPromptAccept
+                          ? t.app.domainRightsPromptConfirm
                           : t.app.domainPromptContinue}
+                      </button>
+                    </span>
+                  </p>
+                ) : pendingDomainBatch.step === 'destination' ? (
+                  <p
+                    role="status"
+                    className="mt-2 px-3 text-[11px] sm:text-xs font-normal leading-snug text-black lg:text-white lg:drop-shadow-[0_1px_5px_rgba(0,0,0,0.9)] text-center"
+                  >
+                    <span>{t.app.serviceDestinationPromptQuestion}</span>{' '}
+                    <span className="inline-flex flex-wrap items-center justify-center gap-y-1 ml-1">
+                      {!isFreeServiceLimitReached(authUser) && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => handleSelectBatchDestination(null)}
+                            className="bg-transparent border-0 p-0 text-[11px] sm:text-xs font-semibold text-blue-600 lg:text-sky-400 hover:underline focus-visible:outline-none focus-visible:underline cursor-pointer"
+                          >
+                            {t.app.serviceDestinationNewOption}
+                          </button>
+                          {orgServices.length > 0 && (
+                            <span className="mr-1.5 opacity-75">,</span>
+                          )}
+                        </>
+                      )}
+                      {orgServices.map((srv, idx) => (
+                        <span key={srv.id} className="inline-flex items-center">
+                          <button
+                            type="button"
+                            onClick={() => handleSelectBatchDestination(srv)}
+                            className="bg-transparent border-0 p-0 text-[11px] sm:text-xs font-semibold text-blue-600 lg:text-sky-400 hover:underline focus-visible:outline-none focus-visible:underline cursor-pointer"
+                          >
+                            {srv.name}
+                          </button>
+                          {idx < orgServices.length - 1 && (
+                            <span className="mr-1.5 opacity-75">,</span>
+                          )}
+                        </span>
+                      ))}
+                      <button
+                        type="button"
+                        onClick={handleCancelDomainBatch}
+                        className="bg-transparent border-0 p-0 ml-3 text-[11px] sm:text-xs font-semibold text-red-600 lg:text-red-400 hover:underline focus-visible:outline-none focus-visible:underline cursor-pointer"
+                      >
+                        {t.app.domainPromptCancel}
+                      </button>
+                    </span>
+                  </p>
+                ) : (
+                  <p
+                    role="status"
+                    className="mt-2 px-3 text-[11px] sm:text-xs font-normal leading-snug text-black lg:text-white lg:drop-shadow-[0_1px_5px_rgba(0,0,0,0.9)] text-center"
+                  >
+                    <span>
+                      {pendingDomainBatch.selectedTargetServiceId === null
+                        ? t.app.serviceDestinationConfirmNew
+                        : t.app.serviceDestinationConfirmExisting(
+                            pendingDomainBatch.selectedTargetServiceName ||
+                              t.notifications.defaultServiceName,
+                          )}
+                    </span>{' '}
+                    <span className="inline-flex items-center gap-3.5 ml-1.5">
+                      <button
+                        type="button"
+                        onClick={handleBackToDestinationSelection}
+                        className="bg-transparent border-0 p-0 text-[11px] sm:text-xs font-semibold text-slate-600 lg:text-slate-300 hover:underline focus-visible:outline-none focus-visible:underline cursor-pointer"
+                      >
+                        {t.app.serviceDestinationChange}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleCancelDomainBatch}
+                        className="bg-transparent border-0 p-0 text-[11px] sm:text-xs font-semibold text-red-600 lg:text-red-400 hover:underline focus-visible:outline-none focus-visible:underline cursor-pointer"
+                      >
+                        {t.app.domainPromptCancel}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleConfirmBatchDestination}
+                        className="bg-transparent border-0 p-0 text-[11px] sm:text-xs font-semibold text-blue-600 lg:text-sky-400 hover:underline focus-visible:outline-none focus-visible:underline cursor-pointer"
+                      >
+                        {t.app.domainRightsPromptConfirm}
                       </button>
                     </span>
                   </p>

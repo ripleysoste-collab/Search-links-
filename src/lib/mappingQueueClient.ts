@@ -53,6 +53,8 @@ export interface MappingQueueJobClient {
   sourceType: 'url' | 'files';
   sourceUrl: string | null;
   serviceId: string | null;
+  appendToExistingService?: boolean;
+  existingItemCount?: number;
   serviceSlug: string;
   serviceName: string | null;
   status: MappingQueueJobStatus;
@@ -74,6 +76,7 @@ export interface MappingQueueJobClient {
 export interface StartMappingJobPayload {
   sourceType: 'url' | 'files';
   sourceUrl?: string | null;
+  targetServiceId?: string | null;
   serviceSlug: string;
   keyPrefix: string;
   keyHash: string;

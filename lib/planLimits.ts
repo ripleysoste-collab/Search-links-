@@ -19,11 +19,13 @@ export const PLUS_MAX_PLAN_TEST_EMAILS = [
   'cristiancuerodiaz@gmail.com',
   'cristiancuerodiaz@gmil.com',
 ] as const;
+export const ADMIN_EXTRACT_MAX_IMAGES = 150;
 export const GUEST_EXTRACT_MAX_ATTEMPTS = 3;
 export const GUEST_EXTRACT_MAX_IMAGES = 10;
 export const GUEST_IMAGE_BANK_MAX_ATTEMPTS = 2;
 export const GUEST_IP_BLOCK_MS = 24 * 60 * 60 * 1000;
 export const FREE_PLAN_MAX_IMAGES = 20;
+export const FREE_PLAN_MAX_EXTRACT_PER_URL = 20;
 export const FREE_PLAN_MAX_SERVICES = 3;
 export const FREE_PLAN_MAX_IMAGE_EDITS_MONTHLY = 2;
 export const FREE_PLAN_MAX_API_REQUESTS_MONTHLY = 1000;
@@ -32,6 +34,7 @@ export const FREE_PLAN_MAX_REQUESTS_PER_HOUR = 150;
 export const FREE_PLAN_MAX_REQUESTS_PER_DAY = 400;
 
 export const PLUS_PLAN_MAX_IMAGES = 80;
+export const PLUS_PLAN_MAX_EXTRACT_PER_URL = 40;
 export const PLUS_PLAN_MAX_SERVICES = 5;
 export const PLUS_PLAN_MAX_IMAGE_EDITS_MONTHLY = 12;
 export const PLUS_PLAN_MAX_IMAGE_EDITS_DAILY = 2;
@@ -41,6 +44,7 @@ export const PLUS_PLAN_MAX_REQUESTS_PER_HOUR = 600;
 export const PLUS_PLAN_MAX_REQUESTS_PER_DAY = 2000;
 
 export const PLUS_MAX_PLAN_MAX_IMAGES = 160;
+export const PLUS_MAX_PLAN_MAX_EXTRACT_PER_URL = 60;
 export const PLUS_MAX_PLAN_MAX_SERVICES = 10;
 export const PLUS_MAX_PLAN_MAX_IMAGE_EDITS_MONTHLY = 30;
 export const PLUS_MAX_PLAN_MAX_IMAGE_EDITS_DAILY = 5;
@@ -50,6 +54,7 @@ export const PLUS_MAX_PLAN_MAX_REQUESTS_PER_HOUR = 1500;
 export const PLUS_MAX_PLAN_MAX_REQUESTS_PER_DAY = 5000;
 
 export const PRO_PLAN_MAX_IMAGES = 350;
+export const PRO_PLAN_MAX_EXTRACT_PER_URL = 100;
 export const PRO_PLAN_MAX_SERVICES = 20;
 export const PRO_PLAN_MAX_IMAGE_EDITS_MONTHLY = 75;
 export const PRO_PLAN_MAX_IMAGE_EDITS_DAILY = 10;
@@ -59,6 +64,7 @@ export const PRO_PLAN_MAX_REQUESTS_PER_HOUR = 3000;
 export const PRO_PLAN_MAX_REQUESTS_PER_DAY = 12000;
 
 export const PRO_MAX_PLAN_MAX_IMAGES = 600;
+export const PRO_MAX_PLAN_MAX_EXTRACT_PER_URL = 150;
 export const PRO_MAX_PLAN_MAX_SERVICES = 50;
 export const PRO_MAX_PLAN_MAX_IMAGE_EDITS_MONTHLY = 150;
 export const PRO_MAX_PLAN_MAX_IMAGE_EDITS_DAILY = 20;
@@ -99,6 +105,7 @@ export function getPlanDisplayName(planTier: PlanTier): string {
 
 export interface PlanLimitsSpec {
   maxImages: number;
+  maxExtractImagesPerUrl: number;
   maxServices: number;
   maxImageEditsMonthly: number;
   maxImageEditsDaily: number;
@@ -111,6 +118,7 @@ export interface PlanLimitsSpec {
 export const PLAN_LIMITS_BY_TIER: Record<PlanTier, PlanLimitsSpec> = {
   free: {
     maxImages: FREE_PLAN_MAX_IMAGES,
+    maxExtractImagesPerUrl: FREE_PLAN_MAX_EXTRACT_PER_URL,
     maxServices: FREE_PLAN_MAX_SERVICES,
     maxImageEditsMonthly: FREE_PLAN_MAX_IMAGE_EDITS_MONTHLY,
     maxImageEditsDaily: FREE_PLAN_MAX_IMAGE_EDITS_MONTHLY,
@@ -121,6 +129,7 @@ export const PLAN_LIMITS_BY_TIER: Record<PlanTier, PlanLimitsSpec> = {
   },
   plus: {
     maxImages: PLUS_PLAN_MAX_IMAGES,
+    maxExtractImagesPerUrl: PLUS_PLAN_MAX_EXTRACT_PER_URL,
     maxServices: PLUS_PLAN_MAX_SERVICES,
     maxImageEditsMonthly: PLUS_PLAN_MAX_IMAGE_EDITS_MONTHLY,
     maxImageEditsDaily: PLUS_PLAN_MAX_IMAGE_EDITS_DAILY,
@@ -131,6 +140,7 @@ export const PLAN_LIMITS_BY_TIER: Record<PlanTier, PlanLimitsSpec> = {
   },
   plus_max: {
     maxImages: PLUS_MAX_PLAN_MAX_IMAGES,
+    maxExtractImagesPerUrl: PLUS_MAX_PLAN_MAX_EXTRACT_PER_URL,
     maxServices: PLUS_MAX_PLAN_MAX_SERVICES,
     maxImageEditsMonthly: PLUS_MAX_PLAN_MAX_IMAGE_EDITS_MONTHLY,
     maxImageEditsDaily: PLUS_MAX_PLAN_MAX_IMAGE_EDITS_DAILY,
@@ -141,6 +151,7 @@ export const PLAN_LIMITS_BY_TIER: Record<PlanTier, PlanLimitsSpec> = {
   },
   pro: {
     maxImages: PRO_PLAN_MAX_IMAGES,
+    maxExtractImagesPerUrl: PRO_PLAN_MAX_EXTRACT_PER_URL,
     maxServices: PRO_PLAN_MAX_SERVICES,
     maxImageEditsMonthly: PRO_PLAN_MAX_IMAGE_EDITS_MONTHLY,
     maxImageEditsDaily: PRO_PLAN_MAX_IMAGE_EDITS_DAILY,
@@ -151,6 +162,7 @@ export const PLAN_LIMITS_BY_TIER: Record<PlanTier, PlanLimitsSpec> = {
   },
   pro_max: {
     maxImages: PRO_MAX_PLAN_MAX_IMAGES,
+    maxExtractImagesPerUrl: PRO_MAX_PLAN_MAX_EXTRACT_PER_URL,
     maxServices: PRO_MAX_PLAN_MAX_SERVICES,
     maxImageEditsMonthly: PRO_MAX_PLAN_MAX_IMAGE_EDITS_MONTHLY,
     maxImageEditsDaily: PRO_MAX_PLAN_MAX_IMAGE_EDITS_DAILY,
@@ -894,8 +906,8 @@ export async function checkAccountCatalogImageQuota(
     return {
       allowed: true,
       used: 0,
-      limit: 50,
-      remaining: 50,
+      limit: ADMIN_EXTRACT_MAX_IMAGES,
+      remaining: ADMIN_EXTRACT_MAX_IMAGES,
     };
   }
 
