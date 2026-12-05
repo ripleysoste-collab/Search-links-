@@ -925,6 +925,18 @@ export function MobileAccountMenu({
                                 type="button"
                                 onClick={() => {
                                   onCloseMenu();
+                                  onOpenDocumentation('catalog-extraction');
+                                }}
+                                className="w-full py-2 px-1.5 text-left text-[13px] font-medium text-slate-900 hover:text-black hover:bg-slate-100/75 rounded-lg transition-colors cursor-pointer"
+                              >
+                                {t.menu.extractionDocumentation}
+                              </button>
+                            </li>
+                            <li>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  onCloseMenu();
                                   onOpenDocumentation('subscriptions');
                                 }}
                                 className="w-full py-2 px-1.5 text-left text-[13px] font-medium text-slate-900 hover:text-black hover:bg-slate-100/75 rounded-lg transition-colors cursor-pointer"

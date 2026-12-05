@@ -1174,6 +1174,7 @@ export async function saveServiceTrafficLimitsForUser(
     perHourLimit: number;
     dailyLimit: number;
     antiBurstEnabled?: boolean;
+    quickSecurityEnabled?: boolean;
   },
 ): Promise<
   | {
@@ -1265,6 +1266,13 @@ export async function saveServiceTrafficLimitsForUser(
         if (typeof currentDbRow.quick_security_enabled === 'boolean') {
           resolvedQuickSecurityEnabled = currentDbRow.quick_security_enabled;
         }
+      }
+
+      if (typeof input.quickSecurityEnabled === 'boolean') {
+        resolvedQuickSecurityEnabled = input.quickSecurityEnabled;
+      }
+      if (!resolvedSecret) {
+        resolvedSecret = generateQuickSecuritySecret();
       }
     }
 

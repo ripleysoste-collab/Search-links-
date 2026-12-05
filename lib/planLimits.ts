@@ -2108,6 +2108,18 @@ export function isMonthlyApiQuotaExceeded(keyHash: string): boolean {
   return used >= limit;
 }
 
+function verifyDirectSecretHeader(
+  secret: string,
+  providedHeader: string,
+): boolean {
+  const normalizedSecret = secret.trim();
+  const normalizedProvided = providedHeader.trim();
+  if (!normalizedSecret || !normalizedProvided) return false;
+  const a = crypto.createHash('sha256').update(normalizedProvided, 'utf8').digest();
+  const b = crypto.createHash('sha256').update(normalizedSecret, 'utf8').digest();
+  return crypto.timingSafeEqual(a, b);
+}
+
 function verifyHmacSignatureValue(input: {
   secret: string;
   signatureHeader: string;
@@ -2175,68 +2187,75 @@ export function verifyQuickSecuritySignature(input: {
   const sigHeader = (input.signatureHeader || '').trim();
   const rawBody = input.rawBody ?? '';
 
-  if (rule.quickSecurityEnabled) {
-    if (method !== 'POST') {
-      return {
-        allowed: false,
-        status: 403,
-        error:
-          'Acceso bloqueado por Seguridad rápida: este servicio solo responde peticiones POST firmadas.',
-      };
-    }
-    if (!sigHeader) {
-      return {
-        allowed: false,
-        status: 403,
-        error:
-          'Acceso bloqueado por Seguridad rápida: falta la cabecera X-SearchLink-Signature.',
-      };
-    }
-    const valid = verifyHmacSignatureValue({
+  const matchesDirectSecret =
+    Boolean(sigHeader) &&
+    verifyDirectSecretHeader(rule.quickSecuritySecret, sigHeader);
+  const matchesHmacSignature =
+    Boolean(sigHeader) &&
+    method === 'POST' &&
+    verifyHmacSignatureValue({
       secret: rule.quickSecuritySecret,
       signatureHeader: sigHeader,
       timestampHeader: input.timestampHeader,
       rawBody,
     });
-    if (!valid) {
+
+  if (rule.quickSecurityEnabled) {
+    if (!sigHeader) {
       return {
         allowed: false,
         status: 403,
         error:
-          'Acceso bloqueado por Seguridad rápida: la firma X-SearchLink-Signature es inválida.',
+          'Acceso bloqueado por Seguridad rápida: falta la cabecera X-SearchLink-Signature con tu clave secreta o firma.',
       };
     }
-    return { allowed: true, serviceId: scopeId };
+    if (matchesDirectSecret || matchesHmacSignature) {
+      return { allowed: true, serviceId: scopeId };
+    }
+    if (
+      method !== 'POST' &&
+      /^(sha256=)?[0-9a-f]{64}$/i.test(sigHeader)
+    ) {
+      return {
+        allowed: false,
+        status: 403,
+        error:
+          'Acceso bloqueado por Seguridad rápida: las firmas HMAC sha256= requieren POST, o envía tu clave secreta sl_core_... directamente en la cabecera X-SearchLink-Signature.',
+      };
+    }
+    return {
+      allowed: false,
+      status: 403,
+      error:
+        'Acceso bloqueado por Seguridad rápida: la clave o firma enviada en X-SearchLink-Signature no coincide.',
+    };
   }
 
-  // Todavía no se ha activado Seguridad rápida: si llega una firma en X-SearchLink-Signature,
-  // validamos estrictamente que sea POST con firma HMAC-SHA256 válida para activarla automáticamente.
+  // Todavía no se ha activado Seguridad rápida: en espera, si llega la clave secreta
+  // o una firma HMAC-SHA256 válida por POST en X-SearchLink-Signature, se activa automáticamente.
   if (!sigHeader) {
     return { allowed: true };
   }
-  if (method !== 'POST') {
+  if (matchesDirectSecret || matchesHmacSignature) {
+    return { allowed: true, shouldArm: true, serviceId: scopeId };
+  }
+  if (
+    method !== 'POST' &&
+    /^(sha256=)?[0-9a-f]{64}$/i.test(sigHeader)
+  ) {
     return {
       allowed: false,
       status: 403,
       error:
-        'Acceso bloqueado por Seguridad rápida: la firma X-SearchLink-Signature solo se valida por método POST.',
+        'Acceso bloqueado por Seguridad rápida: las firmas HMAC sha256= requieren método POST, o envía tu clave secreta sl_core_... directamente en X-SearchLink-Signature.',
     };
   }
-  const valid = verifyHmacSignatureValue({
-    secret: rule.quickSecuritySecret,
-    signatureHeader: sigHeader,
-    timestampHeader: input.timestampHeader,
-    rawBody,
-  });
-  if (!valid) {
-    return {
-      allowed: false,
-      status: 403,
-      error:
-        'Acceso bloqueado por Seguridad rápida: la firma X-SearchLink-Signature es inválida.',
-    };
-  }
-  return { allowed: true, shouldArm: true, serviceId: scopeId };
+  return {
+    allowed: false,
+    status: 403,
+    error:
+      'Acceso bloqueado por Seguridad rápida: la clave o firma enviada en X-SearchLink-Signature es inválida.',
+  };
 }
 
 function updateUserMonthlyServiceCount(

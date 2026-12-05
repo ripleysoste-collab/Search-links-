@@ -10,6 +10,7 @@ export const AGENCY_LIABILITY_PATH = '/responsabilidad-modo-agencia';
 export const INTELLECTUAL_PROPERTY_PATH = '/propiedad-intelectual-y-responsabilidad';
 export const TRAFFIC_DOC_PATH = '/documentacion-trafico';
 export const IMAGE_EDIT_DOC_PATH = '/documentacion-edicion-de-imagenes';
+export const CATALOG_EXTRACTION_DOC_PATH = '/documentacion-extraccion-de-catalogo';
 export const SUBSCRIPTIONS_DOC_PATH = '/documentacion-suscripciones';
 export const PLAN_FREE_DOC_PATH = '/documentacion-plan-gratuito';
 export const PLAN_PLUS_DOC_PATH = '/documentacion-plan-plus';
@@ -164,6 +165,24 @@ const IMAGE_EDIT_DOC_ALIASES = new Set([
   '/documentacao-de-edicao-de-imagens',
 ]);
 
+const CATALOG_EXTRACTION_DOC_ALIASES = new Set([
+  '/extraccion-de-catalogo',
+  '/extraccion-de-catalogos',
+  '/catalog-extraction',
+  '/extracao-de-catalogo',
+  '/extracao-de-catalogos',
+  '/documentacion-extraccion-de-catalogo',
+  '/documentacion-almacenamiento-y-url',
+  '/documentacion-extraccion',
+  '/documentacion-pegar-url',
+  '/documentacion-subir-almacenamiento',
+  '/catalog-extraction-documentation',
+  '/storage-and-url-documentation',
+  '/storage-first-documentation',
+  '/documentacao-extracao-de-catalogo',
+  '/documentacao-armazenamento-e-url',
+]);
+
 const SUBSCRIPTIONS_DOC_ALIASES = new Set([
   '/documentacion-suscripciones',
   '/documentacion-de-suscripciones',
@@ -264,6 +283,7 @@ export function resolveLegalDocRouteFromPathname(pathname: string): LegalDocId |
   if (INTELLECTUAL_PROPERTY_ALIASES.has(normalized)) return 'liability';
   if (TRAFFIC_DOC_ALIASES.has(normalized)) return 'traffic';
   if (IMAGE_EDIT_DOC_ALIASES.has(normalized)) return 'image-edit';
+  if (CATALOG_EXTRACTION_DOC_ALIASES.has(normalized)) return 'catalog-extraction';
   if (SUBSCRIPTIONS_DOC_ALIASES.has(normalized)) return 'subscriptions';
   if (PLAN_FREE_DOC_ALIASES.has(normalized)) return 'plan-free';
   if (PLAN_PLUS_MAX_DOC_ALIASES.has(normalized)) return 'plan-plus-max';
@@ -283,6 +303,7 @@ export function getCanonicalLegalDocPath(docId: LegalDocId): string {
   if (docId === 'liability') return INTELLECTUAL_PROPERTY_PATH;
   if (docId === 'traffic') return TRAFFIC_DOC_PATH;
   if (docId === 'image-edit') return IMAGE_EDIT_DOC_PATH;
+  if (docId === 'catalog-extraction') return CATALOG_EXTRACTION_DOC_PATH;
   if (docId === 'subscriptions') return SUBSCRIPTIONS_DOC_PATH;
   if (docId === 'plan-free') return PLAN_FREE_DOC_PATH;
   if (docId === 'plan-plus') return PLAN_PLUS_DOC_PATH;

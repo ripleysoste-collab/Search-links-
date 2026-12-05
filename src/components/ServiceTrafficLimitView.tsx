@@ -176,6 +176,7 @@ export function ServiceTrafficLimitView({
     String(activeLimits.maxRequestsPerDay),
   );
   const [antiBurstEnabled, setAntiBurstEnabled] = useState(planTier === 'free');
+  const [quickSecurityEnabled, setQuickSecurityEnabled] = useState(false);
   const [quickSecuritySecret, setQuickSecuritySecret] = useState('');
   const [showSecretKey, setShowSecretKey] = useState(false);
   const [secretCopied, setSecretCopied] = useState(false);
@@ -196,12 +197,14 @@ export function ServiceTrafficLimitView({
 
   const isFreePlan = activePlanTier === 'free';
   const effectiveAntiBurstEnabled = isFreePlan ? true : antiBurstEnabled;
+  const effectiveQuickSecurityEnabled = isFreePlan ? false : quickSecurityEnabled;
   const effectiveQuickSecuritySecret = isFreePlan ? '' : quickSecuritySecret;
 
   useEffect(() => {
     setActivePlanTier(planTier);
     if (planTier === 'free') {
       setAntiBurstEnabled(true);
+      setQuickSecurityEnabled(false);
       setQuickSecuritySecret('');
       setShowSecretKey(false);
     }
@@ -217,6 +220,7 @@ export function ServiceTrafficLimitView({
     setPerHourLimit(String(defaults.maxRequestsPerHour));
     setDailyLimit(String(defaults.maxRequestsPerDay));
     setAntiBurstEnabled(planTier === 'free');
+    setQuickSecurityEnabled(false);
     setQuickSecuritySecret('');
     setShowSecretKey(false);
     setSecretCopied(false);
@@ -257,6 +261,11 @@ export function ServiceTrafficLimitView({
             limitsRes.planTier === 'free'
               ? true
               : Boolean(limitsRes.rule.antiBurstEnabled),
+          );
+          setQuickSecurityEnabled(
+            limitsRes.planTier === 'free'
+              ? false
+              : Boolean(limitsRes.rule.quickSecurityEnabled),
           );
           setQuickSecuritySecret(
             limitsRes.planTier === 'free'
@@ -476,6 +485,7 @@ export function ServiceTrafficLimitView({
         perHourLimit: parsedHour,
         dailyLimit: parsedDay,
         antiBurstEnabled: isFreePlan ? true : effectiveAntiBurstEnabled,
+        quickSecurityEnabled: isFreePlan ? false : effectiveQuickSecurityEnabled,
       });
       setActivePlanTier(saved.planTier);
       setPerMinuteLimit(String(saved.rule.perMinuteLimit));
@@ -483,6 +493,9 @@ export function ServiceTrafficLimitView({
       setDailyLimit(String(saved.rule.dailyLimit));
       setAntiBurstEnabled(
         saved.planTier === 'free' ? true : Boolean(saved.rule.antiBurstEnabled),
+      );
+      setQuickSecurityEnabled(
+        saved.planTier === 'free' ? false : Boolean(saved.rule.quickSecurityEnabled),
       );
       if (saved.planTier !== 'free' && saved.rule.quickSecuritySecret) {
         setQuickSecuritySecret(saved.rule.quickSecuritySecret);
@@ -619,16 +632,75 @@ export function ServiceTrafficLimitView({
         </div>
 
         <div className="space-y-2.5">
-          <div className="flex items-center gap-1.5">
-            <h3 className="text-xs font-medium text-slate-900">
-              {t.org.trafficLimitQuickSecurityLabel}
-            </h3>
-            {isFreePlan && (
-              <Crown
-                className="w-3.5 h-3.5 text-amber-500 shrink-0"
-                aria-label={t.menu.premiumFeatureIconAria}
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <h3 className="text-xs font-medium text-slate-900">
+                  {t.org.trafficLimitQuickSecurityLabel}
+                </h3>
+                {isFreePlan ? (
+                  <Crown
+                    className="w-3.5 h-3.5 text-amber-500 shrink-0"
+                    aria-label={t.menu.premiumFeatureIconAria}
+                  />
+                ) : (
+                  <span
+                    className={`inline-flex items-center gap-1.5 text-[11px] font-medium ${
+                      effectiveQuickSecurityEnabled
+                        ? 'text-emerald-600'
+                        : 'text-slate-400'
+                    }`}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={`w-1.5 h-1.5 rounded-full ${
+                        effectiveQuickSecurityEnabled
+                          ? 'bg-emerald-500'
+                          : 'bg-slate-300'
+                      }`}
+                    />
+                    {effectiveQuickSecurityEnabled
+                      ? t.org.trafficLimitQuickSecurityActiveStatus
+                      : t.org.trafficLimitQuickSecurityStandbyStatus}
+                  </span>
+                )}
+              </div>
+              <p className="text-[11px] text-slate-500 leading-snug mt-0.5">
+                {t.org.trafficLimitQuickSecurityDesc}
+              </p>
+            </div>
+
+            <button
+              type="button"
+              role="switch"
+              disabled={isLoading}
+              aria-disabled={isFreePlan || isLoading}
+              aria-checked={effectiveQuickSecurityEnabled}
+              aria-label={t.org.trafficLimitQuickSecurityLabel}
+              onClick={() => {
+                if (isFreePlan) {
+                  setQuickSecurityPremiumNotice(t.org.quickSecurityPremiumNotice);
+                  return;
+                }
+                if (isLoading) return;
+                setSaveError(null);
+                setQuickSecurityEnabled((prev) => !prev);
+              }}
+              className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600/40 ${
+                isLoading
+                  ? 'cursor-not-allowed opacity-75'
+                  : isFreePlan
+                    ? 'cursor-pointer opacity-75'
+                    : 'cursor-pointer'
+              } ${effectiveQuickSecurityEnabled ? 'bg-blue-600' : 'bg-slate-200'}`}
+            >
+              <span
+                aria-hidden="true"
+                className={`inline-block h-5 w-5 transform rounded-full bg-white shadow-sm transition-transform duration-200 ${
+                  effectiveQuickSecurityEnabled ? 'translate-x-[22px]' : 'translate-x-[2px]'
+                }`}
               />
-            )}
+            </button>
           </div>
 
           <div
@@ -721,29 +793,37 @@ export function ServiceTrafficLimitView({
             </div>
           </div>
 
-          <div>
-            <button
-              type="button"
-              onClick={() => void handleCopyHeaderVariable()}
-              aria-label={t.org.trafficLimitCopyHeaderAria}
-              className={`inline-flex items-center gap-1.5 text-xs font-mono font-medium text-blue-600 hover:text-blue-700 hover:underline transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600/40 rounded ${
-                variant === 'mobile' ? 'min-h-[36px]' : 'py-0.5'
-              }`}
-            >
-              <span>{QUICK_SECURITY_SIGNATURE_HEADER}</span>
-              {isFreePlan && (
-                <Crown
-                  className="w-3 h-3 text-amber-500 shrink-0"
-                  aria-hidden="true"
-                />
-              )}
-              {headerCopied && (
-                <span className="inline-flex items-center gap-1 font-sans text-emerald-600 no-underline">
-                  <Check className="w-3.5 h-3.5 stroke-[2.5]" aria-hidden="true" />
-                  {t.common.copiedFem}
-                </span>
-              )}
-            </button>
+          <div className="space-y-1">
+            <div className="flex items-center flex-wrap gap-x-1.5 gap-y-0.5">
+              <span className="text-[11px] font-medium text-slate-500">
+                {t.org.trafficLimitQuickSecurityHeaderLabel}
+              </span>
+              <button
+                type="button"
+                onClick={() => void handleCopyHeaderVariable()}
+                aria-label={t.org.trafficLimitCopyHeaderAria}
+                className={`inline-flex items-center gap-1.5 text-xs font-mono font-medium text-blue-600 hover:text-blue-700 hover:underline transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600/40 rounded ${
+                  variant === 'mobile' ? 'min-h-[36px]' : 'py-0.5'
+                }`}
+              >
+                <span>{QUICK_SECURITY_SIGNATURE_HEADER}</span>
+                {isFreePlan && (
+                  <Crown
+                    className="w-3 h-3 text-amber-500 shrink-0"
+                    aria-hidden="true"
+                  />
+                )}
+                {headerCopied && (
+                  <span className="inline-flex items-center gap-1 font-sans text-emerald-600 no-underline">
+                    <Check className="w-3.5 h-3.5 stroke-[2.5]" aria-hidden="true" />
+                    {t.common.copiedFem}
+                  </span>
+                )}
+              </button>
+            </div>
+            <p className="text-[11px] text-slate-500 leading-relaxed">
+              {t.org.trafficLimitQuickSecuritySimpleNote}
+            </p>
           </div>
 
           {quickSecurityPremiumNotice && (

@@ -230,7 +230,7 @@ $$;
 REVOKE ALL ON FUNCTION public.get_service_traffic_limits_by_key_hash(text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.get_service_traffic_limits_by_key_hash(text) TO anon, authenticated;
 
--- Activa automáticamente Seguridad rápida en el instante en que entra la primera firma POST válida.
+-- Activa automáticamente Seguridad rápida en el instante en que entra la primera petición válida con X-SearchLink-Signature (clave secreta o HMAC POST).
 CREATE OR REPLACE FUNCTION public.arm_service_quick_security_by_key_hash(p_key_hash text)
 RETURNS boolean
 LANGUAGE plpgsql
@@ -239,9 +239,11 @@ SET search_path = public
 AS $$
 DECLARE
   v_servicio_id uuid;
+  v_user_id uuid;
+  v_tier text;
 BEGIN
-  SELECT s.id
-  INTO v_servicio_id
+  SELECT s.id, COALESCE(k.user_id, s.user_id)
+  INTO v_servicio_id, v_user_id
   FROM public.servicio_api_keys k
   INNER JOIN public.servicios s ON s.id = k.servicio_id
   WHERE k.key_hash = p_key_hash
@@ -257,6 +259,32 @@ BEGIN
   SET quick_security_enabled = true
   WHERE servicio_id = v_servicio_id
     AND quick_security_enabled = false;
+
+  IF NOT FOUND AND v_user_id IS NOT NULL THEN
+    v_tier := coalesce(public.resolve_user_plan_tier(v_user_id), 'free');
+    IF v_tier <> 'free' THEN
+      INSERT INTO public.servicio_limites (
+        servicio_id,
+        user_id,
+        per_minute_limit,
+        per_hour_limit,
+        daily_limit,
+        anti_burst_enabled,
+        quick_security_enabled
+      )
+      VALUES (
+        v_servicio_id,
+        v_user_id,
+        CASE v_tier WHEN 'pro_max' THEN 300 WHEN 'pro' THEN 200 WHEN 'plus_max' THEN 120 ELSE 60 END,
+        CASE v_tier WHEN 'pro_max' THEN 6000 WHEN 'pro' THEN 3000 WHEN 'plus_max' THEN 1500 ELSE 600 END,
+        CASE v_tier WHEN 'pro_max' THEN 25000 WHEN 'pro' THEN 12000 WHEN 'plus_max' THEN 5000 ELSE 2000 END,
+        false,
+        true
+      )
+      ON CONFLICT (servicio_id) DO UPDATE
+        SET quick_security_enabled = true;
+    END IF;
+  END IF;
 
   RETURN true;
 END;

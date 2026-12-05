@@ -59,9 +59,14 @@ export function buildCoreServiceEndpointUrl(slug: string): string {
 export function buildCoreCurlSnippet(
   endpointUrl: string,
   apiKey?: string | null,
+  quickSecuritySecret?: string | null,
 ): string {
   const safeKey = isRawCoreApiKey(apiKey) ? apiKey!.trim() : 'TU_API_KEY_SL_CORE';
-  return `curl -H "Authorization: Bearer ${safeKey}" "${endpointUrl}"`;
+  const cleanSecret = (quickSecuritySecret || '').trim();
+  const quickHeaderPart = cleanSecret
+    ? ` -H "X-SearchLink-Signature: ${cleanSecret}"`
+    : '';
+  return `curl -H "Authorization: Bearer ${safeKey}"${quickHeaderPart} "${endpointUrl}"`;
 }
 
 export interface CoreEndpointTestResult {
@@ -76,6 +81,7 @@ export async function testCoreServiceEndpoint(
   endpointUrl: string,
   apiKey: string,
   query?: string,
+  quickSecuritySecret?: string,
 ): Promise<CoreEndpointTestResult> {
   const startedAt = performance.now();
   let targetUrl = endpointUrl.trim();
@@ -84,12 +90,18 @@ export async function testCoreServiceEndpoint(
     targetUrl = `${targetUrl}${separator}q=${encodeURIComponent(query.trim())}`;
   }
 
+  const headers: Record<string, string> = {
+    'x-api-key': apiKey.trim(),
+  };
+  const cleanSecret = (quickSecuritySecret || '').trim();
+  if (cleanSecret) {
+    headers['X-SearchLink-Signature'] = cleanSecret;
+  }
+
   try {
     const response = await fetch(targetUrl, {
       method: 'GET',
-      headers: {
-        'x-api-key': apiKey.trim(),
-      },
+      headers,
     });
     const latencyMs = Math.max(1, Math.round(performance.now() - startedAt));
     const text = await response.text();

@@ -1302,7 +1302,7 @@ async function startServer() {
     res.setHeader('Access-Control-Allow-Origin', '*');
     res.setHeader(
       'Access-Control-Allow-Headers',
-      'Authorization, x-api-key, Content-Type, X-SearchLink-Signature, X-SearchLink-Timestamp',
+      'Authorization, x-api-key, Content-Type, X-SearchLink-Signature, X-SearchLink-Secret, X-Quick-Security-Secret, X-SearchLink-Timestamp',
     );
     res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
     res.setHeader('X-Search-Link-Core', SEARCH_LINK_CORE_VERSION);
@@ -1327,7 +1327,7 @@ async function startServer() {
     res.setHeader('Access-Control-Allow-Origin', '*');
     res.setHeader(
       'Access-Control-Allow-Headers',
-      'Authorization, x-api-key, Content-Type, X-SearchLink-Signature, X-SearchLink-Timestamp',
+      'Authorization, x-api-key, Content-Type, X-SearchLink-Signature, X-SearchLink-Secret, X-Quick-Security-Secret, X-SearchLink-Timestamp',
     );
     res.setHeader('X-Search-Link-Core', SEARCH_LINK_CORE_VERSION);
     res.setHeader('Cache-Control', 'no-store');
@@ -1644,6 +1644,7 @@ async function startServer() {
         perHourLimit?: unknown;
         dailyLimit?: unknown;
         antiBurstEnabled?: unknown;
+        quickSecurityEnabled?: unknown;
       };
       const serviceId =
         typeof body.serviceId === 'string' ? body.serviceId.trim() : '';
@@ -1651,6 +1652,10 @@ async function startServer() {
       const perHourLimit = Number(body.perHourLimit);
       const dailyLimit = Number(body.dailyLimit);
       const antiBurstEnabled = body.antiBurstEnabled === true;
+      const quickSecurityEnabled =
+        typeof body.quickSecurityEnabled === 'boolean'
+          ? body.quickSecurityEnabled
+          : undefined;
 
       const result = await saveServiceTrafficLimitsForUser(authUser, {
         serviceId,
@@ -1658,6 +1663,7 @@ async function startServer() {
         perHourLimit,
         dailyLimit,
         antiBurstEnabled,
+        quickSecurityEnabled,
       });
       if (!result.ok) {
         return res.status(result.status).json({ error: result.error });

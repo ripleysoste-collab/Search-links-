@@ -102,6 +102,7 @@ export interface TranslationDictionary {
     domainRightsPromptQuestion: string;
     domainRightsPromptAccept: string;
     domainRightsPromptConfirm: string;
+    storageFirstDocLink: string;
     domainPromptQuestion: string;
     domainPromptCancel: string;
     domainPromptContinue: string;
@@ -233,6 +234,7 @@ export interface TranslationDictionary {
     trafficDocumentation: string;
     imageEditDocumentation: string;
     subscriptionsDocumentation: string;
+    extractionDocumentation: string;
     comingSoon: string;
     connectServer: string;
     closeConnectServerAria: string;
@@ -499,6 +501,11 @@ export interface TranslationDictionary {
     trafficLimitProPlanRemainingLabel: string;
     trafficLimitProMaxPlanRemainingLabel: string;
     trafficLimitQuickSecurityLabel: string;
+    trafficLimitQuickSecurityDesc: string;
+    trafficLimitQuickSecurityActiveStatus: string;
+    trafficLimitQuickSecurityStandbyStatus: string;
+    trafficLimitQuickSecurityHeaderLabel: string;
+    trafficLimitQuickSecuritySimpleNote: string;
     trafficLimitAntiBurstLabel: string;
     trafficLimitAntiBurstDesc: (maxPerSec: number, maxIn3Sec?: number) => string;
     trafficLimitSecretAria: string;
@@ -528,6 +535,8 @@ export interface TranslationDictionary {
     }>;
     quickSecurityGuideAutoNote: string;
     quickSecuritySchemaJsonTitle: string;
+    serviceEndpointQuickSecretLabel: string;
+    serviceEndpointQuickSecretPlaceholder: string;
     trafficSuspendTitle: string;
     trafficSuspendBtn: string;
     trafficResumeBtn: string;
@@ -638,6 +647,7 @@ export interface TranslationDictionary {
     stageReceivingTitle: string;
     stageUploadingTitle: string;
     stageViewApiTitle: string;
+    removePreviewImageAria: (name: string) => string;
     tapBorderToExpand: string;
     useAsBackgroundAria: (alt: string) => string;
     viewInBackgroundTitle: (alt: string) => string;
@@ -918,6 +928,8 @@ const ES_DICTIONARY: TranslationDictionary = {
       'Al confirmar, aceptas que estas imágenes son de tu propiedad o cuentas con licencia y permiso de uso, siendo tu responsabilidad y no de Search Link.',
     domainRightsPromptAccept: 'Aceptar',
     domainRightsPromptConfirm: 'Confirmar',
+    storageFirstDocLink:
+      'Extracción de catálogo · El almacenamiento es la opción principal',
     domainPromptQuestion:
       'Si lo deseas, puedes detenerlo y subir desde almacenamiento.',
     domainPromptCancel: 'Cancelar',
@@ -1162,6 +1174,7 @@ const ES_DICTIONARY: TranslationDictionary = {
     trafficDocumentation: 'Documentación de tráfico',
     imageEditDocumentation: 'Documentación de ediciones de imágenes',
     subscriptionsDocumentation: 'Documentación de suscripciones',
+    extractionDocumentation: 'Extracción de catálogo',
     comingSoon: 'Próximamente',
     connectServer: 'Conecta tu servidor',
     closeConnectServerAria: 'Cerrar Conecta tu servidor',
@@ -1398,6 +1411,13 @@ const ES_DICTIONARY: TranslationDictionary = {
     trafficLimitProPlanRemainingLabel: 'Plan Pro',
     trafficLimitProMaxPlanRemainingLabel: 'Plan Pro+',
     trafficLimitQuickSecurityLabel: 'Seguridad rápida',
+    trafficLimitQuickSecurityDesc:
+      'Exige tu clave secreta en la cabecera HTTP (o firma HMAC) para bloquear accesos no autorizados.',
+    trafficLimitQuickSecurityActiveStatus: 'Activa',
+    trafficLimitQuickSecurityStandbyStatus: 'En espera',
+    trafficLimitQuickSecurityHeaderLabel: 'Cabecera HTTP:',
+    trafficLimitQuickSecuritySimpleNote:
+      'Pega tu clave secreta directo en esa cabecera al llamar tu endpoint (o firma sha256= en POST). Enciende el interruptor para bloquear ya o deja que se active sola al primer uso.',
     trafficLimitAntiBurstLabel: 'Bloqueo anti-ráfagas',
     trafficLimitAntiBurstDesc: (maxPerSec, maxIn3Sec) =>
       `Frena ráfagas mayores a ${maxPerSec}/seg${maxIn3Sec ? ` (${maxIn3Sec} cada 3s)` : ''}, bucles repetidos y bots insistentes`,
@@ -1420,26 +1440,28 @@ const ES_DICTIONARY: TranslationDictionary = {
     quickSecurityRotateBtn: 'Rotar',
     quickSecurityRotatingBtn: 'Rotando…',
     quickSecurityRotateSuccess:
-      'Nueva clave secreta lista y Seguridad rápida desconectada hasta que tu servidor envíe la primera firma nueva.',
+      'Nueva clave secreta lista y Seguridad rápida desconectada hasta que tu servidor envíe la primera petición válida nueva.',
     quickSecurityRotateError: 'No se pudo rotar la clave secreta. Intenta de nuevo.',
-    quickSecurityGuideIntroTitle: 'Cómo funciona para conectarlo fácil',
+    quickSecurityGuideIntroTitle: 'Cómo conectarlo fácil (sin complicaciones)',
     quickSecurityGuideSteps: [
       {
-        title: '1. Guarda tu clave secreta solo en tu servidor',
-        body: 'Copia la clave sl_core_... del recuadro de Seguridad rápida y ponla como variable privada en tu servidor o bot (nunca en código público del navegador).',
+        title: '1. Copia tu clave secreta (sl_core_...) en un lugar privado',
+        body: 'Cópiala desde Limitar → Seguridad rápida y guárdala solo en tu servidor, automatización o bot (nunca la expongas en código público del navegador).',
       },
       {
-        title: '2. Haz la petición por método POST en JSON',
-        body: 'En lugar de enviar la búsqueda en la URL con GET, envíala por POST hacia el endpoint de tu servicio con Content-Type: application/json (por ejemplo {"q": "zapatos", "limit": 20}).',
+        title: '2. Envía esa clave en la cabecera HTTP X-SearchLink-Signature',
+        body: 'No hace falta programar firmas complejas: simplemente agrega la cabecera X-SearchLink-Signature con tu clave secreta (o X-SearchLink-Secret) en tus peticiones POST o GET al endpoint. Si prefieres máxima seguridad criptográfica, también puedes enviar firma HMAC-SHA256 (sha256=...).',
       },
       {
-        title: '3. Sella el JSON con HMAC-SHA256 en X-SearchLink-Signature',
-        body: 'Calcula el sello HMAC-SHA256 del texto JSON exacto usando tu clave secreta y envíalo en la cabecera X-SearchLink-Signature con el formato sha256=<resultado_hex>.',
+        title: '3. Enciéndela manual o automáticamente',
+        body: 'Puedes encender Seguridad rápida con su interruptor y pulsar Guardar para bloquear de inmediato a terceros, o dejarla en espera: en cuanto llegue la primera petición con tu cabecera válida, se activa sola.',
       },
     ],
     quickSecurityGuideAutoNote:
-      'Activación automática: mientras no envíes tu primera petición POST firmada, todo sigue funcionando normal. En cuanto entre el primer POST válido, Seguridad rápida se activa sola y bloquea cualquier GET o POST sin firma (HTTP 403) sin gastar tu plan.',
+      'Importante: X-SearchLink-Signature es una cabecera HTTP de tu petición al endpoint (no una variable de entorno de Render). Una vez activa, cualquier petición sin esa cabecera o firma recibe HTTP 403 sin gastar tu plan.',
     quickSecuritySchemaJsonTitle: 'Esquema técnico listo para copiar',
+    serviceEndpointQuickSecretLabel: 'Clave de Seguridad rápida (opcional)',
+    serviceEndpointQuickSecretPlaceholder: 'Pega sl_core_... si Seguridad rápida está activa',
     trafficSuspendTitle: 'Suspender',
     trafficSuspendBtn: 'Suspender',
     trafficResumeBtn: 'Despausar',
@@ -1600,6 +1622,7 @@ const ES_DICTIONARY: TranslationDictionary = {
     stageReceivingTitle: 'Recibiendo URLs finales…',
     stageUploadingTitle: 'Subiendo a Search Link Cloud…',
     stageViewApiTitle: 'Tu API lista',
+    removePreviewImageAria: (name) => `Quitar ${name} del lote`,
     tapBorderToExpand: 'Toca el borde para ampliar',
     useAsBackgroundAria: (alt) => `Usar ${alt} como fondo`,
     viewInBackgroundTitle: (alt) => `Ver ${alt} como fondo`,
@@ -2103,6 +2126,8 @@ const EN_DICTIONARY: TranslationDictionary = {
       'By confirming, you agree that you own these images or hold a valid license and permission to use them, under your sole responsibility and not Search Link’s.',
     domainRightsPromptAccept: 'Accept',
     domainRightsPromptConfirm: 'Confirm',
+    storageFirstDocLink:
+      'Catalog Extraction · Storage upload is the primary option',
     domainPromptQuestion:
       "If you'd like, you can stop here and upload from storage.",
     domainPromptCancel: 'Cancel',
@@ -2348,6 +2373,7 @@ const EN_DICTIONARY: TranslationDictionary = {
     trafficDocumentation: 'Traffic documentation',
     imageEditDocumentation: 'Image editing documentation',
     subscriptionsDocumentation: 'Subscriptions documentation',
+    extractionDocumentation: 'Catalog Extraction',
     comingSoon: 'Coming soon',
     connectServer: 'Connect your server',
     closeConnectServerAria: 'Close Connect your server',
@@ -2585,6 +2611,13 @@ const EN_DICTIONARY: TranslationDictionary = {
     trafficLimitProPlanRemainingLabel: 'Pro plan',
     trafficLimitProMaxPlanRemainingLabel: 'Pro+ plan',
     trafficLimitQuickSecurityLabel: 'Quick security',
+    trafficLimitQuickSecurityDesc:
+      'Require your secret key in the HTTP header (or HMAC signature) to block unauthorized callers.',
+    trafficLimitQuickSecurityActiveStatus: 'Active',
+    trafficLimitQuickSecurityStandbyStatus: 'Standby',
+    trafficLimitQuickSecurityHeaderLabel: 'HTTP header:',
+    trafficLimitQuickSecuritySimpleNote:
+      'Paste your secret key directly into that HTTP header (or send sha256= signature on POST). Turn the switch on to lock right away or let it auto-arm on first valid use.',
     trafficLimitAntiBurstLabel: 'Anti-burst protection',
     trafficLimitAntiBurstDesc: (maxPerSec, maxIn3Sec) =>
       `Stops spikes above ${maxPerSec}/sec${maxIn3Sec ? ` (${maxIn3Sec} in 3s)` : ''}, repeated loops, and aggressive bots`,
@@ -2607,26 +2640,28 @@ const EN_DICTIONARY: TranslationDictionary = {
     quickSecurityRotateBtn: 'Rotate',
     quickSecurityRotatingBtn: 'Rotating…',
     quickSecurityRotateSuccess:
-      'New secret key ready and Quick security paused until your server sends the first request signed with it.',
+      'New secret key ready and Quick security paused until your server sends the first valid request with it.',
     quickSecurityRotateError: 'Could not rotate the secret key. Please try again.',
-    quickSecurityGuideIntroTitle: 'How to connect it step by step',
+    quickSecurityGuideIntroTitle: 'How to connect it easily',
     quickSecurityGuideSteps: [
       {
-        title: '1. Store your secret key only on your server',
-        body: 'Copy the sl_core_... key from Quick security and save it as a private environment variable on your server or bot (never expose it in client browser code).',
+        title: '1. Keep your secret key (sl_core_...) private',
+        body: 'Copy the key from Limit → Quick security and store it privately on your server, workflow, or bot (never expose it in public browser code).',
       },
       {
-        title: '2. Send searches via HTTP POST with JSON',
-        body: 'Instead of passing parameters in a GET URL, send a POST request to your service endpoint with Content-Type: application/json (for example {"q": "shoes", "limit": 20}).',
+        title: '2. Send that key in the HTTP header X-SearchLink-Signature',
+        body: 'No crypto math required: simply pass X-SearchLink-Signature: <your_secret_key> (or X-SearchLink-Secret) in your POST or GET requests to the endpoint. For extra cryptographic verification, HMAC-SHA256 (sha256=...) on POST is also supported.',
       },
       {
-        title: '3. Sign the raw JSON body in X-SearchLink-Signature',
-        body: 'Compute an HMAC-SHA256 hex digest of the exact JSON string using your secret key and send it in the X-SearchLink-Signature header as sha256=<hex>.',
+        title: '3. Enable manually or auto-arm on first valid call',
+        body: 'Flip the Quick security toggle on and click Save to block third parties right away, or leave it on standby so it arms automatically on the first request bearing your valid header.',
       },
     ],
     quickSecurityGuideAutoNote:
-      'Auto-activation: until your first valid signed POST arrives, your service stays open as usual. The moment the first valid signed POST succeeds, Quick security locks in automatically and rejects GET or unsigned calls (HTTP 403) with zero quota spent.',
+      'Important: X-SearchLink-Signature is an HTTP header sent in your request to the endpoint (not a Render environment variable). Once active, calls without a valid header or signature receive HTTP 403 with zero quota spent.',
     quickSecuritySchemaJsonTitle: 'Technical schema ready to copy',
+    serviceEndpointQuickSecretLabel: 'Quick security key (optional)',
+    serviceEndpointQuickSecretPlaceholder: 'Paste sl_core_... if Quick security is active',
     trafficSuspendTitle: 'Suspend',
     trafficSuspendBtn: 'Suspend',
     trafficResumeBtn: 'Resume',
@@ -2786,6 +2821,7 @@ const EN_DICTIONARY: TranslationDictionary = {
     stageReceivingTitle: 'Receiving final URLs…',
     stageUploadingTitle: 'Uploading to Search Link Cloud…',
     stageViewApiTitle: 'Your API ready',
+    removePreviewImageAria: (name) => `Remove ${name} from batch`,
     tapBorderToExpand: 'Tap border to expand',
     useAsBackgroundAria: (alt) => `Use ${alt} as background`,
     viewInBackgroundTitle: (alt) => `Preview ${alt} as background`,
@@ -3289,6 +3325,8 @@ const PT_DICTIONARY: TranslationDictionary = {
       'Ao confirmar, você concorda que estas imagens são de sua propriedade ou possui licença e permissão de uso, sob sua exclusiva responsabilidade e não do Search Link.',
     domainRightsPromptAccept: 'Aceitar',
     domainRightsPromptConfirm: 'Confirmar',
+    storageFirstDocLink:
+      'Extração de catálogo · O armazenamento é a opção principal',
     domainPromptQuestion:
       'Se quiser, você pode parar aqui e enviar do armazenamento.',
     domainPromptCancel: 'Cancelar',
@@ -3534,6 +3572,7 @@ const PT_DICTIONARY: TranslationDictionary = {
     trafficDocumentation: 'Documentação de tráfego',
     imageEditDocumentation: 'Documentação de edição de imagens',
     subscriptionsDocumentation: 'Documentação de assinaturas',
+    extractionDocumentation: 'Extração de catálogo',
     comingSoon: 'Em breve',
     connectServer: 'Conecte seu servidor',
     closeConnectServerAria: 'Fechar Conecte seu servidor',
@@ -3772,6 +3811,13 @@ const PT_DICTIONARY: TranslationDictionary = {
     trafficLimitProPlanRemainingLabel: 'Plano Pro',
     trafficLimitProMaxPlanRemainingLabel: 'Plano Pro+',
     trafficLimitQuickSecurityLabel: 'Segurança rápida',
+    trafficLimitQuickSecurityDesc:
+      'Exige sua chave secreta no cabeçalho HTTP (ou assinatura HMAC) para bloquear acessos sem permissão.',
+    trafficLimitQuickSecurityActiveStatus: 'Ativa',
+    trafficLimitQuickSecurityStandbyStatus: 'Em espera',
+    trafficLimitQuickSecurityHeaderLabel: 'Cabeçalho HTTP:',
+    trafficLimitQuickSecuritySimpleNote:
+      'Cole sua chave secreta direto nesse cabeçalho ao consultar o endpoint (ou envie assinatura sha256= em POST). Ative a chave manual ou deixe ligar sozinha no primeiro uso.',
     trafficLimitAntiBurstLabel: 'Bloqueio anti-rajadas',
     trafficLimitAntiBurstDesc: (maxPerSec, maxIn3Sec) =>
       `Freia rajadas acima de ${maxPerSec}/seg${maxIn3Sec ? ` (${maxIn3Sec} a cada 3s)` : ''}, loops repetidos e bots insistentes`,
@@ -3794,26 +3840,28 @@ const PT_DICTIONARY: TranslationDictionary = {
     quickSecurityRotateBtn: 'Rotar',
     quickSecurityRotatingBtn: 'Rotacionando…',
     quickSecurityRotateSuccess:
-      'Nova chave secreta pronta e Segurança rápida desconectada até seu servidor enviar a primeira assinatura nova.',
+      'Nova chave secreta pronta e Segurança rápida desconectada até seu servidor enviar a primeira requisição válida nova.',
     quickSecurityRotateError: 'Não foi possível rotacionar a chave secreta. Tente novamente.',
-    quickSecurityGuideIntroTitle: 'Como conectar passo a passo',
+    quickSecurityGuideIntroTitle: 'Como conectar de forma simples',
     quickSecurityGuideSteps: [
       {
-        title: '1. Salve a chave secreta apenas no seu servidor',
-        body: 'Copie a chave sl_core_... do campo de Segurança rápida e salve como variável privada no seu servidor ou bot (nunca no código público do navegador).',
+        title: '1. Guarde sua chave secreta (sl_core_...) em local privado',
+        body: 'Copie a chave em Limitar → Segurança rápida e mantenha-a apenas no seu servidor, automação ou bot (nunca em código público do navegador).',
       },
       {
-        title: '2. Envie as buscas por método POST em JSON',
-        body: 'Em vez de enviar os filtros na URL com GET, envie um POST para o endpoint do serviço com Content-Type: application/json (por exemplo {"q": "tenis", "limit": 20}).',
+        title: '2. Envie a chave no cabeçalho HTTP X-SearchLink-Signature',
+        body: 'Sem precisar programar criptografia: basta enviar o cabeçalho X-SearchLink-Signature com sua chave secreta (ou X-SearchLink-Secret) nas chamadas POST ou GET ao endpoint. Se preferir assinatura HMAC-SHA256 (sha256=...) em POST, ela também funciona.',
       },
       {
-        title: '3. Assine o JSON em X-SearchLink-Signature',
-        body: 'Calcule o HMAC-SHA256 em hexadecimal do texto JSON exato usando sua chave secreta e envie no cabeçalho X-SearchLink-Signature como sha256=<hex>.',
+        title: '3. Ative manualmente ou no primeiro envio válido',
+        body: 'Ligue a chave de Segurança rápida e clique em Salvar para bloquear terceiros na hora, ou deixe em espera para ativar automaticamente na primeira requisição com o cabeçalho válido.',
       },
     ],
     quickSecurityGuideAutoNote:
-      'Ativação automática: até você enviar o primeiro POST assinado válido, tudo continua funcionando normal. Assim que entrar o primeiro POST válido, a Segurança rápida liga sozinha e bloqueia GET ou requisições sem assinatura (HTTP 403) sem gastar sua cota.',
+      'Importante: X-SearchLink-Signature é um cabeçalho HTTP enviado na requisição ao endpoint (não uma variável de ambiente no Render). Quando ativa, chamadas sem esse cabeçalho ou assinatura recebem HTTP 403 sem gastar cota.',
     quickSecuritySchemaJsonTitle: 'Esquema técnico pronto para copiar',
+    serviceEndpointQuickSecretLabel: 'Chave de Segurança rápida (opcional)',
+    serviceEndpointQuickSecretPlaceholder: 'Cole sl_core_... se a Segurança rápida estiver ativa',
     trafficSuspendTitle: 'Suspender',
     trafficSuspendBtn: 'Suspender',
     trafficResumeBtn: 'Retomar',
@@ -3974,6 +4022,7 @@ const PT_DICTIONARY: TranslationDictionary = {
     stageReceivingTitle: 'Recebendo URLs finais…',
     stageUploadingTitle: 'Enviando para o Search Link Cloud…',
     stageViewApiTitle: 'Sua API pronta',
+    removePreviewImageAria: (name) => `Remover ${name} do lote`,
     tapBorderToExpand: 'Toque na borda para ampliar',
     useAsBackgroundAria: (alt) => `Usar ${alt} como fundo`,
     viewInBackgroundTitle: (alt) => `Ver ${alt} como fundo`,

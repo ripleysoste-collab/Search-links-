@@ -3,6 +3,7 @@ import { ChevronDown, X } from 'lucide-react';
 import { AGENCY_GUIDE_DOC_CONTENT } from '../data/agencyGuideDocContent';
 import { AGENCY_LIABILITY_DOC_CONTENT } from '../data/agencyLiabilityDocContent';
 import { AGENCY_MODE_DOC_CONTENT } from '../data/agencyModeDocContent';
+import { CATALOG_EXTRACTION_DOC_CONTENT } from '../data/catalogExtractionDocContent';
 import { CONTENT_POLICY_CONTENT } from '../data/contentPolicyContent';
 import { COOKIE_POLICY_CONTENT } from '../data/cookiePolicyContent';
 import { IMAGE_EDIT_DOC_CONTENT } from '../data/imageEditDocContent';
@@ -26,6 +27,7 @@ export type LegalDocId =
   | 'liability'
   | 'traffic'
   | 'image-edit'
+  | 'catalog-extraction'
   | 'subscriptions'
   | PlanDocId;
 
@@ -94,6 +96,14 @@ const DOC_LINK_PHRASES: Array<{ phrase: string; docId: LegalDocId }> = [
   { phrase: 'Documentación de ediciones de imágenes', docId: 'image-edit' },
   { phrase: 'Image editing documentation', docId: 'image-edit' },
   { phrase: 'Documentação de edição de imagens', docId: 'image-edit' },
+  { phrase: 'Extracción de catálogos', docId: 'catalog-extraction' },
+  { phrase: 'Extracción de catálogo', docId: 'catalog-extraction' },
+  { phrase: 'Catalog Extraction', docId: 'catalog-extraction' },
+  { phrase: 'Extração de catálogos', docId: 'catalog-extraction' },
+  { phrase: 'Extração de catálogo', docId: 'catalog-extraction' },
+  { phrase: 'Documentación de almacenamiento y URL', docId: 'catalog-extraction' },
+  { phrase: 'Storage and URL documentation', docId: 'catalog-extraction' },
+  { phrase: 'Documentação de armazenamento e URL', docId: 'catalog-extraction' },
   { phrase: 'Documentación de suscripciones', docId: 'subscriptions' },
   { phrase: 'Subscriptions documentation', docId: 'subscriptions' },
   { phrase: 'Documentação de assinaturas', docId: 'subscriptions' },
@@ -180,7 +190,9 @@ export function LegalDocumentPage({
                       ? TRAFFIC_DOC_CONTENT[locale]
                       : docId === 'image-edit'
                         ? IMAGE_EDIT_DOC_CONTENT[locale]
-                        : PRIVACY_POLICY_CONTENT[locale];
+                        : docId === 'catalog-extraction'
+                          ? CATALOG_EXTRACTION_DOC_CONTENT[locale]
+                          : PRIVACY_POLICY_CONTENT[locale];
 
   const [activeSectionId, setActiveSectionId] = useState<string>(
     doc.sections[0]?.id ?? '',
@@ -259,6 +271,7 @@ export function LegalDocumentPage({
     { id: 'agency-guide', label: t.menu.agencyModeGuide },
     { id: 'traffic', label: t.menu.trafficDocumentation },
     { id: 'image-edit', label: t.menu.imageEditDocumentation },
+    { id: 'catalog-extraction', label: t.menu.extractionDocumentation },
     { id: 'subscriptions', label: t.menu.subscriptionsDocumentation },
   ];
 

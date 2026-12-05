@@ -9,6 +9,7 @@ import {
   checkPreResolutionServiceTraffic,
   checkServiceSuspensionInMemory,
   checkUnauthorizedIpBlock,
+  getServiceTrafficLimitRule,
   hasFreshKeyHashTrafficHydration,
   hydrateServiceTrafficLimitRuleFromDb,
   invalidateServiceLimitHydrationCache,
@@ -518,7 +519,11 @@ export function extractCoreRequestParams(
       ? Math.max(Math.trunc(rawOffset), 0)
       : 0,
     httpMethod: (options?.method || 'GET').toUpperCase(),
-    signatureHeader: getHeaderSingle(headers, 'x-searchlink-signature') || null,
+    signatureHeader:
+      getHeaderSingle(headers, 'x-searchlink-signature') ||
+      getHeaderSingle(headers, 'x-searchlink-secret') ||
+      getHeaderSingle(headers, 'x-quick-security-secret') ||
+      null,
     timestampHeader: getHeaderSingle(headers, 'x-searchlink-timestamp') || null,
     rawBody: options?.rawBody ?? '',
   };
@@ -852,11 +857,32 @@ async function armQuickSecurityInSupabase(
   const admin = getSupabaseAdminClient();
   if (!admin || !armedScope) return;
   try {
-    await admin
+    const { data: updatedRows } = await admin
       .from('servicio_limites')
       .update({ quick_security_enabled: true })
       .eq('servicio_id', armedScope)
-      .eq('quick_security_enabled', false);
+      .select('servicio_id');
+
+    if (!updatedRows || updatedRows.length === 0) {
+      const ownerId = resolveServiceOwnerUserId(armedScope);
+      if (ownerId) {
+        const tier = resolveServicePlanTier(armedScope);
+        const currentRule = getServiceTrafficLimitRule(armedScope, ownerId, tier);
+        await admin.from('servicio_limites').upsert(
+          {
+            servicio_id: armedScope,
+            user_id: ownerId,
+            per_minute_limit: currentRule.perMinuteLimit,
+            per_hour_limit: currentRule.perHourLimit,
+            daily_limit: currentRule.dailyLimit,
+            anti_burst_enabled: currentRule.antiBurstEnabled,
+            quick_security_secret: currentRule.quickSecuritySecret,
+            quick_security_enabled: tier !== 'free',
+          },
+          { onConflict: 'servicio_id' },
+        );
+      }
+    }
   } catch {
     // Non-fatal fallback
   }

@@ -4173,6 +4173,48 @@ export default function App() {
     setUrl('');
   };
 
+  const handleRemovePendingBatchImage = (imageId: string) => {
+    if (!pendingDomainBatch || isFileUploadFlow || isExtracting) return;
+    const targetIdx = pendingDomainBatch.items.findIndex(
+      (item) => item.id === imageId,
+    );
+    if (targetIdx < 0) return;
+
+    const removedItem = pendingDomainBatch.items[targetIdx];
+    const remainingItems = pendingDomainBatch.items.filter(
+      (item) => item.id !== imageId,
+    );
+    const remainingSources = pendingDomainBatch.sources.filter(
+      (_, idx) => idx !== targetIdx,
+    );
+
+    if (remainingItems.length === 0) {
+      handleCancelDomainBatch();
+      return;
+    }
+
+    if (removedItem?.url.startsWith('blob:')) {
+      URL.revokeObjectURL(removedItem.url);
+      objectUrlsRef.current = objectUrlsRef.current.filter(
+        (u) => u !== removedItem.url,
+      );
+      if (activeBgImage?.id === removedItem.id) {
+        setActiveBgImage(null);
+      }
+    }
+
+    setPendingDomainBatch((prev) =>
+      prev
+        ? {
+            ...prev,
+            items: remainingItems,
+            sources: remainingSources,
+          }
+        : null,
+    );
+    setCatalogImages(remainingItems);
+  };
+
   const startAutomatedBatchPipeline = (
     items: CatalogImageItem[],
     sources: BatchImageSource[],
@@ -5285,12 +5327,22 @@ export default function App() {
                   </p>
                 )
               ) : (
-                batchNotice && (
+                batchNotice ? (
                   <p
                     role="status"
                     className="mt-2 px-3 text-[11px] sm:text-xs font-normal leading-snug text-black lg:text-white lg:drop-shadow-[0_1px_5px_rgba(0,0,0,0.9)] text-center"
                   >
                     {batchNotice}
+                  </p>
+                ) : (
+                  <p className="mt-2 px-3 text-center">
+                    <button
+                      type="button"
+                      onClick={() => openDocumentationRoute('catalog-extraction')}
+                      className="bg-transparent border-0 p-0 text-[11px] sm:text-xs font-medium leading-snug text-blue-600 lg:text-sky-400 lg:drop-shadow-[0_1px_5px_rgba(0,0,0,0.9)] hover:underline focus-visible:outline-none focus-visible:underline cursor-pointer"
+                    >
+                      {t.app.storageFirstDocLink}
+                    </button>
                   </p>
                 )
               )}
@@ -5352,6 +5404,11 @@ export default function App() {
         planBRolledBack={jobPlanBRolledBack}
         policyBlocked={jobPolicyBlocked}
         jobNotice={jobLifecycleNotice}
+        onRemoveImage={
+          pendingDomainBatch && !isFileUploadFlow && !isExtracting
+            ? handleRemovePendingBatchImage
+            : undefined
+        }
       />
 
       {/* Desktop-only animated automation examples below the home showcase; fades out once an automation flow starts */}
@@ -5418,6 +5475,11 @@ export default function App() {
               planBRolledBack={jobPlanBRolledBack}
               policyBlocked={jobPolicyBlocked}
               jobNotice={jobLifecycleNotice}
+              onRemoveImage={
+                pendingDomainBatch && !isFileUploadFlow && !isExtracting
+                  ? handleRemovePendingBatchImage
+                  : undefined
+              }
               onOpenOrganization={() => {
                 if (authUser) {
                   navigateToAppRoute({ kind: 'organization' });

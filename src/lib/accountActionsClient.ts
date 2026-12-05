@@ -342,6 +342,7 @@ export async function saveServiceTrafficLimits(input: {
   perHourLimit: number;
   dailyLimit: number;
   antiBurstEnabled: boolean;
+  quickSecurityEnabled?: boolean;
 }): Promise<ServiceTrafficLimitsResponse> {
   const token = await getRequiredAccessToken();
   const response = await fetch(

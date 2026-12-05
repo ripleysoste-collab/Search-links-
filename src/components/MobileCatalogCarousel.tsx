@@ -81,6 +81,7 @@ interface MobileCatalogCarouselProps {
   planBRolledBack?: boolean;
   policyBlocked?: boolean;
   jobNotice?: string | null;
+  onRemoveImage?: (imageId: string) => void;
 }
 
 const BENEFIT_VISUALS = {
@@ -121,6 +122,7 @@ export function MobileCatalogCarousel({
   planBRolledBack = false,
   policyBlocked = false,
   jobNotice = null,
+  onRemoveImage,
 }: MobileCatalogCarouselProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const compressionScrollRef = useRef<HTMLDivElement>(null);
@@ -222,6 +224,8 @@ export function MobileCatalogCarousel({
 
   useEffect(() => {
     setExpandedMappedIds({});
+    const validIds = new Set(images.map((img) => img.id));
+    setFullscreenImage((prev) => (prev && !validIds.has(prev.id) ? null : prev));
     if (!isReadOnlyReplay) {
       setShowLifecycleBox(false);
       setShowViewApiBox(false);
@@ -764,33 +768,50 @@ export function MobileCatalogCarousel({
                         const hasError = Boolean(failedIds[item.id]);
 
                         return (
-                          <button
+                          <div
                             key={`mobile-thumb-${item.id}`}
-                            type="button"
-                            onClick={() => setFullscreenImage(item)}
-                            aria-label={t.pipeline.viewProductAria(item.alt)}
                             className={`relative w-full ${
                               isIdleScrollableGrid ? 'aspect-square' : 'h-full'
-                            } overflow-hidden rounded-lg bg-slate-900/[0.04] ring-1 ring-inset ring-black/[0.04] active:scale-[0.96] transition-transform duration-100 [touch-action:pan-x_pan-y] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/60`}
+                            } overflow-hidden rounded-lg bg-slate-900/[0.04] ring-1 ring-inset ring-black/[0.04] [touch-action:pan-x_pan-y]`}
                           >
-                            {hasError ? (
-                              <div className="w-full h-full flex items-center justify-center bg-slate-900/[0.06] text-slate-400">
-                                <ImageIcon className="w-3.5 h-3.5" aria-hidden="true" />
-                              </div>
-                            ) : (
-                              <img
-                                src={item.url}
-                                alt={item.alt}
-                                referrerPolicy="no-referrer"
-                                decoding="sync"
-                                onError={() =>
-                                  setFailedIds((prev) => ({ ...prev, [item.id]: true }))
-                                }
-                                className="w-full h-full object-cover select-none pointer-events-none"
-                                draggable={false}
-                              />
+                            <button
+                              type="button"
+                              onClick={() => setFullscreenImage(item)}
+                              aria-label={t.pipeline.viewProductAria(item.alt)}
+                              className="w-full h-full block active:scale-[0.96] transition-transform duration-100 [touch-action:pan-x_pan-y] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/60"
+                            >
+                              {hasError ? (
+                                <div className="w-full h-full flex items-center justify-center bg-slate-900/[0.06] text-slate-400">
+                                  <ImageIcon className="w-3.5 h-3.5" aria-hidden="true" />
+                                </div>
+                              ) : (
+                                <img
+                                  src={item.url}
+                                  alt={item.alt}
+                                  referrerPolicy="no-referrer"
+                                  decoding="sync"
+                                  onError={() =>
+                                    setFailedIds((prev) => ({ ...prev, [item.id]: true }))
+                                  }
+                                  className="w-full h-full object-cover select-none pointer-events-none"
+                                  draggable={false}
+                                />
+                              )}
+                            </button>
+                            {onRemoveImage && !isExtracting && !showCompressionBox && (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  onRemoveImage(item.id);
+                                }}
+                                aria-label={t.pipeline.removePreviewImageAria(item.alt)}
+                                className="absolute top-1 right-1 z-10 w-5 h-5 rounded-full bg-black/65 hover:bg-rose-600 text-white border border-white/25 shadow-sm flex items-center justify-center active:scale-90 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                              >
+                                <X className="w-3 h-3 stroke-[2.5]" aria-hidden="true" />
+                              </button>
                             )}
-                          </button>
+                          </div>
                         );
                       })}
                     </div>
@@ -1724,33 +1745,50 @@ export function MobileCatalogCarousel({
                       const hasError = Boolean(failedIds[item.id]);
 
                       return (
-                        <button
+                        <div
                           key={`unified-thumb-${item.id}`}
-                          type="button"
-                          onClick={() => setFullscreenImage(item)}
-                          aria-label={t.pipeline.viewProductAria(item.alt)}
                           className={`relative w-full ${
                             isDenseMobileGrid ? 'aspect-square' : 'h-full'
-                          } overflow-hidden rounded-xl bg-slate-900/[0.04] ring-1 ring-inset ring-black/[0.04] active:scale-[0.96] transition-transform duration-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/60`}
+                          } overflow-hidden rounded-xl bg-slate-900/[0.04] ring-1 ring-inset ring-black/[0.04]`}
                         >
-                          {hasError ? (
-                            <div className="w-full h-full flex items-center justify-center bg-slate-900/[0.06] text-slate-400">
-                              <ImageIcon className="w-4 h-4" aria-hidden="true" />
-                            </div>
-                          ) : (
-                            <img
-                              src={item.url}
-                              alt={item.alt}
-                              referrerPolicy="no-referrer"
-                              decoding="sync"
-                              onError={() =>
-                                setFailedIds((prev) => ({ ...prev, [item.id]: true }))
-                              }
-                              className="w-full h-full object-cover select-none"
-                              draggable={false}
-                            />
+                          <button
+                            type="button"
+                            onClick={() => setFullscreenImage(item)}
+                            aria-label={t.pipeline.viewProductAria(item.alt)}
+                            className="w-full h-full block active:scale-[0.96] transition-transform duration-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/60"
+                          >
+                            {hasError ? (
+                              <div className="w-full h-full flex items-center justify-center bg-slate-900/[0.06] text-slate-400">
+                                <ImageIcon className="w-4 h-4" aria-hidden="true" />
+                              </div>
+                            ) : (
+                              <img
+                                src={item.url}
+                                alt={item.alt}
+                                referrerPolicy="no-referrer"
+                                decoding="sync"
+                                onError={() =>
+                                  setFailedIds((prev) => ({ ...prev, [item.id]: true }))
+                                }
+                                className="w-full h-full object-cover select-none"
+                                draggable={false}
+                              />
+                            )}
+                          </button>
+                          {onRemoveImage && !isExtracting && !showCompressionBox && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onRemoveImage(item.id);
+                              }}
+                              aria-label={t.pipeline.removePreviewImageAria(item.alt)}
+                              className="absolute top-1 right-1 z-10 w-5 h-5 rounded-full bg-black/65 hover:bg-rose-600 text-white border border-white/25 shadow-sm flex items-center justify-center active:scale-90 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                            >
+                              <X className="w-3 h-3 stroke-[2.5]" aria-hidden="true" />
+                            </button>
                           )}
-                        </button>
+                        </div>
                       );
                     })}
                   </div>

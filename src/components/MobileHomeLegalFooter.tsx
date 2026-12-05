@@ -56,6 +56,7 @@ export function MobileHomeLegalFooter({
     { id: 'agency-guide', label: t.menu.agencyModeGuide },
     { id: 'traffic', label: t.menu.trafficDocumentation },
     { id: 'image-edit', label: t.menu.imageEditDocumentation },
+    { id: 'catalog-extraction', label: t.menu.extractionDocumentation },
     { id: 'subscriptions', label: t.menu.subscriptionsDocumentation },
   ];
 

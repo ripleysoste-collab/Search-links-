@@ -30,6 +30,8 @@ export function ServiceEndpointTestView({
   const [copiedTarget, setCopiedTarget] = useState<'endpoint' | 'curl' | null>(null);
   const [manualTestKey, setManualTestKey] = useState('');
   const [showManualKey, setShowManualKey] = useState(false);
+  const [quickSecretInput, setQuickSecretInput] = useState('');
+  const [showQuickSecret, setShowQuickSecret] = useState(false);
   const [testingEndpoint, setTestingEndpoint] = useState(false);
   const [endpointTestResult, setEndpointTestResult] =
     useState<CoreEndpointTestResult | null>(null);
@@ -39,6 +41,8 @@ export function ServiceEndpointTestView({
   useEffect(() => {
     setCopiedTarget(null);
     setShowManualKey(false);
+    setQuickSecretInput('');
+    setShowQuickSecret(false);
     setTestingEndpoint(false);
     setEndpointTestResult(null);
     setManualTestKey(isRawCoreApiKey(service.apiKey) ? service.apiKey : '');
@@ -71,6 +75,8 @@ export function ServiceEndpointTestView({
       const result = await testCoreServiceEndpoint(
         service.endpointUrl,
         effectiveKey,
+        undefined,
+        quickSecretInput.trim() || undefined,
       );
       setEndpointTestResult(result);
       window.dispatchEvent(
@@ -190,6 +196,47 @@ export function ServiceEndpointTestView({
           </div>
         )}
 
+        <div>
+          <label
+            htmlFor={`service-endpoint-quick-secret-${variant}-${service.id}`}
+            className="block text-xs font-medium text-slate-950 mb-1.5"
+          >
+            {t.org.serviceEndpointQuickSecretLabel}
+          </label>
+          <div
+            className={`rounded-2xl border border-slate-200/90 bg-slate-50/75 flex items-center gap-1 px-3.5 focus-within:border-blue-500/75 focus-within:bg-white transition-colors ${boxHeightClass}`}
+          >
+            <input
+              id={`service-endpoint-quick-secret-${variant}-${service.id}`}
+              type={showQuickSecret ? 'text' : 'password'}
+              value={quickSecretInput}
+              onChange={(e) => setQuickSecretInput(e.target.value)}
+              placeholder={t.org.serviceEndpointQuickSecretPlaceholder}
+              autoComplete="off"
+              autoCorrect="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              className="flex-1 min-w-0 bg-transparent font-mono text-xs text-slate-800 placeholder:font-sans placeholder:text-slate-400 focus:outline-none"
+            />
+            <button
+              type="button"
+              onClick={() => setShowQuickSecret((prev) => !prev)}
+              aria-label={
+                showQuickSecret
+                  ? t.org.trafficLimitHideSecretAria
+                  : t.org.trafficLimitShowSecretAria
+              }
+              className={iconButtonClass}
+            >
+              {showQuickSecret ? (
+                <EyeOff className="w-4 h-4" aria-hidden="true" />
+              ) : (
+                <Eye className="w-4 h-4" aria-hidden="true" />
+              )}
+            </button>
+          </div>
+        </div>
+
         <div className="flex items-center justify-between gap-3">
           <button
             type="button"
@@ -198,6 +245,7 @@ export function ServiceEndpointTestView({
                 buildCoreCurlSnippet(
                   service.endpointUrl,
                   effectiveKey || service.apiKey,
+                  quickSecretInput.trim() || undefined,
                 ),
                 'curl',
               )

@@ -60,6 +60,7 @@ interface DualCatalogShowcaseProps {
   planBRolledBack?: boolean;
   policyBlocked?: boolean;
   jobNotice?: string | null;
+  onRemoveImage?: (imageId: string) => void;
 }
 
 interface BoxRect {
@@ -200,6 +201,7 @@ export function DualCatalogShowcase({
   planBRolledBack = false,
   policyBlocked = false,
   jobNotice = null,
+  onRemoveImage,
 }: DualCatalogShowcaseProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const leftCardRef = useRef<HTMLElement>(null);
@@ -389,6 +391,21 @@ export function DualCatalogShowcase({
       img.decode?.().catch(() => {});
     });
   }, [images]);
+
+  const prevImagesLenRef = useRef(images.length);
+  useEffect(() => {
+    const validIds = new Set(images.map((img) => img.id));
+    setHoveredImage((prev) => (prev && !validIds.has(prev.id) ? null : prev));
+    setFullscreenImage((prev) => (prev && !validIds.has(prev.id) ? null : prev));
+
+    if (onRemoveImage && images.length < prevImagesLenRef.current) {
+      setVisibleImages(images.map(() => true));
+      setVisibleUrls(images.map(() => true));
+      setFlights([]);
+      setPhase('COMPLETED');
+    }
+    prevImagesLenRef.current = images.length;
+  }, [images, onRemoveImage]);
 
   useEffect(() => {
     if (isFileUploadFlow && !uploadSequenceCompleted) {
@@ -1672,7 +1689,7 @@ export function DualCatalogShowcase({
                   if (shouldReduceMotion || !isFillShrinkActive) {
                     return (
                       <div
-                        key={`grid-${index}`}
+                        key={`grid-${item.id}`}
                         onMouseEnter={() => setHoveredImage(item)}
                         onMouseLeave={() =>
                           setHoveredImage((prev) => (prev?.id === item.id ? null : prev))
@@ -1697,6 +1714,21 @@ export function DualCatalogShowcase({
                             setFailedIds((prev) => ({ ...prev, [item.id]: true }))
                           }
                         />
+                        {onRemoveImage && !isFileUploadFlow && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onRemoveImage(item.id);
+                            }}
+                            onDoubleClick={(e) => e.stopPropagation()}
+                            aria-label={t.pipeline.removePreviewImageAria(item.alt)}
+                            title={t.pipeline.removePreviewImageAria(item.alt)}
+                            className="absolute top-1.5 right-1.5 z-20 w-5 h-5 rounded-full bg-black/65 hover:bg-rose-600 text-white border border-white/25 shadow-sm flex items-center justify-center transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                          >
+                            <X className="w-3 h-3 stroke-[2.5]" aria-hidden="true" />
+                          </button>
+                        )}
                       </div>
                     );
                   }
@@ -1716,6 +1748,12 @@ export function DualCatalogShowcase({
                       onError={() =>
                         setFailedIds((prev) => ({ ...prev, [item.id]: true }))
                       }
+                      onRemove={
+                        onRemoveImage && !isFileUploadFlow
+                          ? () => onRemoveImage(item.id)
+                          : undefined
+                      }
+                      removeAriaLabel={t.pipeline.removePreviewImageAria(item.alt)}
                     />
                   );
                 })}
@@ -1749,6 +1787,7 @@ export function DualCatalogShowcase({
                     ? rowIdx
                     : (rightMiddleExitOrder[rowIdx] ?? rowIdx);
                   const item = images[mappedImgIndex];
+                  if (!item) return null;
                   const received = compressionResults[item.id];
                   const displayUrl = received?.cleanUrl ?? item.cleanUrl;
                   const topY = rowIdx * (rowHeight + URL_ROW_GAP);
@@ -1838,6 +1877,7 @@ export function DualCatalogShowcase({
           >
             {flights.map((flight) => {
               const item = images[flight.index];
+              if (!item) return null;
               const col = flight.index % grid.cols;
               const row = Math.floor(flight.index / grid.cols);
 
@@ -1957,31 +1997,49 @@ export function DualCatalogShowcase({
                   }}
                 >
                   {images.map((item) => (
-                    <button
+                    <div
                       key={`expanded-img-${item.id}`}
-                      type="button"
-                      onMouseEnter={() => setHoveredImage(item)}
-                      onMouseLeave={() =>
-                        setHoveredImage((prev) => (prev?.id === item.id ? null : prev))
-                      }
-                      onClick={() => onSelectBackground(item)}
-                      onDoubleClick={() => setFullscreenImage(item)}
-                      className="group relative w-full h-full overflow-hidden rounded-2xl bg-white border border-slate-200/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 cursor-zoom-in"
-                      title={t.pipeline.doubleClickFullscreen(item.alt)}
+                      className="group relative w-full h-full overflow-hidden rounded-2xl bg-white border border-slate-200/70"
                     >
-                      <TileImage
-                        item={item}
-                        hasError={Boolean(failedIds[item.id])}
-                        onError={() =>
-                          setFailedIds((prev) => ({ ...prev, [item.id]: true }))
+                      <button
+                        type="button"
+                        onMouseEnter={() => setHoveredImage(item)}
+                        onMouseLeave={() =>
+                          setHoveredImage((prev) => (prev?.id === item.id ? null : prev))
                         }
-                      />
-                      <div className="pointer-events-none absolute inset-x-0 bottom-0 p-2.5 bg-gradient-to-t from-slate-950/65 via-slate-950/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-150 flex items-end justify-between">
-                        <span className="text-xs font-medium text-white truncate">
-                          {item.alt}
-                        </span>
-                      </div>
-                    </button>
+                        onClick={() => onSelectBackground(item)}
+                        onDoubleClick={() => setFullscreenImage(item)}
+                        className="relative w-full h-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 cursor-zoom-in"
+                        title={t.pipeline.doubleClickFullscreen(item.alt)}
+                      >
+                        <TileImage
+                          item={item}
+                          hasError={Boolean(failedIds[item.id])}
+                          onError={() =>
+                            setFailedIds((prev) => ({ ...prev, [item.id]: true }))
+                          }
+                        />
+                        <div className="pointer-events-none absolute inset-x-0 bottom-0 p-2.5 bg-gradient-to-t from-slate-950/65 via-slate-950/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-150 flex items-end justify-between">
+                          <span className="text-xs font-medium text-white truncate">
+                            {item.alt}
+                          </span>
+                        </div>
+                      </button>
+                      {onRemoveImage && !isFileUploadFlow && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onRemoveImage(item.id);
+                          }}
+                          aria-label={t.pipeline.removePreviewImageAria(item.alt)}
+                          title={t.pipeline.removePreviewImageAria(item.alt)}
+                          className="absolute top-2 right-2 z-20 w-6 h-6 rounded-full bg-black/65 hover:bg-rose-600 text-white border border-white/25 shadow-sm flex items-center justify-center transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                        >
+                          <X className="w-3.5 h-3.5 stroke-[2.5]" aria-hidden="true" />
+                        </button>
+                      )}
+                    </div>
                   ))}
                 </div>
               ) : (
@@ -2137,6 +2195,8 @@ interface ShrinkingIntroTileProps {
   tileHeight: number;
   hasError: boolean;
   onError: () => void;
+  onRemove?: () => void;
+  removeAriaLabel?: string;
 }
 
 function ShrinkingIntroTile({
@@ -2150,6 +2210,8 @@ function ShrinkingIntroTile({
   tileHeight,
   hasError,
   onError,
+  onRemove,
+  removeAriaLabel,
 }: ShrinkingIntroTileProps) {
   const [settled, setSettled] = useState(false);
 
@@ -2194,6 +2256,20 @@ function ShrinkingIntroTile({
       className="absolute overflow-hidden bg-white shadow-xs"
     >
       <TileImage item={item} hasError={hasError} onError={onError} />
+      {settled && onRemove && (
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onRemove();
+          }}
+          aria-label={removeAriaLabel}
+          title={removeAriaLabel}
+          className="absolute top-1.5 right-1.5 z-20 w-5 h-5 rounded-full bg-black/65 hover:bg-rose-600 text-white border border-white/25 shadow-sm flex items-center justify-center transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+        >
+          <X className="w-3 h-3 stroke-[2.5]" aria-hidden="true" />
+        </button>
+      )}
     </motion.div>
   );
 }
