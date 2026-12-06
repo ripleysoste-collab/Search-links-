@@ -69,11 +69,16 @@ import {
 } from './lib/imageBankClient';
 import { useI18n } from './lib/i18n';
 import {
-  blobToDataUrl,
+  cleanupOrphanedR2Uploads,
   compressImageToWebp,
+  presignBrowserR2Uploads,
+  PresignUploadRequestError,
   renderImageBlobFromUrl,
+  uploadBlobDirectOrProxy,
   type CompressedImageResult,
   type MappedImageMetadata,
+  type OrphanedR2CleanupItem,
+  type PresignedBrowserUploadTarget,
 } from './lib/imageCompression';
 import {
   clearPendingJobTracking,
@@ -144,6 +149,7 @@ const PLUS_MAX_TEST_EMAILS = [
 const COMPRESSION_START_DELAY_MS = 180;
 const UPLOAD_START_DELAY_MS = 100;
 const COMPRESS_CONCURRENCY = 6;
+const R2_BROWSER_UPLOAD_CONCURRENCY = 4;
 const JOB_POLL_INTERVAL_MS = 950;
 
 function hasImmediatePaidHint(user: User | null): boolean {
@@ -4557,42 +4563,42 @@ export default function App() {
 
         if (controller.signal.aborted) return;
 
-        // Stage 3 (R2): Launch Render background worker right when R2 begins
+        // Stage 3 (R2): Upload compressed images directly from browser to R2 (with binary proxy fallback)
         setShowUploadBox(true);
 
-        const queueItems = (
-          await Promise.all(
-            items.map(async (item, idx) => {
-              const compressed = compressedPayloads[idx];
-              const source = sources[idx];
+        const compressedEntries = items
+          .map((item, idx) => ({
+            item,
+            idx,
+            compressed: compressedPayloads[idx],
+            source: sources[idx],
+          }))
+          .filter(
+            (entry): entry is {
+              item: CatalogImageItem;
+              idx: number;
+              compressed: CompressedImageResult;
+              source: BatchImageSource;
+            } => Boolean(entry.compressed),
+          );
 
-              if (compressed) {
-                const dataBase64 = await blobToDataUrl(compressed.blob);
-                return {
-                  clientItemId: item.id,
-                  dataBase64,
-                  originalUrl: item.sourcePageUrl,
-                  savedPercent: compressed.savedPercent,
-                  compressedBytes: compressed.compressedBytes,
-                };
-              }
+        const fallbackUrlEntries = items
+          .map((item, idx) => ({
+            item,
+            idx,
+            compressed: compressedPayloads[idx],
+            source: sources[idx],
+          }))
+          .filter(
+            (entry): entry is {
+              item: CatalogImageItem;
+              idx: number;
+              compressed: null;
+              source: { kind: 'url'; url: string };
+            } => !entry.compressed && entry.source?.kind === 'url',
+          );
 
-              if (source?.kind === 'url') {
-                return {
-                  clientItemId: item.id,
-                  sourceImageUrl: source.url,
-                  originalUrl: item.sourcePageUrl,
-                  savedPercent: 0,
-                  compressedBytes: 0,
-                };
-              }
-
-              return null;
-            }),
-          )
-        ).filter((entry): entry is NonNullable<typeof entry> => entry !== null);
-
-        if (queueItems.length === 0) {
+        if (compressedEntries.length === 0 && fallbackUrlEntries.length === 0) {
           setUploadStatuses(
             Object.fromEntries(items.map((item) => [item.id, 'error' as const])),
           );
@@ -4600,15 +4606,225 @@ export default function App() {
           return;
         }
 
+        const currentUserId = authUserRef.current?.id;
+        if (!currentUserId) return;
+
         const initialQueuedUploadStatuses: Record<string, ImageUploadStatus> = {};
         for (const item of items) {
-          const isIncluded = queueItems.some((q) => q.clientItemId === item.id);
-          initialQueuedUploadStatuses[item.id] = isIncluded ? 'uploading' : 'error';
+          const isIncluded =
+            compressedEntries.some((e) => e.item.id === item.id) ||
+            fallbackUrlEntries.some((e) => e.item.id === item.id);
+          initialQueuedUploadStatuses[item.id] = isIncluded ? 'pending' : 'error';
         }
         setUploadStatuses(initialQueuedUploadStatuses);
 
-        const currentUserId = authUserRef.current?.id;
-        if (!currentUserId) return;
+        let presignedTargets: Record<string, PresignedBrowserUploadTarget> = {};
+        if (compressedEntries.length > 0) {
+          try {
+            presignedTargets = await presignBrowserR2Uploads(
+              compressedEntries.map((entry) => ({
+                clientItemId: entry.item.id,
+                mimeType: entry.compressed.mimeType,
+                sizeBytes: entry.compressed.blob.size,
+              })),
+              'catalog',
+              controller.signal,
+            );
+          } catch (err) {
+            if (
+              controller.signal.aborted ||
+              (err instanceof DOMException && err.name === 'AbortError')
+            ) {
+              return;
+            }
+            if (
+              err instanceof PresignUploadRequestError &&
+              (err.quotaExceeded || err.statusCode === 401 || err.statusCode === 400)
+            ) {
+              setBatchNotice(err.message);
+              setUploadStatuses(
+                Object.fromEntries(items.map((item) => [item.id, 'error' as const])),
+              );
+              return;
+            }
+          }
+        }
+
+        const browserUploadedCleanupList: OrphanedR2CleanupItem[] = [];
+        const uploadedItemsById = new Map<
+          string,
+          {
+            r2Key: string;
+            imageUrl: string;
+            uploadProof: string;
+            savedPercent: number;
+            compressedBytes: number;
+          }
+        >();
+
+        let uploadCursor = 0;
+        let firstBrowserUploadError: string | null = null;
+        const uploadWorkersCount = Math.min(
+          R2_BROWSER_UPLOAD_CONCURRENCY,
+          Math.max(1, compressedEntries.length),
+        );
+
+        await Promise.all(
+          Array.from({ length: uploadWorkersCount }, async () => {
+            while (uploadCursor < compressedEntries.length && !controller.signal.aborted) {
+              const entry = compressedEntries[uploadCursor++];
+              if (!entry) continue;
+
+              setUploadStatuses((prev) => ({
+                ...prev,
+                [entry.item.id]: 'uploading',
+              }));
+
+              try {
+                const uploaded = await uploadBlobDirectOrProxy({
+                  blob: entry.compressed.blob,
+                  mimeType: entry.compressed.mimeType,
+                  folder: 'catalog',
+                  presignedTarget: presignedTargets[entry.item.id] ?? null,
+                  signal: controller.signal,
+                });
+
+                if (uploaded.uploadProof) {
+                  browserUploadedCleanupList.push({
+                    r2Key: uploaded.key,
+                    uploadProof: uploaded.uploadProof,
+                  });
+                }
+
+                const finalBytes =
+                  uploaded.sizeBytes || entry.compressed.compressedBytes;
+                uploadedItemsById.set(entry.item.id, {
+                  r2Key: uploaded.key,
+                  imageUrl: uploaded.url,
+                  uploadProof: uploaded.uploadProof,
+                  savedPercent: entry.compressed.savedPercent,
+                  compressedBytes: finalBytes,
+                });
+
+                setCompressionResults((prev) => ({
+                  ...prev,
+                  [entry.item.id]: {
+                    url: uploaded.url,
+                    cleanUrl: uploaded.url,
+                    savedPercent: entry.compressed.savedPercent,
+                    compressedBytes: finalBytes,
+                  },
+                }));
+                setUploadStatuses((prev) => ({
+                  ...prev,
+                  [entry.item.id]: 'done',
+                }));
+              } catch (err) {
+                if (
+                  controller.signal.aborted ||
+                  (err instanceof DOMException && err.name === 'AbortError')
+                ) {
+                  return;
+                }
+                if (!firstBrowserUploadError && err instanceof Error && err.message) {
+                  firstBrowserUploadError = err.message;
+                }
+                setUploadStatuses((prev) => ({
+                  ...prev,
+                  [entry.item.id]: 'error',
+                }));
+              }
+            }
+          }),
+        );
+
+        if (controller.signal.aborted) {
+          void cleanupOrphanedR2Uploads(browserUploadedCleanupList, { keepalive: true });
+          return;
+        }
+
+        const totalReadyForMapping =
+          uploadedItemsById.size + fallbackUrlEntries.length;
+        const r2UploadFailures =
+          compressedEntries.length - uploadedItemsById.size;
+
+        if (
+          totalReadyForMapping === 0 ||
+          (r2UploadFailures > 0 &&
+            totalReadyForMapping / Math.max(1, items.length) <= 0.6)
+        ) {
+          void cleanupOrphanedR2Uploads(browserUploadedCleanupList);
+          setBatchNotice(firstBrowserUploadError || t.app.uploadImageError);
+          setUploadStatuses((prev) => {
+            const next = { ...prev };
+            for (const item of items) {
+              if (next[item.id] !== 'done') {
+                next[item.id] = 'error';
+              }
+            }
+            return next;
+          });
+          return;
+        }
+
+        const queueItems = items
+          .map((item, idx) => {
+            const uploaded = uploadedItemsById.get(item.id);
+            if (uploaded) {
+              return {
+                clientItemId: item.id,
+                r2Key: uploaded.r2Key,
+                imageUrl: uploaded.imageUrl,
+                uploadProof: uploaded.uploadProof,
+                originalUrl: item.sourcePageUrl,
+                savedPercent: uploaded.savedPercent,
+                compressedBytes: uploaded.compressedBytes,
+              };
+            }
+            const source = sources[idx];
+            if (source?.kind === 'url') {
+              return {
+                clientItemId: item.id,
+                sourceImageUrl: source.url,
+                originalUrl: item.sourcePageUrl,
+                savedPercent: 0,
+                compressedBytes: 0,
+              };
+            }
+            return null;
+          })
+          .filter((entry): entry is NonNullable<typeof entry> => entry !== null);
+
+        if (queueItems.length === 0) {
+          void cleanupOrphanedR2Uploads(browserUploadedCleanupList);
+          setBatchNotice(t.app.uploadImageError);
+          return;
+        }
+
+        const allUploadedInBrowser = fallbackUrlEntries.length === 0;
+        if (allUploadedInBrowser) {
+          const vanishHoldMs = Math.min(520, 180 + Math.min(items.length, 10) * 42);
+          await new Promise<void>((resolve) => {
+            compressionTimerRef.current = window.setTimeout(() => {
+              compressionTimerRef.current = null;
+              resolve();
+            }, vanishHoldMs);
+          });
+
+          if (controller.signal.aborted) {
+            void cleanupOrphanedR2Uploads(browserUploadedCleanupList, { keepalive: true });
+            return;
+          }
+
+          const readyReceiveStatuses: Record<string, ImageReceiveStatus> = {};
+          for (const item of items) {
+            readyReceiveStatuses[item.id] = uploadedItemsById.has(item.id)
+              ? 'received'
+              : 'error';
+          }
+          setReceiveStatuses(readyReceiveStatuses);
+          setShowReceiveBox(true);
+        }
 
         const targetExistingService = targetServiceId
           ? orgServicesRef.current.find((srv) => srv.id === targetServiceId) ?? null
@@ -4629,19 +4845,35 @@ export default function App() {
           : mintedKey!.keyPrefix;
         const jobKeyHash = targetExistingService ? '' : mintedKey!.keyHash;
 
+        let serverAcceptedJob = false;
         try {
-          const startedJob = await startBackgroundMappingJob(
-            {
-              sourceType: originPageUrl ? 'url' : 'files',
-              sourceUrl: originPageUrl,
-              targetServiceId: targetExistingService?.id ?? null,
-              serviceSlug,
-              keyPrefix: jobKeyPrefix,
-              keyHash: jobKeyHash,
-              items: queueItems,
-            },
-            controller.signal,
-          );
+          const receiveBeatPromise = allUploadedInBrowser
+            ? new Promise<void>((resolve) => {
+                compressionTimerRef.current = window.setTimeout(() => {
+                  compressionTimerRef.current = null;
+                  resolve();
+                }, 480);
+              })
+            : Promise.resolve();
+
+          const [startedJob] = await Promise.all([
+            startBackgroundMappingJob(
+              {
+                sourceType: originPageUrl ? 'url' : 'files',
+                sourceUrl: originPageUrl,
+                targetServiceId: targetExistingService?.id ?? null,
+                serviceSlug,
+                keyPrefix: jobKeyPrefix,
+                keyHash: jobKeyHash,
+                items: queueItems,
+              },
+              controller.signal,
+            ),
+            receiveBeatPromise,
+          ]);
+
+          serverAcceptedJob = true;
+          if (controller.signal.aborted) return;
 
           activeJobIdRef.current = startedJob.id;
           const displayCreds = {
@@ -4667,6 +4899,11 @@ export default function App() {
             displayCreds,
           );
         } catch (err) {
+          if (!serverAcceptedJob) {
+            void cleanupOrphanedR2Uploads(browserUploadedCleanupList, {
+              keepalive: controller.signal.aborted,
+            });
+          }
           if (
             controller.signal.aborted ||
             (err instanceof DOMException && err.name === 'AbortError')

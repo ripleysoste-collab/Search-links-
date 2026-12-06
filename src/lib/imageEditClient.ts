@@ -52,7 +52,10 @@ export async function startRemoteServiceImageEdit(input: {
   sourceType: 'storage' | 'url';
   oldImageUrl: string;
   sourceUrl?: string;
-  dataBase64: string;
+  r2Key?: string;
+  uploadProof?: string;
+  compressedBytes?: number;
+  dataBase64?: string;
   savedPercent: number;
 }): Promise<ClientServiceImageEditJob> {
   const token = await getSupabaseAccessToken();
@@ -74,7 +77,15 @@ export async function startRemoteServiceImageEdit(input: {
         sourceType: input.sourceType,
         oldImageUrl: input.oldImageUrl,
         sourceUrl: input.sourceUrl,
-        dataBase64: input.dataBase64,
+        ...(input.r2Key
+          ? {
+              r2Key: input.r2Key,
+              uploadProof: input.uploadProof,
+              compressedBytes: input.compressedBytes,
+            }
+          : {
+              dataBase64: input.dataBase64,
+            }),
         savedPercent: input.savedPercent,
       }),
     },

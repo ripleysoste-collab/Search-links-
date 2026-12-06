@@ -20,6 +20,7 @@ import {
   type PendingR2UploadPayload,
 } from './lib/mappingQueue.ts';
 import {
+  countUserImageEdits,
   FreeImageEditQuotaError,
   listServiceImageEditJobs,
   markServiceImageEditJobSeen,
@@ -34,6 +35,7 @@ import {
   consumeGuestImageBankAttempt,
   fetchUserActiveDbServicesCount,
   fetchUserFreeUsageLedger,
+  FREE_PLAN_MAX_IMAGE_EDITS_MONTHLY,
   getClientIp,
   getPlanDisplayName,
   getPlanLimitsForTier,
@@ -45,6 +47,7 @@ import {
   isImageKeyTrackedForUser,
   markFreeAccountImageConsumed,
   resolveUserPlanTier,
+  unmarkFreeAccountImageConsumed,
   verifySupabaseBearerUser,
 } from './lib/planLimits.ts';
 import {
@@ -89,10 +92,16 @@ import {
   searchPublicImageBank,
 } from './lib/imageBank.ts';
 import {
+  deleteImagesFromR2,
+  ensureR2BucketCorsForOrigin,
   getMissingR2EnvNames,
   isR2Configured,
   isValidMediaKey,
   readImageFromR2,
+  resolveMediaUrl,
+  signUploadProof,
+  verifyImageObjectExistsInR2,
+  verifyUploadProof,
 } from './lib/r2Storage.ts';
 import {
   extractCoreRequestParams,
@@ -105,11 +114,13 @@ import {
   SEARCH_LINK_CORE_VERSION,
 } from './lib/supabaseServer.ts';
 import {
+  createPresignedUploadTargetsForUser,
   decodeBase64ImagePayload,
   getRequestOrigin,
   MAX_UPLOAD_BYTES,
   processAndStoreUploadedImage,
   sanitizeUploadFolderPrefix,
+  type PresignUploadItemInput,
 } from './lib/uploadHandler.ts';
 import {
   executeAgencyServerDisconnect,
@@ -186,6 +197,8 @@ async function startServer() {
   app.use((req, res, next) => {
     if (
       req.path === '/api/upload' ||
+      req.path === '/api/upload/presign' ||
+      req.path === '/api/upload/cleanup' ||
       req.path === '/api/jobs/map' ||
       req.path === '/api/chat' ||
       req.path.startsWith('/api/v1/')
@@ -556,6 +569,208 @@ async function startServer() {
   });
 
   app.post(
+    '/api/upload/presign',
+    express.json({ type: 'application/json', limit: '512kb' }),
+    async (req, res) => {
+      res.setHeader('Cache-Control', 'no-store');
+      try {
+        const authUser = await verifySupabaseBearerUser(req.headers);
+        if (!authUser) {
+          return res.status(401).json({
+            error: 'Inicia sesión con Google para subir imágenes.',
+          });
+        }
+
+        const body = (req.body ?? {}) as Record<string, unknown>;
+        const purpose =
+          body.purpose === 'edit'
+            ? 'edit'
+            : body.purpose === 'org-logos'
+              ? 'org-logos'
+              : 'catalog';
+        const folder = purpose === 'org-logos' ? 'org-logos' : 'catalog';
+        const rawItems = Array.isArray(body.items) ? body.items : [];
+        if (rawItems.length === 0) {
+          return res.status(400).json({
+            error: 'No se recibieron imágenes para preparar la subida.',
+          });
+        }
+        if ((purpose === 'edit' || purpose === 'org-logos') && rawItems.length > 1) {
+          return res.status(400).json({
+            error: 'Solo se permite una imagen por operación.',
+          });
+        }
+
+        const items: PresignUploadItemInput[] = [];
+        for (const entry of rawItems) {
+          if (!entry || typeof entry !== 'object') continue;
+          const row = entry as Record<string, unknown>;
+          const clientItemId =
+            typeof row.clientItemId === 'string' ? row.clientItemId.trim() : '';
+          const mimeType =
+            typeof row.mimeType === 'string' ? row.mimeType.trim() : '';
+          const sizeBytes =
+            typeof row.sizeBytes === 'number' && Number.isFinite(row.sizeBytes)
+              ? Math.trunc(row.sizeBytes)
+              : 0;
+          if (!clientItemId || !mimeType || sizeBytes <= 0) {
+            return res.status(400).json({
+              error: 'Datos inválidos al preparar la subida directa a R2.',
+            });
+          }
+          items.push({ clientItemId, mimeType, sizeBytes });
+        }
+
+        if (items.length === 0) {
+          return res.status(400).json({
+            error: 'No hay archivos válidos para preparar la subida.',
+          });
+        }
+
+        const planTier = resolveUserPlanTier(authUser.email, authUser.appMetadata);
+        const isAdminAccount = isAdminTestEmail(authUser.email);
+
+        if (purpose === 'catalog') {
+          if (!isAdminAccount) {
+            const tierLimits = getPlanLimitsForTier(planTier);
+            if (items.length > tierLimits.maxImages) {
+              return res.status(429).json({
+                quotaExceeded: true,
+                error: `El lote excede el máximo permitido (${tierLimits.maxImages} imágenes).`,
+              });
+            }
+            const quota = await checkAccountCatalogImageQuota(authUser, planTier);
+            const inFlightCount = countInFlightMappingImagesForUser(authUser.userId);
+            if (!quota.allowed || items.length + inFlightCount > quota.remaining) {
+              return res.status(429).json({
+                quotaExceeded: true,
+                used: Math.min(quota.limit, quota.used + inFlightCount),
+                limit: quota.limit,
+                error:
+                  planTier === 'free'
+                    ? `Has alcanzado el límite de ${quota.limit} imágenes del plan gratuito.`
+                    : `Has alcanzado el límite de ${quota.limit} imágenes activas del plan ${getPlanDisplayName(planTier)}.`,
+              });
+            }
+          } else if (items.length > ADMIN_EXTRACT_MAX_IMAGES) {
+            return res.status(429).json({
+              quotaExceeded: true,
+              error: `El lote excede el máximo permitido (${ADMIN_EXTRACT_MAX_IMAGES} imágenes).`,
+            });
+          }
+        } else if (purpose === 'edit') {
+          if (planTier === 'free') {
+            const { monthlyUsed } = await countUserImageEdits(authUser);
+            if (monthlyUsed >= FREE_PLAN_MAX_IMAGE_EDITS_MONTHLY) {
+              return res.status(429).json({
+                quotaExceeded: true,
+                editLimitReached: true,
+                period: 'month',
+                used: monthlyUsed,
+                limit: FREE_PLAN_MAX_IMAGE_EDITS_MONTHLY,
+                error: `Has alcanzado el límite de ${FREE_PLAN_MAX_IMAGE_EDITS_MONTHLY} ediciones de imagen este mes en el plan gratuito.`,
+              });
+            }
+          } else {
+            const limits = getPlanLimitsForTier(planTier);
+            const { monthlyUsed, dailyUsed } = await countUserImageEdits(authUser);
+            const planLabel = getPlanDisplayName(planTier);
+            if (dailyUsed >= limits.maxImageEditsDaily) {
+              return res.status(429).json({
+                quotaExceeded: true,
+                editLimitReached: true,
+                period: 'day',
+                used: dailyUsed,
+                limit: limits.maxImageEditsDaily,
+                error: `Has alcanzado el límite de ${limits.maxImageEditsDaily} ediciones de imagen por día en tu plan ${planLabel}.`,
+              });
+            }
+            if (monthlyUsed >= limits.maxImageEditsMonthly) {
+              return res.status(429).json({
+                quotaExceeded: true,
+                editLimitReached: true,
+                period: 'month',
+                used: monthlyUsed,
+                limit: limits.maxImageEditsMonthly,
+                error: `Has alcanzado el límite de ${limits.maxImageEditsMonthly} ediciones de imagen este mes en tu plan ${planLabel}.`,
+              });
+            }
+          }
+        }
+
+        const requestOrigin = getRequestOrigin(req.headers);
+        await ensureR2BucketCorsForOrigin(requestOrigin);
+
+        const uploads = await createPresignedUploadTargetsForUser({
+          userId: authUser.userId,
+          folder,
+          requestOrigin,
+          items,
+        });
+
+        return res.json({ ok: true, uploads });
+      } catch (err) {
+        const message =
+          err instanceof Error
+            ? err.message
+            : 'No se pudieron generar los permisos de subida directa.';
+        return res.status(400).json({ error: message });
+      }
+    },
+  );
+
+  app.post(
+    '/api/upload/cleanup',
+    express.json({ type: 'application/json', limit: '512kb' }),
+    async (req, res) => {
+      res.setHeader('Cache-Control', 'no-store');
+      try {
+        const authUser = await verifySupabaseBearerUser(req.headers);
+        if (!authUser) {
+          return res.status(401).json({
+            error: 'Inicia sesión con Google para limpiar archivos temporales.',
+          });
+        }
+
+        const body = (req.body ?? {}) as Record<string, unknown>;
+        const rawItems = Array.isArray(body.items) ? body.items : [];
+        const verifiedKeys: string[] = [];
+
+        for (const entry of rawItems) {
+          if (!entry || typeof entry !== 'object') continue;
+          const row = entry as Record<string, unknown>;
+          const r2Key = typeof row.r2Key === 'string' ? row.r2Key.trim() : '';
+          const uploadProof = row.uploadProof;
+          if (
+            r2Key &&
+            isValidMediaKey(r2Key) &&
+            verifyUploadProof(authUser.userId, r2Key, uploadProof)
+          ) {
+            verifiedKeys.push(r2Key);
+          }
+        }
+
+        if (verifiedKeys.length === 0) {
+          return res.json({ ok: true, deletedCount: 0 });
+        }
+
+        const deletedCount = await deleteImagesFromR2(verifiedKeys);
+        for (const key of verifiedKeys) {
+          unmarkFreeAccountImageConsumed(authUser.userId, key);
+        }
+
+        return res.json({ ok: true, deletedCount });
+      } catch (err) {
+        const message =
+          err instanceof Error
+            ? err.message
+            : 'No se pudieron limpiar las imágenes temporales.';
+        return res.status(400).json({ error: message });
+      }
+    },
+  );
+
+  app.post(
     '/api/upload',
     express.json({ type: 'application/json', limit: '6mb' }),
     express.raw({ type: 'image/*', limit: MAX_UPLOAD_BYTES }),
@@ -618,7 +833,10 @@ async function startServer() {
           markFreeAccountImageConsumed(authUser, result.key);
         }
 
-        return res.json(result);
+        return res.json({
+          ...result,
+          uploadProof: signUploadProof(authUser.userId, result.key, 3600),
+        });
       } catch (err) {
         const message =
           err instanceof Error
@@ -675,8 +893,10 @@ async function startServer() {
           });
         }
 
+        const requestOrigin = getRequestOrigin(req.headers);
         const items: MappingQueueItemInput[] = [];
         const pendingUploads = new Map<string, PendingR2UploadPayload>();
+        const preUploadedKeysToVerify: string[] = [];
 
         for (const entry of rawItems) {
           if (!entry || typeof entry !== 'object') continue;
@@ -686,8 +906,7 @@ async function startServer() {
           if (!clientItemId) continue;
 
           const r2Key = typeof item.r2Key === 'string' ? item.r2Key.trim() : '';
-          const imageUrl =
-            typeof item.imageUrl === 'string' ? item.imageUrl.trim() : '';
+          const uploadProof = item.uploadProof;
           const dataBase64 =
             typeof item.dataBase64 === 'string' ? item.dataBase64.trim() : '';
           const sourceImageUrl =
@@ -717,11 +936,22 @@ async function startServer() {
               ? Math.max(0, Math.trunc(item.compressedBytes))
               : 0;
 
-          if (r2Key && imageUrl && isValidMediaKey(r2Key)) {
+          if (r2Key) {
+            if (
+              !isValidMediaKey(r2Key) ||
+              !verifyUploadProof(authUser.userId, r2Key, uploadProof)
+            ) {
+              return res.status(400).json({
+                error:
+                  'Referencia de imagen inválida o expirada. Vuelve a subir las imágenes.',
+              });
+            }
+            const canonicalImageUrl = resolveMediaUrl(r2Key, requestOrigin);
+            preUploadedKeysToVerify.push(r2Key);
             items.push({
               clientItemId,
               r2Key,
-              imageUrl,
+              imageUrl: canonicalImageUrl,
               originalUrl,
               savedPercent,
               compressedBytes,
@@ -757,6 +987,34 @@ async function startServer() {
           return res.status(400).json({
             error: 'No hay imágenes válidas para procesar en segundo plano.',
           });
+        }
+
+        if (preUploadedKeysToVerify.length > 0) {
+          let verifyCursor = 0;
+          let invalidR2Message: string | null = null;
+          const checkConcurrency = Math.min(8, preUploadedKeysToVerify.length);
+          await Promise.all(
+            Array.from({ length: checkConcurrency }, async () => {
+              while (verifyCursor < preUploadedKeysToVerify.length && !invalidR2Message) {
+                const key = preUploadedKeysToVerify[verifyCursor++];
+                if (!key) continue;
+                const head = await verifyImageObjectExistsInR2(key);
+                if (!head.exists || head.sizeBytes <= 0) {
+                  invalidR2Message =
+                    'Una o más imágenes no terminaron de guardarse en R2.';
+                  return;
+                }
+                if (head.sizeBytes > MAX_UPLOAD_BYTES) {
+                  invalidR2Message =
+                    'Una imagen subida excede el límite máximo permitido de 4 MB.';
+                  return;
+                }
+              }
+            }),
+          );
+          if (invalidR2Message) {
+            return res.status(400).json({ error: invalidR2Message });
+          }
         }
 
         let targetServiceName: string | null = null;
@@ -901,7 +1159,12 @@ async function startServer() {
             (item) => !(item.r2Key && isImageKeyTrackedForUser(authUser.userId, item.r2Key)),
           ).length;
 
-          if (!quota.allowed || untrackedIncomingCount + inFlightImages > quota.remaining) {
+          const overLimit =
+            untrackedIncomingCount === 0
+              ? quota.used + inFlightImages > quota.limit
+              : !quota.allowed || untrackedIncomingCount + inFlightImages > quota.remaining;
+
+          if (overLimit) {
             return res.status(429).json({
               quotaExceeded: true,
               used: Math.min(quota.limit, quota.used + inFlightImages),
@@ -921,9 +1184,15 @@ async function startServer() {
           }
         }
 
+        if (!isAdminAccount) {
+          for (const key of preUploadedKeysToVerify) {
+            markFreeAccountImageConsumed(authUser, key);
+          }
+        }
+
         const job = await createAndStartMappingJob({
           authUser,
-          requestOrigin: getRequestOrigin(req.headers),
+          requestOrigin,
           sourceType,
           sourceUrl,
           targetServiceId,
@@ -1061,16 +1330,52 @@ async function startServer() {
           });
         }
 
-        const buffer = decodeBase64ImagePayload(body);
-        if (!buffer || buffer.byteLength === 0) {
-          return res.status(400).json({
-            error: 'No se recibió una imagen comprimida válida.',
-          });
-        }
-        if (buffer.byteLength > MAX_UPLOAD_BYTES) {
-          return res.status(400).json({
-            error: 'La imagen comprimida excede el tamaño máximo permitido (4 MB).',
-          });
+        const preUploadedKey =
+          typeof body.r2Key === 'string' ? body.r2Key.trim() : '';
+        const compressedBytesInput =
+          typeof body.compressedBytes === 'number' &&
+          Number.isFinite(body.compressedBytes)
+            ? Math.max(0, Math.trunc(body.compressedBytes))
+            : 0;
+
+        let buffer: Buffer | undefined;
+        let verifiedPreUploadedKey: string | undefined;
+        let verifiedPreUploadedSizeBytes: number | undefined;
+
+        if (preUploadedKey) {
+          if (
+            !isValidMediaKey(preUploadedKey) ||
+            !verifyUploadProof(authUser.userId, preUploadedKey, body.uploadProof)
+          ) {
+            return res.status(400).json({
+              error: 'Referencia de imagen inválida o expirada. Intenta subirla de nuevo.',
+            });
+          }
+          const head = await verifyImageObjectExistsInR2(preUploadedKey);
+          if (!head.exists || head.sizeBytes <= 0) {
+            return res.status(400).json({
+              error: 'La imagen subida no se encontró en R2.',
+            });
+          }
+          if (head.sizeBytes > MAX_UPLOAD_BYTES) {
+            return res.status(400).json({
+              error: 'La imagen comprimida excede el tamaño máximo permitido (4 MB).',
+            });
+          }
+          verifiedPreUploadedKey = preUploadedKey;
+          verifiedPreUploadedSizeBytes = compressedBytesInput || head.sizeBytes;
+        } else {
+          buffer = decodeBase64ImagePayload(body);
+          if (!buffer || buffer.byteLength === 0) {
+            return res.status(400).json({
+              error: 'No se recibió una imagen comprimida válida.',
+            });
+          }
+          if (buffer.byteLength > MAX_UPLOAD_BYTES) {
+            return res.status(400).json({
+              error: 'La imagen comprimida excede el tamaño máximo permitido (4 MB).',
+            });
+          }
         }
 
         const job = await startServiceImageEditJob({
@@ -1082,6 +1387,8 @@ async function startServer() {
           sourceType,
           oldImageUrl,
           buffer,
+          preUploadedR2Key: verifiedPreUploadedKey,
+          preUploadedSizeBytes: verifiedPreUploadedSizeBytes,
           savedPercent,
         });
 

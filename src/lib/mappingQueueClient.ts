@@ -84,6 +84,7 @@ export interface StartMappingJobPayload {
     clientItemId: string;
     r2Key?: string;
     imageUrl?: string;
+    uploadProof?: string;
     dataBase64?: string;
     sourceImageUrl?: string;
     originalUrl?: string;

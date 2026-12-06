@@ -1,7 +1,10 @@
 import {
   buildSafeObjectKey,
+  createPresignedImagePutUrl,
   getMissingR2EnvNames,
   isR2Configured,
+  signUploadProof,
+  UPLOAD_MIME_TO_EXTENSION,
   uploadImageToR2,
 } from './r2Storage.ts';
 
@@ -148,7 +151,7 @@ export async function processAndStoreUploadedImage(
   if (!isR2Configured()) {
     const missing = getMissingR2EnvNames();
     throw new Error(
-      `Faltan variables de R2 en Render (${missing.join(', ')}). Revisa Environment en Render y guarda los cambios.`,
+      `Faltan variables de R2 en el servidor (${missing.join(', ')}). Revisa la configuración de entorno.`,
     );
   }
 
@@ -192,3 +195,76 @@ export async function processAndStoreUploadedImage(
     );
   }
 }
+
+export interface PresignUploadItemInput {
+  clientItemId: string;
+  mimeType: string;
+  sizeBytes: number;
+}
+
+export interface PresignedUploadTargetItem {
+  clientItemId: string;
+  key: string;
+  putUrl: string;
+  publicUrl: string;
+  contentType: string;
+  uploadProof: string;
+  expiresAt: string;
+}
+
+export async function createPresignedUploadTargetsForUser(options: {
+  userId: string;
+  folder: UploadFolderPrefix;
+  requestOrigin?: string;
+  items: PresignUploadItemInput[];
+}): Promise<PresignedUploadTargetItem[]> {
+  if (!isR2Configured()) {
+    const missing = getMissingR2EnvNames();
+    throw new Error(
+      `Faltan variables de R2 en el servidor (${missing.join(', ')}). Revisa la configuración de entorno.`,
+    );
+  }
+
+  const folder = sanitizeUploadFolderPrefix(options.folder);
+  const targets = await Promise.all(
+    options.items.map(async (item) => {
+      const normalizedMime = (item.mimeType || '').trim().toLowerCase();
+      const ext = UPLOAD_MIME_TO_EXTENSION[normalizedMime];
+      if (!ext) {
+        throw new Error('Formato de imagen no admitido para subida directa.');
+      }
+      if (
+        !Number.isFinite(item.sizeBytes) ||
+        item.sizeBytes <= 0 ||
+        item.sizeBytes > MAX_UPLOAD_BYTES
+      ) {
+        throw new Error('Cada imagen debe pesar entre 1 byte y 4 MB.');
+      }
+
+      const key = buildSafeObjectKey({
+        prefix: folder,
+        extension: ext,
+      });
+      const presigned = await createPresignedImagePutUrl({
+        key,
+        contentType: normalizedMime,
+        expiresInSeconds: 300,
+        requestOrigin: options.requestOrigin,
+      });
+      const uploadProof = signUploadProof(options.userId, key, 3600);
+
+      return {
+        clientItemId: item.clientItemId,
+        key: presigned.key,
+        putUrl: presigned.putUrl,
+        publicUrl: presigned.publicUrl,
+        contentType: presigned.contentType,
+        uploadProof,
+        expiresAt: presigned.expiresAt,
+      };
+    }),
+  );
+
+  return targets;
+}
+

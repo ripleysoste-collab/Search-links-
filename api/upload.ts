@@ -8,6 +8,7 @@ import {
   resolveUserPlanTier,
   verifySupabaseBearerUser,
 } from '../lib/planLimits.ts';
+import { signUploadProof } from '../lib/r2Storage.ts';
 import {
   decodeBase64ImagePayload,
   getRequestOrigin,
@@ -161,7 +162,10 @@ export default async function handler(req: VercelLikeRequest, res: ServerRespons
       markFreeAccountImageConsumed(authUser, result.key);
     }
 
-    return sendJson(res, 200, result);
+    return sendJson(res, 200, {
+      ...result,
+      uploadProof: signUploadProof(authUser.userId, result.key, 3600),
+    });
   } catch (err) {
     const message =
       err instanceof Error ? err.message : 'No se pudo guardar la imagen.';

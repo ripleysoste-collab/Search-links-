@@ -4,9 +4,11 @@ import { Check, X } from 'lucide-react';
 import type { OrganizationServiceItem } from './DesktopOrganizationView';
 import { DataPanelSpinner } from './DataPanelSpinner';
 import {
-  blobToDataUrl,
+  cleanupOrphanedR2Uploads,
   compressImageToWebp,
+  presignBrowserR2Uploads,
   renderImageBlobFromUrl,
+  uploadBlobDirectOrProxy,
 } from '../lib/imageCompression';
 import {
   fetchServiceImageEditJobs,
@@ -431,10 +433,79 @@ export function ServiceEditView({
       },
     }));
 
+    let uploadedKey: string | null = null;
+    let uploadedProof: string | null = null;
+
     try {
       const { blob, sourceUrl } = await loadBlob();
       const compressed = await compressImageToWebp(blob);
-      const dataBase64 = await blobToDataUrl(compressed.blob);
+
+      if (serviceIdRef.current !== service.id) return;
+
+      // STAGE YELLOW: Browser-side direct R2 upload
+      setJobsByProduct((prev) => {
+        const current = prev[item.id];
+        if (!current || current.id !== localJobId) return prev;
+        return {
+          ...prev,
+          [item.id]: {
+            ...current,
+            stage: 'yellow_uploading_r2',
+            updatedAt: new Date().toISOString(),
+          },
+        };
+      });
+
+      const presignedTargets = await presignBrowserR2Uploads(
+        [
+          {
+            clientItemId: item.id,
+            mimeType: compressed.mimeType,
+            sizeBytes: compressed.blob.size,
+          },
+        ],
+        'edit',
+      ).catch((presignErr) => {
+        if (presignErr && typeof presignErr === 'object' && 'quotaExceeded' in presignErr && (presignErr as { quotaExceeded?: boolean }).quotaExceeded) {
+          throw presignErr;
+        }
+        return {} as Record<string, never>;
+      });
+
+      const uploaded = await uploadBlobDirectOrProxy({
+        blob: compressed.blob,
+        mimeType: compressed.mimeType,
+        folder: 'catalog',
+        presignedTarget: presignedTargets[item.id] ?? null,
+      });
+
+      uploadedKey = uploaded.key;
+      uploadedProof = uploaded.uploadProof;
+
+      if (serviceIdRef.current !== service.id) {
+        if (uploadedKey && uploadedProof) {
+          void cleanupOrphanedR2Uploads([
+            { r2Key: uploadedKey, uploadProof: uploadedProof },
+          ]);
+        }
+        return;
+      }
+
+      // STAGE GREEN: Browser already received the final R2 URL
+      setJobsByProduct((prev) => {
+        const current = prev[item.id];
+        if (!current || current.id !== localJobId) return prev;
+        return {
+          ...prev,
+          [item.id]: {
+            ...current,
+            stage: 'green_r2_url',
+            newR2Key: uploaded.key,
+            newImageUrl: uploaded.url,
+            updatedAt: new Date().toISOString(),
+          },
+        };
+      });
 
       const remoteJob = await startRemoteServiceImageEdit({
         serviceId: service.id,
@@ -443,7 +514,9 @@ export function ServiceEditView({
         sourceType,
         oldImageUrl: completedUrlOverrides[item.id] || item.url,
         sourceUrl,
-        dataBase64,
+        r2Key: uploaded.key,
+        uploadProof: uploaded.uploadProof,
+        compressedBytes: uploaded.sizeBytes || compressed.compressedBytes,
         savedPercent: compressed.savedPercent,
       });
 
@@ -456,6 +529,11 @@ export function ServiceEditView({
         [item.id]: remoteJob,
       }));
     } catch (err) {
+      if (uploadedKey && uploadedProof) {
+        void cleanupOrphanedR2Uploads([
+          { r2Key: uploadedKey, uploadProof: uploadedProof },
+        ]);
+      }
       if (serviceIdRef.current !== service.id) return;
       const errObj = err as Error & {
         policyBlocked?: boolean;

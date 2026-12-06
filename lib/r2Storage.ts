@@ -1,10 +1,15 @@
 import crypto from 'node:crypto';
 import {
+  type CORSRule,
   DeleteObjectCommand,
+  GetBucketCorsCommand,
   GetObjectCommand,
+  HeadObjectCommand,
+  PutBucketCorsCommand,
   PutObjectCommand,
   S3Client,
 } from '@aws-sdk/client-s3';
+import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 
 const ALLOWED_KEY_REGEX =
   /^[a-z0-9][a-z0-9/_-]{2,180}\.(webp|jpe?g|png|gif|avif)$/i;
@@ -16,6 +21,15 @@ const EXTENSION_CONTENT_TYPES: Record<string, string> = {
   png: 'image/png',
   gif: 'image/gif',
   avif: 'image/avif',
+};
+
+export const UPLOAD_MIME_TO_EXTENSION: Record<string, string> = {
+  'image/webp': 'webp',
+  'image/jpeg': 'jpg',
+  'image/jpg': 'jpg',
+  'image/png': 'png',
+  'image/gif': 'gif',
+  'image/avif': 'avif',
 };
 
 let cachedClient: S3Client | null = null;
@@ -304,4 +318,247 @@ export async function deleteImagesFromR2(keys: string[]): Promise<number> {
   }
   return deletedCount;
 }
+
+let ephemeralUploadProofSecret: Buffer | null = null;
+
+function getR2UploadProofSecret(): Buffer {
+  const configuredSecret =
+    cleanEnv(process.env.R2_UPLOAD_PROOF_SECRET, 'R2_UPLOAD_PROOF_SECRET') ||
+    cleanEnv(process.env.SUPABASE_SERVICE_ROLE_KEY, 'SUPABASE_SERVICE_ROLE_KEY');
+  if (configuredSecret) {
+    return crypto.createHash('sha256').update(configuredSecret).digest();
+  }
+  if (!ephemeralUploadProofSecret) {
+    ephemeralUploadProofSecret = crypto.randomBytes(32);
+  }
+  return ephemeralUploadProofSecret;
+}
+
+export function signUploadProof(
+  userId: string,
+  key: string,
+  ttlSeconds = 3600,
+): string {
+  if (!userId || !isValidMediaKey(key)) {
+    throw new Error('No se pudo firmar la referencia del archivo.');
+  }
+  const exp = Math.floor(Date.now() / 1000) + Math.max(60, Math.trunc(ttlSeconds));
+  const payload = `${userId}|${key}|${exp}`;
+  const sig = crypto
+    .createHmac('sha256', getR2UploadProofSecret())
+    .update(payload)
+    .digest('hex');
+  return `${exp.toString(36)}.${sig}`;
+}
+
+export function verifyUploadProof(
+  userId: string,
+  key: string,
+  proof: unknown,
+): boolean {
+  if (
+    !userId ||
+    !isValidMediaKey(key) ||
+    typeof proof !== 'string' ||
+    !proof.includes('.')
+  ) {
+    return false;
+  }
+  const dotIdx = proof.indexOf('.');
+  const expPart = proof.slice(0, dotIdx);
+  const sigPart = proof.slice(dotIdx + 1);
+  if (!expPart || !/^[0-9a-f]{64}$/i.test(sigPart)) {
+    return false;
+  }
+  const exp = Number.parseInt(expPart, 36);
+  if (!Number.isFinite(exp) || exp < Math.floor(Date.now() / 1000)) {
+    return false;
+  }
+
+  const expectedHex = crypto
+    .createHmac('sha256', getR2UploadProofSecret())
+    .update(`${userId}|${key}|${exp}`)
+    .digest('hex');
+
+  const a = Buffer.from(sigPart.toLowerCase(), 'utf8');
+  const b = Buffer.from(expectedHex.toLowerCase(), 'utf8');
+  if (a.length !== b.length) return false;
+  return crypto.timingSafeEqual(a, b);
+}
+
+export interface PresignedImageUploadTarget {
+  key: string;
+  putUrl: string;
+  publicUrl: string;
+  contentType: string;
+  expiresAt: string;
+}
+
+export async function createPresignedImagePutUrl(options: {
+  key: string;
+  contentType: string;
+  expiresInSeconds?: number;
+  requestOrigin?: string;
+}): Promise<PresignedImageUploadTarget> {
+  if (!isValidMediaKey(options.key)) {
+    throw new Error('Ruta de archivo no válida para almacenamiento.');
+  }
+  const normalizedType = options.contentType.trim().toLowerCase();
+  if (!(normalizedType in UPLOAD_MIME_TO_EXTENSION)) {
+    throw new Error('Solo se permite subir archivos de imagen válidos.');
+  }
+
+  const client = getR2Client();
+  const bucketName = getR2BucketName();
+  const expiresIn = Math.max(60, Math.min(900, Math.trunc(options.expiresInSeconds ?? 300)));
+
+  const putUrl = await getSignedUrl(
+    client,
+    new PutObjectCommand({
+      Bucket: bucketName,
+      Key: options.key,
+      ContentType: normalizedType,
+    }),
+    { expiresIn },
+  );
+
+  return {
+    key: options.key,
+    putUrl,
+    publicUrl: resolveMediaUrl(options.key, options.requestOrigin),
+    contentType: normalizedType,
+    expiresAt: new Date(Date.now() + expiresIn * 1000).toISOString(),
+  };
+}
+
+export async function verifyImageObjectExistsInR2(key: string): Promise<{
+  exists: boolean;
+  sizeBytes: number;
+  contentType: string;
+}> {
+  if (!key || !isValidMediaKey(key) || !isR2Configured()) {
+    return { exists: false, sizeBytes: 0, contentType: '' };
+  }
+  try {
+    const client = getR2Client();
+    const bucketName = getR2BucketName();
+    const result = await client.send(
+      new HeadObjectCommand({
+        Bucket: bucketName,
+        Key: key,
+      }),
+    );
+    return {
+      exists: true,
+      sizeBytes:
+        typeof result.ContentLength === 'number' && Number.isFinite(result.ContentLength)
+          ? Math.max(0, Math.trunc(result.ContentLength))
+          : 0,
+      contentType: typeof result.ContentType === 'string' ? result.ContentType : '',
+    };
+  } catch {
+    return { exists: false, sizeBytes: 0, contentType: '' };
+  }
+}
+
+const corsEnsuredOrigins = new Set<string>();
+const corsInFlightByOrigin = new Map<string, Promise<boolean>>();
+
+function corsRuleCoversOriginPut(rule: CORSRule, origin: string): boolean {
+  const origins = Array.isArray(rule.AllowedOrigins) ? rule.AllowedOrigins : [];
+  const methods = Array.isArray(rule.AllowedMethods)
+    ? rule.AllowedMethods.map((m) => m.toUpperCase())
+    : [];
+  const headers = Array.isArray(rule.AllowedHeaders)
+    ? rule.AllowedHeaders.map((h) => h.toLowerCase())
+    : [];
+
+  const matchesOrigin = origins.some(
+    (entry) => entry === '*' || entry.trim().replace(/\/+$/, '').toLowerCase() === origin.toLowerCase(),
+  );
+  const matchesMethod = methods.includes('PUT');
+  const matchesHeader =
+    headers.includes('*') || headers.includes('content-type');
+
+  return matchesOrigin && matchesMethod && matchesHeader;
+}
+
+export async function ensureR2BucketCorsForOrigin(
+  rawOrigin?: string,
+): Promise<boolean> {
+  if (!rawOrigin || !isR2Configured()) return false;
+  let cleanOrigin = '';
+  try {
+    const parsed = new URL(rawOrigin);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return false;
+    cleanOrigin = parsed.origin;
+  } catch {
+    return false;
+  }
+
+  if (corsEnsuredOrigins.has(cleanOrigin)) return true;
+  const existingPromise = corsInFlightByOrigin.get(cleanOrigin);
+  if (existingPromise) return existingPromise;
+
+  const task = (async () => {
+    try {
+      const client = getR2Client();
+      const bucketName = getR2BucketName();
+      let existingRules: CORSRule[] = [];
+
+      try {
+        const current = await client.send(
+          new GetBucketCorsCommand({ Bucket: bucketName }),
+        );
+        if (Array.isArray(current.CORSRules)) {
+          existingRules = current.CORSRules;
+        }
+      } catch (err) {
+        const name = err instanceof Error ? err.name : '';
+        if (name !== 'NoSuchCORSConfiguration') {
+          // R2 key might be Object Read/Write only (no Bucket CORS edit access)
+          corsEnsuredOrigins.add(cleanOrigin);
+          return false;
+        }
+      }
+
+      if (existingRules.some((rule) => corsRuleCoversOriginPut(rule, cleanOrigin))) {
+        corsEnsuredOrigins.add(cleanOrigin);
+        return true;
+      }
+
+      const nextRules: CORSRule[] = [
+        ...existingRules,
+        {
+          AllowedOrigins: [cleanOrigin],
+          AllowedMethods: ['PUT', 'GET', 'HEAD'],
+          AllowedHeaders: ['content-type'],
+          ExposeHeaders: ['ETag'],
+          MaxAgeSeconds: 3600,
+        },
+      ];
+
+      await client.send(
+        new PutBucketCorsCommand({
+          Bucket: bucketName,
+          CORSConfiguration: {
+            CORSRules: nextRules,
+          },
+        }),
+      );
+      corsEnsuredOrigins.add(cleanOrigin);
+      return true;
+    } catch {
+      corsEnsuredOrigins.add(cleanOrigin);
+      return false;
+    } finally {
+      corsInFlightByOrigin.delete(cleanOrigin);
+    }
+  })();
+
+  corsInFlightByOrigin.set(cleanOrigin, task);
+  return task;
+}
+
+
 

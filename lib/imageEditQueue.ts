@@ -21,6 +21,7 @@ import {
   isR2Configured,
   isValidMediaKey,
   readImageFromR2,
+  resolveMediaUrl,
 } from './r2Storage.ts';
 import {
   getSupabaseServerConfig,
@@ -72,7 +73,9 @@ export interface StartServiceImageEditInput {
   productPosition?: number | null;
   sourceType: 'storage' | 'url';
   oldImageUrl?: string;
-  buffer: Buffer;
+  buffer?: Buffer;
+  preUploadedR2Key?: string;
+  preUploadedSizeBytes?: number;
   savedPercent: number;
 }
 
@@ -506,12 +509,22 @@ async function runEditImageWorker(options: {
   job: ServiceImageEditJob;
   authUser: AuthenticatedRequestUser;
   requestOrigin?: string;
-  buffer: Buffer;
+  buffer?: Buffer;
+  preUploadedR2Key?: string;
+  preUploadedSizeBytes?: number;
   savedPercent: number;
 }): Promise<void> {
-  const { job, authUser, requestOrigin, buffer, savedPercent } = options;
+  const {
+    job,
+    authUser,
+    requestOrigin,
+    buffer,
+    preUploadedR2Key,
+    preUploadedSizeBytes,
+    savedPercent,
+  } = options;
   const activeKey = `${job.userId}:${job.serviceId}:${job.productId}`;
-  let uploadedNewR2Key: string | null = null;
+  let uploadedNewR2Key: string | null = preUploadedR2Key || null;
   let resolvedServiceName: string | undefined;
   let resolvedProductName: string | undefined;
 
@@ -521,7 +534,7 @@ async function runEditImageWorker(options: {
       throw new Error('No se pudo autenticar la sesión con la base de datos.');
     }
 
-    // STAGE 1: YELLOW — Uploading compressed image to R2 (old asset remains untouched!)
+    // STAGE 1: YELLOW — Uploading compressed image to R2 (or using browser-uploaded key)
     const yellowStarted = Date.now();
     const resolved = await resolveServiceAndTargetProduct(supabase, job);
     if (!resolved) {
@@ -547,15 +560,32 @@ async function runEditImageWorker(options: {
       );
     }
 
-    const stored = await processAndStoreUploadedImage(
-      buffer,
-      requestOrigin,
-      'catalog',
-    );
-    uploadedNewR2Key = stored.key;
-    markFreeAccountImageConsumed(authUser, stored.key);
-
-    await ensureMinimumBeat(yellowStarted);
+    let stored: { key: string; url: string; sizeBytes: number };
+    if (preUploadedR2Key && isValidMediaKey(preUploadedR2Key)) {
+      stored = {
+        key: preUploadedR2Key,
+        url: resolveMediaUrl(preUploadedR2Key, requestOrigin),
+        sizeBytes: Math.max(0, Math.trunc(preUploadedSizeBytes ?? 0)),
+      };
+      uploadedNewR2Key = stored.key;
+      markFreeAccountImageConsumed(authUser, stored.key);
+    } else if (buffer && buffer.byteLength > 0) {
+      const uploaded = await processAndStoreUploadedImage(
+        buffer,
+        requestOrigin,
+        'catalog',
+      );
+      stored = {
+        key: uploaded.key,
+        url: uploaded.url,
+        sizeBytes: uploaded.sizeBytes,
+      };
+      uploadedNewR2Key = stored.key;
+      markFreeAccountImageConsumed(authUser, stored.key);
+      await ensureMinimumBeat(yellowStarted);
+    } else {
+      throw new Error('No se recibió una imagen válida para actualizar.');
+    }
 
     // STAGE 2: GREEN — Receiving R2 URL
     const greenStarted = Date.now();
@@ -564,7 +594,9 @@ async function runEditImageWorker(options: {
     job.newImageUrl = stored.url;
     job.updatedAt = new Date().toISOString();
     await persistEditJobToSupabase(job, authUser.accessToken);
-    await ensureMinimumBeat(greenStarted);
+    if (!preUploadedR2Key) {
+      await ensureMinimumBeat(greenStarted);
+    }
 
     // STAGE 3: BLUE — Verifying/rendering image bytes from R2
     const blueStarted = Date.now();
@@ -858,6 +890,13 @@ export async function startServiceImageEditJob(
   const nowIso = new Date().toISOString();
   const jobId = crypto.randomUUID();
 
+  const hasPreUploaded = Boolean(
+    input.preUploadedR2Key && isValidMediaKey(input.preUploadedR2Key),
+  );
+  const preUploadedUrl = hasPreUploaded
+    ? resolveMediaUrl(input.preUploadedR2Key!, input.requestOrigin)
+    : null;
+
   const job: ServiceImageEditJob = {
     id: jobId,
     userId: input.authUser.userId,
@@ -869,11 +908,11 @@ export async function startServiceImageEditJob(
         ? Math.trunc(input.productPosition)
         : null,
     sourceType: input.sourceType,
-    stage: 'yellow_uploading_r2',
+    stage: hasPreUploaded ? 'green_r2_url' : 'yellow_uploading_r2',
     oldImageUrl: (input.oldImageUrl || '').trim(),
     oldR2Key: extractR2KeyFromMediaUrl(input.oldImageUrl),
-    newImageUrl: null,
-    newR2Key: null,
+    newImageUrl: preUploadedUrl,
+    newR2Key: hasPreUploaded ? input.preUploadedR2Key! : null,
     mappedProduct: null,
     errorMessage: null,
     policyBlocked: false,
@@ -897,6 +936,8 @@ export async function startServiceImageEditJob(
     authUser: input.authUser,
     requestOrigin: input.requestOrigin,
     buffer: input.buffer,
+    preUploadedR2Key: input.preUploadedR2Key,
+    preUploadedSizeBytes: input.preUploadedSizeBytes,
     savedPercent: input.savedPercent,
   });
 
