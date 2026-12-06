@@ -1,3 +1,4 @@
+import { runWithImageProxySlot } from './resourceLimiter.ts';
 import { safeFetch } from './urlSafety.ts';
 
 const MAX_PROXY_BYTES = 12 * 1024 * 1024;
@@ -7,22 +8,12 @@ export interface ProxiedImagePayload {
   buffer: Buffer;
 }
 
-export async function fetchProxiedImage(
-  rawImageUrl: string,
-  rawReferer?: string,
-): Promise<ProxiedImagePayload> {
-  let safeReferer: string | undefined;
-  if (rawReferer) {
-    try {
-      const refParsed = new URL(rawReferer);
-      if (refParsed.protocol === 'http:' || refParsed.protocol === 'https:') {
-        safeReferer = refParsed.href;
-      }
-    } catch {
-      safeReferer = undefined;
-    }
-  }
+const inFlightProxyFetches = new Map<string, Promise<ProxiedImagePayload>>();
 
+async function executeProxyFetch(
+  rawImageUrl: string,
+  safeReferer?: string,
+): Promise<ProxiedImagePayload> {
   const headers: Record<string, string> = {
     'User-Agent':
       'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
@@ -80,4 +71,36 @@ export async function fetchProxiedImage(
     contentType: contentType.split(';')[0] || 'image/jpeg',
     buffer: Buffer.concat(chunks),
   };
+}
+
+export async function fetchProxiedImage(
+  rawImageUrl: string,
+  rawReferer?: string,
+): Promise<ProxiedImagePayload> {
+  let safeReferer: string | undefined;
+  if (rawReferer) {
+    try {
+      const refParsed = new URL(rawReferer);
+      if (refParsed.protocol === 'http:' || refParsed.protocol === 'https:') {
+        safeReferer = refParsed.href;
+      }
+    } catch {
+      safeReferer = undefined;
+    }
+  }
+
+  const flightKey = `${rawImageUrl.trim()}|${safeReferer || ''}`;
+  const existingFlight = inFlightProxyFetches.get(flightKey);
+  if (existingFlight) {
+    return existingFlight;
+  }
+
+  const fetchPromise = runWithImageProxySlot(() =>
+    executeProxyFetch(rawImageUrl, safeReferer),
+  ).finally(() => {
+    inFlightProxyFetches.delete(flightKey);
+  });
+
+  inFlightProxyFetches.set(flightKey, fetchPromise);
+  return fetchPromise;
 }

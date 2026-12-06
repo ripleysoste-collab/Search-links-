@@ -7,6 +7,7 @@ import {
   type PlanTier,
   resolveUserPlanTier,
 } from './planLimits.ts';
+import { getQuotaSigningSecret } from './serverSecrets.ts';
 
 export type ImageBankProvider = 'pixabay' | 'pexels' | 'flux';
 
@@ -121,15 +122,6 @@ function normalizeSearchPhrase(raw: string): string {
 
 const cooldownMemory = new Map<string, number>();
 
-function getCooldownSecret(): string {
-  return (
-    cleanEnv(process.env.QUOTA_SIGNING_SECRET) ||
-    cleanEnv(process.env.SUPABASE_PUBLISHABLE_KEY) ||
-    cleanEnv(process.env.GEMINI_API_KEY) ||
-    'searchlink_quota_guard_secret_v1'
-  );
-}
-
 interface CooldownCookiePayload {
   lastAt: number;
 }
@@ -139,7 +131,7 @@ function signCooldownPayload(payload: CooldownCookiePayload): string {
     'base64url',
   );
   const sig = crypto
-    .createHmac('sha256', getCooldownSecret())
+    .createHmac('sha256', getQuotaSigningSecret())
     .update(encoded)
     .digest('base64url');
   return `${encoded}.${sig}`;
@@ -154,7 +146,7 @@ function verifyCooldownPayload(raw: string | undefined): CooldownCookiePayload |
   if (!encoded || !sig) return null;
 
   const expectedSig = crypto
-    .createHmac('sha256', getCooldownSecret())
+    .createHmac('sha256', getQuotaSigningSecret())
     .update(encoded)
     .digest('base64url');
 
@@ -274,7 +266,7 @@ function resolveImageBankCookieAttrs(headers: IncomingHttpHeaders): string {
 function signGenericJsonCookie(payload: unknown): string {
   const encoded = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
   const sig = crypto
-    .createHmac('sha256', getCooldownSecret())
+    .createHmac('sha256', getQuotaSigningSecret())
     .update(encoded)
     .digest('base64url');
   return `${encoded}.${sig}`;
@@ -289,7 +281,7 @@ function verifyGenericJsonCookie<T>(raw: string | undefined): T | null {
   if (!encoded || !sig) return null;
 
   const expectedSig = crypto
-    .createHmac('sha256', getCooldownSecret())
+    .createHmac('sha256', getQuotaSigningSecret())
     .update(encoded)
     .digest('base64url');
   const a = Buffer.from(sig);

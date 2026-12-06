@@ -5,16 +5,34 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createClient } from '@supabase/supabase-js';
 import { isBlockedPolicyDomain } from './lib/blockedDomains.ts';
-import { extractImagesFromUrl } from './lib/extractor.ts';
+import { extractImagesFromUrl, pruneExtractorCaches } from './lib/extractor.ts';
 import { PolicyBlockedDomainError } from './lib/urlSafety.ts';
+import { getGlobalAiQueueStats } from './lib/globalAiQueue.ts';
+import {
+  getResourceLimiterStats,
+  ResourceBusyError,
+} from './lib/resourceLimiter.ts';
+import { getSecuritySecretConfigStatus } from './lib/serverSecrets.ts';
+import {
+  getCorsSecurityConfigStatus,
+  isOriginAllowed,
+  normalizeExactOrigin,
+  parseAllowedOrigins,
+  resolveVerifiedR2CorsOrigin,
+} from './lib/originSecurity.ts';
 import {
   cancelMappingJobForUser,
   countActiveMappingJobsForUser,
   countInFlightMappingImagesForUser,
+  countUserQueuedOrActiveBatchJobs,
   createAndStartMappingJob,
+  flushAndPauseMappingJobsForShutdown,
   getLatestMappingJobForUser,
   getMappingJobForUser,
+  getUserConcurrentJobLimit,
   hasActiveAppendJobForService,
+  pruneFinishedMappingJobsInMemory,
+  resumePendingMappingJobsOnStartup,
   type ExistingServiceProductSnapshot,
   type MappingQueueItemInput,
   type PendingR2UploadPayload,
@@ -26,7 +44,10 @@ import {
   markServiceImageEditJobSeen,
   startServiceImageEditJob,
 } from './lib/imageEditQueue.ts';
-import { pullServerNotifications } from './lib/serverNotificationsFeed.ts';
+import {
+  pruneNotificationCaches,
+  pullServerNotifications,
+} from './lib/serverNotificationsFeed.ts';
 import {
   ADMIN_EXTRACT_MAX_IMAGES,
   checkAccountCatalogImageQuota,
@@ -46,6 +67,7 @@ import {
   isAdminTestEmail,
   isImageKeyTrackedForUser,
   markFreeAccountImageConsumed,
+  prunePlanLimitsMemoryCaches,
   resolveUserPlanTier,
   unmarkFreeAccountImageConsumed,
   verifySupabaseBearerUser,
@@ -95,9 +117,10 @@ import {
   deleteImagesFromR2,
   ensureR2BucketCorsForOrigin,
   getMissingR2EnvNames,
+  getR2PublicBaseUrl,
   isR2Configured,
   isValidMediaKey,
-  readImageFromR2,
+  openImageStreamFromR2,
   resolveMediaUrl,
   signUploadProof,
   verifyImageObjectExistsInR2,
@@ -108,6 +131,7 @@ import {
   getSearchLinkCoreManifest,
   getSupabaseServerConfig,
   invalidateCoreCatalogCache,
+  pruneSupabaseServerCaches,
   resolveBrowserEndpointAccess,
   resolveSearchLinkCoreEndpoint,
   SEARCH_LINK_CORE_NAME,
@@ -133,38 +157,6 @@ import {
 const rootDir = fileURLToPath(new URL('.', import.meta.url));
 const PORT = Number(process.env.PORT) || 3000;
 
-function parseAllowedOrigins(): string[] {
-  const combined = [process.env.ALLOWED_ORIGINS, process.env.APP_URL]
-    .filter((v): v is string => typeof v === 'string' && v.trim().length > 0)
-    .join(',');
-  return combined
-    .split(',')
-    .map((entry) => entry.trim().replace(/^["']|["']$/g, '').replace(/\/+$/, ''))
-    .filter(Boolean);
-}
-
-function isOriginAllowed(origin: string, allowList: string[]): boolean {
-  if (!origin) return false;
-  if (allowList.length === 0) return true;
-  if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin)) {
-    return true;
-  }
-  const normalized = origin.replace(/\/+$/, '').toLowerCase();
-  return allowList.some((pattern) => {
-    const cleanPattern = pattern.toLowerCase();
-    if (cleanPattern === '*') return true;
-    if (cleanPattern.startsWith('*.')) {
-      const suffix = cleanPattern.slice(1);
-      try {
-        return new URL(normalized).hostname.endsWith(suffix);
-      } catch {
-        return false;
-      }
-    }
-    return normalized === cleanPattern;
-  });
-}
-
 async function startServer() {
   const app = express();
   app.set('trust proxy', 1);
@@ -174,17 +166,22 @@ async function startServer() {
     if (req.path.startsWith('/v1/')) {
       return next();
     }
-    const origin =
+    const rawOrigin =
       typeof req.headers.origin === 'string' ? req.headers.origin.trim() : '';
-    if (origin && isOriginAllowed(origin, allowedOrigins)) {
-      res.setHeader('Access-Control-Allow-Origin', origin);
+    if (rawOrigin) {
       res.setHeader('Vary', 'Origin');
-      res.setHeader('Access-Control-Allow-Credentials', 'true');
-      res.setHeader(
-        'Access-Control-Allow-Headers',
-        'Authorization, Content-Type, X-Upload-Folder, x-api-key',
-      );
-      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+      const normalizedOrigin = normalizeExactOrigin(rawOrigin);
+      if (normalizedOrigin && isOriginAllowed(normalizedOrigin, allowedOrigins)) {
+        res.setHeader('Access-Control-Allow-Origin', normalizedOrigin);
+        res.setHeader('Access-Control-Allow-Credentials', 'true');
+        res.setHeader(
+          'Access-Control-Allow-Headers',
+          'Authorization, Content-Type, X-Upload-Folder, x-api-key',
+        );
+        res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+      } else if (req.method === 'OPTIONS') {
+        return res.status(403).json({ error: 'Origen no permitido.' });
+      }
     }
     if (req.method === 'OPTIONS') {
       return res.status(204).end();
@@ -226,6 +223,8 @@ async function startServer() {
         pexels: imageBankStatus.pexels,
         flux: imageBankStatus.flux,
       },
+      globalQueue: getGlobalAiQueueStats(),
+      resourceLimits: getResourceLimiterStats(),
     });
   });
 
@@ -306,7 +305,14 @@ async function startServer() {
           ? Math.min(requestedMax ?? ADMIN_EXTRACT_MAX_IMAGES, ADMIN_EXTRACT_MAX_IMAGES)
           : Math.min(requestedMax ?? tierExtractMaxImages, tierExtractMaxImages);
 
-      const result = await extractImagesFromUrl(rawUrl, { maxResults });
+      const extractOwnerKey = authUser
+        ? `user:${authUser.userId}`
+        : `ip:${getClientIp(req.headers, req.socket?.remoteAddress)}`;
+
+      const result = await extractImagesFromUrl(rawUrl, {
+        maxResults,
+        ownerKey: extractOwnerKey,
+      });
 
       if (result.images.length === 0) {
         return res.status(422).json({
@@ -322,6 +328,13 @@ async function startServer() {
         planTier: extractPlanTier,
       });
     } catch (err) {
+      if (err instanceof ResourceBusyError) {
+        res.setHeader('Retry-After', String(err.retryAfterSeconds));
+        return res.status(err.status).json({
+          rateLimited: true,
+          error: err.message,
+        });
+      }
       if (err instanceof PolicyBlockedDomainError) {
         return res.status(403).json({
           policyBlocked: true,
@@ -348,7 +361,11 @@ async function startServer() {
       res.setHeader('Cache-Control', 'public, max-age=3600');
       res.setHeader('X-Content-Type-Options', 'nosniff');
       return res.send(buffer);
-    } catch {
+    } catch (err) {
+      if (err instanceof ResourceBusyError) {
+        res.setHeader('Retry-After', String(err.retryAfterSeconds));
+        return res.status(err.status).send(err.message);
+      }
       return res.status(502).send('Image fetch failed');
     }
   });
@@ -554,15 +571,43 @@ async function startServer() {
       return res.status(400).send('Invalid media key');
     }
 
+    const publicBaseUrl = getR2PublicBaseUrl();
+    if (publicBaseUrl) {
+      res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+      return res.redirect(302, `${publicBaseUrl}/${key}`);
+    }
+
     try {
-      const { buffer, contentType, etag } = await readImageFromR2(key);
-      res.setHeader('Content-Type', contentType);
+      const ifNoneMatch =
+        typeof req.headers['if-none-match'] === 'string'
+          ? req.headers['if-none-match']
+          : undefined;
+      const media = await openImageStreamFromR2(key, { ifNoneMatch });
       res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
       res.setHeader('X-Content-Type-Options', 'nosniff');
-      if (etag) {
-        res.setHeader('ETag', etag);
+      if (media.etag) {
+        res.setHeader('ETag', media.etag);
       }
-      return res.send(buffer);
+      if (media.notModified) {
+        return res.status(304).end();
+      }
+      res.setHeader('Content-Type', media.contentType);
+      if (typeof media.contentLength === 'number') {
+        res.setHeader('Content-Length', String(media.contentLength));
+      }
+      res.on('close', () => {
+        if (!media.stream.destroyed) {
+          media.stream.destroy();
+        }
+      });
+      media.stream.on('error', () => {
+        if (!res.headersSent) {
+          res.status(404).send('Media not found');
+        } else {
+          res.end();
+        }
+      });
+      return media.stream.pipe(res);
     } catch {
       return res.status(404).send('Media not found');
     }
@@ -698,8 +743,14 @@ async function startServer() {
           }
         }
 
+        const r2CorsOrigin = resolveVerifiedR2CorsOrigin(
+          req.headers,
+          allowedOrigins,
+        );
+        if (r2CorsOrigin) {
+          await ensureR2BucketCorsForOrigin(r2CorsOrigin);
+        }
         const requestOrigin = getRequestOrigin(req.headers);
-        await ensureR2BucketCorsForOrigin(requestOrigin);
 
         const uploads = await createPresignedUploadTargetsForUser({
           userId: authUser.userId,
@@ -856,6 +907,16 @@ async function startServer() {
         if (!authUser) {
           return res.status(401).json({
             error: 'Inicia sesión con Google para iniciar el proceso en segundo plano.',
+          });
+        }
+
+        const isAdminAccountEarly = isAdminTestEmail(authUser.email);
+        const maxUserConcurrentJobs = getUserConcurrentJobLimit(isAdminAccountEarly);
+        if (countUserQueuedOrActiveBatchJobs(authUser.userId) >= maxUserConcurrentJobs) {
+          return res.status(429).json({
+            queueBusy: true,
+            error:
+              'Ya tienes procesos activos en la cola global. Espera a que termine uno antes de enviar otro lote.',
           });
         }
 
@@ -2337,9 +2398,61 @@ async function startServer() {
     }
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
+  const httpServer = app.listen(PORT, '0.0.0.0', () => {
     console.log(`Search Link server running on http://localhost:${PORT}`);
+    if (process.env.NODE_ENV === 'production') {
+      const secretStatus = getSecuritySecretConfigStatus();
+      if (!secretStatus.hasDedicatedQuotaSecret || !secretStatus.hasDedicatedUploadProofSecret) {
+        console.warn(
+          '[Security] Set dedicated QUOTA_SIGNING_SECRET and R2_UPLOAD_PROOF_SECRET in production environment variables.',
+        );
+      }
+      const corsStatus = getCorsSecurityConfigStatus();
+      if (!corsStatus.hasExplicitOrigins) {
+        console.warn(
+          '[Security] Set ALLOWED_ORIGINS or APP_URL in production environment variables for cross-origin API access.',
+        );
+      }
+    }
+    void resumePendingMappingJobsOnStartup();
   });
+
+  const memoryPruneInterval = setInterval(() => {
+    pruneExtractorCaches();
+    pruneSupabaseServerCaches();
+    prunePlanLimitsMemoryCaches();
+    pruneNotificationCaches();
+    pruneFinishedMappingJobsInMemory();
+  }, 10 * 60_000);
+  if (typeof memoryPruneInterval.unref === 'function') {
+    memoryPruneInterval.unref();
+  }
+
+  let shutdownStarted = false;
+  const handleShutdown = (signal: string) => {
+    if (shutdownStarted) return;
+    shutdownStarted = true;
+    console.log(`Search Link server received ${signal}; saving active queue state...`);
+    clearInterval(memoryPruneInterval);
+
+    const forceExitTimer = setTimeout(() => {
+      process.exit(0);
+    }, 8_000);
+    if (typeof forceExitTimer.unref === 'function') {
+      forceExitTimer.unref();
+    }
+
+    httpServer.close(() => {
+      // Closed cleanly
+    });
+
+    void flushAndPauseMappingJobsForShutdown(5_000).finally(() => {
+      process.exit(0);
+    });
+  };
+
+  process.once('SIGTERM', () => handleShutdown('SIGTERM'));
+  process.once('SIGINT', () => handleShutdown('SIGINT'));
 }
 
 startServer();

@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { triggerServerAgencyAutoSyncOnServiceUpdated } from './agencySync.ts';
 import { GeminiMapError, mapStoredImageWithGemini } from './geminiMapper.ts';
-import { runWithGlobalGeminiTurn } from './mappingQueue.ts';
+import { scheduleGlobalAiTask } from './globalAiQueue.ts';
 import {
   FREE_PLAN_MAX_IMAGE_EDITS_MONTHLY,
   getCurrentDayKey,
@@ -24,6 +24,7 @@ import {
   resolveMediaUrl,
 } from './r2Storage.ts';
 import {
+  getSupabaseAdminClient,
   getSupabaseServerConfig,
   invalidateCoreCatalogCache,
 } from './supabaseServer.ts';
@@ -108,6 +109,12 @@ function createUserSupabaseClient(accessToken: string): SupabaseClient | null {
   });
 }
 
+function getBackgroundDbClient(accessToken?: string): SupabaseClient | null {
+  const admin = getSupabaseAdminClient();
+  if (admin) return admin;
+  return accessToken ? createUserSupabaseClient(accessToken) : null;
+}
+
 function isMissingRelationError(
   error: { code?: string; message?: string } | null | undefined,
 ): boolean {
@@ -156,7 +163,7 @@ async function persistEditJobToSupabase(
   accessToken: string,
 ): Promise<void> {
   if (editJobsTableMissingByUser.get(job.userId)) return;
-  const supabase = createUserSupabaseClient(accessToken);
+  const supabase = getBackgroundDbClient(accessToken);
   if (!supabase) return;
 
   try {
@@ -529,7 +536,7 @@ async function runEditImageWorker(options: {
   let resolvedProductName: string | undefined;
 
   try {
-    const supabase = createUserSupabaseClient(authUser.accessToken);
+    const supabase = getBackgroundDbClient(authUser.accessToken);
     if (!supabase) {
       throw new Error('No se pudo autenticar la sesión con la base de datos.');
     }
@@ -619,12 +626,14 @@ async function runEditImageWorker(options: {
     job.updatedAt = new Date().toISOString();
     await persistEditJobToSupabase(job, authUser.accessToken);
 
-    const mapped = await runWithGlobalGeminiTurn(() =>
-      mapStoredImageWithGemini({
-        key: stored.key,
-        imageUrl: stored.url,
-        maxAttempts: 2,
-      }),
+    const mapped = await scheduleGlobalAiTask(
+      { userId: job.userId, priority: 'express' },
+      () =>
+        mapStoredImageWithGemini({
+          key: stored.key,
+          imageUrl: stored.url,
+          maxAttempts: 2,
+        }),
     );
 
     // APPROVED! Now atomically update servicio_productos & snapshot_json BEFORE deleting old R2 key

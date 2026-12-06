@@ -7,6 +7,8 @@ import {
   type SearchLinkCoreProduct,
   type SearchLinkCoreResponse,
 } from './supabaseServer.ts';
+import { getQuotaSigningSecret } from './serverSecrets.ts';
+import { getClientIp } from './clientIp.ts';
 
 export const SEARCH_LINK_CHAT_GROQ_MODELS = [
   'openai/gpt-oss-120b',
@@ -134,19 +136,10 @@ function parseCookies(cookieHeader: string | undefined): Record<string, string> 
   return out;
 }
 
-function getChatQuotaSecret(): string {
-  return (
-    cleanEnv(process.env.QUOTA_SIGNING_SECRET) ||
-    cleanEnv(process.env.SUPABASE_PUBLISHABLE_KEY) ||
-    cleanEnv(process.env.GROQ_API_KEY) ||
-    'searchlink_ia_daily_secret_v1'
-  );
-}
-
 function signChatQuotaCookie(day: string, count: number): string {
   const payload = `${day}:${count}`;
   const sig = crypto
-    .createHmac('sha256', getChatQuotaSecret())
+    .createHmac('sha256', getQuotaSigningSecret())
     .update(payload)
     .digest('base64url');
   return `${payload}.${sig}`;
@@ -154,14 +147,13 @@ function signChatQuotaCookie(day: string, count: number): string {
 
 function parseChatQuotaCookie(rawValue: string | undefined, day: string): number {
   if (!rawValue) return 0;
-  // Backward compatibility if an older plain `YYYY-MM-DD` cookie exists
-  if (rawValue === day) return 1;
   const dotIdx = rawValue.lastIndexOf('.');
   if (dotIdx <= 0) return 0;
   const payload = rawValue.slice(0, dotIdx);
   const sig = rawValue.slice(dotIdx + 1);
+  if (!payload || !sig) return 0;
   const expectedSig = crypto
-    .createHmac('sha256', getChatQuotaSecret())
+    .createHmac('sha256', getQuotaSigningSecret())
     .update(payload)
     .digest('base64url');
   const a = Buffer.from(sig);
@@ -175,15 +167,6 @@ function parseChatQuotaCookie(rawValue: string | undefined, day: string): number
   return Number.isFinite(parsed) && parsed > 0 ? Math.trunc(parsed) : 0;
 }
 
-function getClientIp(headers: IncomingHttpHeaders, remoteAddress?: string): string {
-  const forwarded = headers['x-forwarded-for'];
-  const raw = Array.isArray(forwarded)
-    ? forwarded[0]
-    : typeof forwarded === 'string'
-      ? forwarded.split(',')[0]
-      : '';
-  return (raw || remoteAddress || 'local').trim();
-}
 
 function getQuotaKey(
   headers: IncomingHttpHeaders,

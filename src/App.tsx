@@ -573,6 +573,7 @@ export default function App() {
   };
 
   const inFlightNewServiceCount =
+    activeJobStatus === 'queued' ||
     activeJobStatus === 'uploading_r2' ||
     activeJobStatus === 'running' ||
     activeJobStatus === 'cooling_down'
@@ -1165,6 +1166,7 @@ export default function App() {
         try {
           const pendingTrackedId = readUnacknowledgedJobId(authUser.id);
           const isRunning =
+            activeJob.status === 'queued' ||
             activeJob.status === 'uploading_r2' ||
             activeJob.status === 'running' ||
             activeJob.status === 'cooling_down';
@@ -1325,6 +1327,15 @@ export default function App() {
       setBatchNotice(
         `Cola en segundo plano (${job.mappedCount}/${job.totalItems}): pausa de ${secs}s para evitar saturación 503...`,
       );
+    } else if (job.status === 'queued') {
+      const posLabel =
+        typeof job.queuePosition === 'number' && job.queuePosition > 0
+          ? `posición #${job.queuePosition}`
+          : 'en turno';
+      setBatchNotice(
+        job.notice ||
+          `En cola global (${posLabel}) · Tus imágenes ya están seguras en R2 y comenzarán automáticamente.`,
+      );
     } else if (job.notice) {
       setBatchNotice(job.notice);
     } else if (job.status === 'running') {
@@ -1358,7 +1369,8 @@ export default function App() {
     setShowUploadBox(true);
     setShowReceiveBox(job.status !== 'uploading_r2');
     setShowMapBox(
-      job.status === 'running' ||
+      job.status === 'queued' ||
+        job.status === 'running' ||
         job.status === 'cooling_down' ||
         job.status === 'completed' ||
         job.status === 'failed_rolled_back' ||
@@ -1737,7 +1749,8 @@ export default function App() {
 
     while (
       !signal.aborted &&
-      (latestJob.status === 'uploading_r2' ||
+      (latestJob.status === 'queued' ||
+        latestJob.status === 'uploading_r2' ||
         latestJob.status === 'running' ||
         latestJob.status === 'cooling_down')
     ) {

@@ -1,4 +1,5 @@
 import type { IncomingHttpHeaders } from 'node:http';
+import { getClientIp, isPrivateOrInternalIp } from './clientIp.ts';
 
 export type SupportedLocale = 'es' | 'en' | 'pt';
 export type LocaleSource = 'geo' | 'header' | 'default' | 'manual';
@@ -107,54 +108,8 @@ export function parseAcceptLanguageLocale(
   return null;
 }
 
-function extractClientIp(
-  headers: IncomingHttpHeaders,
-  remoteAddress?: string,
-): string | null {
-  const forwarded = readHeaderString(headers, 'x-forwarded-for');
-  const candidate =
-    (forwarded ? forwarded.split(',')[0]?.trim() : null) ||
-    readHeaderString(headers, 'cf-connecting-ip') ||
-    readHeaderString(headers, 'x-real-ip') ||
-    remoteAddress?.trim() ||
-    null;
-
-  if (!candidate) return null;
-  return candidate.replace(/^::ffff:/i, '');
-}
-
-function isPrivateOrLocalIp(ip: string): boolean {
-  const normalized = ip.toLowerCase();
-  if (
-    normalized === '127.0.0.1' ||
-    normalized === '::1' ||
-    normalized === '0.0.0.0' ||
-    normalized.startsWith('10.') ||
-    normalized.startsWith('192.168.') ||
-    normalized.startsWith('fc') ||
-    normalized.startsWith('fd') ||
-    normalized.startsWith('fe80:')
-  ) {
-    return true;
-  }
-
-  const parts = normalized.split('.');
-  if (parts.length === 4) {
-    const first = Number(parts[0]);
-    const second = Number(parts[1]);
-    if (first === 172 && second >= 16 && second <= 31) {
-      return true;
-    }
-    if (first === 127 || first === 100) {
-      return true;
-    }
-  }
-
-  return false;
-}
-
 async function lookupCountryByIp(ip: string): Promise<string | null> {
-  if (!ip || isPrivateOrLocalIp(ip)) return null;
+  if (!ip || isPrivateOrInternalIp(ip)) return null;
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 700);
@@ -200,7 +155,11 @@ export async function detectLocaleFromRequest(
     }
   }
 
-  const clientIp = extractClientIp(headers, remoteAddress);
+  const resolvedIp = getClientIp(headers, remoteAddress);
+  const clientIp =
+    resolvedIp !== 'local' && !isPrivateOrInternalIp(resolvedIp)
+      ? resolvedIp
+      : null;
   if (clientIp) {
     const ipCountry = await lookupCountryByIp(clientIp);
     if (ipCountry) {

@@ -323,3 +323,21 @@ export function classifyTrafficRejectionMessage(
   }
   return 'other';
 }
+
+export function pruneNotificationCaches(): void {
+  const now = Date.now();
+  for (const [key, expiresAt] of dedupeExpiryMap.entries()) {
+    if (expiresAt <= now) {
+      dedupeExpiryMap.delete(key);
+    }
+  }
+  const cutoffIso = new Date(now - EVENT_TTL_MS).toISOString();
+  for (const [userId, items] of pendingFeedByUser.entries()) {
+    const fresh = items.filter((item) => item.createdAt >= cutoffIso);
+    if (fresh.length === 0) {
+      pendingFeedByUser.delete(userId);
+    } else if (fresh.length !== items.length) {
+      pendingFeedByUser.set(userId, fresh);
+    }
+  }
+}

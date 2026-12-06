@@ -67,6 +67,21 @@ const externalServerStatusCache = new Map<
   string,
   { active: boolean; expiresAt: number }
 >();
+const inFlightExternalServerChecks = new Map<string, Promise<boolean>>();
+
+export function pruneSupabaseServerCaches(): void {
+  const now = Date.now();
+  for (const [k, entry] of coreCatalogCache.entries()) {
+    if (entry.expiresAt <= now) {
+      coreCatalogCache.delete(k);
+    }
+  }
+  for (const [k, entry] of externalServerStatusCache.entries()) {
+    if (entry.expiresAt <= now) {
+      externalServerStatusCache.delete(k);
+    }
+  }
+}
 
 export function markExternalServerActiveForKeyHashes(
   keyHashes: string[],
@@ -177,43 +192,55 @@ async function isExternalServerActiveForKeyHash(
     return cached.active;
   }
 
-  let isActive = false;
-  let resolved = false;
-
-  const admin = getSupabaseAdminClient();
-  if (admin) {
-    const adminCheck = await checkExternalServerSelectiveWithAdmin(admin, keyHash);
-    if (typeof adminCheck === 'boolean') {
-      isActive = adminCheck;
-      resolved = true;
-    }
+  const inFlight = inFlightExternalServerChecks.get(keyHash);
+  if (inFlight) {
+    return inFlight;
   }
 
-  if (!resolved) {
-    try {
-      const { data, error } = await supabase.rpc(
-        'check_external_server_by_key_hash',
-        { p_key_hash: keyHash },
-      );
-      if (error) {
-        // Gracefully allow until servidores_externos SQL migration is executed
+  const task = (async (): Promise<boolean> => {
+    let isActive = false;
+    let resolved = false;
+
+    const admin = getSupabaseAdminClient();
+    if (admin) {
+      const adminCheck = await checkExternalServerSelectiveWithAdmin(admin, keyHash);
+      if (typeof adminCheck === 'boolean') {
+        isActive = adminCheck;
+        resolved = true;
+      }
+    }
+
+    if (!resolved) {
+      try {
+        const { data, error } = await supabase.rpc(
+          'check_external_server_by_key_hash',
+          { p_key_hash: keyHash },
+        );
+        if (error) {
+          // Gracefully allow until servidores_externos SQL migration is executed
+          return false;
+        }
+        isActive = data === true;
+      } catch {
         return false;
       }
-      isActive = data === true;
-    } catch {
-      return false;
     }
-  }
 
-  if (externalServerStatusCache.size >= EXTERNAL_SERVER_CACHE_MAX_ENTRIES) {
-    const oldestKey = externalServerStatusCache.keys().next().value;
-    if (oldestKey) externalServerStatusCache.delete(oldestKey);
-  }
-  externalServerStatusCache.set(keyHash, {
-    active: isActive,
-    expiresAt: now + EXTERNAL_SERVER_STATUS_TTL_MS,
+    if (externalServerStatusCache.size >= EXTERNAL_SERVER_CACHE_MAX_ENTRIES) {
+      const oldestKey = externalServerStatusCache.keys().next().value;
+      if (oldestKey) externalServerStatusCache.delete(oldestKey);
+    }
+    externalServerStatusCache.set(keyHash, {
+      active: isActive,
+      expiresAt: Date.now() + EXTERNAL_SERVER_STATUS_TTL_MS,
+    });
+    return isActive;
+  })().finally(() => {
+    inFlightExternalServerChecks.delete(keyHash);
   });
-  return isActive;
+
+  inFlightExternalServerChecks.set(keyHash, task);
+  return task;
 }
 
 export function invalidateCoreCatalogCache(filter?: {
@@ -1351,7 +1378,7 @@ export async function resolveSearchLinkCoreEndpoint(
         };
       }
     }
-    await recordServiceApiKeyCacheHitInSupabase(supabase, keyHash);
+    void recordServiceApiKeyCacheHitInSupabase(supabase, keyHash);
     return {
       ok: true,
       data: cached.data,

@@ -10,6 +10,8 @@ import {
   reportAntiBurstDetected,
   reportAntiBurstPersisted,
 } from './serverNotificationsFeed.ts';
+import { getQuotaSigningSecret } from './serverSecrets.ts';
+import { getClientIp } from './clientIp.ts';
 
 export const ADMIN_TEST_EMAIL = (process.env.ADMIN_TEST_EMAIL || '')
   .trim()
@@ -338,31 +340,7 @@ export function isAdminTestEmail(email?: string | null): boolean {
   return Boolean(ADMIN_TEST_EMAIL && clean === ADMIN_TEST_EMAIL);
 }
 
-export function getClientIp(
-  headers: IncomingHttpHeaders,
-  remoteAddress?: string,
-): string {
-  const cfIp = headers['cf-connecting-ip'];
-  const realIp = headers['x-real-ip'];
-  const forwarded = headers['x-forwarded-for'];
-
-  const raw =
-    (typeof cfIp === 'string' ? cfIp : Array.isArray(cfIp) ? cfIp[0] : '') ||
-    (typeof realIp === 'string'
-      ? realIp
-      : Array.isArray(realIp)
-        ? realIp[0]
-        : '') ||
-    (typeof forwarded === 'string'
-      ? forwarded.split(',')[0]
-      : Array.isArray(forwarded)
-        ? forwarded[0]
-        : '') ||
-    remoteAddress ||
-    'local';
-
-  return raw.trim() || 'local';
-}
+export { getClientIp };
 
 export function parseCookies(
   cookieHeader: string | undefined,
@@ -384,21 +362,12 @@ export function parseCookies(
   return out;
 }
 
-function getQuotaSecret(): string {
-  return (
-    process.env.QUOTA_SIGNING_SECRET ||
-    process.env.SUPABASE_PUBLISHABLE_KEY ||
-    process.env.GEMINI_API_KEY ||
-    'searchlink_quota_guard_secret_v1'
-  ).trim();
-}
-
 function signCookiePayload(payload: object): string {
   const encoded = Buffer.from(JSON.stringify(payload), 'utf8').toString(
     'base64url',
   );
   const sig = crypto
-    .createHmac('sha256', getQuotaSecret())
+    .createHmac('sha256', getQuotaSigningSecret())
     .update(encoded)
     .digest('base64url');
   return `${encoded}.${sig}`;
@@ -413,7 +382,7 @@ function verifySignedCookiePayload<T>(raw: string | undefined): T | null {
   if (!encoded || !sig) return null;
 
   const expectedSig = crypto
-    .createHmac('sha256', getQuotaSecret())
+    .createHmac('sha256', getQuotaSigningSecret())
     .update(encoded)
     .digest('base64url');
 
@@ -2883,5 +2852,61 @@ export function consumeGuestImageBankAttempt(
     attemptsUsed: nextRecord.count,
     setCookieHeader,
   };
+}
+
+export function prunePlanLimitsMemoryCaches(): void {
+  const now = Date.now();
+
+  for (const [k, v] of verifiedTokenCache.entries()) {
+    if (v.expiresAt <= now) verifiedTokenCache.delete(k);
+  }
+  for (const [k, v] of keyHashRuleHydrationMemory.entries()) {
+    if (v.expiresAt <= now) keyHashRuleHydrationMemory.delete(k);
+  }
+  for (const [k, rec] of guestExtractMemory.entries()) {
+    if (rec.blockedUntil <= now && now - rec.windowStart >= GUEST_IP_BLOCK_MS) {
+      guestExtractMemory.delete(k);
+    }
+  }
+  for (const [k, rec] of guestImageBankMemory.entries()) {
+    if (rec.blockedUntil <= now && now - rec.windowStart >= GUEST_IP_BLOCK_MS) {
+      guestImageBankMemory.delete(k);
+    }
+  }
+  for (const [k, until] of serviceAntiBurstCooldownUntil.entries()) {
+    if (until <= now) serviceAntiBurstCooldownUntil.delete(k);
+  }
+  for (const [k, until] of unauthorizedIpBlockedUntil.entries()) {
+    if (until <= now) unauthorizedIpBlockedUntil.delete(k);
+  }
+
+  const pruneTimestampArrays = (map: Map<string, number[]>, windowMs: number) => {
+    const cutoff = now - windowMs;
+    for (const [k, list] of map.entries()) {
+      const fresh = list.filter((ts) => ts >= cutoff);
+      if (fresh.length === 0) {
+        map.delete(k);
+      } else if (fresh.length !== list.length) {
+        map.set(k, fresh);
+      }
+    }
+  };
+  pruneTimestampArrays(serviceBurstTimestamps, 10_000);
+  pruneTimestampArrays(serviceIdenticalQueryTimestamps, 10_000);
+  pruneTimestampArrays(service429StrikeTimestamps, SERVICE_429_STRIKE_WINDOW_MS);
+  pruneTimestampArrays(unauthorizedIpStrikeTimestamps, UNAUTHORIZED_STRIKE_WINDOW_MS);
+
+  const prunePrefixCounters = (map: Map<string, number>, activePrefix: string) => {
+    const prefix = `${activePrefix}:`;
+    for (const k of map.keys()) {
+      if (!k.startsWith(prefix)) {
+        map.delete(k);
+      }
+    }
+  };
+  prunePrefixCounters(minuteApiCounterMemory, getCurrentMinuteKey());
+  prunePrefixCounters(hourApiCounterMemory, getCurrentHourKey());
+  prunePrefixCounters(dayApiCounterMemory, getCurrentDayKey());
+  prunePrefixCounters(monthlyApiCounterMemory, getCurrentMonthKey());
 }
 

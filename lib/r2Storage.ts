@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { Readable } from 'node:stream';
 import {
   type CORSRule,
   DeleteObjectCommand,
@@ -10,6 +11,8 @@ import {
   S3Client,
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
+import { isOriginAllowed, normalizeExactOrigin } from './originSecurity.ts';
+import { getR2UploadProofSigningSecret } from './serverSecrets.ts';
 
 const ALLOWED_KEY_REGEX =
   /^[a-z0-9][a-z0-9/_-]{2,180}\.(webp|jpe?g|png|gif|avif)$/i;
@@ -140,6 +143,10 @@ export function getR2BucketName(): string {
   return getR2Env().bucketName;
 }
 
+export function getR2PublicBaseUrl(): string {
+  return getR2Env().publicBaseUrl;
+}
+
 export function getR2Client(): S3Client {
   const { endpoint, accessKeyId, secretAccessKey } = getR2Env();
   if (!endpoint || !accessKeyId || !secretAccessKey) {
@@ -193,10 +200,11 @@ export function resolveMediaUrl(key: string, requestOrigin?: string): string {
     return `${publicBaseUrl}/${key}`;
   }
   const relativePath = `/api/media?k=${encodeURIComponent(key)}`;
-  const cleanOrigin = (requestOrigin || process.env.APP_URL || '')
-    .trim()
-    .replace(/\/+$/, '');
-  if (cleanOrigin && /^https?:\/\//i.test(cleanOrigin)) {
+  const cleanOrigin =
+    normalizeExactOrigin(requestOrigin) ||
+    normalizeExactOrigin(process.env.RENDER_EXTERNAL_URL) ||
+    normalizeExactOrigin(process.env.APP_URL);
+  if (cleanOrigin) {
     return `${cleanOrigin}${relativePath}`;
   }
   return relativePath;
@@ -251,6 +259,79 @@ export interface StoredR2Image {
   buffer: Buffer;
   contentType: string;
   etag?: string;
+}
+
+export type StreamedR2ImageResult =
+  | {
+      notModified: true;
+      etag?: string;
+    }
+  | {
+      notModified: false;
+      stream: Readable;
+      contentType: string;
+      contentLength?: number;
+      etag?: string;
+    };
+
+export async function openImageStreamFromR2(
+  key: string,
+  options?: { ifNoneMatch?: string },
+): Promise<StreamedR2ImageResult> {
+  if (!isValidMediaKey(key)) {
+    throw new Error('Clave de archivo no válida.');
+  }
+
+  const client = getR2Client();
+  const bucketName = getR2BucketName();
+  const ifNoneMatch = options?.ifNoneMatch?.trim() || undefined;
+
+  let result;
+  try {
+    result = await client.send(
+      new GetObjectCommand({
+        Bucket: bucketName,
+        Key: key,
+        ...(ifNoneMatch ? { IfNoneMatch: ifNoneMatch } : {}),
+      }),
+    );
+  } catch (err) {
+    const metaStatus = (err as { $metadata?: { httpStatusCode?: number } })?.$metadata
+      ?.httpStatusCode;
+    const errName = err instanceof Error ? err.name : '';
+    if (metaStatus === 304 || errName === 'NotModified' || errName === '304') {
+      return {
+        notModified: true,
+        etag: ifNoneMatch,
+      };
+    }
+    throw err;
+  }
+
+  if (!result.Body) {
+    throw new Error('Archivo no encontrado.');
+  }
+
+  const ext = key.split('.').pop()?.toLowerCase() || 'webp';
+  const fallbackType = EXTENSION_CONTENT_TYPES[ext] || 'image/webp';
+  const rawType = (result.ContentType || fallbackType).toLowerCase();
+  const contentType = rawType.startsWith('image/') ? rawType : fallbackType;
+
+  const stream =
+    result.Body instanceof Readable
+      ? result.Body
+      : Readable.from(result.Body as unknown as AsyncIterable<Uint8Array>);
+
+  return {
+    notModified: false,
+    stream,
+    contentType,
+    contentLength:
+      typeof result.ContentLength === 'number' && Number.isFinite(result.ContentLength)
+        ? Math.max(0, Math.trunc(result.ContentLength))
+        : undefined,
+    etag: result.ETag,
+  };
 }
 
 export async function readImageFromR2(key: string): Promise<StoredR2Image> {
@@ -319,21 +400,6 @@ export async function deleteImagesFromR2(keys: string[]): Promise<number> {
   return deletedCount;
 }
 
-let ephemeralUploadProofSecret: Buffer | null = null;
-
-function getR2UploadProofSecret(): Buffer {
-  const configuredSecret =
-    cleanEnv(process.env.R2_UPLOAD_PROOF_SECRET, 'R2_UPLOAD_PROOF_SECRET') ||
-    cleanEnv(process.env.SUPABASE_SERVICE_ROLE_KEY, 'SUPABASE_SERVICE_ROLE_KEY');
-  if (configuredSecret) {
-    return crypto.createHash('sha256').update(configuredSecret).digest();
-  }
-  if (!ephemeralUploadProofSecret) {
-    ephemeralUploadProofSecret = crypto.randomBytes(32);
-  }
-  return ephemeralUploadProofSecret;
-}
-
 export function signUploadProof(
   userId: string,
   key: string,
@@ -345,7 +411,7 @@ export function signUploadProof(
   const exp = Math.floor(Date.now() / 1000) + Math.max(60, Math.trunc(ttlSeconds));
   const payload = `${userId}|${key}|${exp}`;
   const sig = crypto
-    .createHmac('sha256', getR2UploadProofSecret())
+    .createHmac('sha256', getR2UploadProofSigningSecret())
     .update(payload)
     .digest('hex');
   return `${exp.toString(36)}.${sig}`;
@@ -376,7 +442,7 @@ export function verifyUploadProof(
   }
 
   const expectedHex = crypto
-    .createHmac('sha256', getR2UploadProofSecret())
+    .createHmac('sha256', getR2UploadProofSigningSecret())
     .update(`${userId}|${key}|${exp}`)
     .digest('hex');
 
@@ -487,12 +553,8 @@ export async function ensureR2BucketCorsForOrigin(
   rawOrigin?: string,
 ): Promise<boolean> {
   if (!rawOrigin || !isR2Configured()) return false;
-  let cleanOrigin = '';
-  try {
-    const parsed = new URL(rawOrigin);
-    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return false;
-    cleanOrigin = parsed.origin;
-  } catch {
+  const cleanOrigin = normalizeExactOrigin(rawOrigin);
+  if (!cleanOrigin || !isOriginAllowed(cleanOrigin)) {
     return false;
   }
 

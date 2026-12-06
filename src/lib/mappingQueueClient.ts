@@ -21,6 +21,7 @@ export type MappingQueueItemStatus =
   | 'failed';
 
 export type MappingQueueJobStatus =
+  | 'queued'
   | 'uploading_r2'
   | 'running'
   | 'cooling_down'
@@ -68,6 +69,10 @@ export interface MappingQueueJobClient {
   policyBlocked?: boolean;
   policyReason?: string | null;
   notice: string | null;
+  queuePosition?: number | null;
+  jobsAhead?: number;
+  activeGlobalJobs?: number;
+  globalConcurrency?: number;
   createdAt: string;
   updatedAt: string;
   items: MappingQueueItemClient[];

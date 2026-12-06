@@ -1,5 +1,6 @@
 import * as cheerio from 'cheerio';
 import { imageSize } from 'image-size';
+import { runWithExtractSlot } from './resourceLimiter.ts';
 import { assertSafePublicUrl, normalizeTargetUrl, safeFetch } from './urlSafety.ts';
 
 export interface ExtractedCatalogImage {
@@ -24,6 +25,7 @@ export interface ExtractImagesResult {
 
 export interface ExtractImagesOptions {
   maxResults?: number;
+  ownerKey?: string;
 }
 
 interface RawCandidate {
@@ -80,6 +82,20 @@ function pruneMapCap<K, V extends { expiresAt: number }>(map: Map<K, V>, maxEntr
     const oldestKey = map.keys().next().value;
     if (oldestKey === undefined) break;
     map.delete(oldestKey);
+  }
+}
+
+export function pruneExtractorCaches(): void {
+  const now = Date.now();
+  for (const [k, v] of extractionResultCache.entries()) {
+    if (v.expiresAt <= now) {
+      extractionResultCache.delete(k);
+    }
+  }
+  for (const [k, v] of imageDimsCache.entries()) {
+    if (v.expiresAt <= now) {
+      imageDimsCache.delete(k);
+    }
   }
 }
 
@@ -1797,7 +1813,10 @@ export async function extractImagesFromUrl(
     return { ...res, cached: true };
   }
 
-  const runPromise = runExtractionPipeline(cacheKey, targetMaxResults).then((result) => {
+  const runPromise = runWithExtractSlot(
+    () => runExtractionPipeline(cacheKey, targetMaxResults),
+    options?.ownerKey,
+  ).then((result) => {
     if (result.images.length > 0) {
       pruneMapCap(extractionResultCache, EXTRACT_CACHE_MAX_ENTRIES);
       extractionResultCache.set(cacheKey, {
