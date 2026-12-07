@@ -4,6 +4,7 @@ import { Bookmark, Loader2, PenLine, X } from 'lucide-react';
 import type { ImageBankImageItem } from '../lib/imageBankClient';
 import { useI18n } from '../lib/i18n';
 import { ImageBankResultsGrid, ImageBankSavedGrid } from './ImageBankGrid';
+import { ImageBankTurnstileBox } from './ImageBankTurnstileBox';
 
 interface DesktopImageBankPanelProps {
   open: boolean;
@@ -31,6 +32,16 @@ interface DesktopImageBankPanelProps {
   onCloseSaved: () => void;
   backgroundUrl: string;
   onClose: () => void;
+  turnstileOpen?: boolean;
+  turnstileSiteKey?: string;
+  turnstileIsSignedIn?: boolean;
+  turnstileVerifying?: boolean;
+  turnstileError?: string | null;
+  turnstileResetKey?: number;
+  onTurnstileToken?: (token: string) => void;
+  onTurnstileWidgetError?: () => void;
+  onTurnstileRetry?: () => void;
+  onTurnstileCancel?: () => void;
 }
 
 export function DesktopImageBankPanel({
@@ -59,6 +70,16 @@ export function DesktopImageBankPanel({
   onCloseSaved,
   backgroundUrl,
   onClose,
+  turnstileOpen = false,
+  turnstileSiteKey = '',
+  turnstileIsSignedIn = false,
+  turnstileVerifying = false,
+  turnstileError = null,
+  turnstileResetKey = 0,
+  onTurnstileToken,
+  onTurnstileWidgetError,
+  onTurnstileRetry,
+  onTurnstileCancel,
 }: DesktopImageBankPanelProps) {
   const shouldReduceMotion = useReducedMotion();
   const { t } = useI18n();
@@ -291,6 +312,20 @@ export function DesktopImageBankPanel({
                   </a>
                 </p>
               </div>
+
+              <ImageBankTurnstileBox
+                open={turnstileOpen}
+                siteKey={turnstileSiteKey}
+                isSignedIn={turnstileIsSignedIn}
+                isVerifying={turnstileVerifying}
+                error={turnstileError}
+                resetKey={turnstileResetKey}
+                variant="desktop"
+                onToken={(token) => onTurnstileToken?.(token)}
+                onWidgetError={() => onTurnstileWidgetError?.()}
+                onRetry={() => onTurnstileRetry?.()}
+                onCancel={() => onTurnstileCancel?.()}
+              />
             </div>
 
             {/* Open gallery area over the matching background */}

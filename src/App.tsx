@@ -11,6 +11,7 @@ import {
 } from './components/DesktopAccountMenu';
 import { DesktopImageBankPanel } from './components/DesktopImageBankPanel';
 import { ImageBankResultsGrid, ImageBankSavedGrid } from './components/ImageBankGrid';
+import { ImageBankTurnstileBox } from './components/ImageBankTurnstileBox';
 import type {
   OrganizationProfile,
   OrganizationServiceItem,
@@ -222,6 +223,18 @@ export default function App() {
     () => loadSavedImageBankItems(),
   );
   const [isImageBankSavedView, setIsImageBankSavedView] = useState(false);
+  const [imageBankTurnstileConfig, setImageBankTurnstileConfig] = useState<{
+    enabled: boolean;
+    siteKey: string;
+  }>({ enabled: false, siteKey: '' });
+  const [imageBankUserVerified, setImageBankUserVerified] = useState(false);
+  const [imageBankTurnstilePrompt, setImageBankTurnstilePrompt] = useState<{
+    kind: 'search' | 'generate';
+    query: string;
+    error: string | null;
+    resetKey: number;
+    verifying: boolean;
+  } | null>(null);
   const [isDesktopViewport, setIsDesktopViewport] = useState(() =>
     typeof window !== 'undefined' ? window.innerWidth >= 1024 : true,
   );
@@ -510,12 +523,19 @@ export default function App() {
     if (authUser) {
       setImageBankGuestIpBlocked(false);
     }
+    setImageBankUserVerified(false);
+    setImageBankTurnstilePrompt(null);
 
     void fetchImageBankAccessStatus()
       .then((status) => {
         if (!active) return;
         setHasImageBankPlusAccess(status.hasPlusAccess || isAdminOrMetaPlus);
         setImageBankGuestIpBlocked(authUser ? false : status.guestIpBlocked);
+        setImageBankTurnstileConfig({
+          enabled: status.turnstileEnabled,
+          siteKey: status.turnstileSiteKey,
+        });
+        setImageBankUserVerified(Boolean(authUser && status.turnstileVerifiedForUser));
       })
       .catch(() => {
         if (!active) return;
@@ -3036,6 +3056,7 @@ export default function App() {
     imageBankAbortRef.current?.abort();
     aiGenerateAbortRef.current?.abort();
     setIsGeneratingAiImage(false);
+    setImageBankTurnstilePrompt(null);
     setIsImageBankOpen(false);
     setIsImageBankSavedView(false);
     if (typeof window !== 'undefined' && isImageBankPathname(window.location.pathname)) {
@@ -3047,26 +3068,16 @@ export default function App() {
     setImageBankQuery(next);
     if (showAiPlusRequiredNotice) setShowAiPlusRequiredNotice(false);
     if (aiGenerateError) setAiGenerateError(null);
+    if (imageBankTurnstilePrompt) setImageBankTurnstilePrompt(null);
     if (!next.trim() && generatedAiImage) {
       setGeneratedAiImage(null);
     }
   };
 
-  const handleImageBankSearch = async () => {
-    const clean = imageBankQuery.trim();
-    if (!clean) return;
-
-    if (!authUserRef.current && imageBankGuestIpBlocked) {
-      return;
-    }
-
-    const remainingMs = imageBankCooldownUntilMs - Date.now();
-    if (remainingMs > 0) {
-      setImageBankCooldownRemainingSec(Math.ceil(remainingMs / 1000));
-      setShowImageBankCooldownNotice(true);
-      return;
-    }
-
+  const executeImageBankSearch = async (
+    clean: string,
+    turnstileToken?: string | null,
+  ) => {
     imageBankAbortRef.current?.abort();
     aiGenerateAbortRef.current?.abort();
     const controller = new AbortController();
@@ -3081,15 +3092,35 @@ export default function App() {
     setAiGenerateError(null);
 
     try {
-      const result = await searchImageBank(clean, controller.signal);
+      const result = await searchImageBank(clean, controller.signal, turnstileToken);
       if (controller.signal.aborted) return;
       setImageBankResults(result.items);
       setHasSearchedImageBank(true);
       setLastSearchedImageQuery(result.query || clean);
       const cooldownSec = result.cooldownSeconds ?? 180;
       setImageBankCooldownUntilMs(Date.now() + cooldownSec * 1000);
+      setImageBankTurnstilePrompt(null);
+      if (authUserRef.current) {
+        setImageBankUserVerified(true);
+      }
     } catch (err) {
       if (controller.signal.aborted) return;
+      if (err instanceof ImageBankClientError && err.turnstileRequired) {
+        if (authUserRef.current) {
+          setImageBankUserVerified(false);
+        }
+        setImageBankTurnstilePrompt((prev) => ({
+          kind: 'search',
+          query: clean,
+          error: err.botDetected
+            ? err.message || t.imageBank.turnstileBotDetectedError
+            : null,
+          resetKey: (prev?.resetKey ?? 0) + 1,
+          verifying: false,
+        }));
+        return;
+      }
+      setImageBankTurnstilePrompt(null);
       if (err instanceof ImageBankClientError && err.ipBlocked) {
         setImageBankGuestIpBlocked(true);
         setShowImageBankCooldownNotice(false);
@@ -3114,16 +3145,45 @@ export default function App() {
     }
   };
 
-  const handleGenerateAiImage = async () => {
-    const promptToUse = (lastSearchedImageQuery || imageBankQuery).trim();
-    if (!promptToUse || isGeneratingAiImage) return;
+  const handleImageBankSearch = async () => {
+    const clean = imageBankQuery.trim();
+    if (!clean) return;
 
-    if (!hasImageBankPlusAccess) {
-      setAiGenerateError(null);
-      setShowAiPlusRequiredNotice(true);
+    if (!authUserRef.current && imageBankGuestIpBlocked) {
       return;
     }
 
+    const remainingMs = imageBankCooldownUntilMs - Date.now();
+    if (remainingMs > 0) {
+      setImageBankCooldownRemainingSec(Math.ceil(remainingMs / 1000));
+      setShowImageBankCooldownNotice(true);
+      return;
+    }
+
+    const requiresTurnstile = Boolean(
+      imageBankTurnstileConfig.enabled &&
+        imageBankTurnstileConfig.siteKey &&
+        (!authUserRef.current || !imageBankUserVerified),
+    );
+    if (requiresTurnstile) {
+      setImageBankError(null);
+      setImageBankTurnstilePrompt((prev) => ({
+        kind: 'search',
+        query: clean,
+        error: null,
+        resetKey: (prev?.resetKey ?? 0) + 1,
+        verifying: false,
+      }));
+      return;
+    }
+
+    await executeImageBankSearch(clean);
+  };
+
+  const executeGenerateAiImage = async (
+    promptToUse: string,
+    turnstileToken?: string | null,
+  ) => {
     aiGenerateAbortRef.current?.abort();
     const controller = new AbortController();
     aiGenerateAbortRef.current = controller;
@@ -3133,9 +3193,17 @@ export default function App() {
     setIsGeneratingAiImage(true);
 
     try {
-      const item = await generateAiImageFromPrompt(promptToUse, controller.signal);
+      const item = await generateAiImageFromPrompt(
+        promptToUse,
+        controller.signal,
+        turnstileToken,
+      );
       if (controller.signal.aborted) return;
       setGeneratedAiImage(item);
+      setImageBankTurnstilePrompt(null);
+      if (authUserRef.current) {
+        setImageBankUserVerified(true);
+      }
       setSavedImageBankItems((prev) => {
         const next = [item, ...prev.filter((entry) => entry.id !== item.id)];
         saveImageBankItems(next);
@@ -3143,6 +3211,22 @@ export default function App() {
       });
     } catch (err) {
       if (controller.signal.aborted) return;
+      if (err instanceof ImageBankClientError && err.turnstileRequired) {
+        if (authUserRef.current) {
+          setImageBankUserVerified(false);
+        }
+        setImageBankTurnstilePrompt((prev) => ({
+          kind: 'generate',
+          query: promptToUse,
+          error: err.botDetected
+            ? err.message || t.imageBank.turnstileBotDetectedError
+            : null,
+          resetKey: (prev?.resetKey ?? 0) + 1,
+          verifying: false,
+        }));
+        return;
+      }
+      setImageBankTurnstilePrompt(null);
       if (err instanceof ImageBankClientError && err.plusRequired) {
         setHasImageBankPlusAccess(false);
         setShowAiPlusRequiredNotice(true);
@@ -3158,6 +3242,78 @@ export default function App() {
         setIsGeneratingAiImage(false);
       }
     }
+  };
+
+  const handleGenerateAiImage = async () => {
+    const promptToUse = (lastSearchedImageQuery || imageBankQuery).trim();
+    if (!promptToUse || isGeneratingAiImage) return;
+
+    if (!hasImageBankPlusAccess) {
+      setAiGenerateError(null);
+      setShowAiPlusRequiredNotice(true);
+      return;
+    }
+
+    const requiresTurnstile = Boolean(
+      imageBankTurnstileConfig.enabled &&
+        imageBankTurnstileConfig.siteKey &&
+        !imageBankUserVerified,
+    );
+    if (requiresTurnstile) {
+      setAiGenerateError(null);
+      setImageBankTurnstilePrompt((prev) => ({
+        kind: 'generate',
+        query: promptToUse,
+        error: null,
+        resetKey: (prev?.resetKey ?? 0) + 1,
+        verifying: false,
+      }));
+      return;
+    }
+
+    await executeGenerateAiImage(promptToUse);
+  };
+
+  const handleImageBankTurnstileToken = (token: string) => {
+    const pending = imageBankTurnstilePrompt;
+    if (!pending) return;
+    setImageBankTurnstilePrompt((prev) =>
+      prev ? { ...prev, verifying: true, error: null } : null,
+    );
+    if (pending.kind === 'generate') {
+      void executeGenerateAiImage(pending.query, token);
+      return;
+    }
+    void executeImageBankSearch(pending.query, token);
+  };
+
+  const handleImageBankTurnstileWidgetError = () => {
+    setImageBankTurnstilePrompt((prev) =>
+      prev
+        ? {
+            ...prev,
+            verifying: false,
+            error: t.imageBank.turnstileBotDetectedError,
+          }
+        : null,
+    );
+  };
+
+  const handleImageBankTurnstileRetry = () => {
+    setImageBankTurnstilePrompt((prev) =>
+      prev
+        ? {
+            ...prev,
+            error: null,
+            verifying: false,
+            resetKey: prev.resetKey + 1,
+          }
+        : null,
+    );
+  };
+
+  const handleImageBankTurnstileCancel = () => {
+    setImageBankTurnstilePrompt(null);
   };
 
   const handleToggleSaveImageBankItem = (item: ImageBankImageItem) => {
@@ -5198,6 +5354,16 @@ export default function App() {
         hasPlusAccess={hasImageBankPlusAccess}
         backgroundUrl={activeBgImage?.url || desktopDesertBg}
         onClose={closeImageBank}
+        turnstileOpen={Boolean(imageBankTurnstilePrompt)}
+        turnstileSiteKey={imageBankTurnstileConfig.siteKey}
+        turnstileIsSignedIn={Boolean(authUser)}
+        turnstileVerifying={Boolean(imageBankTurnstilePrompt?.verifying)}
+        turnstileError={imageBankTurnstilePrompt?.error ?? null}
+        turnstileResetKey={imageBankTurnstilePrompt?.resetKey ?? 0}
+        onTurnstileToken={handleImageBankTurnstileToken}
+        onTurnstileWidgetError={handleImageBankTurnstileWidgetError}
+        onTurnstileRetry={handleImageBankTurnstileRetry}
+        onTurnstileCancel={handleImageBankTurnstileCancel}
       />
 
       {/* Primary workspace column: shifts smoothly left/right when either 50% desktop panel opens */}
@@ -5608,6 +5774,24 @@ export default function App() {
                   {t.imageBank.publicBankSecondLinkLabel}
                 </a>
               </p>
+
+              {imageBankTurnstilePrompt && (
+                <div className="mt-3">
+                  <ImageBankTurnstileBox
+                    open={Boolean(imageBankTurnstilePrompt)}
+                    siteKey={imageBankTurnstileConfig.siteKey}
+                    isSignedIn={Boolean(authUser)}
+                    isVerifying={imageBankTurnstilePrompt.verifying}
+                    error={imageBankTurnstilePrompt.error}
+                    resetKey={imageBankTurnstilePrompt.resetKey}
+                    variant="mobile"
+                    onToken={handleImageBankTurnstileToken}
+                    onWidgetError={handleImageBankTurnstileWidgetError}
+                    onRetry={handleImageBankTurnstileRetry}
+                    onCancel={handleImageBankTurnstileCancel}
+                  />
+                </div>
+              )}
             </div>
           ) : (
             <>

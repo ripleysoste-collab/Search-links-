@@ -159,6 +159,14 @@ export interface TranslationDictionary {
     generatingAiLabel: string;
     plusRequiredNotice: string;
     generatedAutoSavedBadge: string;
+    turnstileTitle: string;
+    turnstileGuestHint: string;
+    turnstileUserHint: string;
+    turnstileLoadingLabel: string;
+    turnstileVerifyingLabel: string;
+    turnstileBotDetectedError: string;
+    turnstileRetryButton: string;
+    turnstileCancelButton: string;
   };
   examples: {
     sectionAria: string;
@@ -325,6 +333,14 @@ export interface TranslationDictionary {
     popupBlockedError: string;
     supabaseMissingError: string;
     termsError: string;
+    turnstileCheckingTitle: string;
+    turnstileCheckingSubtitle: string;
+    turnstileLoadingLabel: string;
+    turnstileVerifyingLabel: string;
+    turnstileVerifiedLabel: string;
+    turnstileBotDetectedError: string;
+    turnstileRetryButton: string;
+    turnstileCancelButton: string;
   };
   chat: {
     clearConversation: string;
@@ -1021,6 +1037,14 @@ const ES_DICTIONARY: TranslationDictionary = {
     generatingAiLabel: 'Generando con IA...',
     plusRequiredNotice: 'Es una función premium.',
     generatedAutoSavedBadge: 'Guardado',
+    turnstileTitle: 'Verificación humana rápida',
+    turnstileGuestHint: 'Confirma que eres una persona para proteger el banco público.',
+    turnstileUserHint: 'Solo se te pedirá esta verificación una vez cada 24 horas en tu cuenta.',
+    turnstileLoadingLabel: 'Cargando verificación…',
+    turnstileVerifyingLabel: 'Validando…',
+    turnstileBotDetectedError: 'No pudimos confirmar la verificación humana. Intenta de nuevo.',
+    turnstileRetryButton: 'Reintentar verificación',
+    turnstileCancelButton: 'Cancelar',
   },
   examples: {
     sectionAria: 'Ejemplos de automatizaciones',
@@ -1231,6 +1255,15 @@ const ES_DICTIONARY: TranslationDictionary = {
     supabaseMissingError:
       'La configuración de Supabase no está disponible en este entorno.',
     termsError: 'Acepta los términos para continuar con Google.',
+    turnstileCheckingTitle: 'Verificación humana',
+    turnstileCheckingSubtitle: 'Confirma que eres humano antes de abrir Google.',
+    turnstileLoadingLabel: 'Cargando verificación…',
+    turnstileVerifyingLabel: 'Confirmando verificación…',
+    turnstileVerifiedLabel: 'Verificado. Abriendo Google…',
+    turnstileBotDetectedError:
+      'La verificación detectó actividad automatizada o expiró. Reintenta para continuar.',
+    turnstileRetryButton: 'Reintentar verificación',
+    turnstileCancelButton: 'Volver',
   },
   chat: {
     clearConversation: 'Reiniciar conversación',
@@ -2230,6 +2263,14 @@ const EN_DICTIONARY: TranslationDictionary = {
     generatingAiLabel: 'Generating with AI...',
     plusRequiredNotice: 'This is a premium feature.',
     generatedAutoSavedBadge: 'Saved',
+    turnstileTitle: 'Quick human check',
+    turnstileGuestHint: 'Confirm you are human to protect the public image bank.',
+    turnstileUserHint: 'Your signed-in account will only see this check once every 24 hours.',
+    turnstileLoadingLabel: 'Loading verification…',
+    turnstileVerifyingLabel: 'Checking…',
+    turnstileBotDetectedError: 'We could not confirm human verification. Please try again.',
+    turnstileRetryButton: 'Retry check',
+    turnstileCancelButton: 'Cancel',
   },
   examples: {
     sectionAria: 'Automation examples',
@@ -2441,6 +2482,15 @@ const EN_DICTIONARY: TranslationDictionary = {
     supabaseMissingError:
       'Supabase configuration is unavailable in this environment.',
     termsError: 'Please accept the terms to continue with Google.',
+    turnstileCheckingTitle: 'Human verification',
+    turnstileCheckingSubtitle: 'Confirm you are human before continuing to Google.',
+    turnstileLoadingLabel: 'Loading verification…',
+    turnstileVerifyingLabel: 'Verifying…',
+    turnstileVerifiedLabel: 'Verified. Opening Google…',
+    turnstileBotDetectedError:
+      'Verification detected automated activity or expired. Please retry to continue.',
+    turnstileRetryButton: 'Retry check',
+    turnstileCancelButton: 'Back',
   },
   chat: {
     clearConversation: 'Reset conversation',
@@ -3440,6 +3490,14 @@ const PT_DICTIONARY: TranslationDictionary = {
     generatingAiLabel: 'Gerando com IA...',
     plusRequiredNotice: 'Este é um recurso premium.',
     generatedAutoSavedBadge: 'Salvo',
+    turnstileTitle: 'Verificação humana rápida',
+    turnstileGuestHint: 'Confirme que você é humano para proteger o banco público.',
+    turnstileUserHint: 'Com sua conta conectada, isso aparece apenas uma vez a cada 24 horas.',
+    turnstileLoadingLabel: 'Carregando verificação…',
+    turnstileVerifyingLabel: 'Validando…',
+    turnstileBotDetectedError: 'Não foi possível confirmar a verificação humana. Tente novamente.',
+    turnstileRetryButton: 'Tentar novamente',
+    turnstileCancelButton: 'Cancelar',
   },
   examples: {
     sectionAria: 'Exemplos de automações',
@@ -3652,6 +3710,15 @@ const PT_DICTIONARY: TranslationDictionary = {
     supabaseMissingError:
       'A configuração do Supabase não está disponível neste ambiente.',
     termsError: 'Aceite os termos para continuar com o Google.',
+    turnstileCheckingTitle: 'Verificação humana',
+    turnstileCheckingSubtitle: 'Confirme que você é humano antes de ir para o Google.',
+    turnstileLoadingLabel: 'Carregando verificação…',
+    turnstileVerifyingLabel: 'Confirmando…',
+    turnstileVerifiedLabel: 'Verificado. Abrindo Google…',
+    turnstileBotDetectedError:
+      'A verificação detectou atividade automatizada ou expirou. Tente novamente para continuar.',
+    turnstileRetryButton: 'Tentar novamente',
+    turnstileCancelButton: 'Voltar',
   },
   chat: {
     clearConversation: 'Reiniciar conversa',

@@ -77,6 +77,7 @@ class SlidingWindowRateLimiter {
   }
 }
 
+const generalApiLimiter = new SlidingWindowRateLimiter(15_000, 10 * 60 * 1000);
 const imageProxyLimiter = new SlidingWindowRateLimiter(12_000, 10 * 60 * 1000);
 const chatBurstLimiter = new SlidingWindowRateLimiter(8_000, 10 * 60 * 1000);
 const extractBurstLimiter = new SlidingWindowRateLimiter(8_000, 10 * 60 * 1000);
@@ -84,6 +85,10 @@ const extractHourlyLimiter = new SlidingWindowRateLimiter(8_000, 2 * 60 * 60 * 1
 
 const ONE_MINUTE_MS = 60 * 1000;
 const ONE_HOUR_MS = 60 * 60 * 1000;
+
+export function consumeGeneralApiRateLimit(clientIp: string): RateLimitDecision {
+  return generalApiLimiter.consume(`ip:${clientIp}`, 240, ONE_MINUTE_MS);
+}
 
 export function consumeImageProxyRateLimit(clientIp: string): RateLimitDecision {
   return imageProxyLimiter.consume(`ip:${clientIp}`, 180, ONE_MINUTE_MS);
@@ -120,6 +125,7 @@ export function consumeExtractUserRateLimit(
 
 export function pruneRouteRateLimiters(): void {
   const now = Date.now();
+  generalApiLimiter.prune(now);
   imageProxyLimiter.prune(now);
   chatBurstLimiter.prune(now);
   extractBurstLimiter.prune(now);

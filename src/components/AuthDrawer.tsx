@@ -1,15 +1,23 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
+  CheckCircle2,
   Database,
   KeyRound,
   Loader2,
+  RotateCcw,
   ShieldCheck,
   X,
 } from 'lucide-react';
 import { supabase } from '../lib/supabaseClient';
 import { useI18n, type TranslationDictionary } from '../lib/i18n';
+import {
+  fetchTurnstileConfig,
+  verifyTurnstileOnServer,
+  type TurnstileConfig,
+} from '../lib/turnstileClient';
 import { SearchLinkLogo } from './SearchLinkLogo';
+import { TurnstileWidget } from './TurnstileWidget';
 import type { LegalDocId } from './LegalDocumentPage';
 
 interface AuthDrawerProps {
@@ -19,13 +27,20 @@ interface AuthDrawerProps {
 }
 
 export function AuthDrawer({ open, onClose, onOpenLegalDoc }: AuthDrawerProps) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [googleLoading, setGoogleLoading] = useState(false);
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [termsHighlight, setTermsHighlight] = useState(false);
   const [oauthFallbackUrl, setOauthFallbackUrl] = useState<string | null>(null);
   const [authError, setAuthError] = useState<string | null>(null);
   const [authSuccess, setAuthSuccess] = useState<string | null>(null);
+  const [turnstileConfig, setTurnstileConfig] = useState<TurnstileConfig | null>(null);
+  const [turnstileStage, setTurnstileStage] = useState<
+    'idle' | 'challenge' | 'verifying' | 'verified' | 'error'
+  >('idle');
+  const [turnstileError, setTurnstileError] = useState<string | null>(null);
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
+  const launchTimerRef = useRef<number | null>(null);
 
   const [isDesktop, setIsDesktop] = useState(() =>
     typeof window !== 'undefined' ? window.innerWidth >= 1024 : true,
@@ -138,23 +153,27 @@ export function AuthDrawer({ open, onClose, onOpenLegalDoc }: AuthDrawerProps) {
   }, [t]);
 
   useEffect(() => {
-    if (!open) {
-      setAcceptedTerms(false);
-      setTermsHighlight(false);
-      setAuthError(null);
-      setAuthSuccess(null);
-      setGoogleLoading(false);
-      setOauthFallbackUrl(null);
-    }
-  }, [open]);
-
-  const handleGoogleSignIn = async () => {
-    if (!acceptedTerms) {
-      setTermsHighlight(true);
-      setAuthError(t.auth.termsError);
+    if (open) {
+      void fetchTurnstileConfig().then((config) => {
+        setTurnstileConfig(config);
+      });
       return;
     }
+    if (launchTimerRef.current !== null) {
+      window.clearTimeout(launchTimerRef.current);
+      launchTimerRef.current = null;
+    }
+    setAcceptedTerms(false);
+    setTermsHighlight(false);
+    setAuthError(null);
+    setAuthSuccess(null);
+    setGoogleLoading(false);
+    setOauthFallbackUrl(null);
+    setTurnstileStage('idle');
+    setTurnstileError(null);
+  }, [open]);
 
+  const launchGoogleOAuth = async () => {
     if (!supabase) {
       setAuthError(t.auth.supabaseMissingError);
       return;
@@ -238,6 +257,86 @@ export function AuthDrawer({ open, onClose, onOpenLegalDoc }: AuthDrawerProps) {
           : t.auth.googleSignInError,
       );
     }
+  };
+
+  const handleGoogleSignIn = async () => {
+    if (!acceptedTerms) {
+      setTermsHighlight(true);
+      setAuthError(t.auth.termsError);
+      return;
+    }
+
+    if (!supabase) {
+      setAuthError(t.auth.supabaseMissingError);
+      return;
+    }
+
+    if (
+      turnstileStage === 'challenge' ||
+      turnstileStage === 'verifying' ||
+      turnstileStage === 'verified'
+    ) {
+      return;
+    }
+
+    setAuthError(null);
+    setAuthSuccess(null);
+    setOauthFallbackUrl(null);
+    setTurnstileError(null);
+
+    const config = turnstileConfig ?? (await fetchTurnstileConfig());
+    setTurnstileConfig(config);
+
+    if (config.enabled && config.siteKey) {
+      setTurnstileResetKey((prev) => prev + 1);
+      setTurnstileStage('challenge');
+      return;
+    }
+
+    await launchGoogleOAuth();
+  };
+
+  const handleTurnstileToken = async (token: string) => {
+    setTurnstileStage('verifying');
+    setTurnstileError(null);
+    try {
+      const result = await verifyTurnstileOnServer({
+        token,
+        mode: 'auth',
+      });
+      if (!result.verified) {
+        setTurnstileStage('error');
+        setTurnstileError(result.error || t.auth.turnstileBotDetectedError);
+        return;
+      }
+      setTurnstileStage('verified');
+      if (launchTimerRef.current !== null) {
+        window.clearTimeout(launchTimerRef.current);
+      }
+      launchTimerRef.current = window.setTimeout(() => {
+        launchTimerRef.current = null;
+        setTurnstileStage('idle');
+        void launchGoogleOAuth();
+      }, shouldReduceMotion ? 60 : 380);
+    } catch {
+      setTurnstileStage('error');
+      setTurnstileError(t.auth.turnstileBotDetectedError);
+    }
+  };
+
+  const handleTurnstileRetry = () => {
+    setTurnstileError(null);
+    setTurnstileResetKey((prev) => prev + 1);
+    setTurnstileStage('challenge');
+  };
+
+  const handleTurnstileCancel = () => {
+    if (launchTimerRef.current !== null) {
+      window.clearTimeout(launchTimerRef.current);
+      launchTimerRef.current = null;
+    }
+    setTurnstileError(null);
+    setTurnstileStage('idle');
   };
 
   const panelInitial = shouldReduceMotion
@@ -415,7 +514,11 @@ export function AuthDrawer({ open, onClose, onOpenLegalDoc }: AuthDrawerProps) {
                 <button
                   type="button"
                   onClick={() => void handleGoogleSignIn()}
-                  disabled={googleLoading}
+                  disabled={
+                    googleLoading ||
+                    turnstileStage === 'verifying' ||
+                    turnstileStage === 'verified'
+                  }
                   aria-disabled={!acceptedTerms}
                   className={`w-full h-13 rounded-full bg-white border border-slate-200/95 shadow-[0_2px_12px_-4px_rgba(15,23,42,0.09)] px-5 flex items-center justify-center gap-3 text-[15px] font-medium text-slate-800 transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 cursor-pointer ${
                     acceptedTerms
@@ -423,7 +526,7 @@ export function AuthDrawer({ open, onClose, onOpenLegalDoc }: AuthDrawerProps) {
                       : 'opacity-60'
                   }`}
                 >
-                  {googleLoading ? (
+                  {googleLoading || turnstileStage === 'verifying' ? (
                     <Loader2 className="w-4.5 h-4.5 animate-spin text-slate-600 shrink-0" />
                   ) : (
                     <GoogleLogoIcon />
@@ -431,7 +534,9 @@ export function AuthDrawer({ open, onClose, onOpenLegalDoc }: AuthDrawerProps) {
                   <span>
                     {googleLoading
                       ? t.auth.connectingGoogle
-                      : t.auth.continueWithGoogle}
+                      : turnstileStage === 'verifying'
+                        ? t.auth.turnstileVerifyingLabel
+                        : t.auth.continueWithGoogle}
                   </span>
                 </button>
 
@@ -460,20 +565,118 @@ export function AuthDrawer({ open, onClose, onOpenLegalDoc }: AuthDrawerProps) {
 
                 <div className="my-6 border-t border-slate-200/80" />
 
-                <ul className="space-y-3 text-[13px] text-slate-600">
-                  <li className="flex items-center gap-3">
-                    <ShieldCheck className="w-4 h-4 text-slate-800 shrink-0" aria-hidden="true" />
-                    <span>{t.auth.bullet1}</span>
-                  </li>
-                  <li className="flex items-center gap-3">
-                    <Database className="w-4 h-4 text-slate-800 shrink-0" aria-hidden="true" />
-                    <span>{t.auth.bullet2}</span>
-                  </li>
-                  <li className="flex items-center gap-3">
-                    <KeyRound className="w-4 h-4 text-slate-800 shrink-0" aria-hidden="true" />
-                    <span>{t.auth.bullet3}</span>
-                  </li>
-                </ul>
+                <div className="relative min-h-[108px] overflow-hidden">
+                  <AnimatePresence mode="wait" initial={false}>
+                    {turnstileStage === 'idle' ? (
+                      <motion.ul
+                        key="auth-feature-bullets"
+                        initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 12 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 10 }}
+                        transition={{ duration: shouldReduceMotion ? 0 : 0.22, ease: [0.22, 1, 0.36, 1] }}
+                        className="space-y-3 text-[13px] text-slate-600"
+                      >
+                        <li className="flex items-center gap-3">
+                          <ShieldCheck className="w-4 h-4 text-slate-800 shrink-0" aria-hidden="true" />
+                          <span>{t.auth.bullet1}</span>
+                        </li>
+                        <li className="flex items-center gap-3">
+                          <Database className="w-4 h-4 text-slate-800 shrink-0" aria-hidden="true" />
+                          <span>{t.auth.bullet2}</span>
+                        </li>
+                        <li className="flex items-center gap-3">
+                          <KeyRound className="w-4 h-4 text-slate-800 shrink-0" aria-hidden="true" />
+                          <span>{t.auth.bullet3}</span>
+                        </li>
+                      </motion.ul>
+                    ) : (
+                      <motion.div
+                        key="auth-turnstile-slot"
+                        initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 28 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 20 }}
+                        transition={{ duration: shouldReduceMotion ? 0 : 0.28, ease: [0.22, 1, 0.36, 1] }}
+                        className="rounded-2xl border border-slate-200/90 bg-slate-50/90 px-4 py-3.5 shadow-[0_8px_24px_-12px_rgba(15,23,42,0.12)]"
+                      >
+                        {turnstileStage === 'verified' ? (
+                          <div className="flex items-center justify-center gap-2 py-4 text-xs font-medium text-emerald-700">
+                            <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+                            <span>{t.auth.turnstileVerifiedLabel}</span>
+                          </div>
+                        ) : (
+                          <>
+                            <div className="flex items-start justify-between gap-2 mb-2.5">
+                              <div className="flex items-start gap-2 min-w-0">
+                                <ShieldCheck
+                                  className="w-4 h-4 text-slate-800 shrink-0 mt-0.5"
+                                  aria-hidden="true"
+                                />
+                                <div className="min-w-0">
+                                  <p className="text-xs font-semibold text-slate-900 leading-tight">
+                                    {t.auth.turnstileCheckingTitle}
+                                  </p>
+                                  <p className="text-[11px] text-slate-500 leading-snug mt-0.5">
+                                    {t.auth.turnstileCheckingSubtitle}
+                                  </p>
+                                </div>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={handleTurnstileCancel}
+                                className="text-[11px] font-medium text-slate-500 hover:text-slate-900 px-1.5 py-0.5 rounded transition-colors cursor-pointer shrink-0"
+                              >
+                                {t.auth.turnstileCancelButton}
+                              </button>
+                            </div>
+
+                            {turnstileStage === 'error' ? (
+                              <div className="space-y-2.5 py-1">
+                                <p role="alert" className="text-xs font-medium text-rose-600 leading-snug">
+                                  {turnstileError || t.auth.turnstileBotDetectedError}
+                                </p>
+                                <button
+                                  type="button"
+                                  onClick={handleTurnstileRetry}
+                                  className="inline-flex items-center gap-1.5 h-8 px-3 rounded-full bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium transition-colors cursor-pointer"
+                                >
+                                  <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                                  <span>{t.auth.turnstileRetryButton}</span>
+                                </button>
+                              </div>
+                            ) : (
+                              <div className="relative">
+                                {turnstileConfig?.siteKey && (
+                                  <TurnstileWidget
+                                    siteKey={turnstileConfig.siteKey}
+                                    action="auth_google"
+                                    language={locale}
+                                    resetKey={turnstileResetKey}
+                                    loadingLabel={t.auth.turnstileLoadingLabel}
+                                    onToken={(token) => void handleTurnstileToken(token)}
+                                    onError={() => {
+                                      setTurnstileStage('error');
+                                      setTurnstileError(t.auth.turnstileBotDetectedError);
+                                    }}
+                                    onExpire={() => {
+                                      setTurnstileStage('error');
+                                      setTurnstileError(t.auth.turnstileBotDetectedError);
+                                    }}
+                                  />
+                                )}
+                                {turnstileStage === 'verifying' && (
+                                  <div className="mt-1 flex items-center justify-center gap-1.5 text-[11px] font-medium text-slate-600">
+                                    <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                                    <span>{t.auth.turnstileVerifyingLabel}</span>
+                                  </div>
+                                )}
+                              </div>
+                            )}
+                          </>
+                        )}
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
               </div>
             </div>
           </motion.section>

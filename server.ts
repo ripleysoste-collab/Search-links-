@@ -7,12 +7,9 @@ import { createClient } from '@supabase/supabase-js';
 import { isBlockedPolicyDomain } from './lib/blockedDomains.ts';
 import { extractImagesFromUrl, pruneExtractorCaches } from './lib/extractor.ts';
 import { PolicyBlockedDomainError } from './lib/urlSafety.ts';
-import { getGlobalAiQueueStats } from './lib/globalAiQueue.ts';
-import {
-  getResourceLimiterStats,
-  ResourceBusyError,
-} from './lib/resourceLimiter.ts';
+import { ResourceBusyError } from './lib/resourceLimiter.ts';
 import { getSecuritySecretConfigStatus } from './lib/serverSecrets.ts';
+import { sanitizePublicErrorMessage } from './lib/errorSanitizer.ts';
 import {
   getCorsSecurityConfigStatus,
   isOriginAllowed,
@@ -100,6 +97,7 @@ import {
   consumeChatBurstRateLimit,
   consumeExtractIpBurstLimit,
   consumeExtractUserRateLimit,
+  consumeGeneralApiRateLimit,
   consumeImageProxyRateLimit,
   pruneRouteRateLimiters,
 } from './lib/routeRateLimiter.ts';
@@ -114,7 +112,6 @@ import {
   consumeImageBankAiGenQuota,
   consumeImageBankRateLimit,
   generateFluxImageWithCloudflare,
-  getImageBankConfigStatus,
   hasImageBankPlusAccess,
   ImageBankConfigError,
   ImageBankUpstreamError,
@@ -123,9 +120,7 @@ import {
 import {
   deleteImagesFromR2,
   ensureR2BucketCorsForOrigin,
-  getMissingR2EnvNames,
   getR2PublicBaseUrl,
-  isR2Configured,
   isValidMediaKey,
   openImageStreamFromR2,
   resolveMediaUrl,
@@ -160,13 +155,49 @@ import {
   type AgencySyncEventType,
   type AgencySyncFallbackService,
 } from './lib/agencySync.ts';
+import {
+  buildClearTurnstileCookieHeader,
+  buildUserTurnstileCookieHeader,
+  ensureImageBankTurnstileAccess,
+  extractTurnstileTokenFromHeaders,
+  getTurnstilePublicConfig,
+  hasValidUserTurnstileCookie,
+  normalizeTurnstileToken,
+  verifyTurnstileToken,
+} from './lib/turnstile.ts';
 
 const rootDir = fileURLToPath(new URL('.', import.meta.url));
 const PORT = Number(process.env.PORT) || 3000;
 
 async function startServer() {
   const app = express();
+  app.disable('x-powered-by');
   app.set('trust proxy', 1);
+
+  const isProdEnv =
+    (process.env.NODE_ENV || '').trim().toLowerCase() === 'production';
+
+  app.use((req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader(
+      'Permissions-Policy',
+      'camera=(), microphone=(), geolocation=(), payment=()',
+    );
+    res.setHeader(
+      'Referrer-Policy',
+      req.path.startsWith('/api')
+        ? 'no-referrer'
+        : 'strict-origin-when-cross-origin',
+    );
+    if (isProdEnv) {
+      res.setHeader('X-Frame-Options', 'DENY');
+      res.setHeader(
+        'Strict-Transport-Security',
+        'max-age=31536000; includeSubDomains',
+      );
+    }
+    return next();
+  });
 
   const allowedOrigins = parseAllowedOrigins();
   app.use('/api', (req, res, next) => {
@@ -183,7 +214,7 @@ async function startServer() {
         res.setHeader('Access-Control-Allow-Credentials', 'true');
         res.setHeader(
           'Access-Control-Allow-Headers',
-          'Authorization, Content-Type, X-Upload-Folder, x-api-key',
+          'Authorization, Content-Type, X-Upload-Folder, x-api-key, X-Turnstile-Token',
         );
         res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
       } else if (req.method === 'OPTIONS') {
@@ -192,6 +223,17 @@ async function startServer() {
     }
     if (req.method === 'OPTIONS') {
       return res.status(204).end();
+    }
+    if (req.path !== '/health' && req.path !== '/image-proxy') {
+      const clientIp = getClientIp(req.headers, req.socket?.remoteAddress);
+      const generalLimit = consumeGeneralApiRateLimit(clientIp);
+      if (!generalLimit.allowed) {
+        res.setHeader('Retry-After', String(generalLimit.retryAfterSeconds));
+        return res.status(429).json({
+          rateLimited: true,
+          error: 'Demasiadas peticiones en poco tiempo. Espera un momento.',
+        });
+      }
     }
     return next();
   });
@@ -214,26 +256,85 @@ async function startServer() {
 
   app.get('/api/health', (_req, res) => {
     res.setHeader('Cache-Control', 'no-store');
-    const geminiKey = (process.env.GEMINI_API_KEY || '').trim();
-    const groqKey = (process.env.GROQ_API_KEY || '').trim();
-    const imageBankStatus = getImageBankConfigStatus();
     return res.json({
       ok: true,
-      service: 'search-link-api',
       status: 'up',
-      configured: {
-        r2: isR2Configured(),
-        missingR2: getMissingR2EnvNames(),
-        gemini: Boolean(geminiKey && !/^TU_/i.test(geminiKey)),
-        groq: Boolean(groqKey && !/^TU_/i.test(groqKey)),
-        pixabay: imageBankStatus.pixabay,
-        pexels: imageBankStatus.pexels,
-        flux: imageBankStatus.flux,
-      },
-      globalQueue: getGlobalAiQueueStats(),
-      resourceLimits: getResourceLimiterStats(),
     });
   });
+
+  app.get('/api/turnstile/config', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const config = getTurnstilePublicConfig();
+    return res.json({
+      ok: true,
+      enabled: config.enabled,
+      siteKey: config.siteKey,
+    });
+  });
+
+  app.post(
+    '/api/turnstile/verify',
+    express.json({ type: 'application/json', limit: '16kb' }),
+    async (req, res) => {
+      res.setHeader('Cache-Control', 'no-store');
+      const config = getTurnstilePublicConfig();
+      if (!config.enabled) {
+        return res.json({
+          ok: true,
+          enabled: false,
+          verified: true,
+        });
+      }
+
+      const token =
+        normalizeTurnstileToken(req.body?.token) ||
+        extractTurnstileTokenFromHeaders(req.headers);
+      if (!token) {
+        return res.status(400).json({
+          ok: false,
+          verified: false,
+          botDetected: false,
+          error: 'Completa la verificación humana antes de continuar.',
+        });
+      }
+
+      const mode =
+        req.body?.mode === 'image-bank' ? 'image-bank' : 'auth';
+      const expectedAction = mode === 'image-bank' ? 'image_bank' : 'auth_google';
+      const clientIp = getClientIp(req.headers, req.socket?.remoteAddress);
+      const check = await verifyTurnstileToken({
+        token,
+        remoteIp: clientIp,
+        expectedAction,
+      });
+
+      if (!check.verified) {
+        return res.status(403).json({
+          ok: false,
+          verified: false,
+          botDetected: check.botDetected,
+          error: check.botDetected
+            ? 'La verificación humana detectó actividad inusual. Intenta nuevamente.'
+            : 'No pudimos completar la verificación humana. Intenta de nuevo.',
+        });
+      }
+
+      const authUser = await verifySupabaseBearerUser(req.headers);
+      if (mode === 'image-bank' && authUser) {
+        res.append(
+          'Set-Cookie',
+          buildUserTurnstileCookieHeader(req.headers, authUser.userId),
+        );
+      }
+
+      return res.json({
+        ok: true,
+        enabled: true,
+        verified: true,
+        userPersisted: Boolean(mode === 'image-bank' && authUser),
+      });
+    },
+  );
 
   app.post('/api/cache/invalidate', async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
@@ -404,15 +505,12 @@ async function startServer() {
           error: err.message,
         });
       }
-      const rawMessage = err instanceof Error ? err.message : '';
-      const safeUserMessage =
-        rawMessage &&
-        !/\b(ECONNREFUSED|ENOTFOUND|ETIMEDOUT|EAI_AGAIN|ERR_|at\s+\w+|postgres|supabase)\b/i.test(
-          rawMessage,
-        )
-          ? rawMessage.slice(0, 180)
-          : 'Ocurrió un error al analizar la página.';
-      return res.status(400).json({ error: safeUserMessage });
+      return res.status(400).json({
+        error: sanitizePublicErrorMessage(
+          err,
+          'Ocurrió un error al analizar la página.',
+        ),
+      });
     }
   });
 
@@ -523,6 +621,24 @@ async function startServer() {
       });
     }
 
+    const turnstileAccess = await ensureImageBankTurnstileAccess({
+      headers: req.headers,
+      remoteAddress: req.socket?.remoteAddress,
+      authUser,
+    });
+    if (turnstileAccess.setCookieHeader) {
+      res.append('Set-Cookie', turnstileAccess.setCookieHeader);
+    }
+    if (!turnstileAccess.allowed) {
+      return res.status(turnstileAccess.status).json({
+        turnstileRequired: true,
+        botDetected: turnstileAccess.botDetected,
+        error: turnstileAccess.botDetected
+          ? 'La verificación humana detectó actividad inusual. Intenta nuevamente.'
+          : 'Completa la verificación humana para buscar imágenes.',
+      });
+    }
+
     try {
       const result = await searchPublicImageBank(rawQuery);
       const consumed = consumeImageBankRateLimit(
@@ -554,20 +670,23 @@ async function startServer() {
       if (err instanceof ImageBankConfigError) {
         return res.status(503).json({
           notConfigured: true,
-          error:
-            'El banco público de imágenes aún no tiene configurada la variable PIXABAY_API_KEY en el servidor.',
+          error: 'El banco público de imágenes no está disponible en este momento.',
         });
       }
       if (err instanceof ImageBankUpstreamError) {
         return res.status(err.status).json({
-          error: err.message,
+          error: sanitizePublicErrorMessage(
+            err.message,
+            'No se pudo consultar el banco público de imágenes.',
+          ),
         });
       }
-      const message =
-        err instanceof Error
-          ? err.message
-          : 'No se pudo consultar el banco público de imágenes.';
-      return res.status(502).json({ error: message });
+      return res.status(502).json({
+        error: sanitizePublicErrorMessage(
+          err,
+          'No se pudo consultar el banco público de imágenes.',
+        ),
+      });
     }
   });
 
@@ -585,10 +704,19 @@ async function startServer() {
     const hasPlusAccess = authUser
       ? hasImageBankPlusAccess(authUser.email, authUser.appMetadata)
       : false;
+    const turnstileConfig = getTurnstilePublicConfig();
+    const turnstileVerifiedForUser = Boolean(
+      turnstileConfig.enabled &&
+        authUser &&
+        hasValidUserTurnstileCookie(req.headers, authUser.userId),
+    );
     return res.json({
       ok: true,
       hasPlusAccess,
       guestIpBlocked: guestStatus.ipBlocked,
+      turnstileEnabled: turnstileConfig.enabled,
+      turnstileSiteKey: turnstileConfig.siteKey,
+      turnstileVerifiedForUser,
     });
   });
 
@@ -629,6 +757,24 @@ async function startServer() {
       });
     }
 
+    const turnstileAccess = await ensureImageBankTurnstileAccess({
+      headers: req.headers,
+      remoteAddress: req.socket?.remoteAddress,
+      authUser,
+    });
+    if (turnstileAccess.setCookieHeader) {
+      res.append('Set-Cookie', turnstileAccess.setCookieHeader);
+    }
+    if (!turnstileAccess.allowed) {
+      return res.status(turnstileAccess.status).json({
+        turnstileRequired: true,
+        botDetected: turnstileAccess.botDetected,
+        error: turnstileAccess.botDetected
+          ? 'La verificación humana detectó actividad inusual. Intenta nuevamente.'
+          : 'Completa la verificación humana antes de generar la imagen.',
+      });
+    }
+
     try {
       const item = await generateFluxImageWithCloudflare(prompt);
       const consumedAi = consumeImageBankAiGenQuota(
@@ -653,20 +799,23 @@ async function startServer() {
       if (err instanceof ImageBankConfigError) {
         return res.status(503).json({
           notConfigured: true,
-          error:
-            'La generación con IA aún no está configurada en el servidor (CLOUDFLARE_WORKERS_AI_API_TOKEN).',
+          error: 'La generación con IA no está disponible en este momento.',
         });
       }
       if (err instanceof ImageBankUpstreamError) {
         return res.status(err.status).json({
-          error: err.message,
+          error: sanitizePublicErrorMessage(
+            err.message,
+            'No se pudo generar la imagen con IA.',
+          ),
         });
       }
-      const message =
-        err instanceof Error
-          ? err.message
-          : 'No se pudo generar la imagen con IA.';
-      return res.status(502).json({ error: message });
+      return res.status(502).json({
+        error: sanitizePublicErrorMessage(
+          err,
+          'No se pudo generar la imagen con IA.',
+        ),
+      });
     }
   });
 
@@ -721,7 +870,7 @@ async function startServer() {
 
   app.post(
     '/api/upload/presign',
-    express.json({ type: 'application/json', limit: '512kb' }),
+    express.json({ type: 'application/json', limit: '256kb' }),
     async (req, res) => {
       res.setHeader('Cache-Control', 'no-store');
       try {
@@ -867,18 +1016,19 @@ async function startServer() {
 
         return res.json({ ok: true, uploads });
       } catch (err) {
-        const message =
-          err instanceof Error
-            ? err.message
-            : 'No se pudieron generar los permisos de subida directa.';
-        return res.status(400).json({ error: message });
+        return res.status(400).json({
+          error: sanitizePublicErrorMessage(
+            err,
+            'No se pudieron generar los permisos de subida directa.',
+          ),
+        });
       }
     },
   );
 
   app.post(
     '/api/upload/cleanup',
-    express.json({ type: 'application/json', limit: '512kb' }),
+    express.json({ type: 'application/json', limit: '128kb' }),
     async (req, res) => {
       res.setHeader('Cache-Control', 'no-store');
       try {
@@ -918,11 +1068,12 @@ async function startServer() {
 
         return res.json({ ok: true, deletedCount });
       } catch (err) {
-        const message =
-          err instanceof Error
-            ? err.message
-            : 'No se pudieron limpiar las imágenes temporales.';
-        return res.status(400).json({ error: message });
+        return res.status(400).json({
+          error: sanitizePublicErrorMessage(
+            err,
+            'No se pudieron limpiar las imágenes temporales.',
+          ),
+        });
       }
     },
   );
@@ -995,11 +1146,12 @@ async function startServer() {
           uploadProof: signUploadProof(authUser.userId, result.key, 3600),
         });
       } catch (err) {
-        const message =
-          err instanceof Error
-            ? err.message
-            : 'Ocurrió un error al subir la imagen.';
-        return res.status(400).json({ error: message });
+        return res.status(400).json({
+          error: sanitizePublicErrorMessage(
+            err,
+            'Ocurrió un error al subir la imagen.',
+          ),
+        });
       }
     },
   );
@@ -1385,11 +1537,12 @@ async function startServer() {
 
         return res.status(202).json({ ok: true, job });
       } catch (err) {
-        const message =
-          err instanceof Error
-            ? err.message
-            : 'No se pudo iniciar la cola en segundo plano.';
-        return res.status(400).json({ error: message });
+        return res.status(400).json({
+          error: sanitizePublicErrorMessage(
+            err,
+            'No se pudo iniciar la cola en segundo plano.',
+          ),
+        });
       }
     },
   );
@@ -1587,11 +1740,12 @@ async function startServer() {
             error: err.message,
           });
         }
-        const message =
-          err instanceof Error
-            ? err.message
-            : 'No se pudo iniciar la edición de la imagen.';
-        return res.status(400).json({ error: message });
+        return res.status(400).json({
+          error: sanitizePublicErrorMessage(
+            err,
+            'No se pudo iniciar la edición de la imagen.',
+          ),
+        });
       }
     },
   );
@@ -2396,7 +2550,10 @@ async function startServer() {
 
   app.post('/api/account/clear-browser-data', async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
-    const clearHeaders = buildClearQuotaCookiesHeaders(req.headers);
+    const clearHeaders = [
+      ...buildClearQuotaCookiesHeaders(req.headers),
+      buildClearTurnstileCookieHeader(req.headers),
+    ];
     for (const cookieHeader of clearHeaders) {
       res.append('Set-Cookie', cookieHeader);
     }
@@ -2417,7 +2574,10 @@ async function startServer() {
     if (!result.ok) {
       return res.status(result.status).json({ error: result.error });
     }
-    const clearHeaders = buildClearQuotaCookiesHeaders(req.headers);
+    const clearHeaders = [
+      ...buildClearQuotaCookiesHeaders(req.headers),
+      buildClearTurnstileCookieHeader(req.headers),
+    ];
     for (const cookieHeader of clearHeaders) {
       res.append('Set-Cookie', cookieHeader);
     }
@@ -2521,7 +2681,9 @@ async function startServer() {
       const message =
         err?.type === 'entity.too.large'
           ? 'La imagen o solicitud supera el tamaño máximo permitido.'
-          : err?.message || 'Error procesando la solicitud.';
+          : err?.type === 'entity.parse.failed'
+            ? 'El formato JSON de la solicitud no es válido.'
+            : 'Error procesando la solicitud.';
       return res.status(status).json({ error: message });
     },
   );

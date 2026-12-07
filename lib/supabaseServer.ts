@@ -1435,8 +1435,8 @@ export async function resolveSearchLinkCoreEndpoint(
       ok: false,
       status: isMissingCoreRpc ? 503 : 500,
       error: isMissingCoreRpc
-        ? 'El motor Search Link Core aún requiere ejecutar su script SQL en Supabase.'
-        : `Error en Search Link Core: ${error.message}`,
+        ? 'El motor Search Link Core no está disponible en este momento.'
+        : 'Ocurrió un error interno al consultar el catálogo.',
     };
   }
 
@@ -1598,10 +1598,7 @@ async function fetchCatalogByApiKey(
     return {
       ok: false,
       status: 500,
-      error:
-        error.message.includes('get_catalog_by_api_key')
-          ? 'Aún no se ha ejecutado el script SQL de Search Link Core en Supabase.'
-          : `Error al consultar Supabase: ${error.message}`,
+      error: 'Ocurrió un error interno al consultar el catálogo.',
     };
   }
 

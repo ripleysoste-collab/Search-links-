@@ -29,6 +29,8 @@ export class ImageBankClientError extends Error {
   readonly ipBlocked?: boolean;
   readonly plusRequired?: boolean;
   readonly dailyLimitReached?: boolean;
+  readonly turnstileRequired?: boolean;
+  readonly botDetected?: boolean;
   readonly retryAfterSeconds?: number;
   readonly status: number;
 
@@ -40,6 +42,8 @@ export class ImageBankClientError extends Error {
       ipBlocked?: boolean;
       plusRequired?: boolean;
       dailyLimitReached?: boolean;
+      turnstileRequired?: boolean;
+      botDetected?: boolean;
       retryAfterSeconds?: number;
       status?: number;
     },
@@ -51,6 +55,8 @@ export class ImageBankClientError extends Error {
     this.ipBlocked = options?.ipBlocked;
     this.plusRequired = options?.plusRequired;
     this.dailyLimitReached = options?.dailyLimitReached;
+    this.turnstileRequired = options?.turnstileRequired;
+    this.botDetected = options?.botDetected;
     this.retryAfterSeconds = options?.retryAfterSeconds;
     this.status = options?.status ?? 500;
   }
@@ -90,6 +96,7 @@ export function saveImageBankItems(items: ImageBankImageItem[]): void {
 export async function searchImageBank(
   query: string,
   signal?: AbortSignal,
+  turnstileToken?: string | null,
 ): Promise<ImageBankSearchResponse> {
   const clean = query.trim();
   if (!clean) {
@@ -109,6 +116,9 @@ export async function searchImageBank(
   if (token) {
     headers.Authorization = `Bearer ${token}`;
   }
+  if (turnstileToken && turnstileToken.trim()) {
+    headers['X-Turnstile-Token'] = turnstileToken.trim();
+  }
 
   const response = await fetch(endpoint, {
     method: 'GET',
@@ -124,6 +134,8 @@ export async function searchImageBank(
     notConfigured?: boolean;
     rateLimited?: boolean;
     ipBlocked?: boolean;
+    turnstileRequired?: boolean;
+    botDetected?: boolean;
     retryAfterSeconds?: number;
     cooldownSeconds?: number;
     query?: string;
@@ -141,6 +153,8 @@ export async function searchImageBank(
         notConfigured: Boolean(payload?.notConfigured),
         rateLimited: isRateLimited,
         ipBlocked: isIpBlocked,
+        turnstileRequired: Boolean(payload?.turnstileRequired),
+        botDetected: Boolean(payload?.botDetected),
         retryAfterSeconds:
           typeof payload?.retryAfterSeconds === 'number'
             ? payload.retryAfterSeconds
@@ -164,6 +178,9 @@ export async function searchImageBank(
 export async function fetchImageBankAccessStatus(): Promise<{
   hasPlusAccess: boolean;
   guestIpBlocked: boolean;
+  turnstileEnabled: boolean;
+  turnstileSiteKey: string;
+  turnstileVerifiedForUser: boolean;
 }> {
   const token = await getSupabaseAccessToken().catch(() => null);
   const headers: Record<string, string> = {};
@@ -179,21 +196,37 @@ export async function fetchImageBankAccessStatus(): Promise<{
   });
 
   if (!response.ok) {
-    return { hasPlusAccess: false, guestIpBlocked: false };
+    return {
+      hasPlusAccess: false,
+      guestIpBlocked: false,
+      turnstileEnabled: false,
+      turnstileSiteKey: '',
+      turnstileVerifiedForUser: false,
+    };
   }
   const payload = (await response.json().catch(() => ({}))) as {
     hasPlusAccess?: boolean;
     guestIpBlocked?: boolean;
+    turnstileEnabled?: boolean;
+    turnstileSiteKey?: string;
+    turnstileVerifiedForUser?: boolean;
   };
   return {
     hasPlusAccess: Boolean(payload?.hasPlusAccess),
     guestIpBlocked: Boolean(payload?.guestIpBlocked),
+    turnstileEnabled: Boolean(payload?.turnstileEnabled),
+    turnstileSiteKey:
+      typeof payload?.turnstileSiteKey === 'string'
+        ? payload.turnstileSiteKey.trim()
+        : '',
+    turnstileVerifiedForUser: Boolean(payload?.turnstileVerifiedForUser),
   };
 }
 
 export async function generateAiImageFromPrompt(
   prompt: string,
   signal?: AbortSignal,
+  turnstileToken?: string | null,
 ): Promise<ImageBankImageItem> {
   const clean = prompt.trim();
   if (!clean) {
@@ -206,6 +239,9 @@ export async function generateAiImageFromPrompt(
   };
   if (token) {
     headers.Authorization = `Bearer ${token}`;
+  }
+  if (turnstileToken && turnstileToken.trim()) {
+    headers['X-Turnstile-Token'] = turnstileToken.trim();
   }
 
   const response = await fetch(resolveApiUrl('/api/image-bank/generate'), {
@@ -223,16 +259,24 @@ export async function generateAiImageFromPrompt(
     plusRequired?: boolean;
     dailyLimitReached?: boolean;
     notConfigured?: boolean;
+    turnstileRequired?: boolean;
+    botDetected?: boolean;
     item?: ImageBankImageItem;
   };
 
   if (!response.ok || !payload?.item) {
+    const isTurnstileRequired = Boolean(payload?.turnstileRequired);
     throw new ImageBankClientError(
       payload?.error || 'Failed to generate AI image',
       {
-        plusRequired: Boolean(payload?.plusRequired) || response.status === 403,
-        dailyLimitReached: Boolean(payload?.dailyLimitReached) || response.status === 429,
+        plusRequired:
+          !isTurnstileRequired &&
+          (Boolean(payload?.plusRequired) || response.status === 403),
+        dailyLimitReached:
+          Boolean(payload?.dailyLimitReached) || response.status === 429,
         notConfigured: Boolean(payload?.notConfigured),
+        turnstileRequired: isTurnstileRequired,
+        botDetected: Boolean(payload?.botDetected),
         status: response.status,
       },
     );
