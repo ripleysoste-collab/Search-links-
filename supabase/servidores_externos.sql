@@ -106,8 +106,8 @@ AS $$
   );
 $$;
 
-REVOKE ALL ON FUNCTION public.check_external_server_by_key_hash(text) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.check_external_server_by_key_hash(text) TO anon, authenticated;
+REVOKE ALL ON FUNCTION public.check_external_server_by_key_hash(text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.check_external_server_by_key_hash(text) TO service_role;
 
 -- Bloquea en base de datos la conexión de servidores externos para cuentas en plan gratuito.
 CREATE OR REPLACE FUNCTION public.enforce_servidores_externos_plan_tier()
@@ -133,15 +133,6 @@ BEGIN
     v_raw_plan IN (
       'plus', 'plus_max', 'plus+', 'plus-max', 'plus_mas', 'max',
       'pro', 'pro_max', 'pro+', 'pro-max', 'pro_mas'
-    )
-    OR (
-      v_raw_plan NOT IN ('free', 'gratuito')
-      AND v_email IN (
-        'cristiancuerodiaz@gmail.com',
-        'cristiancuerodiaz@gmil.com',
-        'jonhn295@gmail.com',
-        'jonnh295@gmail.com'
-      )
     );
 
   IF NOT v_is_paid THEN

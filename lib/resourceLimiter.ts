@@ -160,6 +160,10 @@ export function getImageProxyMaxQueue(): number {
   return parseIntEnv(process.env.IMAGE_PROXY_MAX_QUEUE, 48, 4, 200);
 }
 
+export function getImageProxyMaxPerOwner(): number {
+  return parseIntEnv(process.env.IMAGE_PROXY_MAX_PER_IP, 8, 2, 24);
+}
+
 const extractPool = new BoundedConcurrencyPool({
   name: 'extract',
   busyMessage:
@@ -175,8 +179,11 @@ const imageProxyPool = new BoundedConcurrencyPool({
   name: 'image-proxy',
   busyMessage:
     'Demasiadas descargas de imágenes simultáneas. Reintenta en unos segundos.',
+  perOwnerMessage:
+    'Demasiadas descargas de imágenes desde tu conexión. Espera un momento.',
   getMaxConcurrent: getImageProxyMaxConcurrent,
   getMaxQueue: getImageProxyMaxQueue,
+  getMaxPerOwner: getImageProxyMaxPerOwner,
 });
 
 export function runWithExtractSlot<T>(
@@ -186,8 +193,11 @@ export function runWithExtractSlot<T>(
   return extractPool.run(task, ownerKey);
 }
 
-export function runWithImageProxySlot<T>(task: () => Promise<T>): Promise<T> {
-  return imageProxyPool.run(task);
+export function runWithImageProxySlot<T>(
+  task: () => Promise<T>,
+  ownerKey?: string,
+): Promise<T> {
+  return imageProxyPool.run(task, ownerKey);
 }
 
 export function getResourceLimiterStats() {

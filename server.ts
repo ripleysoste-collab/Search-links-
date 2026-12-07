@@ -90,12 +90,19 @@ import {
   unfreezeAllUserApis,
 } from './lib/accountActions.ts';
 import {
-  checkDailyLimit,
-  consumeDailyLimit,
   getSearchLinkIaDailyLimitForTier,
+  releaseDailyChatAttempt,
+  reserveDailyChatAttempt,
   streamSearchLinkChat,
   type SearchLinkChatTurn,
 } from './lib/searchLinkChat.ts';
+import {
+  consumeChatBurstRateLimit,
+  consumeExtractIpBurstLimit,
+  consumeExtractUserRateLimit,
+  consumeImageProxyRateLimit,
+  pruneRouteRateLimiters,
+} from './lib/routeRateLimiter.ts';
 import {
   detectLocaleFromRequest,
   type SupportedLocale,
@@ -264,8 +271,33 @@ async function startServer() {
   app.post('/api/extract', async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     try {
-      const rawUrl = typeof req.body?.url === 'string' ? req.body.url : '';
-      if (isBlockedPolicyDomain(rawUrl).blocked) {
+      const rawUrl = typeof req.body?.url === 'string' ? req.body.url.trim() : '';
+      if (!rawUrl || rawUrl.length > 2048 || /[\s\u0000-\u001f\u007f]/.test(rawUrl)) {
+        return res.status(400).json({
+          error: 'Ingresa una URL válida (http o https).',
+        });
+      }
+      let parsedExtractUrl: URL;
+      try {
+        parsedExtractUrl = new URL(
+          /^https?:\/\//i.test(rawUrl) ? rawUrl : `https://${rawUrl}`,
+        );
+      } catch {
+        return res.status(400).json({
+          error: 'Ingresa una URL válida (http o https).',
+        });
+      }
+      if (
+        (parsedExtractUrl.protocol !== 'http:' &&
+          parsedExtractUrl.protocol !== 'https:') ||
+        !parsedExtractUrl.hostname
+      ) {
+        return res.status(400).json({
+          error: 'Ingresa una URL válida (http o https).',
+        });
+      }
+
+      if (isBlockedPolicyDomain(parsedExtractUrl.href).blocked) {
         return res.status(403).json({
           policyBlocked: true,
           error: 'Este dominio viola nuestras políticas de contenido',
@@ -273,6 +305,21 @@ async function startServer() {
       }
 
       const authUser = await verifySupabaseBearerUser(req.headers);
+      const clientIp = getClientIp(req.headers, req.socket?.remoteAddress);
+      const isAdminAccount = Boolean(authUser && isAdminTestEmail(authUser.email));
+
+      if (!isAdminAccount) {
+        const ipBurst = consumeExtractIpBurstLimit(clientIp);
+        if (!ipBurst.allowed) {
+          res.setHeader('Retry-After', String(ipBurst.retryAfterSeconds));
+          return res.status(429).json({
+            rateLimited: true,
+            error:
+              'Demasiadas extracciones en poco tiempo. Espera unos segundos antes de reintentar.',
+          });
+        }
+      }
+
       const guestQuota = checkAndConsumeGuestExtractQuota(
         req.headers,
         req.socket?.remoteAddress,
@@ -295,21 +342,37 @@ async function startServer() {
       const extractPlanTier = authUser
         ? resolveUserPlanTier(authUser.email, authUser.appMetadata)
         : 'free';
+
+      if (authUser && !isAdminAccount) {
+        const userRate = consumeExtractUserRateLimit(
+          authUser.userId,
+          extractPlanTier,
+        );
+        if (!userRate.allowed) {
+          res.setHeader('Retry-After', String(userRate.retryAfterSeconds));
+          return res.status(429).json({
+            rateLimited: true,
+            error:
+              'Has alcanzado el límite temporal de extracciones. Espera un momento antes de continuar.',
+          });
+        }
+      }
+
       const tierExtractMaxImages = authUser
         ? getPlanLimitsForTier(extractPlanTier).maxExtractImagesPerUrl
         : GUEST_EXTRACT_MAX_IMAGES;
 
       const maxResults = !authUser
         ? GUEST_EXTRACT_MAX_IMAGES
-        : isAdminTestEmail(authUser.email)
+        : isAdminAccount
           ? Math.min(requestedMax ?? ADMIN_EXTRACT_MAX_IMAGES, ADMIN_EXTRACT_MAX_IMAGES)
           : Math.min(requestedMax ?? tierExtractMaxImages, tierExtractMaxImages);
 
       const extractOwnerKey = authUser
         ? `user:${authUser.userId}`
-        : `ip:${getClientIp(req.headers, req.socket?.remoteAddress)}`;
+        : `ip:${clientIp}`;
 
-      const result = await extractImagesFromUrl(rawUrl, {
+      const result = await extractImagesFromUrl(parsedExtractUrl.href, {
         maxResults,
         ownerKey: extractOwnerKey,
       });
@@ -341,25 +404,67 @@ async function startServer() {
           error: err.message,
         });
       }
-      const message =
-        err instanceof Error ? err.message : 'Ocurrió un error al analizar la página.';
-      return res.status(400).json({ error: message });
+      const rawMessage = err instanceof Error ? err.message : '';
+      const safeUserMessage =
+        rawMessage &&
+        !/\b(ECONNREFUSED|ENOTFOUND|ETIMEDOUT|EAI_AGAIN|ERR_|at\s+\w+|postgres|supabase)\b/i.test(
+          rawMessage,
+        )
+          ? rawMessage.slice(0, 180)
+          : 'Ocurrió un error al analizar la página.';
+      return res.status(400).json({ error: safeUserMessage });
     }
   });
 
   app.get('/api/image-proxy', async (req, res) => {
-    const rawImageUrl = typeof req.query.url === 'string' ? req.query.url : '';
-    const rawReferer = typeof req.query.ref === 'string' ? req.query.ref : undefined;
+    const rawOrigin =
+      typeof req.headers.origin === 'string' ? req.headers.origin.trim() : '';
+    if (rawOrigin) {
+      const normalizedOrigin = normalizeExactOrigin(rawOrigin);
+      if (!normalizedOrigin || !isOriginAllowed(normalizedOrigin, allowedOrigins)) {
+        return res.status(403).send('Forbidden');
+      }
+    }
 
-    if (!rawImageUrl) {
-      return res.status(400).send('Missing url parameter');
+    const secFetchSite =
+      typeof req.headers['sec-fetch-site'] === 'string'
+        ? req.headers['sec-fetch-site'].trim().toLowerCase()
+        : '';
+    const rawReferer =
+      typeof req.headers.referer === 'string' ? req.headers.referer.trim() : '';
+    if (secFetchSite === 'cross-site' && rawReferer) {
+      const refererOrigin = normalizeExactOrigin(rawReferer);
+      if (!refererOrigin || !isOriginAllowed(refererOrigin, allowedOrigins)) {
+        return res.status(403).send('Forbidden');
+      }
+    }
+
+    const clientIp = getClientIp(req.headers, req.socket?.remoteAddress);
+    const rate = consumeImageProxyRateLimit(clientIp);
+    if (!rate.allowed) {
+      res.setHeader('Retry-After', String(rate.retryAfterSeconds));
+      return res.status(429).send('Too many image requests');
+    }
+
+    const rawImageUrl = typeof req.query.url === 'string' ? req.query.url : '';
+    const rawQueryReferer =
+      typeof req.query.ref === 'string' ? req.query.ref : undefined;
+
+    if (!rawImageUrl || rawImageUrl.length > 2048) {
+      return res.status(400).send('Invalid url parameter');
     }
 
     try {
-      const { contentType, buffer } = await fetchProxiedImage(rawImageUrl, rawReferer);
+      const { contentType, buffer } = await fetchProxiedImage(
+        rawImageUrl,
+        rawQueryReferer,
+        `ip:${clientIp}`,
+      );
       res.setHeader('Content-Type', contentType);
       res.setHeader('Cache-Control', 'public, max-age=3600');
       res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
+      res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
       return res.send(buffer);
     } catch (err) {
       if (err instanceof ResourceBusyError) {
@@ -585,6 +690,7 @@ async function startServer() {
       const media = await openImageStreamFromR2(key, { ifNoneMatch });
       res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
       res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
       if (media.etag) {
         res.setHeader('ETag', media.etag);
       }
@@ -1059,7 +1165,10 @@ async function startServer() {
               while (verifyCursor < preUploadedKeysToVerify.length && !invalidR2Message) {
                 const key = preUploadedKeysToVerify[verifyCursor++];
                 if (!key) continue;
-                const head = await verifyImageObjectExistsInR2(key);
+                const head = await verifyImageObjectExistsInR2(key, {
+                  verifyMagicBytes: true,
+                  deleteOnInvalidBytes: true,
+                });
                 if (!head.exists || head.sizeBytes <= 0) {
                   invalidR2Message =
                     'Una o más imágenes no terminaron de guardarse en R2.';
@@ -1068,6 +1177,11 @@ async function startServer() {
                 if (head.sizeBytes > MAX_UPLOAD_BYTES) {
                   invalidR2Message =
                     'Una imagen subida excede el límite máximo permitido de 4 MB.';
+                  return;
+                }
+                if (!head.validImageBytes) {
+                  invalidR2Message =
+                    'Una o más imágenes subidas no corresponden a un formato de imagen válido.';
                   return;
                 }
               }
@@ -1412,7 +1526,10 @@ async function startServer() {
               error: 'Referencia de imagen inválida o expirada. Intenta subirla de nuevo.',
             });
           }
-          const head = await verifyImageObjectExistsInR2(preUploadedKey);
+          const head = await verifyImageObjectExistsInR2(preUploadedKey, {
+            verifyMagicBytes: true,
+            deleteOnInvalidBytes: true,
+          });
           if (!head.exists || head.sizeBytes <= 0) {
             return res.status(400).json({
               error: 'La imagen subida no se encontró en R2.',
@@ -1421,6 +1538,11 @@ async function startServer() {
           if (head.sizeBytes > MAX_UPLOAD_BYTES) {
             return res.status(400).json({
               error: 'La imagen comprimida excede el tamaño máximo permitido (4 MB).',
+            });
+          }
+          if (!head.validImageBytes) {
+            return res.status(400).json({
+              error: 'El archivo subido no corresponde a un formato de imagen válido.',
             });
           }
           verifiedPreUploadedKey = preUploadedKey;
@@ -1515,9 +1637,17 @@ async function startServer() {
 
   app.post(
     '/api/chat',
-    express.json({ type: 'application/json', limit: '512kb' }),
+    express.json({ type: 'application/json', limit: '128kb' }),
     async (req, res) => {
+      res.setHeader('Cache-Control', 'no-store');
       const authUser = await verifySupabaseBearerUser(req.headers);
+      if (!authUser) {
+        return res.status(401).json({
+          ok: false,
+          error: 'Inicia sesión con Google para usar Search Link IA.',
+        });
+      }
+
       const body = (req.body ?? {}) as Record<string, unknown>;
       const message = typeof body.message === 'string' ? body.message : '';
       const serviceSlug =
@@ -1529,7 +1659,7 @@ async function startServer() {
         typeof body.organizationName === 'string'
           ? body.organizationName
           : undefined;
-      const userId = authUser?.userId;
+      const userId = authUser.userId;
       const locale: SupportedLocale =
         body.locale === 'en' || body.locale === 'pt' || body.locale === 'es'
           ? body.locale
@@ -1548,37 +1678,52 @@ async function startServer() {
           }>)
         : undefined;
 
-      const isAdminAccount = Boolean(authUser && isAdminTestEmail(authUser.email));
-      const planTier = authUser
-        ? resolveUserPlanTier(authUser.email, authUser.appMetadata)
-        : 'free';
+      const isAdminAccount = isAdminTestEmail(authUser.email);
+      if (!isAdminAccount) {
+        const burst = consumeChatBurstRateLimit(`user:${userId}`);
+        if (!burst.allowed) {
+          res.setHeader('Retry-After', String(burst.retryAfterSeconds));
+          return res.status(429).json({
+            ok: false,
+            rateLimited: true,
+            error:
+              locale === 'en'
+                ? 'Too many chat requests in a short time. Please wait a moment.'
+                : locale === 'pt'
+                  ? 'Muitas consultas em pouco tempo. Aguarde um momento.'
+                  : 'Demasiadas consultas en poco tiempo. Espera unos segundos.',
+          });
+        }
+      }
+
+      const planTier = resolveUserPlanTier(authUser.email, authUser.appMetadata);
       const dailyLimit = getSearchLinkIaDailyLimitForTier(planTier, isAdminAccount);
       const carriedChatUsed =
-        authUser && !isAdminAccount && planTier === 'free'
+        !isAdminAccount && planTier === 'free'
           ? (await fetchUserFreeUsageLedger(authUser)).freeChatUsed
           : 0;
 
-      const limitStatus = checkDailyLimit(
+      const reservation = reserveDailyChatAttempt(
         req.headers,
         userId,
         req.socket?.remoteAddress,
         carriedChatUsed,
         dailyLimit,
       );
-      if (!limitStatus.allowed) {
+      if (!reservation.allowed) {
         return res.status(429).json({
           ok: false,
           dailyLimitReached: true,
-          used: limitStatus.used,
-          limit: limitStatus.limit,
-          day: limitStatus.day,
+          used: reservation.used,
+          limit: reservation.limit,
+          day: reservation.day,
           error:
             planTier !== 'free'
               ? locale === 'en'
-                ? `You have reached your daily limit of ${limitStatus.limit} Search AI queries on the ${getPlanDisplayName(planTier)} plan.`
+                ? `You have reached your daily limit of ${reservation.limit} Search AI queries on the ${getPlanDisplayName(planTier)} plan.`
                 : locale === 'pt'
-                  ? `Você atingiu seu limite diário de ${limitStatus.limit} consultas no Search IA no plano ${getPlanDisplayName(planTier)}.`
-                  : `Has alcanzado tu límite diario de ${limitStatus.limit} consultas de Search IA en el plan ${getPlanDisplayName(planTier)}.`
+                  ? `Você atingiu seu limite diário de ${reservation.limit} consultas no Search IA no plano ${getPlanDisplayName(planTier)}.`
+                  : `Has alcanzado tu límite diario de ${reservation.limit} consultas de Search IA en el plan ${getPlanDisplayName(planTier)}.`
               : locale === 'en'
                 ? 'Your daily limit has been reached. Upgrade to a premium plan.'
                 : locale === 'pt'
@@ -1588,61 +1733,62 @@ async function startServer() {
       }
 
       let headersSentAsStream = false;
-      let consumedDaily: ReturnType<typeof consumeDailyLimit> | null = null;
 
-      for await (const evt of streamSearchLinkChat({
-        message,
-        history,
-        serviceSlug,
-        apiKey,
-        serviceName,
-        organizationName,
-        userId,
-        locale,
-        fallbackProducts,
-      })) {
-        if (evt.type === 'error' && !headersSentAsStream) {
-          return res.status(evt.status).json({
-            ok: false,
-            error: evt.error,
-          });
+      try {
+        for await (const evt of streamSearchLinkChat({
+          message,
+          history,
+          serviceSlug,
+          apiKey,
+          serviceName,
+          organizationName,
+          userId,
+          locale,
+          fallbackProducts,
+        })) {
+          if (evt.type === 'error' && !headersSentAsStream) {
+            releaseDailyChatAttempt(reservation);
+            return res.status(evt.status).json({
+              ok: false,
+              error: evt.error,
+            });
+          }
+
+          if (!headersSentAsStream) {
+            headersSentAsStream = true;
+            res.setHeader('Set-Cookie', reservation.cookieHeader);
+            res.status(200);
+            res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+            res.setHeader('Cache-Control', 'no-cache, no-transform');
+            res.setHeader('Connection', 'keep-alive');
+            res.flushHeaders?.();
+          }
+
+          const outgoingEvent =
+            evt.type === 'done'
+              ? {
+                  ...evt,
+                  dailyLimit: {
+                    used: reservation.used,
+                    limit: reservation.limit,
+                    day: reservation.day,
+                  },
+                }
+              : evt;
+
+          res.write(`event: ${evt.type}\ndata: ${JSON.stringify(outgoingEvent)}\n\n`);
         }
-
+      } catch {
         if (!headersSentAsStream) {
-          headersSentAsStream = true;
-          consumedDaily = consumeDailyLimit(
-            req.headers,
-            userId,
-            req.socket?.remoteAddress,
-            carriedChatUsed,
-            dailyLimit,
-          );
-          res.setHeader('Set-Cookie', consumedDaily.cookieHeader);
-          res.status(200);
-          res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
-          res.setHeader('Cache-Control', 'no-cache, no-transform');
-          res.setHeader('Connection', 'keep-alive');
-          res.flushHeaders?.();
+          releaseDailyChatAttempt(reservation);
+          return res.status(500).json({ ok: false, error: 'Sin respuesta del servidor.' });
         }
-
-        const outgoingEvent =
-          evt.type === 'done' && consumedDaily
-            ? {
-                ...evt,
-                dailyLimit: {
-                  used: consumedDaily.used,
-                  limit: consumedDaily.limit,
-                  day: consumedDaily.day,
-                },
-              }
-            : evt;
-
-        res.write(`event: ${evt.type}\ndata: ${JSON.stringify(outgoingEvent)}\n\n`);
       }
 
       if (headersSentAsStream) {
         return res.end();
       }
+      releaseDailyChatAttempt(reservation);
       return res.status(500).json({ ok: false, error: 'Sin respuesta del servidor.' });
     },
   );
@@ -2281,11 +2427,14 @@ async function startServer() {
   app.get(['/auth/callback', '/auth/callback/'], (_req, res) => {
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'no-referrer');
     return res.send(`<!doctype html>
 <html lang="es">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
     <title>Conectando con Search Link…</title>
     <style>
       body {
@@ -2317,10 +2466,18 @@ async function startServer() {
     </div>
     <script>
       (function () {
+        var safeSearch =
+          window.location.search && window.location.search.charAt(0) === '?'
+            ? window.location.search
+            : '';
+        var safeHash =
+          window.location.hash && window.location.hash.charAt(0) === '#'
+            ? window.location.hash
+            : '';
         var payload = {
           type: 'SEARCHLINK_OAUTH_RESULT',
-          hash: window.location.hash || '',
-          search: window.location.search || '',
+          hash: safeHash,
+          search: safeSearch,
         };
         try {
           if (typeof BroadcastChannel !== 'undefined') {
@@ -2333,16 +2490,13 @@ async function startServer() {
           try {
             window.opener.postMessage(payload, window.location.origin);
           } catch (e) {}
-          try {
-            window.opener.postMessage(payload, '*');
-          } catch (e) {}
           window.close();
           setTimeout(function () {
             document.getElementById('status').textContent =
               'Ya puedes cerrar esta ventana y volver a Search Link.';
           }, 400);
         } else {
-          window.location.replace('/' + (window.location.search || '') + (window.location.hash || ''));
+          window.location.replace('/' + safeSearch + safeHash);
         }
       })();
     </script>
@@ -2423,6 +2577,7 @@ async function startServer() {
     prunePlanLimitsMemoryCaches();
     pruneNotificationCaches();
     pruneFinishedMappingJobsInMemory();
+    pruneRouteRateLimiters();
   }, 10 * 60_000);
   if (typeof memoryPruneInterval.unref === 'function') {
     memoryPruneInterval.unref();

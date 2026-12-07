@@ -16,11 +16,8 @@ import { getClientIp } from './clientIp.ts';
 export const ADMIN_TEST_EMAIL = (process.env.ADMIN_TEST_EMAIL || '')
   .trim()
   .toLowerCase();
-export const PLUS_PLAN_TEST_EMAILS = ['jonhn295@gmail.com', 'jonnh295@gmail.com'] as const;
-export const PLUS_MAX_PLAN_TEST_EMAILS = [
-  'cristiancuerodiaz@gmail.com',
-  'cristiancuerodiaz@gmil.com',
-] as const;
+export const PLUS_PLAN_TEST_EMAILS = [] as const;
+export const PLUS_MAX_PLAN_TEST_EMAILS = [] as const;
 export const ADMIN_EXTRACT_MAX_IMAGES = 150;
 export const GUEST_EXTRACT_MAX_ATTEMPTS = 3;
 export const GUEST_EXTRACT_MAX_IMAGES = 10;

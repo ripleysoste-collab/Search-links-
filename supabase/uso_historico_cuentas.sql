@@ -151,15 +151,6 @@ BEGIN
     v_raw_plan IN (
       'plus', 'plus_max', 'plus+', 'plus-max', 'plus_mas', 'max',
       'pro', 'pro_max', 'pro+', 'pro-max', 'pro_mas'
-    )
-    OR (
-      v_raw_plan NOT IN ('free', 'gratuito')
-      AND v_email IN (
-        'cristiancuerodiaz@gmail.com',
-        'cristiancuerodiaz@gmil.com',
-        'jonhn295@gmail.com',
-        'jonnh295@gmail.com'
-      )
     );
 
   IF v_is_paid OR v_added <= 0 THEN
@@ -220,8 +211,8 @@ AS $$
   );
 $$;
 
-REVOKE ALL ON FUNCTION public.get_monthly_api_usage_by_key_hash(text) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.get_monthly_api_usage_by_key_hash(text) TO anon, authenticated;
+REVOKE ALL ON FUNCTION public.get_monthly_api_usage_by_key_hash(text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.get_monthly_api_usage_by_key_hash(text) TO service_role;
 
 -- 4. Borrar definitivamente la cuenta del usuario autenticado:
 --    - Plan gratuito: preserva el uso real acumulado de imágenes, peticiones API del mes y chat del día.
@@ -275,10 +266,6 @@ BEGIN
     v_deleted_plan := 'plus';
   ELSIF v_raw_plan IN ('free', 'gratuito') THEN
     v_deleted_plan := 'free';
-  ELSIF v_email IN ('cristiancuerodiaz@gmail.com', 'cristiancuerodiaz@gmil.com') THEN
-    v_deleted_plan := 'plus_max';
-  ELSIF v_email IN ('jonhn295@gmail.com', 'jonnh295@gmail.com') THEN
-    v_deleted_plan := 'plus';
   ELSE
     v_deleted_plan := 'free';
   END IF;

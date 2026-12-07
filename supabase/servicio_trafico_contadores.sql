@@ -213,22 +213,6 @@ BEGIN
     v_plan_day := 400;
     v_burst_max_1s := 8;
     v_burst_max_3s := 12;
-  ELSIF v_email IN ('cristiancuerodiaz@gmail.com', 'cristiancuerodiaz@gmil.com') THEN
-    v_plan_tier := 'plus_max';
-    v_plan_monthly := 25000;
-    v_plan_minute := 120;
-    v_plan_hour := 1500;
-    v_plan_day := 5000;
-    v_burst_max_1s := 25;
-    v_burst_max_3s := 40;
-  ELSIF v_email IN ('jonhn295@gmail.com', 'jonnh295@gmail.com') THEN
-    v_plan_tier := 'plus';
-    v_plan_monthly := 8000;
-    v_plan_minute := 60;
-    v_plan_hour := 600;
-    v_plan_day := 2000;
-    v_burst_max_1s := 15;
-    v_burst_max_3s := 25;
   ELSE
     v_plan_tier := 'free';
     v_plan_monthly := 1000;
@@ -565,8 +549,8 @@ BEGIN
 END;
 $$;
 
-REVOKE ALL ON FUNCTION public.consume_service_traffic_by_key_hash(text, boolean, text) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.consume_service_traffic_by_key_hash(text, boolean, text) TO anon, authenticated;
+REVOKE ALL ON FUNCTION public.consume_service_traffic_by_key_hash(text, boolean, text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.consume_service_traffic_by_key_hash(text, boolean, text) TO service_role;
 
 -- 2. RPC para que el panel autenticado lea las métricas reales (En total, Por hora, En el día, Mes).
 CREATE OR REPLACE FUNCTION public.get_service_traffic_metrics(p_servicio_id uuid)
@@ -666,7 +650,6 @@ BEGIN
     AND c.window_key = v_month_key;
 
   IF v_email <> ''
-     AND v_email NOT IN ('cristiancuerodiaz@gmail.com', 'cristiancuerodiaz@gmil.com', 'jonhn295@gmail.com', 'jonnh295@gmail.com')
      AND to_regclass('public.uso_historico_cuentas') IS NOT NULL THEN
     PERFORM 1
     FROM auth.users u
@@ -738,6 +721,6 @@ BEGIN
 END;
 $$;
 
-REVOKE ALL ON FUNCTION public.record_service_api_key_hit_by_key_hash(text) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.record_service_api_key_hit_by_key_hash(text) TO anon, authenticated;
+REVOKE ALL ON FUNCTION public.record_service_api_key_hit_by_key_hash(text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.record_service_api_key_hit_by_key_hash(text) TO service_role;
 

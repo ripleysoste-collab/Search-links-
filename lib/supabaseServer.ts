@@ -344,6 +344,10 @@ export function getSupabaseAdminClient(): SupabaseClient | null {
   return cachedAdminClient;
 }
 
+export function getPrivilegedSupabaseServerClient(): SupabaseClient | null {
+  return getSupabaseAdminClient() ?? getSupabaseServerClient();
+}
+
 export interface SearchLinkCoreProduct {
   id: string;
   nombre: string;
@@ -1207,7 +1211,7 @@ export async function resolveSearchLinkCoreEndpoint(
     };
   }
 
-  const supabase = getSupabaseServerClient();
+  const supabase = getPrivilegedSupabaseServerClient();
   if (!supabase) {
     return {
       ok: false,
@@ -1577,7 +1581,7 @@ async function fetchCatalogByApiKey(
     };
   }
 
-  const supabase = getSupabaseServerClient();
+  const supabase = getPrivilegedSupabaseServerClient();
   if (!supabase) {
     return {
       ok: false,
@@ -1664,7 +1668,7 @@ export type BrowserEndpointResolutionResult =
     }
   | {
       ok: false;
-      status: 403 | 404 | 503;
+      status: 404 | 503;
       suspendMessage?: string;
       error?: string;
     };
@@ -1677,66 +1681,10 @@ export async function resolveBrowserEndpointAccess(
     return { ok: false, status: 404 };
   }
 
-  const { url, key } = getSupabaseServerConfig();
-  if (!url || !key) {
-    return { ok: false, status: 404 };
-  }
-
-  const cleanToken = (input.accessToken || '').trim();
-  const client = cleanToken
-    ? createClient(url, key, {
-        auth: {
-          persistSession: false,
-          autoRefreshToken: false,
-        },
-        global: {
-          headers: {
-            Authorization: `Bearer ${cleanToken}`,
-          },
-        },
-      })
-    : getSupabaseServerClient();
-
-  if (!client) {
-    return { ok: false, status: 404 };
-  }
-
   const trimmedApiKey = (input.apiKey || '').trim();
-  const keyHash = trimmedApiKey ? sha256HexServer(trimmedApiKey) : null;
-
-  const { data: accessData, error: accessErr } = await client.rpc(
-    'resolve_browser_service_access',
-    {
-      p_slug: cleanSlug,
-      p_key_hash: keyHash,
-    },
-  );
-
-  if (accessErr || !accessData || typeof accessData !== 'object') {
+  const cleanToken = (input.accessToken || '').trim();
+  if (!trimmedApiKey && !cleanToken) {
     return { ok: false, status: 404 };
-  }
-
-  const row = accessData as Record<string, unknown>;
-  const resolvedStatus = Number(row.status) || 404;
-
-  if (resolvedStatus === 404 || row.exists !== true) {
-    return { ok: false, status: 404 };
-  }
-
-  if (resolvedStatus === 403 || row.has_access !== true) {
-    return { ok: false, status: 403 };
-  }
-
-  if (resolvedStatus === 503 || row.is_suspended === true) {
-    const suspendMessage =
-      typeof row.suspend_message === 'string'
-        ? row.suspend_message.trim()
-        : '';
-    return {
-      ok: false,
-      status: 503,
-      suspendMessage: suspendMessage || undefined,
-    };
   }
 
   const safeQuery = (input.query || '').trim();
@@ -1750,7 +1698,7 @@ export async function resolveBrowserEndpointAccess(
       ? Math.max(Math.trunc(input.offset), 0)
       : 0;
 
-  if (trimmedApiKey && row.has_valid_key === true) {
+  if (trimmedApiKey) {
     const keyRes = await resolveSearchLinkCoreEndpoint({
       apiKey: trimmedApiKey,
       slug: cleanSlug,
@@ -1768,23 +1716,19 @@ export async function resolveBrowserEndpointAccess(
           suspendMessage: keyRes.error,
         };
       }
-      if (keyRes.status === 401 || keyRes.status === 403) {
+      if (keyRes.status === 429) {
         return {
-          ok: false,
-          status: 403,
-          error: keyRes.error,
+          ok: true,
+          status: 200,
+          data: {
+            ok: false,
+            system: SEARCH_LINK_CORE_NAME,
+            version: SEARCH_LINK_CORE_VERSION,
+            error: keyRes.error,
+          },
         };
       }
-      return {
-        ok: true,
-        status: 200,
-        data: {
-          ok: false,
-          system: SEARCH_LINK_CORE_NAME,
-          version: SEARCH_LINK_CORE_VERSION,
-          error: keyRes.error,
-        },
-      };
+      return { ok: false, status: 404 };
     }
     return {
       ok: true,
@@ -1794,6 +1738,54 @@ export async function resolveBrowserEndpointAccess(
         ...keyRes.data,
       },
     };
+  }
+
+  const { url, key } = getSupabaseServerConfig();
+  if (!url || !key) {
+    return { ok: false, status: 404 };
+  }
+
+  const client = createClient(url, key, {
+    auth: {
+      persistSession: false,
+      autoRefreshToken: false,
+    },
+    global: {
+      headers: {
+        Authorization: `Bearer ${cleanToken}`,
+      },
+    },
+  });
+
+  const { data: accessData, error: accessErr } = await client.rpc(
+    'resolve_browser_service_access',
+    {
+      p_slug: cleanSlug,
+      p_key_hash: null,
+    },
+  );
+
+  if (accessErr || !accessData || typeof accessData !== 'object') {
+    return { ok: false, status: 404 };
+  }
+
+  const row = accessData as Record<string, unknown>;
+  const resolvedStatus = Number(row.status) || 404;
+
+  if (resolvedStatus === 503 || (row.has_access === true && row.is_suspended === true)) {
+    const suspendMessage =
+      typeof row.suspend_message === 'string'
+        ? row.suspend_message.trim()
+        : '';
+    return {
+      ok: false,
+      status: 503,
+      suspendMessage: suspendMessage || undefined,
+    };
+  }
+
+  if (resolvedStatus !== 200 || row.exists !== true || row.has_access !== true) {
+    return { ok: false, status: 404 };
   }
 
   const serviceId = typeof row.service_id === 'string' ? row.service_id : '';
@@ -1815,7 +1807,7 @@ export async function resolveBrowserEndpointAccess(
   ]);
 
   if (!srvRow) {
-    return { ok: false, status: 403 };
+    return { ok: false, status: 404 };
   }
 
   const { data: orgRow } = await client

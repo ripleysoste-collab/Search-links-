@@ -31,11 +31,6 @@ if (hasOAuthPayload) {
   } catch {
     // Ignore origin-scoped errors
   }
-  try {
-    window.opener?.postMessage(payload, '*');
-  } catch {
-    // Ignore wildcard postMessage errors
-  }
   window.close();
 } else {
   createRoot(document.getElementById('root')!).render(

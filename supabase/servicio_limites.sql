@@ -164,13 +164,6 @@ AS $$
         WHEN lower(trim(coalesce(u.raw_app_meta_data ->> 'plan', u.raw_app_meta_data ->> 'tier', '')))
           IN ('free', 'gratuito')
           THEN true
-        WHEN lower(trim(coalesce(u.email, ''))) IN (
-          'cristiancuerodiaz@gmail.com',
-          'cristiancuerodiaz@gmil.com',
-          'jonhn295@gmail.com',
-          'jonnh295@gmail.com'
-        )
-          THEN COALESCE(sl.anti_burst_enabled, false)
         ELSE true
       END,
     'quick_security_secret', COALESCE(sl.quick_security_secret, ''),
@@ -210,10 +203,6 @@ AS $$
         WHEN lower(trim(coalesce(u.raw_app_meta_data ->> 'plan', u.raw_app_meta_data ->> 'tier', '')))
           IN ('free', 'gratuito')
           THEN 'free'
-        WHEN lower(trim(coalesce(u.email, ''))) IN ('cristiancuerodiaz@gmail.com', 'cristiancuerodiaz@gmil.com')
-          THEN 'plus_max'
-        WHEN lower(trim(coalesce(u.email, ''))) IN ('jonhn295@gmail.com', 'jonnh295@gmail.com')
-          THEN 'plus'
         ELSE NULL
       END
   )
@@ -227,8 +216,8 @@ AS $$
   LIMIT 1;
 $$;
 
-REVOKE ALL ON FUNCTION public.get_service_traffic_limits_by_key_hash(text) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.get_service_traffic_limits_by_key_hash(text) TO anon, authenticated;
+REVOKE ALL ON FUNCTION public.get_service_traffic_limits_by_key_hash(text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.get_service_traffic_limits_by_key_hash(text) TO service_role;
 
 -- Activa automáticamente Seguridad rápida en el instante en que entra la primera petición válida con X-SearchLink-Signature (clave secreta o HMAC POST).
 CREATE OR REPLACE FUNCTION public.arm_service_quick_security_by_key_hash(p_key_hash text)
@@ -290,8 +279,8 @@ BEGIN
 END;
 $$;
 
-REVOKE ALL ON FUNCTION public.arm_service_quick_security_by_key_hash(text) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.arm_service_quick_security_by_key_hash(text) TO anon, authenticated;
+REVOKE ALL ON FUNCTION public.arm_service_quick_security_by_key_hash(text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.arm_service_quick_security_by_key_hash(text) TO service_role;
 
 -- Resuelve autoritativamente el plan real de una cuenta desde auth.users (app_metadata primero).
 CREATE OR REPLACE FUNCTION public.resolve_user_plan_tier(p_user_id uuid)
@@ -318,10 +307,6 @@ AS $$
       WHEN lower(trim(coalesce(u.raw_app_meta_data ->> 'plan', u.raw_app_meta_data ->> 'tier', '')))
         IN ('free', 'gratuito')
         THEN 'free'
-      WHEN lower(trim(coalesce(u.email, ''))) IN ('cristiancuerodiaz@gmail.com', 'cristiancuerodiaz@gmil.com')
-        THEN 'plus_max'
-      WHEN lower(trim(coalesce(u.email, ''))) IN ('jonhn295@gmail.com', 'jonnh295@gmail.com')
-        THEN 'plus'
       ELSE 'free'
     END
   FROM auth.users u
@@ -329,8 +314,8 @@ AS $$
   LIMIT 1;
 $$;
 
-REVOKE ALL ON FUNCTION public.resolve_user_plan_tier(uuid) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.resolve_user_plan_tier(uuid) TO authenticated;
+REVOKE ALL ON FUNCTION public.resolve_user_plan_tier(uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.resolve_user_plan_tier(uuid) TO service_role;
 
 -- Trigger BEFORE INSERT OR UPDATE en public.servicio_limites para impedir límites superiores al plan.
 CREATE OR REPLACE FUNCTION public.enforce_servicio_limites_plan_rules()
@@ -486,7 +471,7 @@ CREATE TRIGGER trg_enforce_servicio_productos_plan_quota
   EXECUTE FUNCTION public.enforce_servicio_productos_plan_quota();
 
 -- RPC segura para resolver desde el navegador si un endpoint (/api/v1/services/:slug)
--- no existe (404), pertenece a otro dueño sin acceso (403), está suspendido (503) o está activo (200).
+-- está autorizado para el dueño o API Key (200), suspendido (503) o no disponible (404 uniforme sin revelar si existe).
 CREATE OR REPLACE FUNCTION public.resolve_browser_service_access(
   p_slug text,
   p_key_hash text DEFAULT NULL
@@ -545,10 +530,10 @@ BEGIN
 
   IF NOT (v_is_owner OR v_has_valid_key) THEN
     RETURN jsonb_build_object(
-      'exists', true,
+      'exists', false,
       'has_access', false,
       'is_suspended', false,
-      'status', 403
+      'status', 404
     );
   END IF;
 
@@ -597,5 +582,5 @@ BEGIN
 END;
 $$;
 
-REVOKE ALL ON FUNCTION public.resolve_browser_service_access(text, text) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.resolve_browser_service_access(text, text) TO anon, authenticated;
+REVOKE ALL ON FUNCTION public.resolve_browser_service_access(text, text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.resolve_browser_service_access(text, text) TO authenticated, service_role;

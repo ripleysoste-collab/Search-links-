@@ -1311,14 +1311,14 @@ export async function permanentlyDeleteUserAccount(
   };
 }
 
-async function verifyOwnedServiceId(
+export async function verifyOwnedServiceId(
   authUser: AuthenticatedRequestUser,
   serviceId: string,
 ): Promise<boolean> {
   const cleanId = serviceId.trim();
-  if (!cleanId) return false;
+  if (!cleanId || !UUID_REGEX.test(cleanId)) return false;
   const userClient = createAuthenticatedUserClient(authUser.accessToken);
-  if (!userClient) return true;
+  if (!userClient) return false;
   try {
     const { data, error } = await userClient
       .from('servicios')
@@ -1327,8 +1327,7 @@ async function verifyOwnedServiceId(
       .eq('user_id', authUser.userId)
       .maybeSingle();
     if (error) {
-      // Allow local/transient fallback if table is not yet synced
-      return error.code === 'PGRST205' || error.message.includes('servicios');
+      return false;
     }
     return Boolean(data?.id);
   } catch {

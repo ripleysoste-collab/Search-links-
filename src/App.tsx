@@ -141,11 +141,6 @@ import {
 const MAX_GUEST_EXTRACT_IMAGES = 10;
 const MAX_ADMIN_EXTRACT_IMAGES = 150;
 const ADMIN_EXTRACT_ONLY_EMAIL = '';
-const PLUS_TEST_EMAILS = ['jonhn295@gmail.com', 'jonnh295@gmail.com'];
-const PLUS_MAX_TEST_EMAILS = [
-  'cristiancuerodiaz@gmail.com',
-  'cristiancuerodiaz@gmil.com',
-];
 const COMPRESSION_START_DELAY_MS = 180;
 const UPLOAD_START_DELAY_MS = 100;
 const COMPRESS_CONCURRENCY = 6;
@@ -154,14 +149,6 @@ const JOB_POLL_INTERVAL_MS = 950;
 
 function hasImmediatePaidHint(user: User | null): boolean {
   if (!user) return false;
-  const email = user.email?.trim().toLowerCase() || '';
-  if (
-    (Boolean(ADMIN_EXTRACT_ONLY_EMAIL) && email === ADMIN_EXTRACT_ONLY_EMAIL) ||
-    PLUS_TEST_EMAILS.includes(email) ||
-    PLUS_MAX_TEST_EMAILS.includes(email)
-  ) {
-    return true;
-  }
   const plan =
     typeof user.app_metadata?.plan === 'string'
       ? user.app_metadata.plan.trim().toLowerCase()
@@ -1223,11 +1210,9 @@ export default function App() {
             !resolveServiceBySlug(explicitSlug, latestServices)
           ) {
             pendingServiceSlugRef.current = null;
-            const slugRes = await fetchBrowserEndpointResolution(explicitSlug);
-            if (!active) return;
             setBrowserEndpointPayload(null);
             setHttpStatusPage({
-              status: slugRes.status === 404 ? 404 : 403,
+              status: 404,
             });
           } else if (
             routeToApply &&
@@ -3386,20 +3371,6 @@ export default function App() {
         return;
       }
 
-      const explicitSlug =
-        'slug' in currentRoute ? currentRoute.slug : undefined;
-      if (explicitSlug) {
-        const res = await fetchBrowserEndpointResolution(explicitSlug);
-        if (res.status === 404) {
-          pendingProtectedRouteRef.current = null;
-          pendingServiceSlugRef.current = null;
-          setBrowserEndpointPayload(null);
-          setHttpStatusPage({ status: 404 });
-          finishRouteBootLoading();
-          return;
-        }
-      }
-
       if (pendingProtectedRouteRef.current) {
         pendingProtectedRouteRef.current = null;
         if (typeof window !== 'undefined') {
@@ -3607,11 +3578,9 @@ export default function App() {
                   explicitSlug &&
                   !resolveServiceBySlug(explicitSlug, latestServices)
                 ) {
-                  const slugRes = await fetchBrowserEndpointResolution(explicitSlug);
-                  if (seq !== interfaceNavSeqRef.current) return;
                   setBrowserEndpointPayload(null);
                   setHttpStatusPage({
-                    status: slugRes.status === 404 ? 404 : 403,
+                    status: 404,
                   });
                   return;
                 }
@@ -3627,19 +3596,10 @@ export default function App() {
               explicitSlug &&
               !resolveServiceBySlug(explicitSlug, orgServicesRef.current)
             ) {
-              const seq = ++interfaceNavSeqRef.current;
-              setIsInterfaceTransitionLoading(true);
-              void fetchBrowserEndpointResolution(explicitSlug)
-                .then((slugRes) => {
-                  if (seq !== interfaceNavSeqRef.current) return;
-                  setBrowserEndpointPayload(null);
-                  setHttpStatusPage({
-                    status: slugRes.status === 404 ? 404 : 403,
-                  });
-                })
-                .finally(() => {
-                  finishInterfaceTransitionLoading(seq);
-                });
+              setBrowserEndpointPayload(null);
+              setHttpStatusPage({
+                status: 404,
+              });
             } else {
               applyRouteToState(nextRoute);
             }

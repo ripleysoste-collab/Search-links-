@@ -35,6 +35,60 @@ export const UPLOAD_MIME_TO_EXTENSION: Record<string, string> = {
   'image/avif': 'avif',
 };
 
+export interface DetectedImageMagicFormat {
+  extension: string;
+  contentType: string;
+}
+
+export function detectImageMagicFormat(
+  buffer: Buffer,
+): DetectedImageMagicFormat | null {
+  if (!buffer || buffer.byteLength < 12) return null;
+
+  // WebP: RIFF....WEBP
+  if (
+    buffer.subarray(0, 4).toString('ascii') === 'RIFF' &&
+    buffer.subarray(8, 12).toString('ascii') === 'WEBP'
+  ) {
+    return { extension: 'webp', contentType: 'image/webp' };
+  }
+
+  // JPEG: FF D8 FF
+  if (buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) {
+    return { extension: 'jpg', contentType: 'image/jpeg' };
+  }
+
+  // PNG: 89 50 4E 47 0D 0A 1A 0A
+  if (
+    buffer[0] === 0x89 &&
+    buffer[1] === 0x50 &&
+    buffer[2] === 0x4e &&
+    buffer[3] === 0x47 &&
+    buffer[4] === 0x0d &&
+    buffer[5] === 0x0a &&
+    buffer[6] === 0x1a &&
+    buffer[7] === 0x0a
+  ) {
+    return { extension: 'png', contentType: 'image/png' };
+  }
+
+  // GIF: GIF87a or GIF89a
+  const gifSig = buffer.subarray(0, 6).toString('ascii');
+  if (gifSig === 'GIF87a' || gifSig === 'GIF89a') {
+    return { extension: 'gif', contentType: 'image/gif' };
+  }
+
+  // AVIF / HEIF ISOBMFF box
+  if (buffer.subarray(4, 8).toString('ascii') === 'ftyp') {
+    const brand = buffer.subarray(8, 12).toString('ascii').toLowerCase();
+    if (brand === 'avif' || brand === 'avis') {
+      return { extension: 'avif', contentType: 'image/avif' };
+    }
+  }
+
+  return null;
+}
+
 let cachedClient: S3Client | null = null;
 let cachedSignature = '';
 
@@ -497,13 +551,25 @@ export async function createPresignedImagePutUrl(options: {
   };
 }
 
-export async function verifyImageObjectExistsInR2(key: string): Promise<{
+export async function verifyImageObjectExistsInR2(
+  key: string,
+  options?: {
+    verifyMagicBytes?: boolean;
+    deleteOnInvalidBytes?: boolean;
+  },
+): Promise<{
   exists: boolean;
   sizeBytes: number;
   contentType: string;
+  validImageBytes: boolean;
 }> {
   if (!key || !isValidMediaKey(key) || !isR2Configured()) {
-    return { exists: false, sizeBytes: 0, contentType: '' };
+    return {
+      exists: false,
+      sizeBytes: 0,
+      contentType: '',
+      validImageBytes: false,
+    };
   }
   try {
     const client = getR2Client();
@@ -514,16 +580,76 @@ export async function verifyImageObjectExistsInR2(key: string): Promise<{
         Key: key,
       }),
     );
+    const sizeBytes =
+      typeof result.ContentLength === 'number' &&
+      Number.isFinite(result.ContentLength)
+        ? Math.max(0, Math.trunc(result.ContentLength))
+        : 0;
+    const headContentType =
+      typeof result.ContentType === 'string' ? result.ContentType : '';
+
+    if (!options?.verifyMagicBytes) {
+      return {
+        exists: true,
+        sizeBytes,
+        contentType: headContentType,
+        validImageBytes: sizeBytes > 0,
+      };
+    }
+
+    if (sizeBytes < 12) {
+      if (options.deleteOnInvalidBytes !== false) {
+        await client
+          .send(new DeleteObjectCommand({ Bucket: bucketName, Key: key }))
+          .catch(() => {});
+      }
+      return {
+        exists: true,
+        sizeBytes,
+        contentType: headContentType,
+        validImageBytes: false,
+      };
+    }
+
+    const headerObj = await client.send(
+      new GetObjectCommand({
+        Bucket: bucketName,
+        Key: key,
+        Range: 'bytes=0-31',
+      }),
+    );
+    const headerBytes = headerObj.Body
+      ? Buffer.from(await headerObj.Body.transformToByteArray())
+      : Buffer.alloc(0);
+    const detected = detectImageMagicFormat(headerBytes);
+
+    if (!detected) {
+      if (options.deleteOnInvalidBytes !== false) {
+        await client
+          .send(new DeleteObjectCommand({ Bucket: bucketName, Key: key }))
+          .catch(() => {});
+      }
+      return {
+        exists: true,
+        sizeBytes,
+        contentType: headContentType,
+        validImageBytes: false,
+      };
+    }
+
     return {
       exists: true,
-      sizeBytes:
-        typeof result.ContentLength === 'number' && Number.isFinite(result.ContentLength)
-          ? Math.max(0, Math.trunc(result.ContentLength))
-          : 0,
-      contentType: typeof result.ContentType === 'string' ? result.ContentType : '',
+      sizeBytes,
+      contentType: detected.contentType,
+      validImageBytes: true,
     };
   } catch {
-    return { exists: false, sizeBytes: 0, contentType: '' };
+    return {
+      exists: false,
+      sizeBytes: 0,
+      contentType: '',
+      validImageBytes: false,
+    };
   }
 }
 

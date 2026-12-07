@@ -41,8 +41,16 @@ export function AuthDrawer({ open, onClose, onOpenLegalDoc }: AuthDrawerProps) {
   }, []);
 
   useEffect(() => {
+    const processedPayloads = new Set<string>();
+
     const applyOAuthPayload = async (hash: string, search: string) => {
       if (!supabase) return;
+      const dedupeKey = `${search}|${hash}`;
+      if (!dedupeKey || dedupeKey === '|' || processedPayloads.has(dedupeKey)) {
+        return;
+      }
+      processedPayloads.add(dedupeKey);
+
       const hashParams = new URLSearchParams(hash.replace(/^#/, ''));
       const queryParams = new URLSearchParams(search.replace(/^\?/, ''));
 
@@ -58,24 +66,30 @@ export function AuthDrawer({ open, onClose, onOpenLegalDoc }: AuthDrawerProps) {
         return;
       }
 
+      const authCode = queryParams.get('code');
       const accessToken = hashParams.get('access_token');
       const refreshToken = hashParams.get('refresh_token');
-      const authCode = queryParams.get('code');
 
       try {
-        if (accessToken && refreshToken) {
-          const { error } = await supabase.auth.setSession({
-            access_token: accessToken,
-            refresh_token: refreshToken,
-          });
+        if (authCode) {
+          const { error } = await supabase.auth.exchangeCodeForSession(authCode);
           if (error) {
-            setAuthError(translateSupabaseAuthError(error.message, t));
+            const { data: sessionData } = await supabase.auth.getSession();
+            if (sessionData.session) {
+              setAuthSuccess(t.auth.googleSignedInSuccess);
+              setOauthFallbackUrl(null);
+            } else {
+              setAuthError(translateSupabaseAuthError(error.message, t));
+            }
           } else {
             setAuthSuccess(t.auth.googleSignedInSuccess);
             setOauthFallbackUrl(null);
           }
-        } else if (authCode) {
-          const { error } = await supabase.auth.exchangeCodeForSession(authCode);
+        } else if (accessToken && refreshToken) {
+          const { error } = await supabase.auth.setSession({
+            access_token: accessToken,
+            refresh_token: refreshToken,
+          });
           if (error) {
             setAuthError(translateSupabaseAuthError(error.message, t));
           } else {

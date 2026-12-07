@@ -217,7 +217,7 @@ export async function fetchAccountQuotaSummary(): Promise<AccountQuotaSummary | 
 
 export type BrowserEndpointResolutionClientResult =
   | { ok: true; status: 200; data: unknown }
-  | { ok: false; status: 403 | 404 | 503; suspendMessage?: string; error?: string };
+  | { ok: false; status: 404 | 503; suspendMessage?: string; error?: string };
 
 export async function fetchBrowserEndpointResolution(
   slug: string,
@@ -265,8 +265,7 @@ export async function fetchBrowserEndpointResolution(
       return { ok: true, status: 200, data: payload.data };
     }
 
-    const status =
-      payload.status === 403 || payload.status === 503 ? payload.status : 404;
+    const status = payload.status === 503 ? 503 : 404;
 
     return {
       ok: false,
