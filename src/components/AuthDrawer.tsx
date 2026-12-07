@@ -5,7 +5,6 @@ import {
   Database,
   KeyRound,
   Loader2,
-  RotateCcw,
   ShieldCheck,
   X,
 } from 'lucide-react';
@@ -13,6 +12,7 @@ import { supabase } from '../lib/supabaseClient';
 import { useI18n, type TranslationDictionary } from '../lib/i18n';
 import {
   fetchTurnstileConfig,
+  preloadTurnstileScript,
   verifyTurnstileOnServer,
   type TurnstileConfig,
 } from '../lib/turnstileClient';
@@ -156,6 +156,9 @@ export function AuthDrawer({ open, onClose, onOpenLegalDoc }: AuthDrawerProps) {
     if (open) {
       void fetchTurnstileConfig().then((config) => {
         setTurnstileConfig(config);
+        if (config.enabled) {
+          void preloadTurnstileScript().catch(() => {});
+        }
       });
       return;
     }
@@ -565,7 +568,7 @@ export function AuthDrawer({ open, onClose, onOpenLegalDoc }: AuthDrawerProps) {
 
                 <div className="my-6 border-t border-slate-200/80" />
 
-                <div className="relative min-h-[108px] overflow-hidden">
+                <div className="relative min-h-[108px]">
                   <AnimatePresence mode="wait" initial={false}>
                     {turnstileStage === 'idle' ? (
                       <motion.ul
@@ -592,84 +595,78 @@ export function AuthDrawer({ open, onClose, onOpenLegalDoc }: AuthDrawerProps) {
                     ) : (
                       <motion.div
                         key="auth-turnstile-slot"
-                        initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 28 }}
+                        initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 26 }}
                         animate={{ opacity: 1, y: 0 }}
-                        exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 20 }}
-                        transition={{ duration: shouldReduceMotion ? 0 : 0.28, ease: [0.22, 1, 0.36, 1] }}
-                        className="rounded-2xl border border-slate-200/90 bg-slate-50/90 px-4 py-3.5 shadow-[0_8px_24px_-12px_rgba(15,23,42,0.12)]"
+                        exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 18 }}
+                        transition={{ duration: shouldReduceMotion ? 0 : 0.24, ease: [0.22, 1, 0.36, 1] }}
+                        className="flex flex-col items-center gap-2 py-1"
                       >
                         {turnstileStage === 'verified' ? (
-                          <div className="flex items-center justify-center gap-2 py-4 text-xs font-medium text-emerald-700">
+                          <div className="flex items-center justify-center gap-1.5 py-5 text-xs font-medium text-emerald-700">
                             <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
                             <span>{t.auth.turnstileVerifiedLabel}</span>
                           </div>
-                        ) : (
-                          <>
-                            <div className="flex items-start justify-between gap-2 mb-2.5">
-                              <div className="flex items-start gap-2 min-w-0">
-                                <ShieldCheck
-                                  className="w-4 h-4 text-slate-800 shrink-0 mt-0.5"
-                                  aria-hidden="true"
-                                />
-                                <div className="min-w-0">
-                                  <p className="text-xs font-semibold text-slate-900 leading-tight">
-                                    {t.auth.turnstileCheckingTitle}
-                                  </p>
-                                  <p className="text-[11px] text-slate-500 leading-snug mt-0.5">
-                                    {t.auth.turnstileCheckingSubtitle}
-                                  </p>
-                                </div>
-                              </div>
+                        ) : turnstileStage === 'error' ? (
+                          <div className="flex flex-col items-center gap-1.5 py-3 text-center">
+                            <p role="alert" className="text-[11px] font-medium text-rose-600 leading-snug">
+                              {turnstileError || t.auth.turnstileBotDetectedError}
+                            </p>
+                            <div className="flex items-center justify-center gap-3 text-[11px] font-medium">
+                              <button
+                                type="button"
+                                onClick={handleTurnstileRetry}
+                                className="text-slate-900 hover:text-slate-700 underline underline-offset-2 cursor-pointer"
+                              >
+                                {t.auth.turnstileRetryButton}
+                              </button>
                               <button
                                 type="button"
                                 onClick={handleTurnstileCancel}
-                                className="text-[11px] font-medium text-slate-500 hover:text-slate-900 px-1.5 py-0.5 rounded transition-colors cursor-pointer shrink-0"
+                                className="text-slate-500 hover:text-slate-800 underline underline-offset-2 cursor-pointer"
                               >
                                 {t.auth.turnstileCancelButton}
                               </button>
                             </div>
+                          </div>
+                        ) : (
+                          <>
+                            <div className="w-full">
+                              {turnstileConfig?.siteKey && (
+                                <TurnstileWidget
+                                  siteKey={turnstileConfig.siteKey}
+                                  action="auth_google"
+                                  language={locale}
+                                  resetKey={turnstileResetKey}
+                                  loadingLabel={t.auth.turnstileLoadingLabel}
+                                  onToken={(token) => void handleTurnstileToken(token)}
+                                  onError={() => {
+                                    setTurnstileStage('error');
+                                    setTurnstileError(t.auth.turnstileBotDetectedError);
+                                  }}
+                                  onExpire={() => {
+                                    setTurnstileStage('error');
+                                    setTurnstileError(t.auth.turnstileBotDetectedError);
+                                  }}
+                                />
+                              )}
+                            </div>
 
-                            {turnstileStage === 'error' ? (
-                              <div className="space-y-2.5 py-1">
-                                <p role="alert" className="text-xs font-medium text-rose-600 leading-snug">
-                                  {turnstileError || t.auth.turnstileBotDetectedError}
-                                </p>
-                                <button
-                                  type="button"
-                                  onClick={handleTurnstileRetry}
-                                  className="inline-flex items-center gap-1.5 h-8 px-3 rounded-full bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium transition-colors cursor-pointer"
-                                >
-                                  <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-                                  <span>{t.auth.turnstileRetryButton}</span>
-                                </button>
+                            {turnstileStage === 'verifying' ? (
+                              <div className="flex items-center justify-center gap-1.5 text-[11px] font-medium text-slate-600">
+                                <Loader2 className="w-3 h-3 animate-spin" aria-hidden="true" />
+                                <span>{t.auth.turnstileVerifyingLabel}</span>
                               </div>
                             ) : (
-                              <div className="relative">
-                                {turnstileConfig?.siteKey && (
-                                  <TurnstileWidget
-                                    siteKey={turnstileConfig.siteKey}
-                                    action="auth_google"
-                                    language={locale}
-                                    resetKey={turnstileResetKey}
-                                    loadingLabel={t.auth.turnstileLoadingLabel}
-                                    onToken={(token) => void handleTurnstileToken(token)}
-                                    onError={() => {
-                                      setTurnstileStage('error');
-                                      setTurnstileError(t.auth.turnstileBotDetectedError);
-                                    }}
-                                    onExpire={() => {
-                                      setTurnstileStage('error');
-                                      setTurnstileError(t.auth.turnstileBotDetectedError);
-                                    }}
-                                  />
-                                )}
-                                {turnstileStage === 'verifying' && (
-                                  <div className="mt-1 flex items-center justify-center gap-1.5 text-[11px] font-medium text-slate-600">
-                                    <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
-                                    <span>{t.auth.turnstileVerifyingLabel}</span>
-                                  </div>
-                                )}
-                              </div>
+                              <p className="text-[11px] text-slate-500 text-center leading-snug">
+                                {t.auth.turnstileCheckingSubtitle}{' '}
+                                <button
+                                  type="button"
+                                  onClick={handleTurnstileCancel}
+                                  className="text-slate-600 hover:text-slate-900 underline underline-offset-2 font-medium cursor-pointer"
+                                >
+                                  {t.auth.turnstileCancelButton}
+                                </button>
+                              </p>
                             )}
                           </>
                         )}

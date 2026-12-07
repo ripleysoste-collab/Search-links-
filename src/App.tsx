@@ -69,6 +69,7 @@ import {
   type ImageBankImageItem,
 } from './lib/imageBankClient';
 import { useI18n } from './lib/i18n';
+import { preloadTurnstileScript } from './lib/turnstileClient';
 import {
   cleanupOrphanedR2Uploads,
   compressImageToWebp,
@@ -536,6 +537,9 @@ export default function App() {
           siteKey: status.turnstileSiteKey,
         });
         setImageBankUserVerified(Boolean(authUser && status.turnstileVerifiedForUser));
+        if (status.turnstileEnabled && status.turnstileSiteKey) {
+          void preloadTurnstileScript().catch(() => {});
+        }
       })
       .catch(() => {
         if (!active) return;

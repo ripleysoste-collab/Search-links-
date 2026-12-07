@@ -1,5 +1,6 @@
 import { resolveApiUrl } from './apiConfig';
 import { getSupabaseAccessToken } from './supabaseClient';
+import { seedTurnstileConfigCache } from './turnstileClient';
 
 export type ImageBankProvider = 'pixabay' | 'pexels' | 'flux';
 
@@ -211,14 +212,20 @@ export async function fetchImageBankAccessStatus(): Promise<{
     turnstileSiteKey?: string;
     turnstileVerifiedForUser?: boolean;
   };
+  const turnstileEnabled = Boolean(payload?.turnstileEnabled);
+  const turnstileSiteKey =
+    typeof payload?.turnstileSiteKey === 'string'
+      ? payload.turnstileSiteKey.trim()
+      : '';
+  seedTurnstileConfigCache({
+    enabled: turnstileEnabled,
+    siteKey: turnstileSiteKey,
+  });
   return {
     hasPlusAccess: Boolean(payload?.hasPlusAccess),
     guestIpBlocked: Boolean(payload?.guestIpBlocked),
-    turnstileEnabled: Boolean(payload?.turnstileEnabled),
-    turnstileSiteKey:
-      typeof payload?.turnstileSiteKey === 'string'
-        ? payload.turnstileSiteKey.trim()
-        : '',
+    turnstileEnabled,
+    turnstileSiteKey,
     turnstileVerifiedForUser: Boolean(payload?.turnstileVerifiedForUser),
   };
 }
