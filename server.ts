@@ -1395,7 +1395,7 @@ async function startServer() {
           targetServiceName =
             typeof existingService.nombre === 'string' && existingService.nombre.trim()
               ? existingService.nombre.trim()
-              : 'Servicio Search Link';
+              : 'Servicio BotVex API';
 
           const rawProds = Array.isArray(existingService.servicio_productos)
             ? (existingService.servicio_productos as Array<Record<string, unknown>>)
@@ -1798,7 +1798,7 @@ async function startServer() {
       if (!authUser) {
         return res.status(401).json({
           ok: false,
-          error: 'Inicia sesión con Google para usar Search Link IA.',
+          error: 'Inicia sesión con Google para usar BotVex IA.',
         });
       }
 
@@ -1874,10 +1874,10 @@ async function startServer() {
           error:
             planTier !== 'free'
               ? locale === 'en'
-                ? `You have reached your daily limit of ${reservation.limit} Search AI queries on the ${getPlanDisplayName(planTier)} plan.`
+                ? `You have reached your daily limit of ${reservation.limit} BotVex AI queries on the ${getPlanDisplayName(planTier)} plan.`
                 : locale === 'pt'
-                  ? `Você atingiu seu limite diário de ${reservation.limit} consultas no Search IA no plano ${getPlanDisplayName(planTier)}.`
-                  : `Has alcanzado tu límite diario de ${reservation.limit} consultas de Search IA en el plan ${getPlanDisplayName(planTier)}.`
+                  ? `Você atingiu seu limite diário de ${reservation.limit} consultas no BotVex IA no plano ${getPlanDisplayName(planTier)}.`
+                  : `Has alcanzado tu límite diario de ${reservation.limit} consultas de BotVex IA en el plan ${getPlanDisplayName(planTier)}.`
               : locale === 'en'
                 ? 'Your daily limit has been reached. Upgrade to a premium plan.'
                 : locale === 'pt'
@@ -2595,7 +2595,7 @@ async function startServer() {
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="referrer" content="no-referrer" />
-    <title>Conectando con Search Link…</title>
+    <title>Conectando con BotVex API…</title>
     <style>
       body {
         margin: 0;
@@ -2622,7 +2622,7 @@ async function startServer() {
   <body>
     <div class="card">
       <strong>Autenticación completada</strong>
-      <p id="status">Volviendo a Search Link…</p>
+      <p id="status">Volviendo a BotVex API…</p>
     </div>
     <script>
       (function () {
@@ -2653,7 +2653,7 @@ async function startServer() {
           window.close();
           setTimeout(function () {
             document.getElementById('status').textContent =
-              'Ya puedes cerrar esta ventana y volver a Search Link.';
+              'Ya puedes cerrar esta ventana y volver a BotVex API.';
           }, 400);
         } else {
           window.location.replace('/' + safeSearch + safeHash);
@@ -2707,7 +2707,7 @@ async function startServer() {
       app.get('/', (_req, res) => {
         res.json({
           ok: true,
-          service: 'search-link-api',
+          service: 'botvex-api',
           health: '/api/health',
         });
       });
@@ -2715,7 +2715,7 @@ async function startServer() {
   }
 
   const httpServer = app.listen(PORT, '0.0.0.0', () => {
-    console.log(`Search Link server running on http://localhost:${PORT}`);
+    console.log(`BotVex API server running on http://localhost:${PORT}`);
     if (process.env.NODE_ENV === 'production') {
       const secretStatus = getSecuritySecretConfigStatus();
       if (!secretStatus.hasDedicatedQuotaSecret || !secretStatus.hasDedicatedUploadProofSecret) {
@@ -2749,7 +2749,7 @@ async function startServer() {
   const handleShutdown = (signal: string) => {
     if (shutdownStarted) return;
     shutdownStarted = true;
-    console.log(`Search Link server received ${signal}; saving active queue state...`);
+    console.log(`BotVex API server received ${signal}; saving active queue state...`);
     clearInterval(memoryPruneInterval);
 
     const forceExitTimer = setTimeout(() => {

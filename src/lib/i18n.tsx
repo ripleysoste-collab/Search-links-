@@ -231,6 +231,7 @@ export interface TranslationDictionary {
     signOutError: string;
     usernameLabel: string;
     documentation: string;
+    companyDocumentation: string;
     privacyAndUse: string;
     termsAndConditions: string;
     contentPolicies: string;
@@ -243,6 +244,7 @@ export interface TranslationDictionary {
     imageEditDocumentation: string;
     subscriptionsDocumentation: string;
     extractionDocumentation: string;
+    implementationDocumentation: string;
     comingSoon: string;
     connectServer: string;
     closeConnectServerAria: string;
@@ -953,7 +955,7 @@ const ES_DICTIONARY: TranslationDictionary = {
     adminExtractOnlyNotice: (count) =>
       `Modo prueba admin: ${count} imagen${count === 1 ? '' : 'es'} extraída${count === 1 ? '' : 's'} del dominio (detenido tras la extracción, sin compresión ni mapeo IA).`,
     domainRightsPromptQuestion:
-      'Al confirmar, aceptas que estas imágenes son de tu propiedad o cuentas con licencia y permiso de uso, siendo tu responsabilidad y no de Search Link.',
+      'Al confirmar, aceptas que estas imágenes son de tu propiedad o cuentas con licencia y permiso de uso, siendo tu responsabilidad y no de BotVex API.',
     domainRightsPromptAccept: 'Aceptar',
     domainRightsPromptConfirm: 'Confirmar',
     storageFirstDocLink: 'Extracción de catálogo',
@@ -976,7 +978,7 @@ const ES_DICTIONARY: TranslationDictionary = {
     uploadImageError: 'Error al subir la imagen.',
     mapImageError: 'Error al renderizar y mapear la imagen con IA.',
     serviceDefaultPrefix: (name) => `Servicio ${name}`,
-    coreSavedNotice: 'Servicio y API guardados en Search Link Core.',
+    coreSavedNotice: 'Servicio y API guardados en BotVex API.',
     coreUpdatedNotice: 'Servicio actualizado con los nuevos productos.',
     imageFallbackAlt: (index) => `Imagen ${index}`,
     openAccountMenuAria: (name) => `Abrir menú de cuenta (${name})`,
@@ -1009,9 +1011,9 @@ const ES_DICTIONARY: TranslationDictionary = {
   imageBank: {
     openAria: 'Buscar imágenes en banco de imágenes',
     openTitle: 'Buscar imágenes',
-    brandTitle: 'Search Link Pexels',
+    brandTitle: 'BotVex Pexels',
     publicBankNotice:
-      'Este servicio utiliza los bancos públicos de Pexels y Pixabay. Al usarlas, aceptas que pertenecen a dichos bancos públicos y no a ti ni a Search Link, pero cuentas con permiso de uso. Si quieres ver:',
+      'Este servicio utiliza los bancos públicos de Pexels y Pixabay. Al usarlas, aceptas que pertenecen a dichos bancos públicos y no a ti ni a BotVex API, pero cuentas con permiso de uso. Si quieres ver:',
     publicBankLinkLabel: 'pexels.com',
     publicBankSecondLinkLabel: 'pixabay.com',
     savedAria: 'Ver imágenes guardadas',
@@ -1049,7 +1051,7 @@ const ES_DICTIONARY: TranslationDictionary = {
   examples: {
     sectionAria: 'Ejemplos de automatizaciones',
     sectionTitle: 'Ejemplos de automatizaciones',
-    sectionSubtitle: 'Cómo actúa Search Link en diferentes plataformas',
+    sectionSubtitle: 'Cómo actúa BotVex API en diferentes plataformas',
     cardAria: (platformLabel) => `Ejemplo en ${platformLabel}`,
     visitorName: 'Visitante',
     items: {
@@ -1190,7 +1192,7 @@ const ES_DICTIONARY: TranslationDictionary = {
       'Tu elección manual se guarda localmente en este dispositivo.',
     languageManualSavedNote: 'Idioma seleccionado manualmente.',
     languageOptionsAria: 'Idiomas disponibles',
-    languageSectionPrompt: 'Elige el idioma de toda la interfaz y de Search Link IA.',
+    languageSectionPrompt: 'Elige el idioma de toda la interfaz y de BotVex IA.',
     languagesTitle: 'Idiomas disponibles',
     myStore: 'Mi tienda',
     organization: 'Organización',
@@ -1198,6 +1200,7 @@ const ES_DICTIONARY: TranslationDictionary = {
     signOutError: 'No se pudo cerrar sesión. Intenta de nuevo.',
     usernameLabel: 'Nombre',
     documentation: 'Documentaciones',
+    companyDocumentation: 'Search Link Core — Empresa oficial',
     privacyAndUse: 'Políticas de privacidad y uso',
     termsAndConditions: 'Términos y condiciones',
     contentPolicies: 'Políticas de contenido',
@@ -1210,6 +1213,7 @@ const ES_DICTIONARY: TranslationDictionary = {
     imageEditDocumentation: 'Documentación de ediciones de imágenes',
     subscriptionsDocumentation: 'Documentación de suscripciones',
     extractionDocumentation: 'Extracción de catálogo',
+    implementationDocumentation: 'Manual de implementación (No-Code y API)',
     comingSoon: 'Próximamente',
     connectServer: 'Conecta tu servidor',
     closeConnectServerAria: 'Cerrar Conecta tu servidor',
@@ -1227,19 +1231,19 @@ const ES_DICTIONARY: TranslationDictionary = {
     paidAccountCrownAria: 'Cuenta con plan de pago',
   },
   auth: {
-    acceptTermsLabel: 'Acepto los términos y políticas de privacidad de Search Link.',
+    acceptTermsLabel: 'Acepto los términos y políticas de privacidad de BotVex API.',
     acceptTermsPrefix: 'Acepto los ',
     acceptTermsLinkLabel: 'términos',
     acceptTermsMiddle: ' y ',
     acceptPrivacyLinkLabel: 'políticas de privacidad',
-    acceptTermsSuffix: ' de Search Link.',
+    acceptTermsSuffix: ' de BotVex API.',
     bullet1: 'Sesión segura y cifrada con Google',
     bullet2: 'Catálogos y medios sincronizados en la nube',
-    bullet3: 'API Keys y endpoints Search Link Core al instante',
+    bullet3: 'API Keys y endpoints de BotVex API al instante',
     closePanelAria: 'Cerrar panel de cuenta',
     connectingGoogle: 'Conectando con Google…',
     continueWithGoogle: 'Continuar con Google',
-    drawerAriaGuest: 'Iniciar sesión en Search Link',
+    drawerAriaGuest: 'Iniciar sesión en BotVex API',
     errProviderNotEnabled:
       'Google OAuth aún no está habilitado en este proyecto de Supabase.',
     errRateLimit: 'Demasiados intentos en poco tiempo. Espera un momento.',
@@ -1282,13 +1286,13 @@ const ES_DICTIONARY: TranslationDictionary = {
               ? `Has alcanzado el límite diario de ${limit} consultas del plan Plus.`
               : `Has alcanzado el límite diario de ${limit} consultas. Pasa a un plan premium.`,
     dailyLimitPlaceholder: 'Límite diario alcanzado...',
-    defaultRequestError: 'No se pudo obtener respuesta de Search Link IA.',
+    defaultRequestError: 'No se pudo obtener respuesta de BotVex IA.',
     defaultStreamError: 'Error durante la respuesta en vivo.',
     defaultSuccessReply: 'Consulta completada.',
     inputAria: 'Escribe una consulta para probar el catálogo',
     inputPlaceholder: 'Pregunta por cualquier producto del catálogo...',
     liveProducts: (count) => `${count} producto${count === 1 ? '' : 's'} en vivo`,
-    networkError: 'Error de conexión con Search Link IA. Intenta de nuevo.',
+    networkError: 'Error de conexión con BotVex IA. Intenta de nuevo.',
     preparingReply: 'Preparando respuesta…',
     queryingCatalog: 'Consultando catálogo en vivo…',
     sendAria: 'Enviar mensaje',
@@ -1351,8 +1355,8 @@ const ES_DICTIONARY: TranslationDictionary = {
     serviceEndpointLink: 'Endpoint & Prueba en vivo',
     servicePausedDesktop: 'Servicio pausado',
     servicePausedMobile: 'Pausado',
-    testChatAria: (name) => `Probar ${name} con Search Link IA`,
-    testChatTitle: 'Probar con Search Link IA',
+    testChatAria: (name) => `Probar ${name} con BotVex IA`,
+    testChatTitle: 'Probar con BotVex IA',
     testLive: 'Probar en vivo',
     unnamed: 'Sin nombre',
     uploadLogoAria: 'Subir logo de organización',
@@ -1362,10 +1366,10 @@ const ES_DICTIONARY: TranslationDictionary = {
     viewStoreOf: 'Abrir Mi tienda de:',
     viewStoreTitle: 'Mi tienda',
     welcomeSubtitle:
-      'Centraliza tus catálogos, API Keys y chatbot Search Link IA en un solo lugar.',
+      'Centraliza tus catálogos, API Keys y chatbot BotVex IA en un solo lugar.',
     welcomeTitle: 'Bienvenido a tu Organización',
     moreActionsAria: (name) => `Más opciones para ${name}`,
-    menuSearchAi: 'Search IA',
+    menuSearchAi: 'BotVex IA',
     menuViewProcess: 'Ver proceso',
     menuViewSchema: 'Ver esquema',
     schemaTitle: 'Esquema',
@@ -1572,7 +1576,7 @@ const ES_DICTIONARY: TranslationDictionary = {
       'Por seguridad solo guardamos el prefijo en la nube después de crear o rotar la llave en otro navegador. Usa Rotar para generar una llave completa nueva y reemplazar la anterior al instante.',
     apiHelpStatusTitle: 'Estado del servicio',
     apiHelpStatusBody:
-      'Cuando el servicio está activo responde normalmente a las consultas del endpoint y de Search IA. Si lo pausas, las peticiones externas serán rechazadas hasta reactivarlo.',
+      'Cuando el servicio está activo responde normalmente a las consultas del endpoint y de BotVex IA. Si lo pausas, las peticiones externas serán rechazadas hasta reactivarlo.',
   },
   store: {
     emptyDescDesktop:
@@ -1619,7 +1623,7 @@ const ES_DICTIONARY: TranslationDictionary = {
     closeFullscreenAria: 'Cerrar imagen en pantalla completa',
     closeImageAria: 'Cerrar imagen',
     congratsBodyDesktop: (count) =>
-      `Tu catálogo con ${count} producto${count === 1 ? '' : 's'} ya está optimizado, mapeado en Search Link Core y listo para conectar a cualquier canal.`,
+      `Tu catálogo con ${count} producto${count === 1 ? '' : 's'} ya está optimizado, mapeado en BotVex API y listo para conectar a cualquier canal.`,
     congratsBodyMobile: (count) =>
       `${count} producto${count === 1 ? '' : 's'} optimizado${count === 1 ? '' : 's'} y listo${count === 1 ? '' : 's'} para usar en tu chatbot o tienda.`,
     congratsTitleDesktop: '¡Automatización completada!',
@@ -1669,14 +1673,14 @@ const ES_DICTIONARY: TranslationDictionary = {
     stageCompressingTitle: 'Comprimiendo imágenes…',
     stageEditorTitle: 'Editor JSON',
     stageImagesTitle: 'Imágenes del catálogo',
-    stageLifecycleFullTitle: 'Ciclo de vida · Search Link Core',
+    stageLifecycleFullTitle: 'Ciclo de vida · BotVex API',
     stageLifecycleTitle: 'Ciclo de vida',
     stageMappedDoneTitle: 'Mapeo completado',
     stageMappingTitle: 'Mapeando con IA…',
     stageMetadataTitle: 'URLs limpias',
     stageProductivityTitle: 'Productividad',
     stageReceivingTitle: 'Recibiendo URLs finales…',
-    stageUploadingTitle: 'Subiendo a Search Link Cloud…',
+    stageUploadingTitle: 'Subiendo a BotVex Cloud…',
     stageViewApiTitle: 'Tu API lista',
     removePreviewImageAria: (name) => `Quitar ${name} del lote`,
     tapBorderToExpand: 'Toca el borde para ampliar',
@@ -1684,8 +1688,8 @@ const ES_DICTIONARY: TranslationDictionary = {
     viewInBackgroundTitle: (alt) => `Ver ${alt} como fondo`,
     viewProductAria: (name) => `Ver producto ${name}`,
     viewYourOrg: 'Abrir Organización y probar en IA',
-    whyUseSearchLink: '¿Por qué usar Search Link?',
-    whyUseSearchLinkAria: 'Beneficios de Search Link',
+    whyUseSearchLink: '¿Por qué usar BotVex API?',
+    whyUseSearchLinkAria: 'Beneficios de BotVex API',
   },
   connectServer: {
     title: 'Conecta tu servidor',
@@ -1712,7 +1716,7 @@ const ES_DICTIONARY: TranslationDictionary = {
     secretHelpCloseAria: 'Cerrar guía de clave secreta',
     secretHelpWhyTitle: '¿Para qué sirve esta clave secreta?',
     secretHelpWhyBody:
-      'Es la contraseña privada entre tu cuenta de Search Link y tu servidor propio. Cada vez que Search Link envía tus productos, firma el envío con esta clave para que tu servidor confirme que los datos son auténticos y bloquee peticiones de desconocidos.',
+      'Es la contraseña privada entre tu cuenta de BotVex API y tu servidor propio. Cada vez que BotVex API envía tus productos, firma el envío con esta clave para que tu servidor confirme que los datos son auténticos y bloquee peticiones de desconocidos.',
     secretHelpVarRuleTitle: 'Qué debes configurar en tu servidor',
     secretHelpVarRuleBody:
       'En casi cualquier plataforma de servidores el proceso es el mismo: entra a las variables de entorno de tu proyecto, crea la variable con el nombre exacto de abajo y pega como valor la clave secreta que copiaste en Conecta tu servidor.',
@@ -1786,20 +1790,20 @@ const ES_DICTIONARY: TranslationDictionary = {
       `Sincronizado: ${srv} ${srv === 1 ? 'servicio' : 'servicios'} (${prod} ${prod === 1 ? 'producto' : 'productos'}) en ${ms} ms.`,
     syncNewServicesSuccess: (ms) =>
       `Conectado en modo Nuevos servicios en ${ms} ms. Cada nuevo servicio que crees se enviará automáticamente.`,
-    syncNetworkError: 'No pudimos conectar con Search Link para enviar la sincronización.',
+    syncNetworkError: 'No pudimos conectar con BotVex API para enviar la sincronización.',
     syncLiabilityConfirmText:
       'Al aceptar, confirmas que toda la responsabilidad por disponibilidad, caídas, seguridad y clientes atendidos recae únicamente sobre tu servidor bajo cualquier circunstancia.',
     disconnectAction: 'Desconectar',
     disconnectingAction: 'Desconectando…',
     disconnectConfirmPrompt:
-      'Al desconectar tu servidor, se detendrán las actualizaciones automáticas y las peticiones de tus APIs volverán a procesarse directamente en Search Link bajo los límites de tu plan actual. Para continuar, escribe:',
+      'Al desconectar tu servidor, se detendrán las actualizaciones automáticas y las peticiones de tus APIs volverán a procesarse directamente en BotVex API bajo los límites de tu plan actual. Para continuar, escribe:',
     disconnectConfirmPhrase: 'estoy de acuerdo',
     disconnectConfirmPlaceholder: 'estoy de acuerdo',
     disconnectConfirmInputAria: 'Escribe estoy de acuerdo para desconectar tu servidor',
     disconnectSuccess:
-      'Servidor desconectado. Las peticiones ahora se procesan nuevamente en Search Link.',
+      'Servidor desconectado. Las peticiones ahora se procesan nuevamente en BotVex API.',
     disconnectNetworkError:
-      'No pudimos conectar con Search Link para desconectar tu servidor.',
+      'No pudimos conectar con BotVex API para desconectar tu servidor.',
     quickServerTitle: 'Rápido y ejecutable',
     quickServerFilesAria: 'Archivos del servidor Rápido y ejecutable',
     downloadQuickServerZipAria: 'Descargar servidor Rápido y ejecutable en ZIP',
@@ -1867,7 +1871,7 @@ const ES_DICTIONARY: TranslationDictionary = {
     clearBrowserDataTitle: 'Borrar todos los datos de navegación',
     clearBrowserDataButton: 'Confirmar',
     clearBrowserDataConfirmText:
-      'Se eliminarán todos los datos locales de navegación, cookies y caché de Search Link en este dispositivo, cerrando tu sesión actual para que debas iniciar sesión nuevamente con Google. Esta acción se realiza bajo tu responsabilidad.',
+      'Se eliminarán todos los datos locales de navegación, cookies y caché de BotVex API en este dispositivo, cerrando tu sesión actual para que debas iniciar sesión nuevamente con Google. Esta acción se realiza bajo tu responsabilidad.',
     deleteAccountTitle: 'Borrar la cuenta de Google definitivamente',
     deleteAccountButton: 'Confirmar',
     deleteAccountConfirmText:
@@ -1898,10 +1902,10 @@ const ES_DICTIONARY: TranslationDictionary = {
   plans: {
     sectionAria: 'Planes disponibles',
     sectionTitle: 'Planes',
-    pageTitleDesktop: 'Planes Search Link',
+    pageTitleDesktop: 'Planes BotVex API',
     pageTitleMobile: 'Planes',
     pageSubtitle:
-      'Capacidades diseñadas para escalar tus catálogos, APIs y herramientas de Search Link.',
+      'Capacidades diseñadas para escalar tus catálogos, APIs y herramientas de BotVex API.',
     closePageAria: 'Volver al inicio',
     perMonth: '/mes',
     getPlanLabel: 'Obtener',
@@ -1921,19 +1925,19 @@ const ES_DICTIONARY: TranslationDictionary = {
     free: {
       cardAria: 'Plan Gratuito',
       name: 'Gratuito',
-      subtitle: 'Ideal para probar Search Link y publicar tu primer catálogo',
+      subtitle: 'Ideal para probar BotVex API y publicar tu primer catálogo',
       price: '$0',
       features: [
         '20 imágenes totales en tu cuenta',
         'Hasta 3 servicios y APIs activos',
-        '1,000 peticiones/mes en Search Link Core',
+        '1,000 peticiones/mes en BotVex API',
         'Límites: 20/min · 150/h · 400/día',
         'Anti-ráfagas hasta 8 req/s (12 en 3s)',
         '2 ediciones de imagen de prueba/mes',
         'Mi tienda, API Key y exportación JSON/ZIP',
         'Banco público: 1 búsqueda cada 3 min',
         'Generar imágenes con IA: no incluido (desde Plus)',
-        'Search IA: 5 consultas/día',
+        'BotVex IA: 5 consultas/día',
       ],
     },
     plus: {
@@ -1944,7 +1948,7 @@ const ES_DICTIONARY: TranslationDictionary = {
       features: [
         '80 imágenes totales en tu cuenta',
         'Hasta 5 servicios y APIs activos',
-        '8,000 peticiones/mes en Search Link Core',
+        '8,000 peticiones/mes en BotVex API',
         'Límites: 60/min · 600/h · 2,000/día',
         'Anti-ráfagas hasta 15 req/s (25 en 3s)',
         '12 ediciones de imagen/mes (2/día)',
@@ -1952,7 +1956,7 @@ const ES_DICTIONARY: TranslationDictionary = {
         'Modo Agencia, Mi tienda y seguridad rápida HMAC',
         'Banco público: 8 búsquedas/min',
         'Generar imágenes con IA: 3 imágenes/día',
-        'Search IA: 20 consultas/día',
+        'BotVex IA: 20 consultas/día',
         'Exportación PDF de tráfico, JSON y ZIP completo',
       ],
     },
@@ -1964,7 +1968,7 @@ const ES_DICTIONARY: TranslationDictionary = {
       features: [
         '160 imágenes totales en tu cuenta',
         'Hasta 10 servicios y APIs activos',
-        '25,000 peticiones/mes en Search Link Core',
+        '25,000 peticiones/mes en BotVex API',
         'Límites: 120/min · 1,500/h · 5,000/día',
         'Anti-ráfagas hasta 25 req/s (40 en 3s)',
         '30 ediciones de imagen/mes (5/día)',
@@ -1972,7 +1976,7 @@ const ES_DICTIONARY: TranslationDictionary = {
         'Modo Agencia, Mi tienda y seguridad rápida HMAC',
         'Banco público: 15 búsquedas/min',
         'Generar imágenes con IA: 8 imágenes/día',
-        'Search IA: 50 consultas/día',
+        'BotVex IA: 50 consultas/día',
         'Exportación PDF de tráfico, JSON y ZIP completo',
       ],
     },
@@ -1984,7 +1988,7 @@ const ES_DICTIONARY: TranslationDictionary = {
       features: [
         '350 imágenes totales en tu cuenta',
         'Hasta 20 servicios y APIs activos',
-        '75,000 peticiones/mes en Search Link Core',
+        '75,000 peticiones/mes en BotVex API',
         'Límites: 200/min · 3,000/h · 12,000/día',
         'Anti-ráfagas hasta 40 req/s (65 en 3s)',
         '75 ediciones de imagen/mes (10/día)',
@@ -1992,7 +1996,7 @@ const ES_DICTIONARY: TranslationDictionary = {
         'Modo Agencia, Mi tienda y seguridad rápida HMAC',
         'Banco público: 20 búsquedas/min',
         'Generar imágenes con IA: 15 imágenes/día',
-        'Search IA: 120 consultas/día',
+        'BotVex IA: 120 consultas/día',
         'Exportación PDF de tráfico, JSON y ZIP completo',
       ],
     },
@@ -2004,7 +2008,7 @@ const ES_DICTIONARY: TranslationDictionary = {
       features: [
         '600 imágenes totales en tu cuenta',
         'Hasta 50 servicios y APIs activos',
-        '150,000 peticiones/mes en Search Link Core',
+        '150,000 peticiones/mes en BotVex API',
         'Límites: 300/min · 6,000/h · 25,000/día',
         'Anti-ráfagas hasta 60 req/s (100 en 3s)',
         '150 ediciones de imagen/mes (20/día)',
@@ -2012,7 +2016,7 @@ const ES_DICTIONARY: TranslationDictionary = {
         'Modo Agencia, Mi tienda y seguridad rápida HMAC',
         'Banco público: 30 búsquedas/min',
         'Generar imágenes con IA: 30 imágenes/día',
-        'Search IA: 250 consultas/día',
+        'BotVex IA: 250 consultas/día',
         'Exportación PDF de tráfico, JSON y ZIP completo',
       ],
     },
@@ -2021,7 +2025,7 @@ const ES_DICTIONARY: TranslationDictionary = {
     title: 'Notificaciones',
     emptyTitle: 'Sin notificaciones por ahora',
     emptyDesc:
-      'Aquí recibirás los avisos oficiales sobre tus servicios, tráfico, ediciones y novedades de Search Link.',
+      'Aquí recibirás los avisos oficiales sobre tus servicios, tráfico, ediciones y novedades de BotVex API.',
     itemMenuAria: 'Opciones de la notificación',
     markUnread: 'Marcar como no leído',
     deleteItem: 'Eliminar notificación',
@@ -2029,7 +2033,7 @@ const ES_DICTIONARY: TranslationDictionary = {
     closeAria: 'Cerrar Notificaciones',
     viewRelatedLink: 'Ver documentación relacionada',
     defaultServiceName: 'tu servicio',
-    welcomeTitle: '¡Bienvenido a Search Link!',
+    welcomeTitle: '¡Bienvenido a BotVex API!',
     welcomeBody:
       'Nos alegra tenerte aquí. Puedes convertir tus catálogos en endpoints listos para cualquier IA o bot en segundos. En este espacio recibirás avisos claros sobre tus servicios, tráfico y mejoras. Recuerda que siempre puedes consultar nuestras Políticas de Privacidad en Documentaciones.',
     serviceFirstTitle: (name) => `¡Felicidades por tu primer servicio (${name})!`,
@@ -2048,7 +2052,7 @@ const ES_DICTIONARY: TranslationDictionary = {
         : 'El catálogo no pudo publicarse porque se detectó contenido no permitido por nuestras políticas de uso.',
     serviceErrorTitle: 'No pudimos completar tu servicio en este momento',
     serviceErrorBody:
-      'Ocurrió un inconveniente temporal en nuestra plataforma y tus imágenes fueron protegidas sin publicarse a medias. Disculpa las molestias, estamos mejorando Search Link para ti. Intenta de nuevo en unos instantes.',
+      'Ocurrió un inconveniente temporal en nuestra plataforma y tus imágenes fueron protegidas sin publicarse a medias. Disculpa las molestias, estamos mejorando BotVex API para ti. Intenta de nuevo en unos instantes.',
     imageEditSuccessTitle: (prod) => `Imagen actualizada: ${prod}`,
     imageEditSuccessBody: (prod, srv) =>
       `La nueva imagen de «${prod}» en ${srv} ya se comprimió, guardó y mapeó correctamente.`,
@@ -2092,7 +2096,7 @@ const ES_DICTIONARY: TranslationDictionary = {
       `Tras la pausa preventiva aplicada en «${srv}», el origen de las peticiones se detuvo y el tráfico volvió a la normalidad sin necesidad de un bloqueo prolongado.`,
     serverConnectedTitle: 'Servidor propio conectado correctamente',
     serverConnectedBody: (servicesCount, productsCount) =>
-      `Tu servidor quedó conectado a Search Link y sincronizó ${servicesCount} servicio${servicesCount === 1 ? '' : 's'} con ${productsCount} producto${productsCount === 1 ? '' : 's'}.`,
+      `Tu servidor quedó conectado a BotVex API y sincronizó ${servicesCount} servicio${servicesCount === 1 ? '' : 's'} con ${productsCount} producto${productsCount === 1 ? '' : 's'}.`,
     serverUpdatedTitle: 'Actualización enviada a tu servidor',
     serverUpdatedBody: (serviceName, servicesCount, productsCount) =>
       serviceName
@@ -2179,7 +2183,7 @@ const EN_DICTIONARY: TranslationDictionary = {
     adminExtractOnlyNotice: (count) =>
       `Admin test mode: ${count} image${count === 1 ? '' : 's'} extracted from domain (stopped after extraction, no compression or AI mapping).`,
     domainRightsPromptQuestion:
-      'By confirming, you agree that you own these images or hold a valid license and permission to use them, under your sole responsibility and not Search Link’s.',
+      'By confirming, you agree that you own these images or hold a valid license and permission to use them, under your sole responsibility and not BotVex API’s.',
     domainRightsPromptAccept: 'Accept',
     domainRightsPromptConfirm: 'Confirm',
     storageFirstDocLink: 'Catalog Extraction',
@@ -2202,7 +2206,7 @@ const EN_DICTIONARY: TranslationDictionary = {
     uploadImageError: 'Failed to upload image.',
     mapImageError: 'Failed to render and map image with AI.',
     serviceDefaultPrefix: (name) => `${name} Service`,
-    coreSavedNotice: 'Service & API saved to Search Link Core.',
+    coreSavedNotice: 'Service & API saved to BotVex API.',
     coreUpdatedNotice: 'Service updated with your new products.',
     imageFallbackAlt: (index) => `Image ${index}`,
     openAccountMenuAria: (name) => `Open account menu (${name})`,
@@ -2235,9 +2239,9 @@ const EN_DICTIONARY: TranslationDictionary = {
   imageBank: {
     openAria: 'Search image bank',
     openTitle: 'Search images',
-    brandTitle: 'Search Link Pexels',
+    brandTitle: 'BotVex Pexels',
     publicBankNotice:
-      'This service uses the Pexels and Pixabay public image banks. By using them, you agree they belong to those public banks and neither to you nor Search Link, with permission to use. See:',
+      'This service uses the Pexels and Pixabay public image banks. By using them, you agree they belong to those public banks and neither to you nor BotVex API, with permission to use. See:',
     publicBankLinkLabel: 'pexels.com',
     publicBankSecondLinkLabel: 'pixabay.com',
     savedAria: 'View saved images',
@@ -2275,7 +2279,7 @@ const EN_DICTIONARY: TranslationDictionary = {
   examples: {
     sectionAria: 'Automation examples',
     sectionTitle: 'Automation examples',
-    sectionSubtitle: 'How Search Link works across different messaging platforms',
+    sectionSubtitle: 'How BotVex API works across different messaging platforms',
     cardAria: (platformLabel) => `${platformLabel} example`,
     visitorName: 'Visitor',
     items: {
@@ -2417,7 +2421,7 @@ const EN_DICTIONARY: TranslationDictionary = {
     languageManualSavedNote: 'Language manually selected.',
     languageOptionsAria: 'Available languages',
     languageSectionPrompt:
-      'Choose the language for the entire interface and Search Link AI.',
+      'Choose the language for the entire interface and BotVex AI.',
     languagesTitle: 'Available languages',
     myStore: 'My store',
     organization: 'Organization',
@@ -2425,6 +2429,7 @@ const EN_DICTIONARY: TranslationDictionary = {
     signOutError: 'Could not sign out. Please try again.',
     usernameLabel: 'Name',
     documentation: 'Documentation',
+    companyDocumentation: 'Search Link Core — Official Company',
     privacyAndUse: 'Privacy and Usage Policies',
     termsAndConditions: 'Terms and Conditions',
     contentPolicies: 'Content Policies',
@@ -2437,6 +2442,7 @@ const EN_DICTIONARY: TranslationDictionary = {
     imageEditDocumentation: 'Image editing documentation',
     subscriptionsDocumentation: 'Subscriptions documentation',
     extractionDocumentation: 'Catalog Extraction',
+    implementationDocumentation: 'Implementation Manual (No-Code & API)',
     comingSoon: 'Coming soon',
     connectServer: 'Connect your server',
     closeConnectServerAria: 'Close Connect your server',
@@ -2454,19 +2460,19 @@ const EN_DICTIONARY: TranslationDictionary = {
     paidAccountCrownAria: 'Paid plan account',
   },
   auth: {
-    acceptTermsLabel: 'I accept the Search Link terms of service and privacy policy.',
-    acceptTermsPrefix: 'I accept the Search Link ',
+    acceptTermsLabel: 'I accept the BotVex API terms of service and privacy policy.',
+    acceptTermsPrefix: 'I accept the BotVex API ',
     acceptTermsLinkLabel: 'terms of service',
     acceptTermsMiddle: ' and ',
     acceptPrivacyLinkLabel: 'privacy policy',
     acceptTermsSuffix: '.',
     bullet1: 'Encrypted Google authentication',
     bullet2: 'Cloud-synced catalogs & optimized media',
-    bullet3: 'Instant Search Link Core API Keys & endpoints',
+    bullet3: 'Instant BotVex API Keys & endpoints',
     closePanelAria: 'Close account panel',
     connectingGoogle: 'Connecting with Google…',
     continueWithGoogle: 'Continue with Google',
-    drawerAriaGuest: 'Sign in to Search Link',
+    drawerAriaGuest: 'Sign in to BotVex API',
     errProviderNotEnabled:
       'Google OAuth is not enabled yet on this Supabase project.',
     errRateLimit: 'Too many requests. Please wait a moment.',
@@ -2509,14 +2515,14 @@ const EN_DICTIONARY: TranslationDictionary = {
               ? `You reached the daily limit of ${limit} queries on the Plus plan.`
               : `You reached the daily limit of ${limit} queries. Upgrade to a premium plan.`,
     dailyLimitPlaceholder: 'Daily limit reached...',
-    defaultRequestError: 'Could not get a response from Search Link AI.',
+    defaultRequestError: 'Could not get a response from BotVex AI.',
     defaultStreamError: 'Error during live response stream.',
     defaultSuccessReply: 'Query completed.',
     inputAria: 'Ask a question to test your catalog',
     inputPlaceholder: 'Ask about any product in the catalog...',
     liveProducts: (count) =>
       `${count} live product${count === 1 ? '' : 's'}`,
-    networkError: 'Connection error with Search Link AI. Please try again.',
+    networkError: 'Connection error with BotVex AI. Please try again.',
     preparingReply: 'Preparing reply…',
     queryingCatalog: 'Querying live catalog…',
     sendAria: 'Send message',
@@ -2579,8 +2585,8 @@ const EN_DICTIONARY: TranslationDictionary = {
     serviceEndpointLink: 'Endpoint & Live Test',
     servicePausedDesktop: 'Service paused',
     servicePausedMobile: 'Paused',
-    testChatAria: (name) => `Test ${name} with Search Link AI`,
-    testChatTitle: 'Test with Search Link AI',
+    testChatAria: (name) => `Test ${name} with BotVex AI`,
+    testChatTitle: 'Test with BotVex AI',
     testLive: 'Test live',
     unnamed: 'Unnamed',
     uploadLogoAria: 'Upload organization logo',
@@ -2590,10 +2596,10 @@ const EN_DICTIONARY: TranslationDictionary = {
     viewStoreOf: 'Open My store for:',
     viewStoreTitle: 'My store',
     welcomeSubtitle:
-      'Centralize your catalogs, API Keys, and Search Link AI chatbot in one place.',
+      'Centralize your catalogs, API Keys, and BotVex AI chatbot in one place.',
     welcomeTitle: 'Welcome to your Organization',
     moreActionsAria: (name) => `More options for ${name}`,
-    menuSearchAi: 'Search AI',
+    menuSearchAi: 'BotVex AI',
     menuViewProcess: 'View process',
     menuViewSchema: 'View schema',
     schemaTitle: 'Schema',
@@ -2800,7 +2806,7 @@ const EN_DICTIONARY: TranslationDictionary = {
       'For security, only the key prefix is stored in the cloud after being created or rotated in another browser. Use Rotate to generate a brand-new full key and replace the previous one immediately.',
     apiHelpStatusTitle: 'Service status',
     apiHelpStatusBody:
-      'When active, this service responds normally to endpoint and Search AI requests. If paused, external API calls are rejected until you turn it back on.',
+      'When active, this service responds normally to endpoint and BotVex AI requests. If paused, external API calls are rejected until you turn it back on.',
   },
   store: {
     emptyDescDesktop: 'This service does not have any saved products yet.',
@@ -2846,7 +2852,7 @@ const EN_DICTIONARY: TranslationDictionary = {
     closeFullscreenAria: 'Close fullscreen image',
     closeImageAria: 'Close image',
     congratsBodyDesktop: (count) =>
-      `Your catalog with ${count} product${count === 1 ? '' : 's'} is optimized, mapped in Search Link Core, and ready to connect to any channel.`,
+      `Your catalog with ${count} product${count === 1 ? '' : 's'} is optimized, mapped in BotVex API, and ready to connect to any channel.`,
     congratsBodyMobile: (count) =>
       `${count} product${count === 1 ? '' : 's'} optimized and ready to use in your chatbot or store.`,
     congratsTitleDesktop: 'Automation complete!',
@@ -2896,14 +2902,14 @@ const EN_DICTIONARY: TranslationDictionary = {
     stageCompressingTitle: 'Compressing images…',
     stageEditorTitle: 'JSON Editor',
     stageImagesTitle: 'Catalog images',
-    stageLifecycleFullTitle: 'Lifecycle · Search Link Core',
+    stageLifecycleFullTitle: 'Lifecycle · BotVex API',
     stageLifecycleTitle: 'Lifecycle',
     stageMappedDoneTitle: 'Mapping complete',
     stageMappingTitle: 'Mapping with AI…',
     stageMetadataTitle: 'Clean URLs',
     stageProductivityTitle: 'Productivity',
     stageReceivingTitle: 'Receiving final URLs…',
-    stageUploadingTitle: 'Uploading to Search Link Cloud…',
+    stageUploadingTitle: 'Uploading to BotVex Cloud…',
     stageViewApiTitle: 'Your API ready',
     removePreviewImageAria: (name) => `Remove ${name} from batch`,
     tapBorderToExpand: 'Tap border to expand',
@@ -2911,8 +2917,8 @@ const EN_DICTIONARY: TranslationDictionary = {
     viewInBackgroundTitle: (alt) => `Preview ${alt} as background`,
     viewProductAria: (name) => `View product ${name}`,
     viewYourOrg: 'Open Organization & test in AI',
-    whyUseSearchLink: 'Why use Search Link?',
-    whyUseSearchLinkAria: 'Search Link benefits',
+    whyUseSearchLink: 'Why use BotVex API?',
+    whyUseSearchLinkAria: 'BotVex API benefits',
   },
   connectServer: {
     title: 'Connect your server',
@@ -2939,7 +2945,7 @@ const EN_DICTIONARY: TranslationDictionary = {
     secretHelpCloseAria: 'Close secret key guide',
     secretHelpWhyTitle: 'What is this secret key for?',
     secretHelpWhyBody:
-      'It is a private password shared only between Search Link and your server. Every time Search Link sends catalog updates, it signs the request with this key so your server can verify it came from your account and block strangers.',
+      'It is a private password shared only between BotVex API and your server. Every time BotVex API sends catalog updates, it signs the request with this key so your server can verify it came from your account and block strangers.',
     secretHelpVarRuleTitle: 'What to set on your server',
     secretHelpVarRuleBody:
       'On almost every server host the setup is identical: open your project environment variables, create the variable with the exact name below, and paste the secret key you copied from Connect your server as its value.',
@@ -3013,20 +3019,20 @@ const EN_DICTIONARY: TranslationDictionary = {
       `Synced: ${srv} ${srv === 1 ? 'service' : 'services'} (${prod} ${prod === 1 ? 'product' : 'products'}) in ${ms} ms.`,
     syncNewServicesSuccess: (ms) =>
       `Connected in New services mode in ${ms} ms. Any new service you create will sync automatically.`,
-    syncNetworkError: 'Could not reach Search Link to run the sync.',
+    syncNetworkError: 'Could not reach BotVex API to run the sync.',
     syncLiabilityConfirmText:
       'By accepting, you confirm that full responsibility for availability, downtime, security, and served clients rests solely with your server under any circumstances.',
     disconnectAction: 'Disconnect',
     disconnectingAction: 'Disconnecting…',
     disconnectConfirmPrompt:
-      'Disconnecting your server stops automatic updates and routes your API requests back to Search Link under your current plan limits. To continue, type:',
+      'Disconnecting your server stops automatic updates and routes your API requests back to BotVex API under your current plan limits. To continue, type:',
     disconnectConfirmPhrase: 'I agree',
     disconnectConfirmPlaceholder: 'I agree',
     disconnectConfirmInputAria: 'Type I agree to disconnect your server',
     disconnectSuccess:
-      'Server disconnected. Requests are now handled again by Search Link.',
+      'Server disconnected. Requests are now handled again by BotVex API.',
     disconnectNetworkError:
-      'Could not reach Search Link to disconnect your server.',
+      'Could not reach BotVex API to disconnect your server.',
     quickServerTitle: 'Quick & Runnable',
     quickServerFilesAria: 'Quick & Runnable server files',
     downloadQuickServerZipAria: 'Download Quick & Runnable server ZIP',
@@ -3094,7 +3100,7 @@ const EN_DICTIONARY: TranslationDictionary = {
     clearBrowserDataTitle: 'Clear all browsing data',
     clearBrowserDataButton: 'Confirm',
     clearBrowserDataConfirmText:
-      'All local Search Link browsing data, cookies, and cached storage on this device will be cleared, signing you out so you must sign in again with Google. This action is carried out under your responsibility.',
+      'All local BotVex API browsing data, cookies, and cached storage on this device will be cleared, signing you out so you must sign in again with Google. This action is carried out under your responsibility.',
     deleteAccountTitle: 'Permanently delete Google account',
     deleteAccountButton: 'Confirm',
     deleteAccountConfirmText:
@@ -3125,10 +3131,10 @@ const EN_DICTIONARY: TranslationDictionary = {
   plans: {
     sectionAria: 'Available plans',
     sectionTitle: 'Plans',
-    pageTitleDesktop: 'Search Link Plans',
+    pageTitleDesktop: 'BotVex API Plans',
     pageTitleMobile: 'Plans',
     pageSubtitle:
-      'Tiers built to scale your catalogs, APIs, and Search Link developer tools.',
+      'Tiers built to scale your catalogs, APIs, and BotVex API developer tools.',
     closePageAria: 'Back to home',
     perMonth: '/mo',
     getPlanLabel: 'Get',
@@ -3148,19 +3154,19 @@ const EN_DICTIONARY: TranslationDictionary = {
     free: {
       cardAria: 'Free Plan',
       name: 'Free',
-      subtitle: 'Ideal to try Search Link and publish your first catalog',
+      subtitle: 'Ideal to try BotVex API and publish your first catalog',
       price: '$0',
       features: [
         '20 total images in your account',
         'Up to 3 active services & APIs',
-        '1,000 requests/mo on Search Link Core',
+        '1,000 requests/mo on BotVex API',
         'Rate limits: 20/min · 150/hr · 400/day',
         'Burst protection up to 8 req/s (12 per 3s)',
         '2 trial image edits/mo',
         'My store, API Key & JSON/ZIP exports',
         'Public bank: 1 search every 3 min',
         'AI image generation: not included (from Plus)',
-        'Search IA: 5 queries/day',
+        'BotVex IA: 5 queries/day',
       ],
     },
     plus: {
@@ -3171,7 +3177,7 @@ const EN_DICTIONARY: TranslationDictionary = {
       features: [
         '80 total images in your account',
         'Up to 5 active services & APIs',
-        '8,000 requests/mo on Search Link Core',
+        '8,000 requests/mo on BotVex API',
         'Rate limits: 60/min · 600/hr · 2,000/day',
         'Burst protection up to 15 req/s (25 per 3s)',
         '12 image edits/mo (2/day)',
@@ -3179,7 +3185,7 @@ const EN_DICTIONARY: TranslationDictionary = {
         'Agency Mode, My store & HMAC fast security',
         'Public bank: 8 searches/min',
         'AI image generation: 3 images/day',
-        'Search IA: 20 queries/day',
+        'BotVex IA: 20 queries/day',
         'Full PDF traffic reports, JSON & ZIP exports',
       ],
     },
@@ -3191,7 +3197,7 @@ const EN_DICTIONARY: TranslationDictionary = {
       features: [
         '160 total images in your account',
         'Up to 10 active services & APIs',
-        '25,000 requests/mo on Search Link Core',
+        '25,000 requests/mo on BotVex API',
         'Rate limits: 120/min · 1,500/hr · 5,000/day',
         'Burst protection up to 25 req/s (40 per 3s)',
         '30 image edits/mo (5/day)',
@@ -3199,7 +3205,7 @@ const EN_DICTIONARY: TranslationDictionary = {
         'Agency Mode, My store & HMAC fast security',
         'Public bank: 15 searches/min',
         'AI image generation: 8 images/day',
-        'Search IA: 50 queries/day',
+        'BotVex IA: 50 queries/day',
         'Full PDF traffic reports, JSON & ZIP exports',
       ],
     },
@@ -3211,7 +3217,7 @@ const EN_DICTIONARY: TranslationDictionary = {
       features: [
         '350 total images in your account',
         'Up to 20 active services & APIs',
-        '75,000 requests/mo on Search Link Core',
+        '75,000 requests/mo on BotVex API',
         'Rate limits: 200/min · 3,000/hr · 12,000/day',
         'Burst protection up to 40 req/s (65 per 3s)',
         '75 image edits/mo (10/day)',
@@ -3219,7 +3225,7 @@ const EN_DICTIONARY: TranslationDictionary = {
         'Agency Mode, My store & HMAC fast security',
         'Public bank: 20 searches/min',
         'AI image generation: 15 images/day',
-        'Search IA: 120 queries/day',
+        'BotVex IA: 120 queries/day',
         'Full PDF traffic reports, JSON & ZIP exports',
       ],
     },
@@ -3231,7 +3237,7 @@ const EN_DICTIONARY: TranslationDictionary = {
       features: [
         '600 total images in your account',
         'Up to 50 active services & APIs',
-        '150,000 requests/mo on Search Link Core',
+        '150,000 requests/mo on BotVex API',
         'Rate limits: 300/min · 6,000/hr · 25,000/day',
         'Burst protection up to 60 req/s (100 per 3s)',
         '150 image edits/mo (20/day)',
@@ -3239,7 +3245,7 @@ const EN_DICTIONARY: TranslationDictionary = {
         'Agency Mode, My store & HMAC fast security',
         'Public bank: 30 searches/min',
         'AI image generation: 30 images/day',
-        'Search IA: 250 queries/day',
+        'BotVex IA: 250 queries/day',
         'Full PDF traffic reports, JSON & ZIP exports',
       ],
     },
@@ -3248,7 +3254,7 @@ const EN_DICTIONARY: TranslationDictionary = {
     title: 'Notifications',
     emptyTitle: 'No notifications yet',
     emptyDesc:
-      'Official updates about your services, traffic limits, image edits, and Search Link improvements will appear here.',
+      'Official updates about your services, traffic limits, image edits, and BotVex API improvements will appear here.',
     itemMenuAria: 'Notification options',
     markUnread: 'Mark as unread',
     deleteItem: 'Delete notification',
@@ -3256,7 +3262,7 @@ const EN_DICTIONARY: TranslationDictionary = {
     closeAria: 'Close Notifications',
     viewRelatedLink: 'Read related documentation',
     defaultServiceName: 'your service',
-    welcomeTitle: 'Welcome to Search Link!',
+    welcomeTitle: 'Welcome to BotVex API!',
     welcomeBody:
       'Glad to have you here. You can turn your catalogs into AI-ready APIs in seconds. This is where we keep you informed about your services, traffic, and platform improvements. You can always review our Privacy Policy inside Documentation.',
     serviceFirstTitle: (name) => `Congrats on your first service (${name})!`,
@@ -3275,7 +3281,7 @@ const EN_DICTIONARY: TranslationDictionary = {
         : 'The catalog could not be published because prohibited content was detected under our policies.',
     serviceErrorTitle: 'We could not finish creating your service',
     serviceErrorBody:
-      'A temporary issue happened on our platform and your images were safely kept out of partial publication. We apologize for the inconvenience—we are continuously improving Search Link. Please try again shortly.',
+      'A temporary issue happened on our platform and your images were safely kept out of partial publication. We apologize for the inconvenience—we are continuously improving BotVex API. Please try again shortly.',
     imageEditSuccessTitle: (prod) => `Image updated: ${prod}`,
     imageEditSuccessBody: (prod, srv) =>
       `The new image for “${prod}” in ${srv} was compressed, stored, and mapped successfully.`,
@@ -3286,7 +3292,7 @@ const EN_DICTIONARY: TranslationDictionary = {
         : `The new image for “${prod}” was rejected under our content policies. Your previous image remains unchanged.`,
     imageEditErrorTitle: (prod) => `Could not update “${prod}”`,
     imageEditErrorBody: (prod) =>
-      `A temporary platform issue prevented updating “${prod}”. Your previous image remains intact and safe. Sorry for the inconvenience—we are working to improve Search Link.`,
+      `A temporary platform issue prevented updating “${prod}”. Your previous image remains intact and safe. Sorry for the inconvenience—we are working to improve BotVex API.`,
     trafficFirstRequestTitle: (srv) => `First API request received on ${srv}`,
     trafficFirstRequestBody: (srv) =>
       `Great news! Your service “${srv}” just received its very first real API request.`,
@@ -3319,7 +3325,7 @@ const EN_DICTIONARY: TranslationDictionary = {
       `After the preventive pause on “${srv}”, the sender backed off and traffic returned to normal without needing an extended block.`,
     serverConnectedTitle: 'Own server connected successfully',
     serverConnectedBody: (servicesCount, productsCount) =>
-      `Your server is now connected to Search Link and synced ${servicesCount} service${servicesCount === 1 ? '' : 's'} with ${productsCount} product${productsCount === 1 ? '' : 's'}.`,
+      `Your server is now connected to BotVex API and synced ${servicesCount} service${servicesCount === 1 ? '' : 's'} with ${productsCount} product${productsCount === 1 ? '' : 's'}.`,
     serverUpdatedTitle: 'Server update delivered',
     serverUpdatedBody: (serviceName, servicesCount, productsCount) =>
       serviceName
@@ -3406,7 +3412,7 @@ const PT_DICTIONARY: TranslationDictionary = {
     adminExtractOnlyNotice: (count) =>
       `Modo teste admin: ${count} image${count === 1 ? 'm extraída' : 'ns extraídas'} do domínio (parado após a extração, sem compressão nem mapeamento IA).`,
     domainRightsPromptQuestion:
-      'Ao confirmar, você concorda que estas imagens são de sua propriedade ou possui licença e permissão de uso, sob sua exclusiva responsabilidade e não do Search Link.',
+      'Ao confirmar, você concorda que estas imagens são de sua propriedade ou possui licença e permissão de uso, sob sua exclusiva responsabilidade e não da BotVex API.',
     domainRightsPromptAccept: 'Aceitar',
     domainRightsPromptConfirm: 'Confirmar',
     storageFirstDocLink: 'Extração de catálogo',
@@ -3429,7 +3435,7 @@ const PT_DICTIONARY: TranslationDictionary = {
     uploadImageError: 'Erro ao enviar a imagem.',
     mapImageError: 'Erro ao renderizar e mapear a imagem com IA.',
     serviceDefaultPrefix: (name) => `Serviço ${name}`,
-    coreSavedNotice: 'Serviço e API salvos no Search Link Core.',
+    coreSavedNotice: 'Serviço e API salvos na BotVex API.',
     coreUpdatedNotice: 'Serviço atualizado com os novos produtos.',
     imageFallbackAlt: (index) => `Imagem ${index}`,
     openAccountMenuAria: (name) => `Abrir menu da conta (${name})`,
@@ -3462,9 +3468,9 @@ const PT_DICTIONARY: TranslationDictionary = {
   imageBank: {
     openAria: 'Buscar imagens no banco de imagens',
     openTitle: 'Buscar imagens',
-    brandTitle: 'Search Link Pexels',
+    brandTitle: 'BotVex Pexels',
     publicBankNotice:
-      'Este serviço utiliza os bancos públicos do Pexels e Pixabay. Ao usá-las, você aceita que pertencem a esses bancos públicos e não a você nem ao Search Link, com permissão de uso. Veja:',
+      'Este serviço utiliza os bancos públicos do Pexels e Pixabay. Ao usá-las, você aceita que pertencem a esses bancos públicos e não a você nem à BotVex API, com permissão de uso. Veja:',
     publicBankLinkLabel: 'pexels.com',
     publicBankSecondLinkLabel: 'pixabay.com',
     savedAria: 'Ver imagens salvas',
@@ -3502,7 +3508,7 @@ const PT_DICTIONARY: TranslationDictionary = {
   examples: {
     sectionAria: 'Exemplos de automações',
     sectionTitle: 'Exemplos de automações',
-    sectionSubtitle: 'Como o Search Link atua em diferentes plataformas',
+    sectionSubtitle: 'Como a BotVex API atua em diferentes plataformas',
     cardAria: (platformLabel) => `Exemplo no ${platformLabel}`,
     visitorName: 'Visitante',
     items: {
@@ -3644,7 +3650,7 @@ const PT_DICTIONARY: TranslationDictionary = {
     languageManualSavedNote: 'Idioma selecionado manualmente.',
     languageOptionsAria: 'Idiomas disponíveis',
     languageSectionPrompt:
-      'Escolha o idioma de toda a interface e do Search Link IA.',
+      'Escolha o idioma de toda a interface e do BotVex IA.',
     languagesTitle: 'Idiomas disponíveis',
     myStore: 'Minha loja',
     organization: 'Organização',
@@ -3652,6 +3658,7 @@ const PT_DICTIONARY: TranslationDictionary = {
     signOutError: 'Não foi possível sair. Tente novamente.',
     usernameLabel: 'Nome',
     documentation: 'Documentações',
+    companyDocumentation: 'Search Link Core — Empresa oficial',
     privacyAndUse: 'Políticas de privacidade e uso',
     termsAndConditions: 'Termos e condições',
     contentPolicies: 'Políticas de conteúdo',
@@ -3664,6 +3671,7 @@ const PT_DICTIONARY: TranslationDictionary = {
     imageEditDocumentation: 'Documentação de edição de imagens',
     subscriptionsDocumentation: 'Documentação de assinaturas',
     extractionDocumentation: 'Extração de catálogo',
+    implementationDocumentation: 'Manual de implementação (No-Code e API)',
     comingSoon: 'Em breve',
     connectServer: 'Conecte seu servidor',
     closeConnectServerAria: 'Fechar Conecte seu servidor',
@@ -3682,19 +3690,19 @@ const PT_DICTIONARY: TranslationDictionary = {
   },
   auth: {
     acceptTermsLabel:
-      'Aceito os termos de serviço e a política de privacidade do Search Link.',
+      'Aceito os termos de serviço e a política de privacidade da BotVex API.',
     acceptTermsPrefix: 'Aceito os ',
     acceptTermsLinkLabel: 'termos de serviço',
     acceptTermsMiddle: ' e a ',
     acceptPrivacyLinkLabel: 'política de privacidade',
-    acceptTermsSuffix: ' do Search Link.',
+    acceptTermsSuffix: ' da BotVex API.',
     bullet1: 'Sessão segura e criptografada com Google',
     bullet2: 'Catálogos e mídias sincronizados na nuvem',
-    bullet3: 'API Keys e endpoints Search Link Core na hora',
+    bullet3: 'API Keys e endpoints da BotVex API na hora',
     closePanelAria: 'Fechar painel da conta',
     connectingGoogle: 'Conectando com o Google…',
     continueWithGoogle: 'Continuar com o Google',
-    drawerAriaGuest: 'Entrar no Search Link',
+    drawerAriaGuest: 'Entrar na BotVex API',
     errProviderNotEnabled:
       'O Google OAuth ainda não está ativado neste projeto Supabase.',
     errRateLimit: 'Muitas tentativas seguidas. Aguarde um instante.',
@@ -3737,14 +3745,14 @@ const PT_DICTIONARY: TranslationDictionary = {
               ? `Você atingiu o limite diário de ${limit} consultas no plano Plus.`
               : `Você atingiu o limite diário de ${limit} consultas. Mude para um plano premium.`,
     dailyLimitPlaceholder: 'Limite diário atingido...',
-    defaultRequestError: 'Não foi possível obter resposta do Search Link IA.',
+    defaultRequestError: 'Não foi possível obter resposta do BotVex IA.',
     defaultStreamError: 'Erro durante a resposta ao vivo.',
     defaultSuccessReply: 'Consulta concluída.',
     inputAria: 'Digite uma pergunta para testar o catálogo',
     inputPlaceholder: 'Pergunte sobre qualquer produto do catálogo...',
     liveProducts: (count) =>
       `${count} produto${count === 1 ? '' : 's'} ao vivo`,
-    networkError: 'Erro de conexão com o Search Link IA. Tente novamente.',
+    networkError: 'Erro de conexão com o BotVex IA. Tente novamente.',
     preparingReply: 'Preparando resposta…',
     queryingCatalog: 'Consultando catálogo ao vivo…',
     sendAria: 'Enviar mensagem',
@@ -3807,8 +3815,8 @@ const PT_DICTIONARY: TranslationDictionary = {
     serviceEndpointLink: 'Endpoint & Teste ao vivo',
     servicePausedDesktop: 'Serviço pausado',
     servicePausedMobile: 'Pausado',
-    testChatAria: (name) => `Testar ${name} com Search Link IA`,
-    testChatTitle: 'Testar com Search Link IA',
+    testChatAria: (name) => `Testar ${name} com BotVex IA`,
+    testChatTitle: 'Testar com BotVex IA',
     testLive: 'Testar ao vivo',
     unnamed: 'Sem nome',
     uploadLogoAria: 'Enviar logo da organização',
@@ -3818,10 +3826,10 @@ const PT_DICTIONARY: TranslationDictionary = {
     viewStoreOf: 'Abrir Minha loja de:',
     viewStoreTitle: 'Minha loja',
     welcomeSubtitle:
-      'Centralize seus catálogos, API Keys e chatbot Search Link IA em um só lugar.',
+      'Centralize seus catálogos, API Keys e chatbot BotVex IA em um só lugar.',
     welcomeTitle: 'Bem-vindo à sua Organização',
     moreActionsAria: (name) => `Mais opções para ${name}`,
-    menuSearchAi: 'Search IA',
+    menuSearchAi: 'BotVex IA',
     menuViewProcess: 'Ver processo',
     menuViewSchema: 'Ver esquema',
     schemaTitle: 'Esquema',
@@ -4028,7 +4036,7 @@ const PT_DICTIONARY: TranslationDictionary = {
       'Por segurança, apenas o prefixo é salvo na nuvem após criar ou rotacionar a chave em outro navegador. Use Rotacionar para gerar uma chave completa nova e substituir a anterior na hora.',
     apiHelpStatusTitle: 'Estado do serviço',
     apiHelpStatusBody:
-      'Quando o serviço está ativo, ele responde normalmente às consultas do endpoint e do Search IA. Se for pausado, as requisições externas são recusadas até reativar.',
+      'Quando o serviço está ativo, ele responde normalmente às consultas do endpoint e do BotVex IA. Se for pausado, as requisições externas são recusadas até reativar.',
   },
   store: {
     emptyDescDesktop:
@@ -4075,7 +4083,7 @@ const PT_DICTIONARY: TranslationDictionary = {
     closeFullscreenAria: 'Fechar imagem em tela cheia',
     closeImageAria: 'Fechar imagem',
     congratsBodyDesktop: (count) =>
-      `Seu catálogo com ${count} produto${count === 1 ? '' : 's'} está otimizado, mapeado no Search Link Core e pronto para conectar a qualquer canal.`,
+      `Seu catálogo com ${count} produto${count === 1 ? '' : 's'} está otimizado, mapeado na BotVex API e pronto para conectar a qualquer canal.`,
     congratsBodyMobile: (count) =>
       `${count} produto${count === 1 ? '' : 's'} otimizado${count === 1 ? '' : 's'} e pronto${count === 1 ? '' : 's'} para usar no seu chatbot ou loja.`,
     congratsTitleDesktop: 'Automação concluída!',
@@ -4125,14 +4133,14 @@ const PT_DICTIONARY: TranslationDictionary = {
     stageCompressingTitle: 'Comprimindo imagens…',
     stageEditorTitle: 'Editor JSON',
     stageImagesTitle: 'Imagens do catálogo',
-    stageLifecycleFullTitle: 'Ciclo de vida · Search Link Core',
+    stageLifecycleFullTitle: 'Ciclo de vida · BotVex API',
     stageLifecycleTitle: 'Ciclo de vida',
     stageMappedDoneTitle: 'Mapeamento concluído',
     stageMappingTitle: 'Mapeando com IA…',
     stageMetadataTitle: 'URLs limpas',
     stageProductivityTitle: 'Produtividade',
     stageReceivingTitle: 'Recebendo URLs finais…',
-    stageUploadingTitle: 'Enviando para o Search Link Cloud…',
+    stageUploadingTitle: 'Enviando para o BotVex Cloud…',
     stageViewApiTitle: 'Sua API pronta',
     removePreviewImageAria: (name) => `Remover ${name} do lote`,
     tapBorderToExpand: 'Toque na borda para ampliar',
@@ -4140,8 +4148,8 @@ const PT_DICTIONARY: TranslationDictionary = {
     viewInBackgroundTitle: (alt) => `Ver ${alt} como fundo`,
     viewProductAria: (name) => `Ver produto ${name}`,
     viewYourOrg: 'Abrir Organização e testar na IA',
-    whyUseSearchLink: 'Por que usar o Search Link?',
-    whyUseSearchLinkAria: 'Benefícios do Search Link',
+    whyUseSearchLink: 'Por que usar o BotVex API?',
+    whyUseSearchLinkAria: 'Benefícios do BotVex API',
   },
   connectServer: {
     title: 'Conecte seu servidor',
@@ -4168,7 +4176,7 @@ const PT_DICTIONARY: TranslationDictionary = {
     secretHelpCloseAria: 'Fechar guia da chave secreta',
     secretHelpWhyTitle: 'Para que serve esta chave secreta?',
     secretHelpWhyBody:
-      'É a senha privada compartilhada apenas entre o Search Link e o seu servidor. Sempre que o Search Link envia atualizações, ele assina a requisição com essa chave para que o servidor confirme que veio da sua conta e bloqueie desconhecidos.',
+      'É a senha privada compartilhada apenas entre a BotVex API e o seu servidor. Sempre que a BotVex API envia atualizações, ela assina a requisição com essa chave para que o servidor confirme que veio da sua conta e bloqueie desconhecidos.',
     secretHelpVarRuleTitle: 'O que você precisa configurar no servidor',
     secretHelpVarRuleBody:
       'Em quase todos os provedores o processo é igual: abra as variáveis de ambiente do projeto, crie a variável com o nome exato abaixo e cole como valor a chave secreta copiada em Conecte seu servidor.',
@@ -4242,20 +4250,20 @@ const PT_DICTIONARY: TranslationDictionary = {
       `Sincronizado: ${srv} ${srv === 1 ? 'serviço' : 'serviços'} (${prod} ${prod === 1 ? 'produto' : 'produtos'}) em ${ms} ms.`,
     syncNewServicesSuccess: (ms) =>
       `Conectado no modo Novos serviços em ${ms} ms. Cada novo serviço criado será enviado automaticamente.`,
-    syncNetworkError: 'Não foi possível conectar ao Search Link para sincronizar.',
+    syncNetworkError: 'Não foi possível conectar à BotVex API para sincronizar.',
     syncLiabilityConfirmText:
       'Ao aceitar, você confirma que toda a responsabilidade por disponibilidade, quedas, segurança e clientes atendidos recai exclusivamente sobre o seu servidor em qualquer circunstância.',
     disconnectAction: 'Desconectar',
     disconnectingAction: 'Desconectando…',
     disconnectConfirmPrompt:
-      'Ao desconectar seu servidor, as atualizações automáticas serão interrompidas e as requisições das suas APIs voltarão a ser processadas diretamente no Search Link dentro dos limites do seu plano atual. Para continuar, digite:',
+      'Ao desconectar seu servidor, as atualizações automáticas serão interrompidas e as requisições das suas APIs voltarão a ser processadas diretamente na BotVex API dentro dos limites do seu plano atual. Para continuar, digite:',
     disconnectConfirmPhrase: 'estou de acordo',
     disconnectConfirmPlaceholder: 'estou de acordo',
     disconnectConfirmInputAria: 'Digite estou de acordo para desconectar seu servidor',
     disconnectSuccess:
-      'Servidor desconectado. As requisições agora voltam a ser processadas pelo Search Link.',
+      'Servidor desconectado. As requisições agora voltam a ser processadas pela BotVex API.',
     disconnectNetworkError:
-      'Não foi possível conectar ao Search Link para desconectar seu servidor.',
+      'Não foi possível conectar à BotVex API para desconectar seu servidor.',
     quickServerTitle: 'Rápido e executável',
     quickServerFilesAria: 'Arquivos do servidor Rápido e executável',
     downloadQuickServerZipAria: 'Baixar servidor Rápido e executável em ZIP',
@@ -4323,7 +4331,7 @@ const PT_DICTIONARY: TranslationDictionary = {
     clearBrowserDataTitle: 'Limpar todos os dados de navegação',
     clearBrowserDataButton: 'Confirmar',
     clearBrowserDataConfirmText:
-      'Todos os dados locais de navegação, cookies e cache do Search Link neste dispositivo serão apagados, encerrando sua sessão para que você precise entrar novamente com o Google. Esta ação é executada sob sua responsabilidade.',
+      'Todos os dados locais de navegação, cookies e cache da BotVex API neste dispositivo serão apagados, encerrando sua sessão para que você precise entrar novamente com o Google. Esta ação é executada sob sua responsabilidade.',
     deleteAccountTitle: 'Excluir conta Google definitivamente',
     deleteAccountButton: 'Confirmar',
     deleteAccountConfirmText:
@@ -4354,10 +4362,10 @@ const PT_DICTIONARY: TranslationDictionary = {
   plans: {
     sectionAria: 'Planos disponíveis',
     sectionTitle: 'Planos',
-    pageTitleDesktop: 'Planos Search Link',
+    pageTitleDesktop: 'Planos BotVex API',
     pageTitleMobile: 'Planos',
     pageSubtitle:
-      'Capacidades pensadas para escalar seus catálogos, APIs e ferramentas do Search Link.',
+      'Capacidades pensadas para escalar seus catálogos, APIs e ferramentas da BotVex API.',
     closePageAria: 'Voltar ao início',
     perMonth: '/mês',
     getPlanLabel: 'Obter',
@@ -4377,19 +4385,19 @@ const PT_DICTIONARY: TranslationDictionary = {
     free: {
       cardAria: 'Plano Gratuito',
       name: 'Gratuito',
-      subtitle: 'Ideal para testar o Search Link e publicar seu primeiro catálogo',
+      subtitle: 'Ideal para testar a BotVex API e publicar seu primeiro catálogo',
       price: '$0',
       features: [
         '20 imagens totais na sua conta',
         'Até 3 serviços e APIs ativos',
-        '1.000 requisições/mês no Search Link Core',
+        '1.000 requisições/mês na BotVex API',
         'Limites: 20/min · 150/h · 400/dia',
         'Anti-rajadas até 8 req/s (12 em 3s)',
         '2 edições de imagem de teste/mês',
         'Minha loja, API Key e exportação JSON/ZIP',
         'Banco público: 1 busca a cada 3 min',
         'Gerar imagens com IA: não incluído (a partir do Plus)',
-        'Search IA: 5 consultas/dia',
+        'BotVex IA: 5 consultas/dia',
       ],
     },
     plus: {
@@ -4400,7 +4408,7 @@ const PT_DICTIONARY: TranslationDictionary = {
       features: [
         '80 imagens totais na sua conta',
         'Até 5 serviços e APIs ativos',
-        '8.000 requisições/mês no Search Link Core',
+        '8.000 requisições/mês na BotVex API',
         'Limites: 60/min · 600/h · 2.000/dia',
         'Anti-rajadas até 15 req/s (25 em 3s)',
         '12 edições de imagem/mês (2/dia)',
@@ -4408,7 +4416,7 @@ const PT_DICTIONARY: TranslationDictionary = {
         'Modo Agência, Minha loja e segurança rápida HMAC',
         'Banco público: 8 buscas/min',
         'Gerar imagens com IA: 3 imagens/dia',
-        'Search IA: 20 consultas/dia',
+        'BotVex IA: 20 consultas/dia',
         'Exportação PDF de tráfego, JSON e ZIP completo',
       ],
     },
@@ -4420,7 +4428,7 @@ const PT_DICTIONARY: TranslationDictionary = {
       features: [
         '160 imagens totais na sua conta',
         'Até 10 serviços e APIs ativos',
-        '25.000 requisições/mês no Search Link Core',
+        '25.000 requisições/mês na BotVex API',
         'Limites: 120/min · 1.500/h · 5.000/dia',
         'Anti-rajadas até 25 req/s (40 em 3s)',
         '30 edições de imagem/mês (5/dia)',
@@ -4428,7 +4436,7 @@ const PT_DICTIONARY: TranslationDictionary = {
         'Modo Agência, Minha loja e segurança rápida HMAC',
         'Banco público: 15 buscas/min',
         'Gerar imagens com IA: 8 imagens/dia',
-        'Search IA: 50 consultas/dia',
+        'BotVex IA: 50 consultas/dia',
         'Exportação PDF de tráfego, JSON e ZIP completo',
       ],
     },
@@ -4440,7 +4448,7 @@ const PT_DICTIONARY: TranslationDictionary = {
       features: [
         '350 imagens totais na sua conta',
         'Até 20 serviços e APIs ativos',
-        '75.000 requisições/mês no Search Link Core',
+        '75.000 requisições/mês na BotVex API',
         'Limites: 200/min · 3.000/h · 12.000/dia',
         'Anti-rajadas até 40 req/s (65 em 3s)',
         '75 edições de imagem/mês (10/dia)',
@@ -4448,7 +4456,7 @@ const PT_DICTIONARY: TranslationDictionary = {
         'Modo Agência, Minha loja e segurança rápida HMAC',
         'Banco público: 20 buscas/min',
         'Gerar imagens com IA: 15 imagens/dia',
-        'Search IA: 120 consultas/dia',
+        'BotVex IA: 120 consultas/dia',
         'Exportação PDF de tráfego, JSON e ZIP completo',
       ],
     },
@@ -4460,7 +4468,7 @@ const PT_DICTIONARY: TranslationDictionary = {
       features: [
         '600 imagens totais na sua conta',
         'Até 50 serviços e APIs ativos',
-        '150.000 requisições/mês no Search Link Core',
+        '150.000 requisições/mês na BotVex API',
         'Limites: 300/min · 6.000/h · 25.000/dia',
         'Anti-rajadas até 60 req/s (100 em 3s)',
         '150 edições de imagem/mês (20/dia)',
@@ -4468,7 +4476,7 @@ const PT_DICTIONARY: TranslationDictionary = {
         'Modo Agência, Minha loja e segurança rápida HMAC',
         'Banco público: 30 buscas/min',
         'Gerar imagens com IA: 30 imagens/dia',
-        'Search IA: 250 consultas/dia',
+        'BotVex IA: 250 consultas/dia',
         'Exportação PDF de tráfego, JSON e ZIP completo',
       ],
     },
@@ -4477,7 +4485,7 @@ const PT_DICTIONARY: TranslationDictionary = {
     title: 'Notificações',
     emptyTitle: 'Nenhuma notificação por enquanto',
     emptyDesc:
-      'Aqui você receberá avisos oficiais sobre seus serviços, limites de tráfego, edições de imagens e novidades do Search Link.',
+      'Aqui você receberá avisos oficiais sobre seus serviços, limites de tráfego, edições de imagens e novidades da BotVex API.',
     itemMenuAria: 'Opções da notificação',
     markUnread: 'Marcar como não lida',
     deleteItem: 'Excluir notificação',
@@ -4485,7 +4493,7 @@ const PT_DICTIONARY: TranslationDictionary = {
     closeAria: 'Fechar Notificações',
     viewRelatedLink: 'Ver documentação relacionada',
     defaultServiceName: 'seu serviço',
-    welcomeTitle: 'Bem-vindo ao Search Link!',
+    welcomeTitle: 'Bem-vindo à BotVex API!',
     welcomeBody:
       'Que bom ter você por aqui. Transforme seus catálogos em APIs prontas para qualquer IA ou bot em segundos. Aqui enviaremos avisos claros sobre serviços, tráfego e melhorias. Você pode consultar nossas Políticas de Privacidade em Documentações quando quiser.',
     serviceFirstTitle: (name) => `Parabéns pelo seu primeiro serviço (${name})!`,
@@ -4504,7 +4512,7 @@ const PT_DICTIONARY: TranslationDictionary = {
         : 'O catálogo não pôde ser publicado porque detectamos conteúdo não permitido por nossas políticas.',
     serviceErrorTitle: 'Não foi possível concluir seu serviço agora',
     serviceErrorBody:
-      'Ocorreu uma falha temporária na nossa plataforma e suas imagens foram protegidas sem publicação parcial. Pedimos desculpas pelo transtorno — estamos sempre melhorando o Search Link. Tente novamente em instantes.',
+      'Ocorreu uma falha temporária na nossa plataforma e suas imagens foram protegidas sem publicação parcial. Pedimos desculpas pelo transtorno — estamos sempre melhorando a BotVex API. Tente novamente em instantes.',
     imageEditSuccessTitle: (prod) => `Imagem atualizada: ${prod}`,
     imageEditSuccessBody: (prod, srv) =>
       `A nova imagem de “${prod}” em ${srv} foi comprimida, salva e mapeada com sucesso.`,
@@ -4548,7 +4556,7 @@ const PT_DICTIONARY: TranslationDictionary = {
       `Após a pausa preventiva em “${srv}”, a origem parou e o tráfego voltou ao normal sem exigir bloqueio prolongado.`,
     serverConnectedTitle: 'Servidor próprio conectado com sucesso',
     serverConnectedBody: (servicesCount, productsCount) =>
-      `Seu servidor foi conectado ao Search Link e sincronizou ${servicesCount} serviço${servicesCount === 1 ? '' : 's'} com ${productsCount} produto${productsCount === 1 ? '' : 's'}.`,
+      `Seu servidor foi conectado à BotVex API e sincronizou ${servicesCount} serviço${servicesCount === 1 ? '' : 's'} com ${productsCount} produto${productsCount === 1 ? '' : 's'}.`,
     serverUpdatedTitle: 'Atualização enviada ao seu servidor',
     serverUpdatedBody: (serviceName, servicesCount, productsCount) =>
       serviceName

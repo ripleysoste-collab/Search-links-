@@ -211,7 +211,7 @@ function normalizeCategories(categories?: string[]): string[] {
 
 function getSafeOrgName(name?: string): string {
   const trimmed = (name || '').trim();
-  if (!trimmed || trimmed === 'Sin nombre') return 'Search Link Organization';
+  if (!trimmed || trimmed === 'Sin nombre') return 'BotVex Organization';
   return trimmed;
 }
 
@@ -219,7 +219,7 @@ function buildServiceOpenApiSchemaObject(
   input: SchemaExportInput,
 ): Record<string, unknown> {
   const { serverOrigin, servicePath } = resolveSlugAndEndpoint(input);
-  const serviceName = (input.serviceName || '').trim() || 'Catálogo Search Link';
+  const serviceName = (input.serviceName || '').trim() || 'Catálogo BotVex API';
   const orgName = getSafeOrgName(input.organizationName);
   const categories = normalizeCategories(input.categories);
   const categoriesHint =
@@ -230,14 +230,14 @@ function buildServiceOpenApiSchemaObject(
   return {
     openapi: '3.1.0',
     info: {
-      title: `${serviceName} · Search Link Core API`,
+      title: `${serviceName} · BotVex API`,
       version: '1.0.0',
-      description: `Esquema oficial de conexión para bots y agentes IA de ${orgName}. Permite buscar productos en vivo y obtener URLs WebP optimizadas listas para WhatsApp, Telegram, web chat o automatizaciones.${categoriesHint}`,
+      description: `Esquema oficial de conexión para bots y agentes IA de ${orgName} en BotVex API (operada por Search Link Core). Permite buscar productos en vivo y obtener URLs WebP optimizadas listas para WhatsApp, Telegram, web chat o automatizaciones.${categoriesHint}`,
     },
     servers: [
       {
         url: serverOrigin,
-        description: 'Search Link Core Production API',
+        description: 'BotVex API Production Server',
       },
     ],
     security: [{ ApiKeyAuth: [] }, { BearerAuth: [] }],
@@ -315,7 +315,7 @@ function buildServiceOpenApiSchemaObject(
           type: 'apiKey',
           in: 'header',
           name: 'x-api-key',
-          description: 'Tu API Key de Search Link Core (prefijo sl_core_...).',
+          description: 'Tu API Key de BotVex API (prefijo sl_core_...).',
         },
         BearerAuth: {
           type: 'http',
@@ -423,13 +423,13 @@ export function buildServiceOpenApiSchemaJson(input: SchemaExportInput): string 
 
 export function buildQuickSecuritySchemaJson(input: SchemaExportInput): string {
   const { endpointUrl, slug } = resolveSlugAndEndpoint(input);
-  const serviceName = (input.serviceName || '').trim() || 'Catálogo Search Link';
+  const serviceName = (input.serviceName || '').trim() || 'Catálogo BotVex API';
   const locale = input.locale || 'es';
 
   if (locale === 'en') {
     return JSON.stringify(
       {
-        feature: 'Quick Security · Search Link Core',
+        feature: 'Quick Security · BotVex API',
         version: '2.0',
         service: {
           name: serviceName,
@@ -494,7 +494,7 @@ export function buildQuickSecuritySchemaJson(input: SchemaExportInput): string {
   if (locale === 'pt') {
     return JSON.stringify(
       {
-        feature: 'Segurança rápida · Search Link Core',
+        feature: 'Segurança rápida · BotVex API',
         version: '2.0',
         service: {
           name: serviceName,
@@ -558,7 +558,7 @@ export function buildQuickSecuritySchemaJson(input: SchemaExportInput): string {
 
   return JSON.stringify(
     {
-      feature: 'Seguridad rápida · Search Link Core',
+      feature: 'Seguridad rápida · BotVex API',
       version: '2.0',
       servicio: {
         nombre: serviceName,
@@ -685,11 +685,11 @@ function buildReadmeText(input: SchemaExportInput): string {
 
   if (locale === 'en') {
     return [
-      `${orgName} — ${serviceName} · Search Link Core Integration Bundle`,
+      `${orgName} — ${serviceName} · BotVex API Integration Bundle`,
       '====================================================================',
       '',
       'Files included in this ZIP:',
-      '- openapi-search-link.json     OpenAPI 3.1.0 schema (ChatGPT Actions, LangChain, Voiceflow, Botpress)',
+      '- openapi-botvex-api.json      OpenAPI 3.1.0 schema (ChatGPT Actions, LangChain, Voiceflow, Botpress)',
       '- bot-integration-config.json  Quick HTTP config & query template for n8n, Make, WhatsApp & Telegram bots',
       '- bot-system-prompt.txt        Ready-to-paste AI agent instructions',
       '',
@@ -700,18 +700,18 @@ function buildReadmeText(input: SchemaExportInput): string {
       '- Alt header   : Authorization: Bearer <YOUR_SL_CORE_API_KEY>',
       '',
       'Note: For security, this export uses a placeholder key. Copy or regenerate your',
-      'full `sl_core_...` key inside Organization -> View API Key in Search Link.',
+      'full `sl_core_...` key inside Organization -> View API Key in BotVex API.',
       '',
     ].join('\n');
   }
 
   if (locale === 'pt') {
     return [
-      `${orgName} — ${serviceName} · Pacote de Integração Search Link Core`,
+      `${orgName} — ${serviceName} · Pacote de Integração BotVex API`,
       '====================================================================',
       '',
       'Arquivos incluídos neste ZIP:',
-      '- openapi-search-link.json     Esquema OpenAPI 3.1.0 (ChatGPT Actions, LangChain, Voiceflow, Botpress)',
+      '- openapi-botvex-api.json      Esquema OpenAPI 3.1.0 (ChatGPT Actions, LangChain, Voiceflow, Botpress)',
       '- bot-integration-config.json  Configuração HTTP rápida para n8n, Make, WhatsApp e bots do Telegram',
       '- bot-system-prompt.txt        Prompt de sistema pronto para o seu agente de IA',
       '',
@@ -728,11 +728,11 @@ function buildReadmeText(input: SchemaExportInput): string {
   }
 
   return [
-    `${orgName} — ${serviceName} · Paquete de Integración Search Link Core`,
+    `${orgName} — ${serviceName} · Paquete de Integración BotVex API`,
     '====================================================================',
     '',
     'Archivos incluidos en este ZIP:',
-    '- openapi-search-link.json     Esquema OpenAPI 3.1.0 (ChatGPT Actions, LangChain, Voiceflow, Botpress)',
+    '- openapi-botvex-api.json      Esquema OpenAPI 3.1.0 (ChatGPT Actions, LangChain, Voiceflow, Botpress)',
     '- bot-integration-config.json  Configuración HTTP rápida para n8n, Make, WhatsApp y bots de Telegram',
     '- bot-system-prompt.txt        Instrucciones (System Prompt) listas para pegar en tu agente IA',
     '',
@@ -752,13 +752,14 @@ function buildServiceSchemaBundleFiles(
   input: SchemaExportInput,
 ): Array<{ name: string; content: string }> {
   const { slug, endpointUrl } = resolveSlugAndEndpoint(input);
-  const serviceName = (input.serviceName || '').trim() || 'Catálogo Search Link';
+  const serviceName = (input.serviceName || '').trim() || 'Catálogo BotVex API';
   const orgName = getSafeOrgName(input.organizationName);
   const categories = normalizeCategories(input.categories);
 
   const openApiJson = buildServiceOpenApiSchemaJson(input);
   const integrationConfig = JSON.stringify(
     {
+      platform: 'BotVex API',
       system: 'Search Link Core',
       version: '1.0',
       organization: orgName,
@@ -795,7 +796,7 @@ function buildServiceSchemaBundleFiles(
   );
 
   return [
-    { name: 'openapi-search-link.json', content: openApiJson },
+    { name: 'openapi-botvex-api.json', content: openApiJson },
     { name: 'bot-integration-config.json', content: integrationConfig },
     { name: 'bot-system-prompt.txt', content: buildBotSystemPrompt(input) },
     { name: 'README.txt', content: buildReadmeText(input) },
@@ -810,7 +811,7 @@ function sanitizeZipFilePrefix(raw: string): string {
     .replace(/[^a-z0-9_-]+/g, '-')
     .replace(/^-+|-+$/g, '')
     .slice(0, 48);
-  return cleaned || 'search-link-schema';
+  return cleaned || 'botvex-api-schema';
 }
 
 export function downloadServiceSchemaZip(input: SchemaExportInput): void {
@@ -820,7 +821,7 @@ export function downloadServiceSchemaZip(input: SchemaExportInput): void {
   const filePrefix = sanitizeZipFilePrefix(
     input.serviceSlug || input.serviceName || slug,
   );
-  const filename = `${filePrefix}-search-link-schema.zip`;
+  const filename = `${filePrefix}-botvex-api-schema.zip`;
 
   const objectUrl = URL.createObjectURL(blob);
   const anchor = document.createElement('a');

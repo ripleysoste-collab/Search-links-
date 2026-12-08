@@ -27,7 +27,7 @@ export function PlanesPage({ onClose, onOpenDocumentation }: PlanesPageProps) {
 
   useEffect(() => {
     const previousTitle = document.title;
-    document.title = `${t.plans.pageTitleDesktop} — Search Link`;
+    document.title = `${t.plans.pageTitleDesktop} — BotVex API`;
     return () => {
       document.title = previousTitle;
     };

@@ -145,7 +145,7 @@ const TOUR_SCENES: readonly TourSceneConfig[] = [
   {
     id: 'store-search-ai',
     durationMs: 11000,
-    tag: { es: 'Mi Tienda · Search IA', en: 'My Store · Search AI', pt: 'Minha Loja · Search IA' },
+    tag: { es: 'Mi Tienda · BotVex IA', en: 'My Store · BotVex AI', pt: 'Minha Loja · BotVex IA' },
     caption: {
       es: 'Pregunta en lenguaje natural y encuentra el producto',
       en: 'Ask naturally and match products right away',
@@ -563,10 +563,10 @@ export function MobilePlatformSketchTour({
 
   const ariaLabel =
     langKey === 'en'
-      ? 'Animated visual tour of how Search Link works'
+      ? 'Animated visual tour of how BotVex API works'
       : langKey === 'pt'
-        ? 'Animação visual explicando como o Search Link funciona'
-        : 'Animación visual explicando cómo funciona Search Link';
+        ? 'Animação visual explicando como a BotVex API funciona'
+        : 'Animación visual explicando cómo funciona BotVex API';
 
   const d = (seconds: number) => (isActivelyPaused ? 0 : seconds);
 

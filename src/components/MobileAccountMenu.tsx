@@ -820,6 +820,18 @@ export function MobileAccountMenu({
                                 type="button"
                                 onClick={() => {
                                   onCloseMenu();
+                                  onOpenDocumentation('company');
+                                }}
+                                className="w-full py-2 px-1.5 text-left text-[13px] font-medium text-slate-900 hover:text-black hover:bg-slate-100/75 rounded-lg transition-colors cursor-pointer"
+                              >
+                                {t.menu.companyDocumentation}
+                              </button>
+                            </li>
+                            <li>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  onCloseMenu();
                                   onOpenDocumentation('privacy');
                                 }}
                                 className="w-full py-2 px-1.5 text-left text-[13px] font-medium text-slate-900 hover:text-black hover:bg-slate-100/75 rounded-lg transition-colors cursor-pointer"
@@ -945,6 +957,18 @@ export function MobileAccountMenu({
                                 className="w-full py-2 px-1.5 text-left text-[13px] font-medium text-slate-900 hover:text-black hover:bg-slate-100/75 rounded-lg transition-colors cursor-pointer"
                               >
                                 {t.menu.extractionDocumentation}
+                              </button>
+                            </li>
+                            <li>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  onCloseMenu();
+                                  onOpenDocumentation('implementation-guide');
+                                }}
+                                className="w-full py-2 px-1.5 text-left text-[13px] font-medium text-slate-900 hover:text-black hover:bg-slate-100/75 rounded-lg transition-colors cursor-pointer"
+                              >
+                                {t.menu.implementationDocumentation}
                               </button>
                             </li>
                             <li>

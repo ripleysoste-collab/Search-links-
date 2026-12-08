@@ -1512,7 +1512,7 @@ export function MobileCatalogCarousel({
                               {t.pipeline.credentialsReadyTitle}
                             </p>
                             <span className="text-[10px] font-medium text-slate-400 shrink-0">
-                              Search Link Core
+                              BotVex API
                             </span>
                           </div>
                           <p className="text-[11px] text-slate-500 mt-0.5 leading-snug">

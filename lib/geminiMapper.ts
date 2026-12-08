@@ -1,11 +1,24 @@
 import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
+import {
+  getConfiguredVisionAgents,
+  isVisionAgentConfigured,
+  isVisionAgentCoolingDown,
+  recordVisionAgentSuccess,
+  recordVisionAgentTransientError,
+  type VisionAgentId,
+} from './globalAiQueue.ts';
+import {
+  callCloudflareVisionMapper,
+  CloudflareVisionCallError,
+} from './cloudflareVisionMapper.ts';
+import {
+  callGroqVisionMapper,
+  GroqVisionCallError,
+} from './groqVisionMapper.ts';
 import { isValidMediaKey, readImageFromR2 } from './r2Storage.ts';
 
-export const GEMINI_MAPPER_MODEL = 'gemini-4-hydrogen';
-export const GEMINI_MAPPER_FALLBACK_MODELS = [
-  'gemini-4-hydrogen',
-  'gemini-3.1-flash-lite',
-] as const;
+export const GEMINI_MAPPER_MODEL = 'gemini-3.1-flash-lite';
+export const GEMINI_MAPPER_FALLBACK_MODELS = ['gemini-3.1-flash-lite'] as const;
 
 const DEPRECATED_GEMINI_MODELS = new Set([
   'gemini-1.5-flash',
@@ -169,6 +182,9 @@ const SAFETY_BLOCK_REASONS = new Set([
   'SPII',
 ]);
 
+const MAPPER_SYSTEM_INSTRUCTION =
+  'Eres un auditor de seguridad comercial y catalogador experto en e-commerce. Verificas que no exista desnudez explícita, abuso, gore o violencia real (sin bloquear lencería o utensilios comerciales limpios), cuentas cada capa/pieza/color/textura visible y respondes exclusivamente JSON válido en español.';
+
 const MAPPER_PROMPT_TEXT =
   'Audita SEGURIDAD y detalle visual milimétrico para catálogo e-commerce sin inventar precios, tallas ni marcas ilegibles.\n\n' +
   'PASO 0 ("moderacion"):\n' +
@@ -283,17 +299,184 @@ function isTransientGeminiError(msg: string): boolean {
   );
 }
 
+type RawMapperJson = Partial<MappedImageMetadata> & {
+  moderacion?: GeminiModerationResult;
+};
+
+function normalizeRawMappedPayload(
+  parsed: RawMapperJson,
+  imageUrl: string,
+): MappedImageMetadata {
+  if (parsed.moderacion && parsed.moderacion.aprobada === false) {
+    const policySeverity: PolicySeverity =
+      parsed.moderacion.severidad === 'extreme' ? 'extreme' : 'moderate';
+    const policyCategory = sanitizeString(
+      parsed.moderacion.categoria,
+      'policy_violation',
+    );
+    const motivoUsuario = sanitizeString(
+      parsed.moderacion.motivo_usuario,
+      'Esta imagen infringe nuestras políticas de seguridad (desnudez explícita, actos sexuales o violencia) y fue rechazada.',
+    );
+    throw new GeminiMapError(motivoUsuario, 'policy', {
+      policySeverity,
+      policyCategory,
+    });
+  }
+
+  const nombre = sanitizeString(parsed.nombre, 'Producto catalogado');
+  const categoria = sanitizeString(parsed.categoria, 'General');
+
+  const rawVisual = parsed.analisis_visual;
+  let analisisVisual: VisualInspectionDetails | undefined;
+
+  if (rawVisual && typeof rawVisual === 'object') {
+    const count =
+      typeof rawVisual.cantidad_productos_visibles === 'number' &&
+      Number.isFinite(rawVisual.cantidad_productos_visibles)
+        ? Math.max(1, Math.trunc(rawVisual.cantidad_productos_visibles))
+        : 1;
+    const conteoDetallado = sanitizeString(
+      rawVisual.conteo_detallado,
+      '1 unidad principal visible.',
+    );
+    const colores = sanitizeStringArray(rawVisual.colores);
+    const formaYEstructura = sanitizeString(
+      rawVisual.forma_y_estructura,
+      'Estructura estándar acorde a la categoría.',
+    );
+    const materialesYTexturas = sanitizeStringArray(
+      rawVisual.materiales_y_texturas,
+    );
+    const tamanoMinimoEstimado = sanitizeString(
+      rawVisual.tamano_minimo_estimado,
+      'Estimación visual estándar según proporción del encuadre.',
+    );
+    const microDetalles = sanitizeString(
+      rawVisual.micro_detalles,
+      'Sin microdetalles adicionales legibles.',
+    );
+
+    analisisVisual = {
+      cantidad_productos_visibles: count,
+      conteo_detallado: conteoDetallado,
+      colores,
+      forma_y_estructura: formaYEstructura,
+      materiales_y_texturas: materialesYTexturas,
+      tamano_minimo_estimado: tamanoMinimoEstimado,
+      micro_detalles: microDetalles,
+    };
+  }
+
+  const fallbackDescription = analisisVisual
+    ? `${nombre}. ${analisisVisual.forma_y_estructura} ${analisisVisual.conteo_detallado} ${analisisVisual.tamano_minimo_estimado}`
+    : 'Imagen procesada con inspección visual y lista para responder consultas de clientes.';
+  const descripcion = sanitizeString(parsed.descripcion, fallbackDescription);
+
+  return {
+    nombre,
+    categoria,
+    descripcion,
+    ...(analisisVisual ? { analisis_visual: analisisVisual } : {}),
+    url: imageUrl,
+  };
+}
+
+function buildAgentSequence(preferredAgent?: VisionAgentId): VisionAgentId[] {
+  const configured = getConfiguredVisionAgents();
+  if (!preferredAgent || !configured.includes(preferredAgent)) {
+    return [...configured].sort((a, b) => {
+      const aCool = isVisionAgentCoolingDown(a) ? 1 : 0;
+      const bCool = isVisionAgentCoolingDown(b) ? 1 : 0;
+      return aCool - bCool;
+    });
+  }
+
+  const rest = configured
+    .filter((a) => a !== preferredAgent)
+    .sort((a, b) => {
+      const aCool = isVisionAgentCoolingDown(a) ? 1 : 0;
+      const bCool = isVisionAgentCoolingDown(b) ? 1 : 0;
+      return aCool - bCool;
+    });
+
+  return [preferredAgent, ...rest];
+}
+
+async function mapSingleAttemptWithGeminiSdk(options: {
+  apiKey: string;
+  model: string;
+  imageBase64: string;
+  mimeType: string;
+  imageUrl: string;
+}): Promise<MappedImageMetadata> {
+  const ai = getGeminiClient(options.apiKey);
+  const thinkingConfig = getThinkingConfigForModel(options.model);
+
+  const response = await withTimeout(
+    ai.models.generateContent({
+      model: options.model,
+      contents: {
+        parts: [
+          {
+            inlineData: {
+              mimeType: options.mimeType,
+              data: options.imageBase64,
+            },
+          },
+          { text: MAPPER_PROMPT_TEXT },
+        ],
+      },
+      config: {
+        systemInstruction: MAPPER_SYSTEM_INSTRUCTION,
+        ...(thinkingConfig ? { thinkingConfig } : {}),
+        responseMimeType: 'application/json',
+        responseSchema: MAPPER_RESPONSE_SCHEMA,
+      },
+    }),
+    GEMINI_REQUEST_TIMEOUT_MS,
+    options.model,
+  );
+
+  const candidate = response.candidates?.[0];
+  const finishReason = String(candidate?.finishReason || '').toUpperCase();
+  const blockReason = String(
+    response.promptFeedback?.blockReason || '',
+  ).toUpperCase();
+  if (
+    SAFETY_BLOCK_REASONS.has(finishReason) ||
+    SAFETY_BLOCK_REASONS.has(blockReason)
+  ) {
+    throw new GeminiMapError(
+      'Esta imagen contiene desnudez explícita, contenido sexual o violencia grave e infringe nuestras políticas de seguridad.',
+      'policy',
+      {
+        policySeverity: 'extreme',
+        policyCategory: 'native_safety_block',
+      },
+    );
+  }
+
+  const rawText = (response.text ?? '{}').trim();
+  const parsed = JSON.parse(rawText) as RawMapperJson;
+  return normalizeRawMappedPayload(parsed, options.imageUrl);
+}
+
 export async function mapStoredImageWithGemini(options: {
   key?: string;
   imageUrl: string;
   dataBase64?: string;
   mimeType?: string;
+  preferredAgent?: VisionAgentId;
   maxAttempts?: number;
 }): Promise<MappedImageMetadata> {
-  const apiKey = getGeminiApiKey();
-  if (!apiKey) {
+  const hasGemini = isVisionAgentConfigured('gemini');
+  const hasGroq = isVisionAgentConfigured('groq');
+  const hasCloudflare = isVisionAgentConfigured('cloudflare');
+
+  if (!hasGemini && !hasGroq && !hasCloudflare) {
     throw new GeminiMapError(
-      'Falta GEMINI_API_KEY en el servidor (agrégalo en las variables de entorno de Render).',
+      'Falta GEMINI_API_KEY, GROQ_API_KEY o CLOUDFLARE_WORKERS_AI_API_TOKEN en el servidor (agrégalo en las variables de entorno).',
       'auth',
     );
   }
@@ -330,147 +513,172 @@ export async function mapStoredImageWithGemini(options: {
     throw new GeminiMapError('La imagen para mapear está vacía.', 'fatal');
   }
 
-  const ai = getGeminiClient(apiKey);
-  const candidateModels = resolveCandidateModels();
+  const agentSequence = buildAgentSequence(options.preferredAgent);
+  const geminiModels = resolveCandidateModels();
   const maxAttempts =
     typeof options.maxAttempts === 'number' && options.maxAttempts >= 1
-      ? Math.min(6, Math.max(candidateModels.length, Math.trunc(options.maxAttempts)))
-      : 4;
+      ? Math.min(6, Math.max(agentSequence.length, Math.trunc(options.maxAttempts)))
+      : Math.max(3, agentSequence.length * 2);
 
-  const attemptedModels: string[] = [];
+  const attemptedAgents: string[] = [];
+  let geminiModelIdx = 0;
 
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-    const model = candidateModels[(attempt - 1) % candidateModels.length];
-    if (!attemptedModels.includes(model)) {
-      attemptedModels.push(model);
+    const agent = agentSequence[(attempt - 1) % agentSequence.length];
+    const nextAgent = agentSequence[attempt % agentSequence.length];
+    const switchingAgent = nextAgent !== agent;
+
+    if (agent === 'groq') {
+      try {
+        const { payload, model } = await callGroqVisionMapper({
+          imageBase64,
+          mimeType: resolvedMimeType,
+          systemInstruction: MAPPER_SYSTEM_INSTRUCTION,
+          promptText: MAPPER_PROMPT_TEXT,
+        });
+        if (!attemptedAgents.includes(`groq:${model}`)) {
+          attemptedAgents.push(`groq:${model}`);
+        }
+        const normalized = normalizeRawMappedPayload(
+          payload as RawMapperJson,
+          options.imageUrl,
+        );
+        recordVisionAgentSuccess('groq');
+        return normalized;
+      } catch (err) {
+        if (err instanceof GeminiMapError) {
+          throw err;
+        }
+
+        const groqErr =
+          err instanceof GroqVisionCallError
+            ? err
+            : new GroqVisionCallError(
+                err instanceof Error ? err.message : 'Error en Groq Vision',
+                'transient',
+              );
+
+        if (!attemptedAgents.includes('groq')) {
+          attemptedAgents.push('groq');
+        }
+
+        if (groqErr.kind === 'auth') {
+          if ((hasGemini || hasCloudflare) && attempt < maxAttempts) {
+            recordVisionAgentTransientError('groq', 30_000);
+            continue;
+          }
+          throw new GeminiMapError(groqErr.message, 'auth');
+        }
+
+        if (attempt < maxAttempts) {
+          recordVisionAgentTransientError(
+            'groq',
+            groqErr.retryAfterMs ?? (groqErr.kind === 'fatal' ? 12_000 : undefined),
+          );
+          const delayMs = switchingAgent ? 250 : attempt === 1 ? 900 : 2_000;
+          await new Promise((resolve) =>
+            setTimeout(resolve, delayMs + Math.floor(Math.random() * 200)),
+          );
+          continue;
+        }
+
+        if (groqErr.kind === 'transient') {
+          recordVisionAgentTransientError('groq', groqErr.retryAfterMs);
+          throw new GeminiMapError(
+            `${groqErr.message} (${attemptedAgents.join(' -> ')})`,
+            'transient',
+          );
+        }
+
+        throw new GeminiMapError(groqErr.message, 'fatal');
+      }
     }
 
-    const thinkingConfig = getThinkingConfigForModel(model);
+    if (agent === 'cloudflare') {
+      try {
+        const { payload, model } = await callCloudflareVisionMapper({
+          imageBase64,
+          mimeType: resolvedMimeType,
+          systemInstruction: MAPPER_SYSTEM_INSTRUCTION,
+          promptText: MAPPER_PROMPT_TEXT,
+        });
+        if (!attemptedAgents.includes(`cf:${model}`)) {
+          attemptedAgents.push(`cf:${model}`);
+        }
+        const normalized = normalizeRawMappedPayload(
+          payload as RawMapperJson,
+          options.imageUrl,
+        );
+        recordVisionAgentSuccess('cloudflare');
+        return normalized;
+      } catch (err) {
+        if (err instanceof GeminiMapError) {
+          throw err;
+        }
+
+        const cfErr =
+          err instanceof CloudflareVisionCallError
+            ? err
+            : new CloudflareVisionCallError(
+                err instanceof Error ? err.message : 'Error en Cloudflare Workers AI Vision',
+                'transient',
+              );
+
+        if (!attemptedAgents.includes('cloudflare')) {
+          attemptedAgents.push('cloudflare');
+        }
+
+        if (cfErr.kind === 'auth') {
+          if ((hasGemini || hasGroq) && attempt < maxAttempts) {
+            recordVisionAgentTransientError('cloudflare', 30_000);
+            continue;
+          }
+          throw new GeminiMapError(cfErr.message, 'auth');
+        }
+
+        if (attempt < maxAttempts) {
+          recordVisionAgentTransientError(
+            'cloudflare',
+            cfErr.retryAfterMs ?? (cfErr.kind === 'fatal' ? 12_000 : undefined),
+          );
+          const delayMs = switchingAgent ? 250 : attempt === 1 ? 900 : 2_000;
+          await new Promise((resolve) =>
+            setTimeout(resolve, delayMs + Math.floor(Math.random() * 200)),
+          );
+          continue;
+        }
+
+        if (cfErr.kind === 'transient') {
+          recordVisionAgentTransientError('cloudflare', cfErr.retryAfterMs);
+          throw new GeminiMapError(
+            `${cfErr.message} (${attemptedAgents.join(' -> ')})`,
+            'transient',
+          );
+        }
+
+        throw new GeminiMapError(cfErr.message, 'fatal');
+      }
+    }
+
+    // Gemini Agent ('gemini-3.1-flash-lite' or explicit GEMINI_MODEL)
+    const geminiApiKey = getGeminiApiKey();
+    const geminiModel = geminiModels[geminiModelIdx % geminiModels.length];
+    geminiModelIdx += 1;
+
+    if (!attemptedAgents.includes(geminiModel)) {
+      attemptedAgents.push(geminiModel);
+    }
 
     try {
-      const response = await withTimeout(
-        ai.models.generateContent({
-          model,
-          contents: {
-            parts: [
-              {
-                inlineData: {
-                  mimeType: resolvedMimeType,
-                  data: imageBase64,
-                },
-              },
-              { text: MAPPER_PROMPT_TEXT },
-            ],
-          },
-          config: {
-            systemInstruction:
-              'Eres un auditor de seguridad comercial y catalogador experto en e-commerce. Verificas que no exista desnudez explícita, abuso, gore o violencia real (sin bloquear lencería o utensilios comerciales limpios), cuentas cada capa/pieza/color/textura visible y respondes exclusivamente JSON válido en español.',
-            ...(thinkingConfig ? { thinkingConfig } : {}),
-            responseMimeType: 'application/json',
-            responseSchema: MAPPER_RESPONSE_SCHEMA,
-          },
-        }),
-        GEMINI_REQUEST_TIMEOUT_MS,
-        model,
-      );
-
-      const candidate = response.candidates?.[0];
-      const finishReason = String(candidate?.finishReason || '').toUpperCase();
-      const blockReason = String(
-        response.promptFeedback?.blockReason || '',
-      ).toUpperCase();
-      if (
-        SAFETY_BLOCK_REASONS.has(finishReason) ||
-        SAFETY_BLOCK_REASONS.has(blockReason)
-      ) {
-        throw new GeminiMapError(
-          'Esta imagen contiene desnudez explícita, contenido sexual o violencia grave e infringe nuestras políticas de seguridad.',
-          'policy',
-          {
-            policySeverity: 'extreme',
-            policyCategory: 'native_safety_block',
-          },
-        );
-      }
-
-      const rawText = (response.text ?? '{}').trim();
-      const parsed = JSON.parse(rawText) as Partial<MappedImageMetadata> & {
-        moderacion?: GeminiModerationResult;
-      };
-
-      if (parsed.moderacion && parsed.moderacion.aprobada === false) {
-        const policySeverity: PolicySeverity =
-          parsed.moderacion.severidad === 'extreme' ? 'extreme' : 'moderate';
-        const policyCategory = sanitizeString(
-          parsed.moderacion.categoria,
-          'policy_violation',
-        );
-        const motivoUsuario = sanitizeString(
-          parsed.moderacion.motivo_usuario,
-          'Esta imagen infringe nuestras políticas de seguridad (desnudez explícita, actos sexuales o violencia) y fue rechazada.',
-        );
-        throw new GeminiMapError(motivoUsuario, 'policy', {
-          policySeverity,
-          policyCategory,
-        });
-      }
-
-      const nombre = sanitizeString(parsed.nombre, 'Producto catalogado');
-      const categoria = sanitizeString(parsed.categoria, 'General');
-
-      const rawVisual = parsed.analisis_visual;
-      let analisisVisual: VisualInspectionDetails | undefined;
-
-      if (rawVisual && typeof rawVisual === 'object') {
-        const count =
-          typeof rawVisual.cantidad_productos_visibles === 'number' &&
-          Number.isFinite(rawVisual.cantidad_productos_visibles)
-            ? Math.max(1, Math.trunc(rawVisual.cantidad_productos_visibles))
-            : 1;
-        const conteoDetallado = sanitizeString(
-          rawVisual.conteo_detallado,
-          '1 unidad principal visible.',
-        );
-        const colores = sanitizeStringArray(rawVisual.colores);
-        const formaYEstructura = sanitizeString(
-          rawVisual.forma_y_estructura,
-          'Estructura estándar acorde a la categoría.',
-        );
-        const materialesYTexturas = sanitizeStringArray(
-          rawVisual.materiales_y_texturas,
-        );
-        const tamanoMinimoEstimado = sanitizeString(
-          rawVisual.tamano_minimo_estimado,
-          'Estimación visual estándar según proporción del encuadre.',
-        );
-        const microDetalles = sanitizeString(
-          rawVisual.micro_detalles,
-          'Sin microdetalles adicionales legibles.',
-        );
-
-        analisisVisual = {
-          cantidad_productos_visibles: count,
-          conteo_detallado: conteoDetallado,
-          colores,
-          forma_y_estructura: formaYEstructura,
-          materiales_y_texturas: materialesYTexturas,
-          tamano_minimo_estimado: tamanoMinimoEstimado,
-          micro_detalles: microDetalles,
-        };
-      }
-
-      const fallbackDescription = analisisVisual
-        ? `${nombre}. ${analisisVisual.forma_y_estructura} ${analisisVisual.conteo_detallado} ${analisisVisual.tamano_minimo_estimado}`
-        : 'Imagen procesada con inspección visual y lista para responder consultas de clientes.';
-      const descripcion = sanitizeString(parsed.descripcion, fallbackDescription);
-
-      return {
-        nombre,
-        categoria,
-        descripcion,
-        ...(analisisVisual ? { analisis_visual: analisisVisual } : {}),
-        url: options.imageUrl,
-      };
+      const mapped = await mapSingleAttemptWithGeminiSdk({
+        apiKey: geminiApiKey,
+        model: geminiModel,
+        imageBase64,
+        mimeType: resolvedMimeType,
+        imageUrl: options.imageUrl,
+      });
+      recordVisionAgentSuccess('gemini');
+      return mapped;
     } catch (err) {
       if (err instanceof GeminiMapError) {
         throw err;
@@ -480,55 +688,60 @@ export async function mapStoredImageWithGemini(options: {
         err instanceof Error ? err.message : 'Error al consultar Gemini';
 
       if (isAuthErrorMessage(message)) {
+        if ((hasGroq || hasCloudflare) && attempt < maxAttempts) {
+          recordVisionAgentTransientError('gemini', 30_000);
+          continue;
+        }
         throw new GeminiMapError(
           'La clave GEMINI_API_KEY fue rechazada o no tiene permisos en el servidor.',
           'auth',
         );
       }
 
-      const nextModel = candidateModels[attempt % candidateModels.length];
-      const switchingModel = nextModel !== model;
       const modelMissing = isModelNotFoundMessage(message);
       const transient = isTransientGeminiError(message);
 
       if ((transient || modelMissing) && attempt < maxAttempts) {
-        // Immediate failover when switching to a different model capacity pool; brief backoff on same model
-        const baseDelay = switchingModel
-          ? 350
+        recordVisionAgentTransientError('gemini');
+        const baseDelay = switchingAgent
+          ? 250
           : attempt === 1
             ? 900
             : attempt === 2
-              ? 2000
-              : 3600;
+              ? 2_000
+              : 3_600;
         const jitter = Math.floor(Math.random() * 250);
         await new Promise((resolve) => setTimeout(resolve, baseDelay + jitter));
         continue;
       }
 
       const modelsNote =
-        attemptedModels.length > 0 ? ` (${attemptedModels.join(' -> ')})` : '';
+        attemptedAgents.length > 0 ? ` (${attemptedAgents.join(' -> ')})` : '';
 
       if (message.includes('503') || message.toUpperCase().includes('UNAVAILABLE')) {
+        recordVisionAgentTransientError('gemini');
         throw new GeminiMapError(
-          `Saturación temporal 503 en Gemini tras probar${modelsNote}.`,
+          `Saturación temporal 503 en visión${modelsNote}.`,
           'transient',
         );
       }
       if (message.includes('429') || message.toUpperCase().includes('RESOURCE_EXHAUSTED')) {
+        recordVisionAgentTransientError('gemini');
         throw new GeminiMapError(
-          `Se alcanzó el límite temporal de Gemini (429)${modelsNote}.`,
+          `Se alcanzó el límite temporal de visión (429)${modelsNote}.`,
           'transient',
         );
       }
       if (transient) {
+        recordVisionAgentTransientError('gemini');
         throw new GeminiMapError(
-          `Corte o saturación temporal en Gemini${modelsNote}: ${message.slice(0, 100)}`,
+          `Corte o saturación temporal en visión${modelsNote}: ${message.slice(0, 100)}`,
           'transient',
         );
       }
-      throw new GeminiMapError(`Error al mapear con Gemini: ${message.slice(0, 120)}`, 'fatal');
+      throw new GeminiMapError(`Error al mapear con visión: ${message.slice(0, 120)}`, 'fatal');
     }
   }
 
-  throw new GeminiMapError('No se pudo completar el mapeo con Gemini.', 'transient');
+  throw new GeminiMapError('No se pudo completar el mapeo con los agentes de visión.', 'transient');
 }

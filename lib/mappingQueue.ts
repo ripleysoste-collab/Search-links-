@@ -34,6 +34,7 @@ import {
   getGlobalMaxActiveJobs,
   getMaxConcurrentJobsPerUser,
   scheduleGlobalAiTask,
+  scheduleVisionAgentTask,
   type GlobalAiTaskPriority,
 } from './globalAiQueue.ts';
 
@@ -1082,13 +1083,14 @@ async function runQueueWorker(jobId: string): Promise<void> {
         void persistJobRecordToSupabase(job, ctx);
 
         try {
-          const mapped = await scheduleGlobalAiTask(
+          const mapped = await scheduleVisionAgentTask(
             { userId: job.userId, priority: 'normal' },
-            () =>
+            (assignedAgent) =>
               mapStoredImageWithGemini({
                 key: item.r2Key,
                 imageUrl: item.imageUrl,
-                maxAttempts: 2,
+                preferredAgent: assignedAgent,
+                maxAttempts: 3,
               }),
           );
 
@@ -1330,7 +1332,7 @@ async function runQueueWorker(jobId: string): Promise<void> {
           fallbackService: {
             id: job.serviceId,
             slug: job.serviceSlug,
-            name: job.serviceName || 'Servicio Search Link',
+            name: job.serviceName || 'Servicio BotVex API',
             createdAt: job.createdAt,
             products: job.items
               .filter((it) => it.status === 'mapped' && Boolean(it.mapped))

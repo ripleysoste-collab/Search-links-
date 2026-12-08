@@ -11,7 +11,9 @@ export const INTELLECTUAL_PROPERTY_PATH = '/propiedad-intelectual-y-responsabili
 export const TRAFFIC_DOC_PATH = '/documentacion-trafico';
 export const IMAGE_EDIT_DOC_PATH = '/documentacion-edicion-de-imagenes';
 export const CATALOG_EXTRACTION_DOC_PATH = '/documentacion-extraccion-de-catalogo';
+export const IMPLEMENTATION_GUIDE_DOC_PATH = '/manual-de-implementacion';
 export const SUBSCRIPTIONS_DOC_PATH = '/documentacion-suscripciones';
+export const COMPANY_DOC_PATH = '/search-link-core';
 export const PLAN_FREE_DOC_PATH = '/documentacion-plan-gratuito';
 export const PLAN_PLUS_DOC_PATH = '/documentacion-plan-plus';
 export const PLAN_PLUS_MAX_DOC_PATH = '/documentacion-plan-plus-max';
@@ -187,6 +189,23 @@ const CATALOG_EXTRACTION_DOC_ALIASES = new Set([
   '/documentacao-armazenamento-e-url',
 ]);
 
+const IMPLEMENTATION_GUIDE_DOC_ALIASES = new Set([
+  '/manual-de-implementacion',
+  '/guia-de-implementacion',
+  '/implementacion-no-code',
+  '/no-code',
+  '/n8n',
+  '/make',
+  '/manychat',
+  '/documentacion-implementacion',
+  '/implementation-guide',
+  '/implementation-manual',
+  '/no-code-guide',
+  '/manual-de-implementacao',
+  '/guia-de-implementacao',
+  '/implementacao',
+]);
+
 const SUBSCRIPTIONS_DOC_ALIASES = new Set([
   '/documentacion-suscripciones',
   '/documentacion-de-suscripciones',
@@ -249,12 +268,25 @@ const PLAN_PRO_MAX_DOC_ALIASES = new Set([
   '/documentacao-do-plano-pro+',
 ]);
 
+const COMPANY_DOC_ALIASES = new Set([
+  '/search-link-core',
+  '/sobre-search-link-core',
+  '/empresa',
+  '/empresa-oficial',
+  '/company',
+  '/about-search-link-core',
+  '/sobre-a-search-link-core',
+]);
+
 const PLANS_ALIASES = new Set([
   '/planes',
+  '/planes-botvex-api',
   '/planes-search-link',
   '/plans',
+  '/plans-botvex-api',
   '/plans-search-link',
   '/planos',
+  '/planos-botvex-api',
   '/planos-search-link',
 ]);
 
@@ -288,7 +320,9 @@ export function resolveLegalDocRouteFromPathname(pathname: string): LegalDocId |
   if (TRAFFIC_DOC_ALIASES.has(normalized)) return 'traffic';
   if (IMAGE_EDIT_DOC_ALIASES.has(normalized)) return 'image-edit';
   if (CATALOG_EXTRACTION_DOC_ALIASES.has(normalized)) return 'catalog-extraction';
+  if (IMPLEMENTATION_GUIDE_DOC_ALIASES.has(normalized)) return 'implementation-guide';
   if (SUBSCRIPTIONS_DOC_ALIASES.has(normalized)) return 'subscriptions';
+  if (COMPANY_DOC_ALIASES.has(normalized)) return 'company';
   if (PLAN_FREE_DOC_ALIASES.has(normalized)) return 'plan-free';
   if (PLAN_PLUS_MAX_DOC_ALIASES.has(normalized)) return 'plan-plus-max';
   if (PLAN_PLUS_DOC_ALIASES.has(normalized)) return 'plan-plus';
@@ -308,7 +342,9 @@ export function getCanonicalLegalDocPath(docId: LegalDocId): string {
   if (docId === 'traffic') return TRAFFIC_DOC_PATH;
   if (docId === 'image-edit') return IMAGE_EDIT_DOC_PATH;
   if (docId === 'catalog-extraction') return CATALOG_EXTRACTION_DOC_PATH;
+  if (docId === 'implementation-guide') return IMPLEMENTATION_GUIDE_DOC_PATH;
   if (docId === 'subscriptions') return SUBSCRIPTIONS_DOC_PATH;
+  if (docId === 'company') return COMPANY_DOC_PATH;
   if (docId === 'plan-free') return PLAN_FREE_DOC_PATH;
   if (docId === 'plan-plus') return PLAN_PLUS_DOC_PATH;
   if (docId === 'plan-plus-max') return PLAN_PLUS_MAX_DOC_PATH;
@@ -474,6 +510,11 @@ export function parseAppRoute(pathname: string): AppRoute {
   const searchIaMatch = parseSingleSlug(normalized, SEARCH_IA_PATH);
   if (searchIaMatch.matched) {
     return { kind: 'search-ia', slug: searchIaMatch.slug };
+  }
+
+  const botvexIaMatch = parseSingleSlug(normalized, '/botvex-ia');
+  if (botvexIaMatch.matched) {
+    return { kind: 'search-ia', slug: botvexIaMatch.slug };
   }
 
   return { kind: 'not-found' };

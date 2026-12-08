@@ -10,12 +10,12 @@ export const COOKIE_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocumen
     versionLabel: 'Versión',
     version: '1.1',
     appliesToLabel: 'Ámbito',
-    appliesTo: 'Search Link Web, Autenticación OAuth, Search Link IA y Banco de Imágenes (Pexels y Pixabay)',
+    appliesTo: 'BotVex API Web, Autenticación OAuth, BotVex IA y Banco de Imágenes (Pexels y Pixabay)',
     backLabel: 'Cerrar',
     tocHeading: 'Contenido del documento',
     mobileTocToggleLabel: 'Índice de secciones',
     leadSummary:
-      'Estas Políticas de cookies explican qué son las cookies y las tecnologías equivalentes de almacenamiento local en el navegador, cuáles utiliza exactamente Search Link para operar de forma segura, qué finalidad cumple cada una y cómo puedes gestionarlas o eliminarlas desde tu dispositivo.',
+      'Estas Políticas de cookies explican qué son las cookies y las tecnologías equivalentes de almacenamiento local en el navegador, cuáles utiliza exactamente BotVex API para operar de forma segura, qué finalidad cumple cada una y cómo puedes gestionarlas o eliminarlas desde tu dispositivo.',
     sections: [
       {
         id: 'que-son-las-cookies',
@@ -29,9 +29,9 @@ export const COOKIE_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocumen
       {
         id: 'principio-de-uso-en-search-link',
         number: '02',
-        title: 'Enfoque estricto de Search Link: cero rastreo publicitario',
+        title: 'Enfoque estricto de BotVex API: cero rastreo publicitario',
         paragraphs: [
-          'Search Link utiliza exclusivamente cookies y almacenamiento local estrictamente necesarios para el funcionamiento técnico, la seguridad criptográfica de cuotas y la continuidad de tu experiencia en la plataforma.',
+          'BotVex API utiliza exclusivamente cookies y almacenamiento local estrictamente necesarios para el funcionamiento técnico, la seguridad criptográfica de cuotas y la continuidad de tu experiencia en la plataforma.',
           'No utilizamos cookies de publicidad, redes de remarketing, píxeles de seguimiento entre sitios, perfiles comerciales de comportamiento ni herramientas de venta de datos a terceros.',
         ],
       },
@@ -54,7 +54,7 @@ export const COOKIE_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocumen
             {
               category: 'sl_ia_daily (Cookie HTTP-only)',
               collectedData: 'Seguridad y límite diario',
-              processor: 'Protege el asistente Search Link IA frente a saturación automatizada contabilizando consultas diarias mediante firma HMAC-SHA256',
+              processor: 'Protege el asistente BotVex IA frente a saturación automatizada contabilizando consultas diarias mediante firma HMAC-SHA256',
               retention: 'Ventana móvil de 24 horas',
             },
             {
@@ -78,7 +78,7 @@ export const COOKIE_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocumen
             {
               category: 'Estado operativo local (localStorage)',
               collectedData: 'Continuidad de interfaz',
-              processor: 'Conserva localmente borradores de organización, historial del probador Search Link IA y seguimiento de trabajos en curso tras recargas',
+              processor: 'Conserva localmente borradores de organización, historial del probador BotVex IA y seguimiento de trabajos en curso tras recargas',
               retention: 'Temporal en el dispositivo hasta completar el flujo o limpiar datos del sitio',
             },
             {
@@ -117,8 +117,8 @@ export const COOKIE_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocumen
         ],
         bullets: [
           'Eliminar datos del sitio desde la barra de direcciones o ajustes de privacidad del navegador borra de inmediato tanto las cookies HTTP-only como las entradas de localStorage.',
-          'Cerrar sesión dentro de Search Link revoca tu sesión autenticada activa en el navegador.',
-          'Ten en cuenta que bloquear por completo las cookies esenciales puede impedir el inicio de sesión con Google, restablecer tu idioma seleccionado o impedir el uso controlado del probador Search Link IA y la barra de extracción.',
+          'Cerrar sesión dentro de BotVex API revoca tu sesión autenticada activa en el navegador.',
+          'Ten en cuenta que bloquear por completo las cookies esenciales puede impedir el inicio de sesión con Google, restablecer tu idioma seleccionado o impedir el uso controlado del probador BotVex IA y la barra de extracción.',
         ],
       },
       {
@@ -131,7 +131,7 @@ export const COOKIE_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocumen
       },
     ],
     footerNote:
-      'Search Link · Políticas de cookies. Complementan nuestras Políticas de privacidad y uso y Términos y condiciones.',
+      'BotVex API · Políticas de cookies. Complementan nuestras Políticas de privacidad y uso y Términos y condiciones.',
   },
 
   en: {
@@ -142,12 +142,12 @@ export const COOKIE_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocumen
     versionLabel: 'Version',
     version: '1.1',
     appliesToLabel: 'Scope',
-    appliesTo: 'Search Link Web, OAuth Authentication, Search Link AI, and Image Bank (Pexels & Pixabay)',
+    appliesTo: 'BotVex API Web, OAuth Authentication, BotVex AI, and Image Bank (Pexels & Pixabay)',
     backLabel: 'Close',
     tocHeading: 'Document contents',
     mobileTocToggleLabel: 'Section index',
     leadSummary:
-      'These Cookie Policies explain what cookies and browser local storage technologies are, which specific items Search Link uses to operate securely, the exact purpose of each mechanism, and how you can manage or clear them from your device.',
+      'These Cookie Policies explain what cookies and browser local storage technologies are, which specific items BotVex API uses to operate securely, the exact purpose of each mechanism, and how you can manage or clear them from your device.',
     sections: [
       {
         id: 'what-are-cookies',
@@ -161,9 +161,9 @@ export const COOKIE_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocumen
       {
         id: 'zero-ad-tracking',
         number: '02',
-        title: 'Search Link approach: zero advertising tracking',
+        title: 'BotVex API approach: zero advertising tracking',
         paragraphs: [
-          'Search Link uses strictly necessary cookies and local browser storage solely for technical operation, cryptographic quota enforcement, authentication continuity, and user-chosen preferences.',
+          'BotVex API uses strictly necessary cookies and local browser storage solely for technical operation, cryptographic quota enforcement, authentication continuity, and user-chosen preferences.',
           'We do not deploy advertising cookies, cross-site remarketing pixels, behavioral profiling trackers, or third-party ad-tech data brokers.',
         ],
       },
@@ -172,7 +172,7 @@ export const COOKIE_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocumen
         number: '03',
         title: 'Exact inventory of cookies and local storage used',
         paragraphs: [
-          'The table below lists every technical cookie set by our server and every local browser storage entry used by Search Link:',
+          'The table below lists every technical cookie set by our server and every local browser storage entry used by BotVex API:',
         ],
         table: {
           headers: ['Identifier / Type', 'Category', 'Specific purpose', 'Duration / Scope'],
@@ -186,7 +186,7 @@ export const COOKIE_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocumen
             {
               category: 'sl_ia_daily (HTTP-only cookie)',
               collectedData: 'Security & daily rate limit',
-              processor: 'Protects Search Link AI against automated saturation by tracking daily query allowances with an HMAC-SHA256 signature',
+              processor: 'Protects BotVex AI against automated saturation by tracking daily query allowances with an HMAC-SHA256 signature',
               retention: '24-hour rolling window',
             },
             {
@@ -210,7 +210,7 @@ export const COOKIE_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocumen
             {
               category: 'Local workflow state (localStorage)',
               collectedData: 'Interface continuity',
-              processor: 'Temporarily caches organization display details, Search Link AI chat tester history, and active background job progress across page reloads',
+              processor: 'Temporarily caches organization display details, BotVex AI chat tester history, and active background job progress across page reloads',
               retention: 'Temporary on-device storage until workflow completion or site data reset',
             },
             {
@@ -249,8 +249,8 @@ export const COOKIE_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocumen
         ],
         bullets: [
           'Clearing site data from your browser privacy settings immediately removes both HTTP-only cookies and localStorage keys.',
-          'Signing out inside Search Link revokes your active authenticated browser session.',
-          'Blocking strictly necessary cookies may prevent Google authentication, reset your chosen language, or restrict access to Search Link AI and extraction rate-limit controls.',
+          'Signing out inside BotVex API revokes your active authenticated browser session.',
+          'Blocking strictly necessary cookies may prevent Google authentication, reset your chosen language, or restrict access to BotVex AI and extraction rate-limit controls.',
         ],
       },
       {
@@ -263,7 +263,7 @@ export const COOKIE_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocumen
       },
     ],
     footerNote:
-      'Search Link · Cookie Policies. These policies complement our Privacy and Usage Policies and Terms and Conditions.',
+      'BotVex API · Cookie Policies. These policies complement our Privacy and Usage Policies and Terms and Conditions.',
   },
 
   pt: {
@@ -274,12 +274,12 @@ export const COOKIE_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocumen
     versionLabel: 'Versão',
     version: '1.1',
     appliesToLabel: 'Escopo',
-    appliesTo: 'Search Link Web, Autenticação OAuth, Search Link IA e Banco de Imagens (Pexels e Pixabay)',
+    appliesTo: 'BotVex API Web, Autenticação OAuth, BotVex IA e Banco de Imagens (Pexels e Pixabay)',
     backLabel: 'Fechar',
     tocHeading: 'Conteúdo do documento',
     mobileTocToggleLabel: 'Índice de seções',
     leadSummary:
-      'Estas Políticas de cookies explicam o que são cookies e armazenamento local no navegador, quais itens específicos o Search Link utiliza para operar com segurança, a finalidade exata de cada mecanismo e como você pode gerenciá-los ou removê-los do seu dispositivo.',
+      'Estas Políticas de cookies explicam o que são cookies e armazenamento local no navegador, quais itens específicos o BotVex API utiliza para operar com segurança, a finalidade exata de cada mecanismo e como você pode gerenciá-los ou removê-los do seu dispositivo.',
     sections: [
       {
         id: 'o-que-sao-cookies',
@@ -293,9 +293,9 @@ export const COOKIE_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocumen
       {
         id: 'zero-rastreamento-publicitario',
         number: '02',
-        title: 'Critério do Search Link: zero rastreamento publicitário',
+        title: 'Critério do BotVex API: zero rastreamento publicitário',
         paragraphs: [
-          'O Search Link utiliza exclusivamente cookies e armazenamento local estritamente necessários para operação técnica, segurança criptográfica de cotas, continuidade da autenticação e preferências definidas pelo usuário.',
+          'O BotVex API utiliza exclusivamente cookies e armazenamento local estritamente necessários para operação técnica, segurança criptográfica de cotas, continuidade da autenticação e preferências definidas pelo usuário.',
           'Não utilizamos cookies publicitários, redes de remarketing, rastreadores comportamentais entre sites nem corretores comerciais de dados.',
         ],
       },
@@ -304,7 +304,7 @@ export const COOKIE_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocumen
         number: '03',
         title: 'Inventário exato de cookies e armazenamento local utilizados',
         paragraphs: [
-          'A tabela abaixo descreve cada cookie técnico emitido pelo servidor e cada registro local mantido pelo Search Link no navegador:',
+          'A tabela abaixo descreve cada cookie técnico emitido pelo servidor e cada registro local mantido pelo BotVex API no navegador:',
         ],
         table: {
           headers: ['Identificador / Tipo', 'Categoria', 'Finalidade específica', 'Duração / Escopo'],
@@ -318,7 +318,7 @@ export const COOKIE_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocumen
             {
               category: 'sl_ia_daily (Cookie HTTP-only)',
               collectedData: 'Segurança e limite diário',
-              processor: 'Protege o assistente Search Link IA contra saturação automatizada contabilizando consultas diárias com assinatura HMAC-SHA256',
+              processor: 'Protege o assistente BotVex IA contra saturação automatizada contabilizando consultas diárias com assinatura HMAC-SHA256',
               retention: 'Janela móvel de 24 horas',
             },
             {
@@ -342,7 +342,7 @@ export const COOKIE_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocumen
             {
               category: 'Estado operacional local (localStorage)',
               collectedData: 'Continuidade de interface',
-              processor: 'Guarda localmente detalhes da organização, histórico do testador Search Link IA e acompanhamento de trabalhos em andamento após recarregamentos',
+              processor: 'Guarda localmente detalhes da organização, histórico do testador BotVex IA e acompanhamento de trabalhos em andamento após recarregamentos',
               retention: 'Temporário no dispositivo até conclusão do fluxo ou limpeza dos dados do site',
             },
             {
@@ -381,8 +381,8 @@ export const COOKIE_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocumen
         ],
         bullets: [
           'Limpar os dados do site nas configurações do navegador remove imediatamente tanto os cookies HTTP-only quanto as chaves de localStorage.',
-          'Sair da conta no Search Link revoga sua sessão autenticada ativa no navegador.',
-          'Bloquear integralmente cookies essenciais pode impedir o login com Google, redefinir o idioma selecionado ou restringir o uso controlado do Search Link IA e da barra de extração.',
+          'Sair da conta no BotVex API revoga sua sessão autenticada ativa no navegador.',
+          'Bloquear integralmente cookies essenciais pode impedir o login com Google, redefinir o idioma selecionado ou restringir o uso controlado do BotVex IA e da barra de extração.',
         ],
       },
       {
@@ -395,6 +395,6 @@ export const COOKIE_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocumen
       },
     ],
     footerNote:
-      'Search Link · Políticas de cookies. Complementam nossas Políticas de privacidade e uso e Termos e condições.',
+      'BotVex API · Políticas de cookies. Complementam nossas Políticas de privacidade e uso e Termos e condições.',
   },
 };

@@ -1365,7 +1365,7 @@ export function DualCatalogShowcase({
                                 {t.pipeline.generatedApiTitle}
                               </h3>
                               <span className="text-[10.5px] font-medium text-slate-400">
-                                Search Link Core
+                                BotVex API
                               </span>
                             </div>
 

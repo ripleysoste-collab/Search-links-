@@ -50,7 +50,7 @@ export function SearchLinkLogo({
 
   return (
     <div
-      aria-label="Search Link"
+      aria-label="BotVex API"
       className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 select-none"
     >
       {/* Pure geometric mark with tight viewBox so the wordmark sits snugly beside it */}
@@ -92,7 +92,7 @@ export function SearchLinkLogo({
       </svg>
 
       {showWordmark && (
-        <span className={`${textSizeClass} ${textToneClass}`}>Search Link</span>
+        <span className={`${textSizeClass} ${textToneClass}`}>BotVex API</span>
       )}
     </div>
   );

@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { triggerServerAgencyAutoSyncOnServiceUpdated } from './agencySync.ts';
 import { GeminiMapError, mapStoredImageWithGemini } from './geminiMapper.ts';
-import { scheduleGlobalAiTask } from './globalAiQueue.ts';
+import { scheduleVisionAgentTask } from './globalAiQueue.ts';
 import {
   FREE_PLAN_MAX_IMAGE_EDITS_MONTHLY,
   getCurrentDayKey,
@@ -626,13 +626,14 @@ async function runEditImageWorker(options: {
     job.updatedAt = new Date().toISOString();
     await persistEditJobToSupabase(job, authUser.accessToken);
 
-    const mapped = await scheduleGlobalAiTask(
+    const mapped = await scheduleVisionAgentTask(
       { userId: job.userId, priority: 'express' },
-      () =>
+      (assignedAgent) =>
         mapStoredImageWithGemini({
           key: stored.key,
           imageUrl: stored.url,
-          maxAttempts: 2,
+          preferredAgent: assignedAgent,
+          maxAttempts: 3,
         }),
     );
 

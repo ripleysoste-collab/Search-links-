@@ -336,7 +336,7 @@ export function SearchLinkChatDrawer({
         <motion.aside
           role="dialog"
           aria-modal="true"
-          aria-label={`Search Link IA - ${service.name}`}
+          aria-label={`BotVex IA - ${service.name}`}
           initial={
             shouldReduceMotion ? { opacity: 0 } : { x: '-100%', opacity: 0.96 }
           }
@@ -351,7 +351,7 @@ export function SearchLinkChatDrawer({
           }
           className="fixed inset-0 lg:inset-y-0 lg:left-0 lg:right-auto lg:w-1/2 z-[60] lg:z-40 bg-white lg:border-r lg:border-slate-200/85 lg:shadow-[18px_0_48px_-18px_rgba(15,23,42,0.2)] flex flex-col"
         >
-          {/* Minimal Top Bar: X on the top-left corner + Search Link IA title */}
+          {/* Minimal Top Bar: X on the top-left corner + BotVex IA title */}
           <header className="flex items-center justify-between gap-3 px-4 sm:px-6 pt-4 pb-3.5 border-b border-slate-100 bg-white shrink-0">
             <div className="flex items-center gap-3 min-w-0">
               <button
@@ -365,7 +365,7 @@ export function SearchLinkChatDrawer({
 
               <div className="flex items-baseline gap-2 min-w-0">
                 <h2 className="text-[15px] font-semibold tracking-tight text-slate-950 whitespace-nowrap shrink-0">
-                  Search Link IA
+                  BotVex IA
                 </h2>
                 <span
                   aria-hidden="true"
@@ -403,7 +403,7 @@ export function SearchLinkChatDrawer({
               <div className="flex-1 flex flex-col items-center justify-center text-center px-4 select-none">
                 <div className="max-w-sm space-y-2">
                   <p className="text-lg font-semibold tracking-tight text-slate-950">
-                    Search Link IA
+                    BotVex IA
                   </p>
                   <p className="text-xs text-slate-500 leading-relaxed">
                     {organizationName !== 'Sin nombre'

@@ -7,10 +7,12 @@ import { CATALOG_EXTRACTION_DOC_CONTENT } from '../data/catalogExtractionDocCont
 import { CONTENT_POLICY_CONTENT } from '../data/contentPolicyContent';
 import { COOKIE_POLICY_CONTENT } from '../data/cookiePolicyContent';
 import { IMAGE_EDIT_DOC_CONTENT } from '../data/imageEditDocContent';
+import { IMPLEMENTATION_GUIDE_DOC_CONTENT } from '../data/implementationGuideDocContent';
 import { INTELLECTUAL_PROPERTY_DOC_CONTENT } from '../data/intellectualPropertyDocContent';
 import { PLAN_DOCS_CONTENT, type PlanDocId } from '../data/planDocsContent';
 import { PRIVACY_POLICY_CONTENT } from '../data/privacyPolicyContent';
 import { SUBSCRIPTIONS_DOC_CONTENT } from '../data/subscriptionsDocContent';
+import { COMPANY_DOC_CONTENT } from '../data/companyDocContent';
 import { TERMS_AND_CONDITIONS_CONTENT } from '../data/termsContent';
 import { TRAFFIC_DOC_CONTENT } from '../data/trafficDocContent';
 import { useI18n, type SupportedLocale } from '../lib/i18n';
@@ -28,7 +30,9 @@ export type LegalDocId =
   | 'traffic'
   | 'image-edit'
   | 'catalog-extraction'
+  | 'implementation-guide'
   | 'subscriptions'
+  | 'company'
   | PlanDocId;
 
 const INTERNAL_PLAN_DOC_IDS = new Set<LegalDocId>([
@@ -104,9 +108,17 @@ const DOC_LINK_PHRASES: Array<{ phrase: string; docId: LegalDocId }> = [
   { phrase: 'Documentación de almacenamiento y URL', docId: 'catalog-extraction' },
   { phrase: 'Storage and URL documentation', docId: 'catalog-extraction' },
   { phrase: 'Documentação de armazenamento e URL', docId: 'catalog-extraction' },
+  { phrase: 'Manual de implementación (No-Code y API)', docId: 'implementation-guide' },
+  { phrase: 'Manual de implementación', docId: 'implementation-guide' },
+  { phrase: 'Implementation Manual (No-Code & API)', docId: 'implementation-guide' },
+  { phrase: 'Implementation Manual', docId: 'implementation-guide' },
+  { phrase: 'Manual de implementação (No-Code e API)', docId: 'implementation-guide' },
+  { phrase: 'Manual de implementação', docId: 'implementation-guide' },
   { phrase: 'Documentación de suscripciones', docId: 'subscriptions' },
   { phrase: 'Subscriptions documentation', docId: 'subscriptions' },
   { phrase: 'Documentação de assinaturas', docId: 'subscriptions' },
+  { phrase: 'Search Link Core — Empresa oficial', docId: 'company' },
+  { phrase: 'Search Link Core — Official Company', docId: 'company' },
   { phrase: 'Documentación de plan gratuito', docId: 'plan-free' },
   { phrase: 'Free plan documentation', docId: 'plan-free' },
   { phrase: 'Documentação do plano gratuito', docId: 'plan-free' },
@@ -143,21 +155,21 @@ const FOOTER_TEXT_BY_LOCALE: Record<
     contentHeading: 'Contenido y guías',
     generalSubsHeading: 'Documentación general',
     internalPlansHeading: 'Documentaciones por plan',
-    madeByLine: '2026 · Hecho por Search Link',
+    madeByLine: '2026 · Hecho por Search Link Core',
   },
   en: {
     legalHeading: 'Legal Policies',
     contentHeading: 'Content & Guides',
     generalSubsHeading: 'General documentation',
     internalPlansHeading: 'Per-plan documentation',
-    madeByLine: '2026 · Made by Search Link',
+    madeByLine: '2026 · Made by Search Link Core',
   },
   pt: {
     legalHeading: 'Políticas legais',
     contentHeading: 'Conteúdo e guias',
     generalSubsHeading: 'Documentação geral',
     internalPlansHeading: 'Documentações por plano',
-    madeByLine: '2026 · Feito por Search Link',
+    madeByLine: '2026 · Feito por Search Link Core',
   },
 };
 
@@ -170,29 +182,33 @@ export function LegalDocumentPage({
   const isPlanDoc = isInternalPlanDocId(docId);
   const doc = isPlanDoc
     ? PLAN_DOCS_CONTENT[docId][locale]
-    : docId === 'subscriptions'
-      ? SUBSCRIPTIONS_DOC_CONTENT[locale]
-      : docId === 'terms'
-        ? TERMS_AND_CONDITIONS_CONTENT[locale]
-        : docId === 'content'
-          ? CONTENT_POLICY_CONTENT[locale]
-          : docId === 'cookies'
-            ? COOKIE_POLICY_CONTENT[locale]
-            : docId === 'agency'
-              ? AGENCY_MODE_DOC_CONTENT[locale]
-              : docId === 'agency-guide'
-                ? AGENCY_GUIDE_DOC_CONTENT[locale]
-                : docId === 'agency-liability'
-                  ? AGENCY_LIABILITY_DOC_CONTENT[locale]
-                  : docId === 'liability'
-                    ? INTELLECTUAL_PROPERTY_DOC_CONTENT[locale]
-                    : docId === 'traffic'
-                      ? TRAFFIC_DOC_CONTENT[locale]
-                      : docId === 'image-edit'
-                        ? IMAGE_EDIT_DOC_CONTENT[locale]
-                        : docId === 'catalog-extraction'
-                          ? CATALOG_EXTRACTION_DOC_CONTENT[locale]
-                          : PRIVACY_POLICY_CONTENT[locale];
+    : docId === 'company'
+      ? COMPANY_DOC_CONTENT[locale]
+      : docId === 'subscriptions'
+        ? SUBSCRIPTIONS_DOC_CONTENT[locale]
+        : docId === 'terms'
+          ? TERMS_AND_CONDITIONS_CONTENT[locale]
+          : docId === 'content'
+            ? CONTENT_POLICY_CONTENT[locale]
+            : docId === 'cookies'
+              ? COOKIE_POLICY_CONTENT[locale]
+              : docId === 'agency'
+                ? AGENCY_MODE_DOC_CONTENT[locale]
+                : docId === 'agency-guide'
+                  ? AGENCY_GUIDE_DOC_CONTENT[locale]
+                  : docId === 'agency-liability'
+                    ? AGENCY_LIABILITY_DOC_CONTENT[locale]
+                    : docId === 'liability'
+                      ? INTELLECTUAL_PROPERTY_DOC_CONTENT[locale]
+                      : docId === 'traffic'
+                        ? TRAFFIC_DOC_CONTENT[locale]
+                        : docId === 'image-edit'
+                          ? IMAGE_EDIT_DOC_CONTENT[locale]
+                          : docId === 'catalog-extraction'
+                            ? CATALOG_EXTRACTION_DOC_CONTENT[locale]
+                            : docId === 'implementation-guide'
+                              ? IMPLEMENTATION_GUIDE_DOC_CONTENT[locale]
+                              : PRIVACY_POLICY_CONTENT[locale];
 
   const [activeSectionId, setActiveSectionId] = useState<string>(
     doc.sections[0]?.id ?? '',
@@ -258,6 +274,7 @@ export function LegalDocumentPage({
   };
 
   const legalDocuments: Array<{ id: LegalDocId; label: string }> = [
+    { id: 'company', label: t.menu.companyDocumentation },
     { id: 'privacy', label: t.menu.privacyAndUse },
     { id: 'terms', label: t.menu.termsAndConditions },
     { id: 'cookies', label: t.menu.cookiePolicies },
@@ -272,6 +289,7 @@ export function LegalDocumentPage({
     { id: 'traffic', label: t.menu.trafficDocumentation },
     { id: 'image-edit', label: t.menu.imageEditDocumentation },
     { id: 'catalog-extraction', label: t.menu.extractionDocumentation },
+    { id: 'implementation-guide', label: t.menu.implementationDocumentation },
     { id: 'subscriptions', label: t.menu.subscriptionsDocumentation },
   ];
 
@@ -304,7 +322,7 @@ export function LegalDocumentPage({
 
   useEffect(() => {
     const previousTitle = document.title;
-    document.title = `${doc.documentTitle} — Search Link`;
+    document.title = `${doc.documentTitle} — BotVex API`;
     return () => {
       document.title = previousTitle;
     };
@@ -704,7 +722,7 @@ export function LegalDocumentPage({
                 {renderLinkedText(doc.footerNote)}
               </p>
 
-              {/* Minimalist 2-Column Directory of Search Link Documentations */}
+              {/* Minimalist 2-Column Directory of BotVex API & Search Link Core Documentations */}
               <div className="pt-6 border-t border-slate-900/[0.08] lg:border-neutral-200/80">
                 <div className="grid grid-cols-2 gap-x-8 items-start">
                   <section aria-labelledby="doc-footer-legal-heading" className="min-w-0">
@@ -778,9 +796,13 @@ export function LegalDocumentPage({
 
                 <div className="mt-7 pt-4 border-t border-slate-900/[0.08] lg:border-neutral-200/80 flex items-center gap-2">
                   <SearchLinkLogo size="xs" monochrome showWordmark={false} />
-                  <span className="text-[13px] font-normal leading-none text-[#666666]">
+                  <button
+                    type="button"
+                    onClick={() => onNavigateDoc('company')}
+                    className="text-[13px] font-normal leading-none text-[#666666] hover:text-[#171717] transition-colors cursor-pointer focus-visible:outline-none focus-visible:underline"
+                  >
                     {footerTexts.madeByLine}
-                  </span>
+                  </button>
                 </div>
               </div>
             </footer>

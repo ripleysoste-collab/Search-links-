@@ -114,7 +114,7 @@ export function ServiceEndpointTestView({
             {service.name}
           </p>
           <span className="text-[11px] font-medium text-slate-400 shrink-0">
-            Search Link Core
+            BotVex API
           </span>
         </div>
 

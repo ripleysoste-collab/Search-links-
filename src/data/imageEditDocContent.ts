@@ -12,12 +12,12 @@ export const IMAGE_EDIT_DOC_CONTENT: Record<SupportedLocale, PrivacyPolicyDocume
     version: '1.0',
     appliesToLabel: 'Ámbito',
     appliesTo:
-      'Edición por servicio · Cuadrícula visual, Almacenamiento y URL, Propiedad intelectual, Search Link Core, Mi tienda y Modo Agencia',
+      'Edición por servicio · Cuadrícula visual, Almacenamiento y URL, Propiedad intelectual, BotVex API, Mi tienda y Modo Agencia',
     backLabel: 'Cerrar',
     tocHeading: 'Contenido del documento',
     mobileTocToggleLabel: 'Índice de secciones',
     leadSummary:
-      'Esta documentación explica qué es la función de Edición de imágenes dentro de Search Link, para qué sirve, cuál es su propósito dentro de tu catálogo, cómo editar una imagen paso a paso, por qué interactúa de forma directa con la propiedad intelectual y qué ocurre exactamente en los milisegundos posteriores a confirmar una edición.',
+      'Esta documentación explica qué es la función de Edición de imágenes dentro de BotVex API, para qué sirve, cuál es su propósito dentro de tu catálogo, cómo editar una imagen paso a paso, por qué interactúa de forma directa con la propiedad intelectual y qué ocurre exactamente en los milisegundos posteriores a confirmar una edición.',
     sections: [
       {
         id: 'que-es-y-para-que-sirve',
@@ -32,9 +32,9 @@ export const IMAGE_EDIT_DOC_CONTENT: Record<SupportedLocale, PrivacyPolicyDocume
       {
         id: 'proposito-en-tu-catalogo',
         number: '02',
-        title: 'Cuál es el propósito de Edición en Search Link',
+        title: 'Cuál es el propósito de Edición en BotVex API',
         paragraphs: [
-          'Cuando un catálogo ya está conectado a una tienda, a un asistente de Search Link IA o a un sistema externo mediante Search Link Core, borrar un servicio entero para cambiar una sola fotografía provocaría pérdida de identidad del servicio, interrupciones innecesarias y reconfiguraciones evitables.',
+          'Cuando un catálogo ya está conectado a una tienda, a un asistente de BotVex IA o a un sistema externo mediante BotVex API, borrar un servicio entero para cambiar una sola fotografía provocaría pérdida de identidad del servicio, interrupciones innecesarias y reconfiguraciones evitables.',
           'El propósito central de Edición es darte precisión quirúrgica sobre cada pieza visual de tu catálogo:',
         ],
         bullets: [
@@ -62,12 +62,12 @@ export const IMAGE_EDIT_DOC_CONTENT: Record<SupportedLocale, PrivacyPolicyDocume
         number: '04',
         title: 'Por qué interactúa con la propiedad intelectual',
         paragraphs: [
-          'Cada vez que sustituyes una imagen —ya sea cargando un archivo desde «Almacenamiento» o vinculando una dirección en «URL»— estás introduciendo un activo visual nuevo dentro de una infraestructura que lo distribuye públicamente hacia tu vitrina de Mi tienda, respuestas de Search Link IA y endpoints de Search Link Core.',
+          'Cada vez que sustituyes una imagen —ya sea cargando un archivo desde «Almacenamiento» o vinculando una dirección en «URL»— estás introduciendo un activo visual nuevo dentro de una infraestructura que lo distribuye públicamente hacia tu vitrina de Mi tienda, respuestas de BotVex IA y endpoints de BotVex API.',
           'Por esa razón, la edición de imágenes no es un gesto meramente cosmético: interactúa de forma directa con las reglas de autoría, titularidad y licencias de uso descritas en Propiedad intelectual, límites y responsabilidad y en nuestras Políticas de contenido.',
         ],
         bullets: [
           'Confirmación previa consciente: el aviso previo («¿Seguro que quieres editar esta imagen y eres consciente de lo que causa?») existe precisamente para recordar que la nueva imagen sustituye a la anterior en vivo y que debes contar con derechos, licencia o autorización legítima sobre el nuevo material.',
-          'Responsabilidad sobre enlaces URL externos: cuando reemplazas por URL, Search Link valida y sirve o referencia ese recurso conforme a tu instrucción directa; usar fotografías protegidas de terceros sin permiso, marcas sin autorización o material prohibido puede activar retiradas o restricciones bajo Políticas de contenido.',
+          'Responsabilidad sobre enlaces URL externos: cuando reemplazas por URL, BotVex API valida y sirve o referencia ese recurso conforme a tu instrucción directa; usar fotografías protegidas de terceros sin permiso, marcas sin autorización o material prohibido puede activar retiradas o restricciones bajo Políticas de contenido.',
           'Sustitución limpia del recurso anterior: si la imagen previa residía en nuestro almacenamiento administrado y es reemplazada por una nueva, la plataforma evita mantener copias huérfanas innecesarias de la imagen sustituida y registra el estado vigente del ítem.',
         ],
       },
@@ -76,13 +76,13 @@ export const IMAGE_EDIT_DOC_CONTENT: Record<SupportedLocale, PrivacyPolicyDocume
         number: '05',
         title: 'Qué pasa en los milisegundos siguientes después de la edición',
         paragraphs: [
-          'Una vez que confirmas la edición y entregas el nuevo archivo o la nueva URL, el motor de Search Link ejecuta un intercambio atómico sobre ese único producto, sin detener el servicio y sin afectar a los demás artículos del catálogo. En el transcurso de pocos milisegundos ocurre la siguiente secuencia:',
+          'Una vez que confirmas la edición y entregas el nuevo archivo o la nueva URL, el motor de BotVex API ejecuta un intercambio atómico sobre ese único producto, sin detener el servicio y sin afectar a los demás artículos del catálogo. En el transcurso de pocos milisegundos ocurre la siguiente secuencia:',
         ],
         bullets: [
           'Validación inmediata del nuevo recurso (0–40 ms): se verifica que el archivo o la URL corresponda a un formato de imagen soportado, no exceda los límites de seguridad y cumpla las comprobaciones básicas de integridad.',
           'Optimización y registro de almacenamiento o URL (40–180 ms): si elegiste «Almacenamiento», la imagen se normaliza en formato eficiente para web y se aloja con identificador único; si elegiste «URL», se valida y vincula la referencia limpia sin duplicar innecesariamente otros productos.',
           'Actualización atómica del producto y coherencia visual (180–240 ms): el registro del producto dentro del servicio actualiza su puntero visual y refresca sus metadatos asociados para que las búsquedas futuras devuelvan exclusivamente la nueva fotografía.',
-          'Propagación hacia Mi tienda, Search Link Core, Search Link IA y Modo Agencia (240–350 ms): cualquier consulta posterior al endpoint del servicio, a la vista de Mi tienda o al asistente Search Link IA refleja de inmediato la imagen nueva. Si el servicio opera conectado bajo Modo Agencia o con servidor propio, se emite la sincronización correspondiente sin apagar tu API.',
+          'Propagación hacia Mi tienda, BotVex API, BotVex IA y Modo Agencia (240–350 ms): cualquier consulta posterior al endpoint del servicio, a la vista de Mi tienda o al asistente BotVex IA refleja de inmediato la imagen nueva. Si el servicio opera conectado bajo Modo Agencia o con servidor propio, se emite la sincronización correspondiente sin apagar tu API.',
           'Retiro del recurso sustituido: cuando la imagen anterior estaba alojada en nuestro almacenamiento administrado y deja de estar referenciada por el producto, queda marcada para depuración limpia para evitar consumo fantasma en tu cuota.',
         ],
         table: {
@@ -109,7 +109,7 @@ export const IMAGE_EDIT_DOC_CONTENT: Record<SupportedLocale, PrivacyPolicyDocume
             {
               category: '240 – 350 ms+',
               collectedData: 'Propagación y limpieza',
-              processor: 'Disponibilidad en Core API, Mi tienda, Search Link IA y retiro de la copia previa',
+              processor: 'Disponibilidad en BotVex API, Mi tienda, BotVex IA y retiro de la copia previa',
               retention: 'Las nuevas respuestas muestran la imagen actualizada al instante',
             },
           ],
@@ -138,12 +138,12 @@ export const IMAGE_EDIT_DOC_CONTENT: Record<SupportedLocale, PrivacyPolicyDocume
     version: '1.0',
     appliesToLabel: 'Scope',
     appliesTo:
-      'Service Image Editing · Visual Grid, Storage & URL replacement, Intellectual Property, Search Link Core, My Store, and Agency Mode',
+      'Service Image Editing · Visual Grid, Storage & URL replacement, Intellectual Property, BotVex API, My Store, and Agency Mode',
     backLabel: 'Close',
     tocHeading: 'Document contents',
     mobileTocToggleLabel: 'Section index',
     leadSummary:
-      'This documentation explains what Search Link Image Editing is, what it is used for, its purpose inside your catalog, how to edit an image step by step, why it interacts directly with intellectual property rules, and what happens during the milliseconds immediately following an edit.',
+      'This documentation explains what BotVex API Image Editing is, what it is used for, its purpose inside your catalog, how to edit an image step by step, why it interacts directly with intellectual property rules, and what happens during the milliseconds immediately following an edit.',
     sections: [
       {
         id: 'what-it-is-and-purpose',
@@ -160,7 +160,7 @@ export const IMAGE_EDIT_DOC_CONTENT: Record<SupportedLocale, PrivacyPolicyDocume
         number: '02',
         title: 'What the purpose is inside your catalog',
         paragraphs: [
-          'Once a service is live inside a storefront, a Search Link AI assistant, or an external integration powered by Search Link Core, deleting and recreating an entire service just to fix one photo would break continuity.',
+          'Once a service is live inside a storefront, a BotVex AI assistant, or an external integration powered by BotVex API, deleting and recreating an entire service just to fix one photo would break continuity.',
           'The purpose of Edit is to provide surgical precision over every visual asset in your service:',
         ],
         bullets: [
@@ -188,13 +188,13 @@ export const IMAGE_EDIT_DOC_CONTENT: Record<SupportedLocale, PrivacyPolicyDocume
         number: '04',
         title: 'Why it interacts with intellectual property',
         paragraphs: [
-          'Every time you replace a product image—whether by uploading a file from Storage or referencing a URL—you introduce a new visual asset into an infrastructure that distributes it across My Store, Search Link AI responses, and Search Link Core API endpoints.',
+          'Every time you replace a product image—whether by uploading a file from Storage or referencing a URL—you introduce a new visual asset into an infrastructure that distributes it across My Store, BotVex AI responses, and BotVex API endpoints.',
           'Because of that live distribution, editing an image directly engages the authorship, licensing, and usage obligations set out in Intellectual Property, Limits, and Liability and our Content Policies.',
         ],
         bullets: [
           'Explicit prior awareness check: the confirmation prompt reminds you that the replacement goes live for that product and that you must hold proper rights, authorization, or a valid license to publish the new image.',
-          'External URL responsibility: when replacing via URL, you instruct Search Link which public image address to link or serve; unauthorized third-party brand photos or prohibited imagery remain subject to Content Policies enforcement.',
-          'Clean retirement of superseded assets: when a previously managed storage image is replaced, Search Link avoids retaining unnecessary orphaned copies of the old file.',
+          'External URL responsibility: when replacing via URL, you instruct BotVex API which public image address to link or serve; unauthorized third-party brand photos or prohibited imagery remain subject to Content Policies enforcement.',
+          'Clean retirement of superseded assets: when a previously managed storage image is replaced, BotVex API avoids retaining unnecessary orphaned copies of the old file.',
         ],
       },
       {
@@ -202,13 +202,13 @@ export const IMAGE_EDIT_DOC_CONTENT: Record<SupportedLocale, PrivacyPolicyDocume
         number: '05',
         title: 'How an edit works and what happens in the milliseconds afterward',
         paragraphs: [
-          'After you confirm an edit and submit the new image or URL, Search Link runs an atomic single-item swap with zero service downtime and zero impact on untouched products. Within a few hundred milliseconds, the following pipeline executes:',
+          'After you confirm an edit and submit the new image or URL, BotVex API runs an atomic single-item swap with zero service downtime and zero impact on untouched products. Within a few hundred milliseconds, the following pipeline executes:',
         ],
         bullets: [
           'Input validation (0–40 ms): verifies image format, file boundaries or URL safety, and ownership within the target service.',
           'Optimization & storage/URL binding (40–180 ms): files uploaded via Storage are normalized into web-optimized WebP and stored under a fresh asset key; URL replacements validate and register the clean link.',
           'Atomic product update (180–240 ms): updates the visual pointer on that specific product record while keeping your service API Key and sibling products untouched.',
-          'Live propagation across Core API, My Store, Search Link AI & Agency Mode (240–350 ms+): subsequent endpoint queries, storefront renders, and connected Agency Mode sync hooks immediately serve the new visual.',
+          'Live propagation across BotVex API, My Store, BotVex AI & Agency Mode (240–350 ms+): subsequent endpoint queries, storefront renders, and connected Agency Mode sync hooks immediately serve the new visual.',
           'Cleanup of the replaced asset: if the prior asset lived in managed storage and is no longer referenced, it is queued for clean disposal.',
         ],
         table: {
@@ -246,7 +246,7 @@ export const IMAGE_EDIT_DOC_CONTENT: Record<SupportedLocale, PrivacyPolicyDocume
         number: '06',
         title: 'Best practices and related documentation',
         paragraphs: [
-          'Before confirming an edit, verify that the new photograph accurately matches the underlying product name and details inside that service so Search Link AI and API consumers always receive consistent visual context.',
+          'Before confirming an edit, verify that the new photograph accurately matches the underlying product name and details inside that service so BotVex AI and API consumers always receive consistent visual context.',
           'To review how live requests consuming your updated catalog are metered and protected, see Traffic documentation. For full legal terms governing catalog media ownership, read Intellectual Property, Limits, and Liability and Agency Mode Liability and Intellectual Property.',
         ],
       },
@@ -264,12 +264,12 @@ export const IMAGE_EDIT_DOC_CONTENT: Record<SupportedLocale, PrivacyPolicyDocume
     version: '1.0',
     appliesToLabel: 'Escopo',
     appliesTo:
-      'Edição por serviço · Grade visual, Armazenamento e URL, Propriedade intelectual, Search Link Core, Minha loja e Modo Agência',
+      'Edição por serviço · Grade visual, Armazenamento e URL, Propriedade intelectual, BotVex API, Minha loja e Modo Agência',
     backLabel: 'Fechar',
     tocHeading: 'Conteúdo do documento',
     mobileTocToggleLabel: 'Índice de seções',
     leadSummary:
-      'Esta documentação explica o que é a edição de imagens no Search Link, para que serve, qual é o seu propósito no seu catálogo, como editar uma imagem passo a passo, por que interage diretamente com a propriedade intelectual e o que acontece nos milissegundos seguintes após confirmar uma edição.',
+      'Esta documentação explica o que é a edição de imagens na BotVex API, para que serve, qual é o seu propósito no seu catálogo, como editar uma imagem passo a passo, por que interage diretamente com a propriedade intelectual e o que acontece nos milissegundos seguintes após confirmar uma edição.',
     sections: [
       {
         id: 'o-que-e-e-para-que-serve',
@@ -286,7 +286,7 @@ export const IMAGE_EDIT_DOC_CONTENT: Record<SupportedLocale, PrivacyPolicyDocume
         number: '02',
         title: 'Qual é o propósito no seu catálogo',
         paragraphs: [
-          'Quando um catálogo já está conectado a uma loja, ao Search Link IA ou a uma integração via Search Link Core, apagar todo o serviço para trocar uma única foto quebraria a continuidade operacional.',
+          'Quando um catálogo já está conectado a uma loja, ao BotVex IA ou a uma integração via BotVex API, apagar todo o serviço para trocar uma única foto quebraria a continuidade operacional.',
           'O propósito da Edição é oferecer precisão cirúrgica sobre cada ativo visual do serviço:',
         ],
         bullets: [
@@ -314,12 +314,12 @@ export const IMAGE_EDIT_DOC_CONTENT: Record<SupportedLocale, PrivacyPolicyDocume
         number: '04',
         title: 'Por que interage com a propriedade intelectual',
         paragraphs: [
-          'Toda vez que você substitui uma imagem — enviando um arquivo via Armazenamento ou vinculando uma URL — você insere um novo ativo visual em uma infraestrutura que o distribui na Minha loja, nas respostas do Search Link IA e nos endpoints do Search Link Core.',
+          'Toda vez que você substitui uma imagem — enviando um arquivo via Armazenamento ou vinculando uma URL — você insere um novo ativo visual em uma infraestrutura que o distribui na Minha loja, nas respostas do BotVex IA e nos endpoints da BotVex API.',
           'Por esse motivo, editar uma imagem envolve diretamente as regras de autoria, titularidade e licenciamento descritas em Propriedade intelectual, limites e responsabilidade e em nossas Políticas de conteúdo.',
         ],
         bullets: [
           'Confirmação prévia consciente: o aviso antes da execução reforça que a nova foto entra em produção e que você precisa deter direitos ou autorização legítima para utilizá-la.',
-          'Responsabilidade por URLs externas: ao substituir via URL, você indica qual endereço público o Search Link deve vincular, permanecendo sujeito às Políticas de conteúdo.',
+          'Responsabilidade por URLs externas: ao substituir via URL, você indica qual endereço público a BotVex API deve vincular, permanecendo sujeito às Políticas de conteúdo.',
           'Remoção limpa da mídia anterior: quando uma imagem antiga em armazenamento gerenciado é substituída, o arquivo obsoleto é descartado sem acúmulo desnecessário.',
         ],
       },
@@ -328,13 +328,13 @@ export const IMAGE_EDIT_DOC_CONTENT: Record<SupportedLocale, PrivacyPolicyDocume
         number: '05',
         title: 'Como uma imagem é editada e o que acontece nos milissegundos seguintes',
         paragraphs: [
-          'Assim que você confirma a edição e envia o novo arquivo ou URL, o motor do Search Link executa uma troca atômica exclusiva para aquele produto, sem tirar o serviço do ar e sem afetar os outros itens. Em poucos milissegundos ocorre a seguinte sequência:',
+          'Assim que você confirma a edição e envia o novo arquivo ou URL, o motor da BotVex API executa uma troca atômica exclusiva para aquele produto, sem tirar o serviço do ar e sem afetar os outros itens. Em poucos milissegundos ocorre a seguinte sequência:',
         ],
         bullets: [
           'Validação imediata (0–40 ms): verifica formato de imagem, limites de tamanho ou segurança da URL e vínculo com o serviço.',
           'Otimização e registro em Armazenamento ou URL (40–180 ms): arquivos de Armazenamento são otimizados em WebP e gravados com chave única; substituições por URL validam e registram o link limpo.',
           'Atualização atômica do item (180–240 ms): apenas o registro do produto editado é atualizado, preservando API Key e demais itens intactos.',
-          'Propagação para Core API, Minha loja, Search Link IA e Modo Agência (240–350 ms+): consultas seguintes já retornam a nova imagem e notificam integrações conectadas em tempo real.',
+          'Propagação para BotVex API, Minha loja, BotVex IA e Modo Agência (240–350 ms+): consultas seguintes já retornam a nova imagem e notificam integrações conectadas em tempo real.',
           'Limpeza do ativo substituído: se a imagem anterior estava em armazenamento gerenciado e não possui mais referências, ela entra na fila de descarte limpo.',
         ],
         table: {
@@ -361,7 +361,7 @@ export const IMAGE_EDIT_DOC_CONTENT: Record<SupportedLocale, PrivacyPolicyDocume
             {
               category: '240 – 350 ms+',
               collectedData: 'Propagação e limpeza',
-              processor: 'Disponibiliza na Core API, Minha loja, Search Link IA e remove cópia antiga',
+              processor: 'Disponibiliza na BotVex API, Minha loja, BotVex IA e remove cópia antiga',
               retention: 'As próximas requisições já exibem a nova imagem',
             },
           ],

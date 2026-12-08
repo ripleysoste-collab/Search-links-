@@ -20,14 +20,14 @@ export const CATALOG_EXTRACTION_DOC_CONTENT: Record<
     tocHeading: 'Contenido del documento',
     mobileTocToggleLabel: 'Índice de secciones',
     leadSummary:
-      'Esta documentación explica la arquitectura y el criterio oficial de ingesta en Search Link: subir imágenes directamente desde tu almacenamiento es siempre nuestro extractor principal por su precisión milimétrica, mientras que pegar una URL es una opción secundaria muy potente, útil e interesante para importar o probar catálogos públicos sin reemplazar la prioridad del almacenamiento.',
+      'Esta documentación explica la arquitectura y el criterio oficial de ingesta en BotVex API: subir imágenes directamente desde tu almacenamiento es siempre nuestro extractor principal por su precisión milimétrica, mientras que pegar una URL es una opción secundaria muy potente, útil e interesante para importar o probar catálogos públicos sin reemplazar la prioridad del almacenamiento.',
     sections: [
       {
         id: 'almacenamiento-primera-opcion',
         number: '01',
         title: 'Por qué subir desde tu almacenamiento es la primera opción',
         paragraphs: [
-          'En Search Link, el método principal y recomendado para construir cualquier servicio es cargar las fotografías directamente desde el almacenamiento de tu teléfono o computador mediante el botón de subida situado junto a la barra principal.',
+          'En BotVex API, el método principal y recomendado para construir cualquier servicio es cargar las fotografías directamente desde el almacenamiento de tu teléfono o computador mediante el botón de subida situado junto a la barra principal.',
           'Al entregar los archivos originales directamente, el motor trabaja sobre imágenes limpias y exactas de tus productos sin atravesar páginas web de terceros, evitando banners promocionales, logotipos del sitio, botones decorativos o bloqueos automáticos de sitios externos.',
         ],
         bullets: [
@@ -42,11 +42,11 @@ export const CATALOG_EXTRACTION_DOC_CONTENT: Record<
         number: '02',
         title: 'El sistema de pegar una URL como opción secundaria',
         paragraphs: [
-          'Pegar una URL en la barra principal es una herramienta muy interesante y valiosa dentro de Search Link: permite analizar una página o tienda pública, detectar automáticamente candidatos de imagen y previsualizarlos en cuestión de segundos sin descargar archivo por archivo.',
+          'Pegar una URL en la barra principal es una herramienta muy interesante y valiosa dentro de BotVex API: permite analizar una página o tienda pública, detectar automáticamente candidatos de imagen y previsualizarlos en cuestión de segundos sin descargar archivo por archivo.',
           'Sin embargo, pegar una URL no es la primera opción sino una alternativa complementaria a subir desde almacenamiento. Reconocer esto no disminuye la importancia ni el cuidado técnico del extractor por URL; simplemente deja claro cuál ofrece control absoluto cuando buscas precisión total en producción.',
         ],
         bullets: [
-          'Ideal para explorar o acelerar borradores: si ya tienes tus fotos publicadas en una web o quieres probar rápidamente cómo estructura Search Link tu catálogo, pegar la URL ahorra pasos iniciales.',
+          'Ideal para explorar o acelerar borradores: si ya tienes tus fotos publicadas en una web o quieres probar rápidamente cómo estructura BotVex API tu catálogo, pegar la URL ahorra pasos iniciales.',
           'Dependencia de sitios externos: algunas tiendas renderizan imágenes bajo scripts complejos, protecciones anti-bots o enlaces temporales, por lo que una extracción web puede omitir fotos o incluir recursos secundarios de la página.',
           'Límites proporcionales por búsqueda según tu plan: para proteger el rendimiento y evitar que una sola URL absorba todo tu saldo de golpe, cada búsqueda por enlace aplica un tope máximo por lote: hasta 10 imágenes para invitados, 20 en Plan gratuito, 40 en Plan Plus, 60 en Plan Plus+, 100 en Plan Pro y 150 en Plan Pro+.',
           'Aviso directo antes de procesar: después de confirmar derechos sobre las imágenes extraídas por URL, la plataforma te recuerda explícitamente que si lo prefieres puedes detener ese lote y subir tus archivos desde el almacenamiento.',
@@ -88,7 +88,7 @@ export const CATALOG_EXTRACTION_DOC_CONTENT: Record<
         number: '04',
         title: 'Confirmación previa y sistema de continuidad',
         paragraphs: [
-          'Antes de comprimir, guardar en la nube y mapear tus productos con inteligencia artificial, Search Link solicita una confirmación rápida en texto justo debajo de la barra principal para garantizar transparencia sobre el origen de las imágenes y el servicio destino.',
+          'Antes de comprimir, guardar en la nube y mapear tus productos con inteligencia artificial, BotVex API solicita una confirmación rápida en texto justo debajo de la barra principal para garantizar transparencia sobre el origen de las imágenes y el servicio destino.',
         ],
         bullets: [
           'Confirmación de derechos: tanto al elegir imágenes desde tu almacenamiento como al extraer por URL, debes confirmar que son de tu propiedad o cuentas con licencia y permiso de uso. Si usas /catalogo, este paso se omite porque las condiciones del banco público ya fueron aceptadas al guardarlas.',
@@ -108,7 +108,7 @@ export const CATALOG_EXTRACTION_DOC_CONTENT: Record<
       },
     ],
     footerNote:
-      'Search Link · Documentación oficial sobre extracción desde almacenamiento (opción principal) y pegar URL (opción secundaria).',
+      'BotVex API · Documentación oficial sobre extracción desde almacenamiento (opción principal) y pegar URL (opción secundaria).',
   },
 
   en: {
@@ -126,14 +126,14 @@ export const CATALOG_EXTRACTION_DOC_CONTENT: Record<
     tocHeading: 'Document contents',
     mobileTocToggleLabel: 'Section index',
     leadSummary:
-      'This documentation explains Search Link’s official ingestion model: uploading images directly from your device storage is always our primary extractor for pinpoint precision, while pasting a URL is a strong, helpful secondary option for quickly importing or testing public catalogs without replacing storage as option number one.',
+      'This documentation explains BotVex API’s official ingestion model: uploading images directly from your device storage is always our primary extractor for pinpoint precision, while pasting a URL is a strong, helpful secondary option for quickly importing or testing public catalogs without replacing storage as option number one.',
     sections: [
       {
         id: 'storage-primary-option',
         number: '01',
         title: 'Why uploading from storage is our first option',
         paragraphs: [
-          'In Search Link, the primary and recommended way to build any catalog service is to upload images directly from your phone or computer storage using the upload button next to the main input bar.',
+          'In BotVex API, the primary and recommended way to build any catalog service is to upload images directly from your phone or computer storage using the upload button next to the main input bar.',
           'Because you provide the exact source files directly, the engine works exclusively on clean product images without parsing third-party websites, avoiding promotional banners, site logos, decorative icons, or external anti-bot blocks.',
         ],
         bullets: [
@@ -148,14 +148,14 @@ export const CATALOG_EXTRACTION_DOC_CONTENT: Record<
         number: '02',
         title: 'Pasting a URL as a secondary option',
         paragraphs: [
-          'Pasting a URL into the main bar is a genuinely useful and compelling feature in Search Link: it inspects a public page or storefront, surfaces candidate product photos, and previews them in seconds without manual file downloads.',
+          'Pasting a URL into the main bar is a genuinely useful and compelling feature in BotVex API: it inspects a public page or storefront, surfaces candidate product photos, and previews them in seconds without manual file downloads.',
           'Even so, pasting a URL is a secondary complement rather than the first option. Clarifying this does not diminish the importance or engineering behind the URL extractor—it simply makes clear which path guarantees absolute precision.',
         ],
         bullets: [
-          'Great for quick tests and drafts: if your catalog is already live on a public webpage or you want to preview how Search Link maps products, pasting a URL speeds up discovery.',
+          'Great for quick tests and drafts: if your catalog is already live on a public webpage or you want to preview how BotVex API maps products, pasting a URL speeds up discovery.',
           'Subject to external websites: third-party storefronts may rely on complex scripts, hotlink protections, or mixed editorial assets, which can limit or add noise to automatic extraction.',
           'Proportional per-search limits by plan: to prevent a single URL lookup from consuming your whole quota at once, each URL extraction caps candidates at 10 for guests, 20 on Free, 40 on Plus, 60 on Plus+, 100 on Pro, and 150 on Pro+.',
-          'Built-in reminder before processing: after confirming image rights on an extracted URL batch, Search Link reminds you that you can stop and upload directly from storage if preferred.',
+          'Built-in reminder before processing: after confirming image rights on an extracted URL batch, BotVex API reminds you that you can stop and upload directly from storage if preferred.',
         ],
       },
       {
@@ -194,7 +194,7 @@ export const CATALOG_EXTRACTION_DOC_CONTENT: Record<
         number: '04',
         title: 'Pre-flight confirmation and service continuity',
         paragraphs: [
-          'Before compressing, storing, and AI-mapping products in the background, Search Link shows lightweight inline prompts right below the input bar to confirm usage rights and destination.',
+          'Before compressing, storing, and AI-mapping products in the background, BotVex API shows lightweight inline prompts right below the input bar to confirm usage rights and destination.',
         ],
         bullets: [
           'Rights confirmation: both Storage uploads and URL extractions ask you to confirm ownership or valid licensing before processing. Using /catalogo skips that ownership question since public bank terms were already accepted when saving.',
@@ -214,7 +214,7 @@ export const CATALOG_EXTRACTION_DOC_CONTENT: Record<
       },
     ],
     footerNote:
-      'Search Link · Official documentation on storage upload (primary option) and URL extraction (secondary option).',
+      'BotVex API · Official documentation on storage upload (primary option) and URL extraction (secondary option).',
   },
 
   pt: {
@@ -232,14 +232,14 @@ export const CATALOG_EXTRACTION_DOC_CONTENT: Record<
     tocHeading: 'Conteúdo do documento',
     mobileTocToggleLabel: 'Índice de seções',
     leadSummary:
-      'Esta documentação explica o critério oficial de entrada no Search Link: enviar imagens diretamente do seu armazenamento é sempre o extrator principal pela precisão milimétrica, enquanto colar uma URL é uma opção secundária muito útil e interessante para importar ou testar catálogos públicos sem substituir o armazenamento como primeira escolha.',
+      'Esta documentação explica o critério oficial de entrada na BotVex API: enviar imagens diretamente do seu armazenamento é sempre o extrator principal pela precisão milimétrica, enquanto colar uma URL é uma opção secundária muito útil e interessante para importar ou testar catálogos públicos sem substituir o armazenamento como primeira escolha.',
     sections: [
       {
         id: 'armazenamento-primeira-opcao',
         number: '01',
         title: 'Por que enviar pelo armazenamento é a primeira opção',
         paragraphs: [
-          'No Search Link, o método principal e recomendado para montar qualquer serviço é enviar as fotos diretamente do armazenamento do seu celular ou computador pelo botão de envio ao lado da barra principal.',
+          'Na BotVex API, o método principal e recomendado para montar qualquer serviço é enviar as fotos diretamente do armazenamento do seu celular ou computador pelo botão de envio ao lado da barra principal.',
           'Ao entregar os arquivos originais diretamente, o motor trabalha apenas em imagens limpas dos seus produtos sem passar por sites de terceiros, evitando banners promocionais, logotipos, ícones decorativos ou bloqueios externos.',
         ],
         bullets: [
@@ -254,7 +254,7 @@ export const CATALOG_EXTRACTION_DOC_CONTENT: Record<
         number: '02',
         title: 'Colar uma URL como opção secundária',
         paragraphs: [
-          'Colar uma URL na barra principal é um recurso muito bom e interessante dentro do Search Link: analisa uma página ou loja pública, identifica imagens candidatas e gera a prévia em segundos sem precisar baixar arquivo por arquivo.',
+          'Colar uma URL na barra principal é um recurso muito bom e interessante dentro da BotVex API: analisa uma página ou loja pública, identifica imagens candidatas e gera a prévia em segundos sem precisar baixar arquivo por arquivo.',
           'Ainda assim, colar uma URL não é a primeira opção, e sim uma alternativa complementar ao armazenamento. Isso não reduz a importância do sistema de URL; apenas deixa claro qual caminho entrega controle absoluto.',
         ],
         bullets: [
@@ -300,7 +300,7 @@ export const CATALOG_EXTRACTION_DOC_CONTENT: Record<
         number: '04',
         title: 'Confirmação prévia e sistema de continuidade',
         paragraphs: [
-          'Antes de comprimir, salvar na nuvem e mapear seus produtos com IA, o Search Link exibe mensagens em texto logo abaixo da barra para confirmar direitos de uso e o serviço de destino.',
+          'Antes de comprimir, salvar na nuvem e mapear seus produtos com IA, a BotVex API exibe mensagens em texto logo abaixo da barra para confirmar direitos de uso e o serviço de destino.',
         ],
         bullets: [
           'Confirmação de direitos: tanto no armazenamento quanto na URL, você confirma propriedade ou licença de uso. No /catalogo essa etapa é pulada porque os termos do banco público já foram aceitos ao salvar.',
@@ -320,6 +320,6 @@ export const CATALOG_EXTRACTION_DOC_CONTENT: Record<
       },
     ],
     footerNote:
-      'Search Link · Documentação oficial sobre envio pelo armazenamento (opção principal) e colar URL (opção secundária).',
+      'BotVex API · Documentação oficial sobre envio pelo armazenamento (opção principal) e colar URL (opção secundária).',
   },
 };

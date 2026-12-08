@@ -339,7 +339,7 @@ export async function createCoreServiceInSupabase(
       user_id: user.id,
       organizacion_id: (orgRow?.id as string | undefined) ?? null,
       public_slug: input.publicSlug,
-      nombre: input.nombre.trim() || 'Servicio Search Link',
+      nombre: input.nombre.trim() || 'Servicio BotVex API',
       source_type: input.sourceType,
       source_url: input.sourceUrl || null,
       item_count: input.items.length,
@@ -354,7 +354,7 @@ export async function createCoreServiceInSupabase(
       saved: false,
       tableMissing: isMissingTableError(serviceError),
       reason:
-        serviceError?.message || 'No se pudo crear el servicio en Search Link Core.',
+        serviceError?.message || 'No se pudo crear el servicio en BotVex API.',
     };
   }
 
@@ -415,7 +415,7 @@ export async function renameCoreServiceInSupabase(
   if (!supabase) return false;
   const { error } = await supabase
     .from('servicios')
-    .update({ nombre: nextName.trim() || 'Servicio Search Link' })
+    .update({ nombre: nextName.trim() || 'Servicio BotVex API' })
     .eq('id', serviceId);
   if (!error) {
     void notifyServerCacheInvalidation();

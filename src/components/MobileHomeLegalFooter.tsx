@@ -18,17 +18,17 @@ const FOOTER_LABELS: Record<
   es: {
     legalHeading: 'Políticas legales',
     contentHeading: 'Contenido y guías',
-    madeByLine: '2026 · Hecho por Search Link',
+    madeByLine: '2026 · Hecho por Search Link Core',
   },
   en: {
     legalHeading: 'Legal Policies',
     contentHeading: 'Content & Guides',
-    madeByLine: '2026 · Made by Search Link',
+    madeByLine: '2026 · Made by Search Link Core',
   },
   pt: {
     legalHeading: 'Políticas legais',
     contentHeading: 'Conteúdo e guias',
-    madeByLine: '2026 · Feito por Search Link',
+    madeByLine: '2026 · Feito por Search Link Core',
   },
 };
 
@@ -43,6 +43,7 @@ export function MobileHomeLegalFooter({
   const copy = FOOTER_LABELS[locale] ?? FOOTER_LABELS.es;
 
   const legalLinks: Array<{ id: LegalDocId; label: string }> = [
+    { id: 'company', label: t.menu.companyDocumentation },
     { id: 'privacy', label: t.menu.privacyAndUse },
     { id: 'terms', label: t.menu.termsAndConditions },
     { id: 'cookies', label: t.menu.cookiePolicies },
@@ -57,6 +58,7 @@ export function MobileHomeLegalFooter({
     { id: 'traffic', label: t.menu.trafficDocumentation },
     { id: 'image-edit', label: t.menu.imageEditDocumentation },
     { id: 'catalog-extraction', label: t.menu.extractionDocumentation },
+    { id: 'implementation-guide', label: t.menu.implementationDocumentation },
     { id: 'subscriptions', label: t.menu.subscriptionsDocumentation },
   ];
 
@@ -113,9 +115,13 @@ export function MobileHomeLegalFooter({
 
       <div className="mt-8 pt-4 border-t border-slate-900/[0.08] flex items-center gap-2">
         <SearchLinkLogo size="xs" monochrome showWordmark={false} />
-        <span className="text-[14px] font-normal leading-none text-[#666666]">
+        <button
+          type="button"
+          onClick={() => onOpenDocumentation('company')}
+          className="text-[14px] font-normal leading-none text-[#666666] hover:text-[#171717] transition-colors cursor-pointer focus-visible:outline-none focus-visible:underline"
+        >
           {copy.madeByLine}
-        </span>
+        </button>
       </div>
     </footer>
   );

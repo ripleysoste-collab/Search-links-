@@ -644,7 +644,7 @@ export async function dispatchAgencyServerTest(
     return {
       ok: false,
       remoteStatus: res.status,
-      error: 'No pudimos conectar con Search Link para evaluar tu servidor.',
+      error: 'No pudimos conectar con BotVex API para evaluar tu servidor.',
     };
   }
 

@@ -17,7 +17,7 @@ export const TRAFFIC_DOC_CONTENT: Record<SupportedLocale, PrivacyPolicyDocument>
     tocHeading: 'Contenido del documento',
     mobileTocToggleLabel: 'Índice de secciones',
     leadSummary:
-      'Esta documentación explica cómo funciona el módulo de Tráfico de Search Link para supervisar las peticiones de cada servicio, enfocar una sola métrica en tiempo real con Filtrar, configurar topes por minuto, hora y día, activar el Bloqueo anti-ráfagas, pausar el tráfico de emergencia con Suspender (HTTP 503), exportar un reporte PDF con Descargar, proteger tus endpoints mediante Seguridad rápida por firma POST y actuar con rapidez ante un ciberataque o tráfico anómalo.',
+      'Esta documentación explica cómo funciona el módulo de Tráfico de BotVex API para supervisar las peticiones de cada servicio, enfocar una sola métrica en tiempo real con Filtrar, configurar topes por minuto, hora y día, activar el Bloqueo anti-ráfagas, pausar el tráfico de emergencia con Suspender (HTTP 503), exportar un reporte PDF con Descargar, proteger tus endpoints mediante Seguridad rápida por firma POST y actuar con rapidez ante un ciberataque o tráfico anómalo.',
     sections: [
       {
         id: 'para-que-sirve-trafico',
@@ -65,7 +65,7 @@ export const TRAFFIC_DOC_CONTENT: Record<SupportedLocale, PrivacyPolicyDocument>
         title: 'Seguridad rápida por cabecera HTTP, Esquema y Rotar',
         paragraphs: [
           'La API Key identifica al servicio, pero si alguien descubre tu endpoint y tu llave —o si quieres garantizar que únicamente tus propios servidores, bots o automatizaciones puedan consultar el servicio—, Seguridad rápida exige una segunda llave privada en cada petición.',
-          'Search Link genera automáticamente una clave secreta de 46 caracteres (con prefijo sl_core_) y te entrega el nombre exacto de la cabecera HTTP (X-SearchLink-Signature), que puedes copiar tocándola debajo del recuadro de la clave.',
+          'BotVex API genera automáticamente una clave secreta de 46 caracteres (con prefijo sl_core_) y te entrega el nombre exacto de la cabecera HTTP (X-SearchLink-Signature), que puedes copiar tocándola debajo del recuadro de la clave.',
         ],
         bullets: [
           'Modo simple pensado para humanos: basta con enviar tu clave secreta sl_core_... directamente en la cabecera HTTP X-SearchLink-Signature (o X-SearchLink-Secret) en tus peticiones GET o POST, sin tener que programar cálculos criptográficos. Recuerda que es una cabecera HTTP de tu petición y no una variable de entorno del servidor.',
@@ -137,7 +137,7 @@ export const TRAFFIC_DOC_CONTENT: Record<SupportedLocale, PrivacyPolicyDocument>
           '3. Activa el Bloqueo anti-ráfagas y ajusta Limitar: entra a Limitar, enciende «Bloqueo anti-ráfagas» si estaba apagado, baja temporalmente los límites por minuto, hora y día al mínimo que necesite tu operación real y pulsa «Guardar».',
           '4. Arma Seguridad rápida desde tu servidor: si el servicio aún operaba con peticiones abiertas y quieres bloquear de raíz cualquier cliente externo que haya copiado tu API Key, configura tu backend privado para enviar las búsquedas por POST firmadas con la clave de Seguridad rápida y X-SearchLink-Signature. Desde la primera firma válida, cualquier atacante sin esa clave privada recibirá HTTP 403 sin gastar una sola petición de tu plan.',
           '5. Rota tus credenciales si hubo exposición: si sospechas que la clave secreta de Seguridad rápida se filtró en un repositorio o registro, entra a «Rotar» para invalidarla al instante y actualiza el secreto en tu servidor para rearmar la firma. Si la que se expuso fue tu API Key pública, rótala también desde Ver API.',
-          '6. Defensa automática adicional por IP: Search Link bloquea de forma automática durante 10 minutos (HTTP 429) cualquier IP que acumule 6 o más intentos no autorizados (401 o 403) dentro de 60 segundos.',
+          '6. Defensa automática adicional por IP: BotVex API bloquea de forma automática durante 10 minutos (HTTP 429) cualquier IP que acumule 6 o más intentos no autorizados (401 o 403) dentro de 60 segundos.',
         ],
       },
       {
@@ -145,13 +145,13 @@ export const TRAFFIC_DOC_CONTENT: Record<SupportedLocale, PrivacyPolicyDocument>
         number: '07',
         title: 'Relación con planes, Modo Agencia y otras documentaciones',
         paragraphs: [
-          'Las reglas configuradas en Tráfico se aplican exclusivamente sobre los endpoints operados en Search Link Core. Si conectaste tu propia infraestructura mediante Modo Agencia, las peticiones de catálogo pasan a correr directamente contra tu servidor externo y debes aplicar límites y validación de tráfico equivalentes en tu propio entorno.',
+          'Las reglas configuradas en Tráfico se aplican exclusivamente sobre los endpoints operados en BotVex API. Si conectaste tu propia infraestructura mediante Modo Agencia, las peticiones de catálogo pasan a correr directamente contra tu servidor externo y debes aplicar límites y validación de tráfico equivalentes en tu propio entorno.',
           'El uso responsable de endpoints, cuotas y protecciones técnicas se complementa con nuestros Términos y condiciones, Políticas de privacidad y uso y Propiedad intelectual, límites y responsabilidad. A medida que se incorporen nuevas herramientas dentro del menú de Tráfico, esta documentación se actualizará para reflejarlas con precisión.',
         ],
       },
     ],
     footerNote:
-      'Search Link · Documentación oficial de Tráfico, límites, Bloqueo anti-ráfagas, Suspender y Seguridad rápida.',
+      'BotVex API · Documentación oficial de Tráfico, límites, Bloqueo anti-ráfagas, Suspender y Seguridad rápida.',
   },
 
   en: {
@@ -169,7 +169,7 @@ export const TRAFFIC_DOC_CONTENT: Record<SupportedLocale, PrivacyPolicyDocument>
     tocHeading: 'Document contents',
     mobileTocToggleLabel: 'Section index',
     leadSummary:
-      'This documentation explains how the Search Link Traffic module works to monitor requests per service, focus on a single live metric with Filter, configure per-minute, per-hour, and daily limits, enable Anti-burst protection, pause endpoint traffic in emergencies with Suspend (HTTP 503), export a PDF snapshot with Download, lock down endpoints with signed POST Quick security, and respond quickly during a cyberattack or traffic spike.',
+      'This documentation explains how the BotVex API Traffic module works to monitor requests per service, focus on a single live metric with Filter, configure per-minute, per-hour, and daily limits, enable Anti-burst protection, pause endpoint traffic in emergencies with Suspend (HTTP 503), export a PDF snapshot with Download, lock down endpoints with signed POST Quick security, and respond quickly during a cyberattack or traffic spike.',
     sections: [
       {
         id: 'what-traffic-is-for',
@@ -217,7 +217,7 @@ export const TRAFFIC_DOC_CONTENT: Record<SupportedLocale, PrivacyPolicyDocument>
         title: 'Quick security with HTTP header, Schema, and Rotate',
         paragraphs: [
           'Your API Key identifies the service, but if someone discovers your endpoint and key—or if you want to ensure only your own authorized servers or automations can query the service—Quick security requires a second private secret on every request.',
-          'Search Link automatically generates a 46-character secret key (prefixed with sl_core_) and gives you the exact HTTP header name (X-SearchLink-Signature), which you can tap to copy directly below the secret field.',
+          'BotVex API automatically generates a 46-character secret key (prefixed with sl_core_) and gives you the exact HTTP header name (X-SearchLink-Signature), which you can tap to copy directly below the secret field.',
         ],
         bullets: [
           'Human-friendly Simple Mode: simply send your sl_core_... secret key directly in the X-SearchLink-Signature HTTP header (or X-SearchLink-Secret) on GET or POST requests—no cryptographic coding required. Note that this is an HTTP request header, not a server environment variable.',
@@ -289,7 +289,7 @@ export const TRAFFIC_DOC_CONTENT: Record<SupportedLocale, PrivacyPolicyDocument>
           '3. Enable Anti-burst protection and tighten Limit: open Limit, turn on "Anti-burst protection" if it is off, temporarily lower your per-minute, per-hour, and daily limits to the minimum your real traffic requires, and click "Save".',
           '4. Arm Quick security from your server: if the service was still accepting unsigned requests and you want to immediately lock out anyone who copied your API Key, update your private backend to send JSON POST requests signed with your Quick security secret and X-SearchLink-Signature. From the very first valid signature, unauthorized callers receive HTTP 403 without spending any quota.',
           '5. Rotate exposed credentials: if you suspect your Quick security secret leaked in logs or code, use "Rotate" to invalidate it immediately, update your server environment variable, and send a fresh signed POST to re-arm. If your public API Key was exposed, rotate it from View API as well.',
-          '6. Built-in IP abuse protection: Search Link automatically blocks any IP address for 10 minutes (HTTP 429) if it triggers 6 or more unauthorized responses (401 or 403) within 60 seconds.',
+          '6. Built-in IP abuse protection: BotVex API automatically blocks any IP address for 10 minutes (HTTP 429) if it triggers 6 or more unauthorized responses (401 or 403) within 60 seconds.',
         ],
       },
       {
@@ -297,13 +297,13 @@ export const TRAFFIC_DOC_CONTENT: Record<SupportedLocale, PrivacyPolicyDocument>
         number: '07',
         title: 'Plans, Agency Mode, and related documentation',
         paragraphs: [
-          'Traffic controls apply specifically to endpoints served by Search Link Core. When you connect your own external infrastructure through Agency Mode, catalog queries route directly to your own server, where you should enforce equivalent rate limits and request validation.',
+          'Traffic controls apply specifically to endpoints served by BotVex API. When you connect your own external infrastructure through Agency Mode, catalog queries route directly to your own server, where you should enforce equivalent rate limits and request validation.',
           'Responsible use of endpoints, quotas, and safeguards is also governed by our Terms and Conditions, Privacy and Usage Policies, and Intellectual Property, Limits, and Liability. As additional Traffic tools are released, this documentation will be updated to match.',
         ],
       },
     ],
     footerNote:
-      'Search Link · Official documentation for Traffic, rate limits, Anti-burst protection, Suspend, and Quick security.',
+      'BotVex API · Official documentation for Traffic, rate limits, Anti-burst protection, Suspend, and Quick security.',
   },
 
   pt: {
@@ -321,7 +321,7 @@ export const TRAFFIC_DOC_CONTENT: Record<SupportedLocale, PrivacyPolicyDocument>
     tocHeading: 'Conteúdo do documento',
     mobileTocToggleLabel: 'Índice de seções',
     leadSummary:
-      'Esta documentação explica como funciona o módulo de Tráfego do Search Link para acompanhar requisições por serviço, focar em uma métrica ao vivo com Filtrar, definir limites por minuto, hora e dia, ativar o Bloqueio anti-rajadas, pausar o tráfego em emergências com Suspender (HTTP 503), gerar um relatório PDF com Baixar, proteger endpoints com assinatura POST em Segurança rápida e agir rapidamente diante de um ciberataque ou pico incomum.',
+      'Esta documentação explica como funciona o módulo de Tráfego da BotVex API para acompanhar requisições por serviço, focar em uma métrica ao vivo com Filtrar, definir limites por minuto, hora e dia, ativar o Bloqueio anti-rajadas, pausar o tráfego em emergências com Suspender (HTTP 503), gerar um relatório PDF com Baixar, proteger endpoints com assinatura POST em Segurança rápida e agir rapidamente diante de um ciberataque ou pico incomum.',
     sections: [
       {
         id: 'para-que-serve-trafego',
@@ -369,7 +369,7 @@ export const TRAFFIC_DOC_CONTENT: Record<SupportedLocale, PrivacyPolicyDocument>
         title: 'Segurança rápida por cabeçalho HTTP, Esquema e Rotar',
         paragraphs: [
           'Sua API Key identifica o serviço, mas se alguém descobrir seu endpoint e sua chave — ou se você quiser garantir que apenas seus próprios servidores ou automações consultem o serviço — a Segurança rápida exige uma segunda chave privada em cada requisição.',
-          'O Search Link gera automaticamente uma chave secreta de 46 caracteres (com prefixo sl_core_) e exibe o nome exato do cabeçalho HTTP (X-SearchLink-Signature), que pode ser copiado com um toque abaixo do campo da chave.',
+          'A BotVex API gera automaticamente uma chave secreta de 46 caracteres (com prefixo sl_core_) e exibe o nome exato do cabeçalho HTTP (X-SearchLink-Signature), que pode ser copiado com um toque abaixo do campo da chave.',
         ],
         bullets: [
           'Modo simples pensado para humanos: basta enviar sua chave secreta sl_core_... diretamente no cabeçalho HTTP X-SearchLink-Signature (ou X-SearchLink-Secret) em chamadas GET ou POST, sem precisar programar assinatura criptográfica. Lembre-se de que é um cabeçalho HTTP da requisição e não uma variável de ambiente do servidor.',
@@ -441,7 +441,7 @@ export const TRAFFIC_DOC_CONTENT: Record<SupportedLocale, PrivacyPolicyDocument>
           '3. Ative o Bloqueio anti-rajadas e ajuste Limitar: abra Limitar, ligue «Bloqueio anti-rajadas» caso esteja desligado, reduza temporariamente os tetos por minuto, hora e dia ao mínimo necessário para sua operação real e clique em «Salvar».',
           '4. Arme a Segurança rápida a partir do seu servidor: se o serviço ainda aceitava requisições abertas e você precisa bloquear na hora quem copiou sua API Key, configure seu backend privado para enviar buscas via POST assinadas com a chave de Segurança rápida e X-SearchLink-Signature. A partir da primeira assinatura válida, qualquer invasor sem essa chave privada recebe HTTP 403 sem gastar sua cota.',
           '5. Rotacione credenciais expostas: se suspeitar que a chave secreta vazou em logs ou repositórios, use «Rotar» para invalidá-la na hora, atualize a variável no seu servidor e envie um novo POST assinado. Se a API Key pública também foi exposta, rotacione em Ver API.',
-          '6. Proteção automática adicional por IP: o Search Link bloqueia automaticamente por 10 minutos (HTTP 429) qualquer IP que acumule 6 ou mais respostas não autorizadas (401 ou 403) em 60 segundos.',
+          '6. Proteção automática adicional por IP: a BotVex API bloqueia automaticamente por 10 minutos (HTTP 429) qualquer IP que acumule 6 ou mais respostas não autorizadas (401 ou 403) em 60 segundos.',
         ],
       },
       {
@@ -449,12 +449,12 @@ export const TRAFFIC_DOC_CONTENT: Record<SupportedLocale, PrivacyPolicyDocument>
         number: '07',
         title: 'Planos, Modo Agência e documentações relacionadas',
         paragraphs: [
-          'As regras configuradas em Tráfego valem especificamente para os endpoints servidos pelo Search Link Core. Caso tenha conectado sua própria infraestrutura no Modo Agência, as consultas de catálogo passam a rodar diretamente no seu servidor externo, onde você deve manter limites e validações equivalentes.',
+          'As regras configuradas em Tráfego valem especificamente para os endpoints servidos pela BotVex API. Caso tenha conectado sua própria infraestrutura no Modo Agência, as consultas de catálogo passam a rodar diretamente no seu servidor externo, onde você deve manter limites e validações equivalentes.',
           'O uso responsável de endpoints, cotas e proteções também segue nossos Termos e condições, Políticas de privacidade e uso e Propriedade intelectual, limites e responsabilidade. Conforme novos recursos de Tráfego forem lançados, esta documentação será atualizada.',
         ],
       },
     ],
     footerNote:
-      'Search Link · Documentação oficial de Tráfego, limites, Bloqueio anti-rajadas, Suspender e Segurança rápida.',
+      'BotVex API · Documentação oficial de Tráfego, limites, Bloqueio anti-rajadas, Suspender e Segurança rápida.',
   },
 };

@@ -1207,7 +1207,7 @@ export async function resolveSearchLinkCoreEndpoint(
       ok: false,
       status: 401,
       error:
-        'Falta la API Key de Search Link Core. Envíala en ?key=tu_llave, header x-api-key o Authorization: Bearer tu_llave.',
+        'Falta la API Key de BotVex API. Envíala en ?key=tu_llave, header x-api-key o Authorization: Bearer tu_llave.',
     };
   }
 
@@ -1435,7 +1435,7 @@ export async function resolveSearchLinkCoreEndpoint(
       ok: false,
       status: isMissingCoreRpc ? 503 : 500,
       error: isMissingCoreRpc
-        ? 'El motor Search Link Core no está disponible en este momento.'
+        ? 'El motor BotVex API no está disponible en este momento.'
         : 'Ocurrió un error interno al consultar el catálogo.',
     };
   }
@@ -1859,7 +1859,7 @@ export async function resolveBrowserEndpointAccess(
       nombre:
         orgRow && typeof orgRow.nombre === 'string' && orgRow.nombre.trim()
           ? orgRow.nombre
-          : 'Search Link',
+          : 'BotVex API',
       logo_url:
         orgRow && typeof orgRow.logo_url === 'string' ? orgRow.logo_url : null,
     },

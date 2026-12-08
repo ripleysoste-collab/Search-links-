@@ -67,7 +67,7 @@ interface TrafficPdfLabels {
 
 const PDF_LABELS: Record<SupportedLocale, TrafficPdfLabels> = {
   es: {
-    docTitle: 'Search Link · Reporte de tráfico',
+    docTitle: 'BotVex API · Reporte de tráfico',
     subtitleOrg: 'Organización',
     generatedAt: 'Generado',
     cardsSectionTitle: 'Vista visual de recuadros',
@@ -121,7 +121,7 @@ const PDF_LABELS: Record<SupportedLocale, TrafficPdfLabels> = {
     pageLabel: 'Página',
   },
   en: {
-    docTitle: 'Search Link · Traffic report',
+    docTitle: 'BotVex API · Traffic report',
     subtitleOrg: 'Organization',
     generatedAt: 'Generated',
     cardsSectionTitle: 'Visual cards snapshot',
@@ -175,7 +175,7 @@ const PDF_LABELS: Record<SupportedLocale, TrafficPdfLabels> = {
     pageLabel: 'Page',
   },
   pt: {
-    docTitle: 'Search Link · Relatório de tráfego',
+    docTitle: 'BotVex API · Relatório de tráfego',
     subtitleOrg: 'Organização',
     generatedAt: 'Gerado em',
     cardsSectionTitle: 'Imagem visual dos cartões',
@@ -718,7 +718,7 @@ export async function downloadServiceTrafficReportPdf(input: {
     doc.setFontSize(8);
     doc.setTextColor(148, 163, 184);
     doc.text(
-      `Search Link · ${labels.pageLabel} ${p} / ${totalPages}`,
+      `BotVex API · ${labels.pageLabel} ${p} / ${totalPages}`,
       marginX,
       pageHeight - 10,
     );
