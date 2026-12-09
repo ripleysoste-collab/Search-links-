@@ -1312,12 +1312,13 @@ export default function App() {
     setJobPlanBRolledBack(
       Boolean(job.planBRolledBack || job.status === 'failed_rolled_back'),
     );
-    setJobPolicyBlocked(
-      Boolean(
-        job.policyBlocked ||
-          job.items.some((i) => i.errorKind === 'policy'),
-      ),
+    const isWholeBatchPolicyStopped = Boolean(
+      job.policyBlocked &&
+        (job.planBRolledBack ||
+          job.status === 'failed_rolled_back' ||
+          job.mappedCount === 0),
     );
+    setJobPolicyBlocked(isWholeBatchPolicyStopped);
     setJobLifecycleNotice(job.policyReason || job.notice || null);
 
     if (
@@ -1501,7 +1502,11 @@ export default function App() {
       });
     }
 
-    const snapshotImages: CatalogImageItem[] = job.items.map((item, idx) => ({
+    const survivingBatchItems = job.items.filter(
+      (item) => !(item.status === 'failed' && item.r2Deleted),
+    );
+
+    const snapshotImages: CatalogImageItem[] = survivingBatchItems.map((item, idx) => ({
       id: item.clientItemId,
       url: item.imageUrl,
       cleanUrl: item.imageUrl,
@@ -1512,30 +1517,30 @@ export default function App() {
     const batchSnapshot: OrganizationServiceSnapshot = {
       images: snapshotImages,
       compressionStatuses: Object.fromEntries(
-        job.items.map((i) => [i.clientItemId, i.r2Deleted ? 'error' : 'done']),
+        survivingBatchItems.map((i) => [i.clientItemId, i.r2Deleted ? 'error' : 'done']),
       ),
       uploadStatuses: Object.fromEntries(
-        job.items.map((i) => [i.clientItemId, i.r2Deleted ? 'error' : 'done']),
+        survivingBatchItems.map((i) => [i.clientItemId, i.r2Deleted ? 'error' : 'done']),
       ),
       receiveStatuses: Object.fromEntries(
-        job.items.map((i) => [
+        survivingBatchItems.map((i) => [
           i.clientItemId,
           i.r2Deleted ? 'error' : 'received',
         ]),
       ),
       mapStatuses: Object.fromEntries(
-        job.items.map((i) => [
+        survivingBatchItems.map((i) => [
           i.clientItemId,
           i.status === 'mapped' ? 'mapped' : 'error',
         ]),
       ),
       mappedResults: Object.fromEntries(
-        job.items
+        survivingBatchItems
           .filter((i) => i.status === 'mapped' && i.mapped)
           .map((i) => [i.clientItemId, i.mapped!]),
       ),
       compressionResults: Object.fromEntries(
-        job.items
+        survivingBatchItems
           .filter((i) => !i.r2Deleted)
           .map((i) => [
             i.clientItemId,

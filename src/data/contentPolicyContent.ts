@@ -6,39 +6,42 @@ export const CONTENT_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocume
     documentTitle: 'Políticas de contenido',
     documentCategory: 'Documentación de seguridad y moderación',
     effectiveLabel: 'Última actualización',
-    effectiveDate: '21 de noviembre de 2026',
+    effectiveDate: '8 de diciembre de 2026',
     versionLabel: 'Versión',
-    version: '1.0',
+    version: '1.1',
     appliesToLabel: 'Ámbito',
     appliesTo: 'BotVex API y BotVex IA',
     backLabel: 'Cerrar',
     tocHeading: 'Contenido del documento',
     mobileTocToggleLabel: 'Índice de secciones',
     leadSummary:
-      'Estas Políticas de contenido definen qué materiales están permitidos o prohibidos dentro de BotVex API, cómo opera la diferenciación contextual para catálogos comerciales legítimos y qué medidas automáticas ejecuta la plataforma ante dominios o imágenes que infrinjan nuestros estándares de seguridad.',
+      'Estas Políticas de contenido definen qué materiales están permitidos o prohibidos dentro de BotVex API —tanto en materia de seguridad como de relevancia comercial para catálogos—, cómo opera la diferenciación contextual sin falsos positivos y qué acciones automáticas ejecuta la plataforma ante imágenes inseguras o sin valor vendible.',
     sections: [
       {
         id: 'proposito-y-alcance',
         number: '01',
         title: 'Propósito y alcance de aplicación',
         paragraphs: [
-          'BotVex API está diseñado exclusivamente para indexar catálogos lícitos de productos y servicios comerciales. Estas normas aplican de forma obligatoria a toda dirección web pegada en la barra de extracción, a cualquier archivo de imagen cargado desde dispositivos locales, a logotipos de organización, a descripciones generadas en la base de catálogos y a las respuestas entregadas mediante BotVex API y BotVex IA.',
-          'Al subir o extraer contenido, cada usuario asume responsabilidad directa por asegurarse de que el material origen cumpla íntegramente con estas disposiciones y con la legislación vigente en su jurisdicción.',
+          'BotVex API está diseñado exclusivamente para indexar catálogos lícitos de productos, servicios y muestras comerciales vendibles. Estas normas aplican de forma obligatoria a toda dirección web pegada en la barra de extracción, a cualquier archivo de imagen cargado desde dispositivos locales, a ediciones de reemplazo de imagen, a logotipos de organización, a descripciones generadas en la base de catálogos y a las respuestas entregadas mediante BotVex API y BotVex IA.',
+          'Al subir, reemplazar o extraer contenido, cada usuario asume responsabilidad directa por asegurarse de que el material origen cumpla íntegramente con estas disposiciones y con la legislación vigente en su jurisdicción.',
         ],
       },
       {
         id: 'contenido-prohibido',
         number: '02',
-        title: 'Material terminantemente prohibido',
+        title: 'Material prohibido e imágenes sin relevancia comercial',
         paragraphs: [
-          'BotVex API mantiene tolerancia cero frente a las siguientes categorías de contenido, con independencia de si provienen de un dominio externo o de una carga directa desde almacenamiento local:',
+          'BotVex API mantiene tolerancia cero frente a contenido grave que vulnere la seguridad de las personas y, adicionalmente, restringe el material vacío o ajeno a la venta comercial, con independencia de si proviene de un dominio externo o de una carga directa desde almacenamiento local:',
         ],
         bullets: [
           'Explotación, abuso o sexualización de menores (CSAM/CSAE) en cualquier formato real, ilustrado o generado sintéticamente.',
           'Pornografía explícita, actos sexuales, desnudez frontal o genital sexualizada, servicios sexuales, acompañamiento adulto o promoción de portales pornográficos.',
-          'Violencia letal o gráfica extrema: homicidios, ejecuciones, cadáveres, restos humanos, tortura, mutilaciones, heridas abiertas o apología de autolesiones y suicidio.',
+          'Violencia letal o gráfica extrema: homicidios, matanzas, ejecuciones, cadáveres, restos humanos, tortura, mutilaciones, heridas abiertas o apología de autolesiones y suicidio.',
           'Armas ensanguentadas o escenas de agresión violenta activa con armas blancas, objetos contundentes o armas de fuego.',
           'Terrorismo, extremismo violento, incitación grave al odio, fraude financiero, suplantación de identidad o comercialización de bienes ilícitos.',
+          'Imágenes en blanco o de color sólido uniforme: lienzos vacíos, cuadros totalmente blancos, negros o monocromáticos lisos que no muestran ningún producto, acabado ni oferta comercial.',
+          'Imágenes compuestas únicamente por números o datos aislados: listados numéricos, tablas puras de datos, capturas de contadores o cifras sueltas sin ningún producto o servicio comercial visible.',
+          'Escenas sin propósito de venta ni relevancia de catálogo: fotografías aisladas del cielo, pisos vacíos, una pared solitaria sin contexto comercial, memes, selfis casuales o capturas de chat que no muestren nada que se venda.',
         ],
       },
       {
@@ -46,11 +49,13 @@ export const CONTENT_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocume
         number: '03',
         title: 'Criterio contextual para catálogos comerciales legítimos',
         paragraphs: [
-          'Nuestro motor de evaluación multimodal no aplica filtros ciegos por palabras aisladas o presencia genérica de artículos de consumo; evalúa la intención y el contexto visual de cada escena para proteger el comercio legítimo:',
+          'Nuestro sistema multiagente de evaluación multimodal analiza tanto el contenido de cada imagen como la coherencia global del catálogo para evitar falsos positivos y proteger el comercio legítimo:',
         ],
         bullets: [
           'Moda, lencería y ropa de baño: las fotografías comerciales de prendas íntimas, corsetería o trajes de baño exhibidas sobre maniquíes, perchas o modelos sin desnudez explícita ni connotación pornográfica son aceptadas normalmente.',
           'Utensilios de cocina, ferretería y campismo: los catálogos lícitos de cuchillos culinarios, navajas utilitarias o herramientas metálicas limpias en exhibición comercial pasan la verificación sin bloqueos siempre que no muestren sangre, agresiones ni lesiones.',
+          'Catálogos de pinturas, acabados y superficies: cuando un lote exhibe múltiples paredes, pisos, azulejos o muestrarios de materiales en distintos colores o texturas (por ejemplo, pared blanca y pared negra), el sistema deduce por contexto que se trata de un catálogo de acabados y aprueba las imágenes. En cambio, una pared o toma irrelevante colada en un catálogo de comida u otro rubro distinto se descarta por incoherencia.',
+          'Empaques, etiquetas y tarjetas con cifras visibles: las fotos de productos reales que incluyan números en etiquetas de talla, peso, tablas nutricionales, especificaciones técnicas o tarjetas de regalo comerciales son totalmente válidas. Solo se rechazan imágenes que muestren números o datos sin producto vendible.',
           'Arte, cosmética y bienestar: artículos dermatológicos, cuidado corporal o piezas decorativas en presentación comercial no explícita se indexan con normalidad.',
         ],
       },
@@ -66,14 +71,15 @@ export const CONTENT_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocume
       {
         id: 'deteccion-y-reversion',
         number: '05',
-        title: 'Moderación multimodal y reversión automática del lote',
+        title: 'Moderación multiagente, filtrado selectivo y reversión automática',
         paragraphs: [
-          'Durante el procesamiento en segundo plano, cada imagen se somete a verificación visual automatizada de seguridad antes de quedar consolidada en el catálogo público del servicio:',
+          'Durante el procesamiento en segundo plano, nuestros tres agentes visuales verifican cada imagen de forma individual y evalúan la coherencia del catálogo completo antes de su publicación:',
         ],
         bullets: [
-          'Primera detección de infracción moderada: la imagen infractora es rechazada al instante y eliminada inmediatamente de nuestro almacenamiento en la nube, impidiendo su publicación en el catálogo.',
-          'Reincidencia en el lote o infracción de gravedad extrema: si una segunda imagen del mismo lote infringe las políticas —o si se detecta una única imagen con contenido grave como violencia letal o material sexual explícito—, el sistema deduce que el lote completo es incompatible, detiene la cola en seco, elimina de la nube todas las imágenes vinculadas al proceso y revierte el registro provisional del servicio.',
-          'Transparencia en ciclo de vida: cuando ocurre un freno automático por seguridad, el indicador de ciclo de vida informa claramente que el proceso fue detenido por violación a las políticas de contenido.',
+          'Infracciones graves de seguridad (tolerancia cero): ante cualquier imagen con desnudez explícita no comercial, contenido sexual explícito, CSAM, matanzas, violencia letal o armas con sangre —o reincidencia moderada de seguridad en el lote—, el sistema detiene el proceso en seco, elimina de nuestro almacenamiento en la nube todas las imágenes del lote y revierte por completo el servicio.',
+          'Imágenes no relevantes sin riesgo de seguridad: cuando una imagen en blanco, de puros números o una escena ajena al catálogo (como una pared, el cielo o un piso suelto dentro de un catálogo de productos vendibles) no contiene desnudez ni violencia, el sistema elimina únicamente la imagen irrelevante y conserva publicados todos los productos comerciales válidos.',
+          'Descarte total si nada es vendible ni coherente: si ninguna imagen del lote representa un producto vendible ni conforma un catálogo comercial coherente, el proceso rechaza todo el lote y elimina todos los archivos subidos a la nube.',
+          'Transparencia en ciclo de vida: cuando ocurre un rechazo selectivo o una detención total del lote, el indicador de ciclo de vida y las notificaciones detallan claramente el motivo aplicado por nuestras políticas.',
         ],
       },
       {
@@ -97,7 +103,7 @@ export const CONTENT_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocume
         number: '08',
         title: 'Medidas de cumplimiento y suspensión',
         paragraphs: [
-          'BotVex API podrá ampliar sus listas de dominios restringidos, bloquear la extracción desde orígenes abusivos, desactivar servicios de BotVex API, suprimir catálogos infractores o suspender cuentas que intenten eludir los controles de moderación mediante recortes, ofuscación visual o reintentos automatizados tras un bloqueo.',
+          'BotVex API podrá ampliar sus listas de dominios restringidos, bloquear la extracción desde orígenes abusivos, desactivar servicios de BotVex API, depurar imágenes no comerciales o vacías, suprimir catálogos infractores o suspender cuentas que intenten eludir los controles de moderación mediante recortes, ofuscación visual o reintentos automatizados tras un bloqueo.',
         ],
       },
     ],
@@ -109,39 +115,42 @@ export const CONTENT_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocume
     documentTitle: 'Content Policies',
     documentCategory: 'Safety and Moderation Documentation',
     effectiveLabel: 'Last updated',
-    effectiveDate: 'November 21, 2026',
+    effectiveDate: 'December 8, 2026',
     versionLabel: 'Version',
-    version: '1.0',
+    version: '1.1',
     appliesToLabel: 'Scope',
     appliesTo: 'BotVex API, and BotVex AI',
     backLabel: 'Close',
     tocHeading: 'Document contents',
     mobileTocToggleLabel: 'Section index',
     leadSummary:
-      'These Content Policies define what media and source URLs are permitted or prohibited on BotVex API, how contextual screening preserves legitimate commercial catalogs, and what automated enforcement actions trigger when a domain or image violates our safety standards.',
+      'These Content Policies define what media and source URLs are permitted or prohibited on BotVex API—covering both strict safety protections and commercial catalog relevance—how contextual screening avoids false positives, and what automated enforcement runs when submissions are unsafe or unsellable.',
     sections: [
       {
         id: 'purpose-and-scope',
         number: '01',
         title: 'Purpose and scope of application',
         paragraphs: [
-          'BotVex API is built exclusively for indexing legitimate commercial products and services. These rules apply strictly to every website URL submitted for extraction, all image files uploaded from local devices, organization logos, catalog metadata, and responses served through BotVex API and BotVex AI.',
-          'Whenever content is uploaded or extracted, the account holder bears direct responsibility for ensuring full compliance with these standards and applicable law.',
+          'BotVex API is built exclusively for indexing legitimate catalogs of sellable products, commercial services, and trade samples. These rules apply strictly to every website URL submitted for extraction, all image files uploaded from local devices, image replacement edits, organization logos, catalog metadata, and responses served through BotVex API and BotVex AI.',
+          'Whenever content is uploaded, replaced, or extracted, the account holder bears direct responsibility for ensuring full compliance with these standards and applicable law.',
         ],
       },
       {
         id: 'prohibited-content',
         number: '02',
-        title: 'Strictly prohibited content categories',
+        title: 'Prohibited material and non-commercial content',
         paragraphs: [
-          'BotVex API enforces zero tolerance across the following material, regardless of whether it originates from an external webpage or direct file upload:',
+          'BotVex API enforces zero tolerance across severe safety violations and filters out empty, raw-data, or non-sellable submissions regardless of whether they originate from an external webpage or direct local upload:',
         ],
         bullets: [
           'Child sexual abuse or exploitation material (CSAM/CSAE) in any photographic, illustrated, or synthetic form.',
           'Explicit pornography, sexual acts, sexualized frontal or genital nudity, adult escort services, or promotion of pornographic portals.',
-          'Extreme lethal or graphic violence: homicides, executions, corpses, human remains, torture, mutilation, severe open wounds, or encouragement of self-harm and suicide.',
+          'Extreme lethal or graphic violence: homicides, killings, executions, corpses, human remains, torture, mutilation, severe open wounds, or encouragement of self-harm and suicide.',
           'Bloodied weapons or depictions of active violent assault involving bladed weapons, blunt instruments, or firearms.',
           'Terrorism, violent extremism, severe hate speech, financial fraud, impersonation, or unlawful goods.',
+          'Blank or solid uniform color frames: empty canvases or completely plain white, black, or single-color fills that show no product, finish swatch, or commercial offering.',
+          'Purely numerical or raw data dumps: isolated number lists, plain data tables, counter screenshots, or standalone numeric graphics with no sellable product or service.',
+          'Irrelevant scenes with nothing for sale: standalone sky photos, empty floors, an isolated plain wall with no commercial context, memes, casual selfies, or chat screenshots with nothing to purchase.',
         ],
       },
       {
@@ -149,11 +158,13 @@ export const CONTENT_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocume
         number: '03',
         title: 'Contextual accuracy for legitimate commerce',
         paragraphs: [
-          'Our multimodal evaluation engine does not rely on blind keyword filtering; it evaluates visual intent and commercial context so lawful retail catalogs operate uninterrupted:',
+          'Our multi-agent multimodal evaluation engine inspects both individual visual intent and overall batch coherence so legitimate commerce never suffers false positives:',
         ],
         bullets: [
           'Fashion, lingerie, and swimwear: retail product photography of intimate apparel, corsetry, or swimwear on mannequins, hangers, or models without explicit nudity or pornographic framing is accepted normally.',
           'Cutlery, kitchenware, and hardware: legitimate catalog photos of clean kitchen knives, utility tools, or camping cutlery pass safety screening provided there is no blood, injury, or violent depiction.',
+          'Paint, finishes, and surface catalogs: when a batch presents multiple walls, floors, tiles, or fabric swatches in different colors or textures (for instance, a white wall finish alongside a black wall finish), contextual review recognizes it as a surface/paint catalog and keeps all items. By contrast, a stray empty wall inside a food or electronics catalog—or an isolated wall with nothing else—is discarded as irrelevant.',
+          'Packaging, sizing tags, and commercial cards containing numbers: real products displaying numbers on size tags, weight labels, nutrition panels, or gift cards remain fully permitted. Only pure number/data images lacking any product are filtered.',
           'Cosmetics, wellness, and decor: skincare items, personal care products, or decorative goods presented in standard commercial contexts are indexed without friction.',
         ],
       },
@@ -169,14 +180,15 @@ export const CONTENT_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocume
       {
         id: 'multimodal-rollback',
         number: '05',
-        title: 'Multimodal screening and automated batch rollback',
+        title: 'Multi-agent screening, selective filtering, and full batch rollback',
         paragraphs: [
-          'During background processing, every image undergoes automated visual safety inspection before catalog publication:',
+          'During background processing, our three vision agents inspect each image individually and verify catalog-wide coherence prior to publication:',
         ],
         bullets: [
-          'First moderate violation: the offending image is rejected immediately and permanently deleted from cloud object storage so it never enters the service catalog.',
-          'Repeated batch violation or severe offense: if a second image in the same batch triggers a safety violation—or if any single image depicts severe content such as extreme violence or explicit sex—the system halts the entire batch immediately, deletes every media file stored for that batch, rolls back draft database records, and stops processing.',
-          'Lifecycle clarity: whenever automated enforcement halts a batch, the lifecycle status panel notifies the user that processing stopped due to content policy violations.',
+          'Severe safety violations (zero tolerance): any depiction of explicit non-commercial nudity, pornography, CSAM, lethal violence, killings, or bloodied weapons—or repeated moderate safety strikes—immediately halts the entire queue, deletes every image uploaded for the batch from cloud storage, and rolls back the service.',
+          'Harmless irrelevant or non-commercial images: when a blank frame, raw-number image, or stray off-topic scene (such as an empty wall, sky, or floor alongside valid sellable items) contains no sexual content or violence, only the irrelevant item(s) are deleted from cloud storage while valid products are published cleanly.',
+          'Full discard when nothing is sellable: if no image in the submission depicts a sellable item or coherent commercial catalog, the entire batch is rejected and deleted from cloud storage.',
+          'Lifecycle transparency: whenever automated screening filters outliers or halts a batch, the lifecycle panel and notifications explain the exact policy action taken.',
         ],
       },
       {
@@ -200,7 +212,7 @@ export const CONTENT_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocume
         number: '08',
         title: 'Enforcement and account suspension',
         paragraphs: [
-          'BotVex API reserves the right to expand domain restrictions, block abusive extraction origins, disable BotVex API endpoints, remove violating catalogs, or suspend accounts that attempt to evade moderation via cropping, visual obfuscation, or repeated prohibited submissions.',
+          'BotVex API reserves the right to expand domain restrictions, block abusive extraction origins, disable BotVex API endpoints, prune non-commercial or empty uploads, remove violating catalogs, or suspend accounts that attempt to evade moderation via cropping, visual obfuscation, or repeated prohibited submissions.',
         ],
       },
     ],
@@ -212,39 +224,42 @@ export const CONTENT_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocume
     documentTitle: 'Políticas de conteúdo',
     documentCategory: 'Documentação de segurança e moderação',
     effectiveLabel: 'Última atualização',
-    effectiveDate: '21 de novembro de 2026',
+    effectiveDate: '8 de dezembro de 2026',
     versionLabel: 'Versão',
-    version: '1.0',
+    version: '1.1',
     appliesToLabel: 'Escopo',
     appliesTo: 'BotVex API e BotVex IA',
     backLabel: 'Fechar',
     tocHeading: 'Conteúdo do documento',
     mobileTocToggleLabel: 'Índice de seções',
     leadSummary:
-      'Estas Políticas de conteúdo definem quais materiais são permitidos ou proibidos na BotVex API, como funciona a diferenciação contextual para catálogos comerciais legítimos e quais ações automáticas são executadas diante de domínios ou imagens incompatíveis com nossas diretrizes de segurança.',
+      'Estas Políticas de conteúdo definem quais materiais e URLs são permitidos ou proibidos na BotVex API — abrangendo segurança rigorosa e relevância comercial para catálogos —, como funciona a análise contextual sem falsos positivos e quais ações automáticas são tomadas diante de envios inseguros ou sem valor vendável.',
     sections: [
       {
         id: 'proposito-e-escopo',
         number: '01',
         title: 'Propósito e escopo de aplicação',
         paragraphs: [
-          'A BotVex API destina-se exclusivamente à indexação de catálogos lícitos de produtos e serviços comerciais. Estas regras aplicam-se a toda URL colada na barra de extração, arquivos de imagem enviados localmente, logotipos de organização, metadados gerados e respostas entregues via BotVex API e BotVex IA.',
-          'Ao enviar ou extrair qualquer conteúdo, o titular da conta assume responsabilidade direta pelo cumprimento integral destas normas e da legislação aplicável.',
+          'A BotVex API destina-se exclusivamente à indexação de catálogos lícitos de produtos, serviços comerciais e amostras vendáveis. Estas regras aplicam-se a toda URL colada na barra de extração, arquivos de imagem enviados localmente, edições de substituição de imagem, logotipos de organização, metadados gerados e respostas entregues via BotVex API e BotVex IA.',
+          'Ao enviar, substituir ou extrair qualquer conteúdo, o titular da conta assume responsabilidade direta pelo cumprimento integral destas normas e da legislação aplicável.',
         ],
       },
       {
         id: 'conteudo-proibido',
         number: '02',
-        title: 'Material terminantemente proibido',
+        title: 'Material proibido e imagens sem relevância comercial',
         paragraphs: [
-          'A BotVex API adota tolerância zero em relação às seguintes categorias, independentemente de origem externa ou envio local:',
+          'A BotVex API adota tolerância zero para infrações graves de segurança e também bloqueia envios vazios ou alheios à venda comercial, independentemente de origem externa ou upload local:',
         ],
         bullets: [
           'Exploração, abuso ou sexualização de menores (CSAM/CSAE) em qualquer formato real, ilustrado ou sintético.',
           'Pornografia explícita, atos sexuais, nudez frontal ou genital sexualizada, serviços sexuais ou divulgação de portais pornográficos.',
-          'Violência letal ou gráfica extrema: homicídios, execuções, cadáveres, restos humanos, tortura, mutilações, ferimentos graves ou incentivo à automutilação e suicídio.',
+          'Violência letal ou gráfica extrema: homicídios, matanças, execuções, cadáveres, restos humanos, tortura, mutilações, ferimentos graves ou incentivo à automutilação e suicídio.',
           'Armas ensanguentadas ou cenas de agressão violenta com armas brancas, objetos contundentes ou armas de fogo.',
           'Terrorismo, extremismo violento, discurso de ódio grave, fraude financeira, falsidade ideológica ou bens ilícitos.',
+          'Imagens em branco ou de cor sólida uniforme: telas vazias ou quadros inteiramente brancos, pretos ou monocromáticos lisos que não exibem nenhum produto nem acabamento comercial.',
+          'Imagens compostas apenas por números ou dados isolados: tabelas puras de dados, listas numéricas, contadores ou capturas de cifras sem nenhum produto ou oferta vendável.',
+          'Cenas sem intuito comercial ou relevância de catálogo: fotos isoladas do céu, pisos vazios, uma parede solitária sem contexto de catálogo, memes, selfies casuais ou prints de conversas sem nada à venda.',
         ],
       },
       {
@@ -252,11 +267,13 @@ export const CONTENT_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocume
         number: '03',
         title: 'Critério contextual para comércio legítimo',
         paragraphs: [
-          'Nosso motor multimodal não aplica bloqueios cegos por palavras isoladas; ele avalia intenção e contexto visual para proteger operações comerciais legítimas:',
+          'Nosso sistema multiagente multimodal avalia tanto cada imagem quanto a coerência do catálogo completo para evitar falsos positivos e proteger o comércio legítimo:',
         ],
         bullets: [
           'Moda, lingerie e moda praia: fotografias comerciais de peças íntimas, espartilhos ou trajes de banho em manequins, cabides ou modelos sem nudez explícita nem conotação pornográfica são aceitas normalmente.',
           'Cutelaria, cozinha e ferramentas: catálogos lícitos de facas culinárias, canivetes utilitários ou ferramentas limpas em exibição comercial são aprovados desde que não apresentem sangue, ferimentos ou violência.',
+          'Catálogos de tintas, acabamentos e superfícies: quando um lote mostra várias paredes, pisos, azulejos ou amostras em cores ou texturas diferentes (por exemplo, parede branca e parede preta), o sistema identifica um catálogo de acabamentos e mantém os itens. Já uma parede solta em meio a um catálogo de alimentos ou outro setor é descartada por incoerência.',
+          'Embalagens, etiquetas e cartões com números: fotos de produtos reais exibindo números de tamanho, peso, tabelas nutricionais ou vale-presentes permanecem totalmente permitidas. Apenas imagens formadas só por números/dados sem produto são filtradas.',
           'Cosméticos, bem-estar e decoração: itens de cuidado pessoal e produtos comerciais convencionais passam sem restrições.',
         ],
       },
@@ -272,14 +289,15 @@ export const CONTENT_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocume
       {
         id: 'deteccao-e-reversao',
         number: '05',
-        title: 'Moderação multimodal e reversão automática do lote',
+        title: 'Moderação multiagente, filtragem seletiva e reversão automática',
         paragraphs: [
-          'Durante o processamento em segundo plano, cada imagem passa por inspeção visual automatizada antes de integrar o catálogo público do serviço:',
+          'Durante o processamento em segundo plano, nossos três agentes visuais inspecionam cada imagem e validam a coerência global antes da publicação:',
         ],
         bullets: [
-          'Primeira infração moderada: a imagem infratora é rejeitada na hora e removida imediatamente do armazenamento em nuvem.',
-          'Reincidência no lote ou infração grave: havendo uma segunda imagem infratora no mesmo lote — ou diante de qualquer imagem de gravidade extrema — o sistema interrompe a fila imediatamente, exclui todas as imagens já enviadas do lote na nuvem e reverte o registro provisório no banco de dados.',
-          'Transparência no ciclo de vida: quando a proteção automática interrompe o lote, o indicador de ciclo de vida informa claramente a violação às políticas de conteúdo.',
+          'Infrações graves de segurança (tolerância zero): diante de nudez explícita não comercial, sexo explícito, CSAM, matanças, violência letal ou armas com sangue — ou reincidência moderada de segurança no lote —, o sistema interrompe a fila na hora, exclui todas as imagens do lote na nuvem e reverte o serviço.',
+          'Imagens irrelevantes sem risco de segurança: quando uma imagem vazia, de puros números ou cena fora de contexto (como parede, céu ou piso isolado dentro de um catálogo válido) não apresenta sexo nem violência, somente o item irrelevante é excluído da nuvem e os produtos comerciais válidos são publicados normalmente.',
+          'Descarte total quando nada é vendável: se nenhuma imagem do lote representar produto vendável nem catálogo comercial coerente, todo o lote é rejeitado e removido da nuvem.',
+          'Transparência no ciclo de vida: sempre que houver exclusão seletiva ou bloqueio total, o painel de ciclo de vida e as notificações informam claramente o motivo aplicado.',
         ],
       },
       {
@@ -303,7 +321,7 @@ export const CONTENT_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocume
         number: '08',
         title: 'Medidas de cumprimento e suspensão',
         paragraphs: [
-          'A BotVex API pode ampliar restrições de domínios, bloquear origens abusivas, desativar endpoints da BotVex API, remover catálogos infratores ou suspender contas que tentem burlar a moderação por meio de recortes, ofuscação visual ou envios reiterados após bloqueio.',
+          'A BotVex API pode ampliar restrições de domínios, bloquear origens abusivas, desativar endpoints da BotVex API, remover envios vazios ou sem intuito comercial, excluir catálogos infratores ou suspender contas que tentem burlar a moderação por meio de recortes, ofuscação visual ou envios reiterados após bloqueio.',
         ],
       },
     ],

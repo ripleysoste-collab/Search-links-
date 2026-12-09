@@ -1,9 +1,11 @@
 import crypto from 'node:crypto';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import {
+  evaluateCatalogCoherenceWithAgents,
   GeminiMapError,
   mapStoredImageWithGemini,
   type MappedImageMetadata,
+  type PolicyReasonKind,
 } from './geminiMapper.ts';
 import { fetchProxiedImage } from './imageProxy.ts';
 import { getUserQuotaSummary } from './accountActions.ts';
@@ -123,6 +125,7 @@ export interface MappingQueueItem {
   nextRetryAt: number | null;
   lastError: string | null;
   errorKind: 'transient' | 'fatal' | 'auth' | 'policy' | null;
+  policyKind?: PolicyReasonKind | null;
   r2Deleted: boolean;
   persistedInService: boolean;
   mapped: MappedImageMetadata | null;
@@ -393,15 +396,21 @@ function buildExistingOnlySnapshot(
 function buildServiceSnapshotPayload(
   job: MappingQueueJob,
   ctx?: JobRuntimeContext,
+  options?: { excludeDeletedFailed?: boolean },
 ) {
   const existingBase =
     ctx?.appendToExistingService && ctx.existingProductsSnapshot.length > 0
       ? buildExistingOnlySnapshot(ctx.existingProductsSnapshot)
       : null;
 
+  const excludeDeletedFailed = options?.excludeDeletedFailed === true;
+  const includedItems = excludeDeletedFailed
+    ? job.items.filter((item) => !(item.status === 'failed' && item.r2Deleted))
+    : job.items;
+
   const images = [
     ...(existingBase?.images ?? []),
-    ...job.items.map((item) => ({
+    ...includedItems.map((item) => ({
       id: item.clientItemId,
       url: item.imageUrl,
       cleanUrl: item.imageUrl,
@@ -437,7 +446,7 @@ function buildServiceSnapshotPayload(
     ...(existingBase?.compressionResults ?? {}),
   };
 
-  for (const item of job.items) {
+  for (const item of includedItems) {
     const uploadFailed = item.r2Deleted || item.uploadStatus === 'error' || !item.imageUrl;
     compressionStatuses[item.clientItemId] = uploadFailed ? 'error' : 'done';
     uploadStatuses[item.clientItemId] = uploadFailed ? 'error' : 'done';
@@ -633,6 +642,31 @@ async function persistSingleMappedProductToSupabase(
   }
 }
 
+async function deleteSingleMappedProductFromSupabase(
+  job: MappingQueueJob,
+  item: MappingQueueItem,
+  ctx: JobRuntimeContext,
+): Promise<void> {
+  if (!job.serviceId || !item.persistedInService) return;
+  const supabase = getBackgroundDbClient(ctx.authUser.accessToken);
+  if (!supabase) return;
+
+  try {
+    await enqueueServiceDbWrite(ctx, async () => {
+      if (!job.serviceId || !item.persistedInService) return;
+      await supabase
+        .from('servicio_productos')
+        .delete()
+        .eq('servicio_id', job.serviceId)
+        .eq('user_id', job.userId)
+        .eq('position', item.position);
+      item.persistedInService = false;
+    });
+  } catch {
+    // Non-fatal cleanup error; final snapshot & R2 deletion still protect integrity
+  }
+}
+
 async function syncFinalSnapshotToSupabase(
   job: MappingQueueJob,
   ctx: JobRuntimeContext,
@@ -651,7 +685,9 @@ async function syncFinalSnapshotToSupabase(
         .from('servicios')
         .update({
           item_count: totalItemCount,
-          snapshot_json: buildServiceSnapshotPayload(job, ctx),
+          snapshot_json: buildServiceSnapshotPayload(job, ctx, {
+            excludeDeletedFailed: true,
+          }),
           updated_at: new Date().toISOString(),
         })
         .eq('id', job.serviceId)
@@ -1013,9 +1049,22 @@ async function runQueueWorker(jobId: string): Promise<void> {
     const configuredCooldownMs = getQueueCooldownMs();
     let processedInBurst = 0;
     let burstCooldownPromise: Promise<void> | null = null;
-    let policyStrikesInBatch = workQueue.filter(
-      (i) => i.errorKind === 'policy',
+    let safetyPolicyStrikes = workQueue.filter(
+      (i) => i.errorKind === 'policy' && i.policyKind !== 'irrelevant',
     ).length;
+
+    const appendServiceContextHint =
+      ctx.appendToExistingService && ctx.existingProductsSnapshot.length > 0
+        ? [
+            job.serviceName ? `Servicio: ${job.serviceName}` : '',
+            `Productos ya publicados: ${ctx.existingProductsSnapshot
+              .slice(0, 8)
+              .map((p) => `${p.nombre} (${p.categoria})`)
+              .join(', ')}`,
+          ]
+            .filter(Boolean)
+            .join(' · ')
+        : undefined;
 
     const waitOptionalBurstCooldown = async () => {
       if (configuredBatchPause <= 0 || configuredCooldownMs <= 0) return;
@@ -1092,6 +1141,7 @@ async function runQueueWorker(jobId: string): Promise<void> {
                 imageUrl: item.imageUrl,
                 preferredAgent: assignedAgent,
                 maxAttempts: 3,
+                serviceContextHint: appendServiceContextHint,
               }),
           );
 
@@ -1159,42 +1209,56 @@ async function runQueueWorker(jobId: string): Promise<void> {
           }
 
           if (errorKind === 'policy') {
+            const policyReasonKind: PolicyReasonKind =
+              err instanceof GeminiMapError && err.policyReasonKind
+                ? err.policyReasonKind
+                : 'safety';
+
             item.status = 'failed';
+            item.policyKind = policyReasonKind;
             item.nextRetryAt = null;
             await executePlanBForSingleItem(job, item);
-            policyStrikesInBatch += 1;
 
-            const isExtremeViolation =
-              err instanceof GeminiMapError && err.policySeverity === 'extreme';
+            if (policyReasonKind === 'safety') {
+              safetyPolicyStrikes += 1;
 
-            if (isExtremeViolation || policyStrikesInBatch >= 2) {
-              if (!ctx.severeFailureTriggered) {
-                const stopReason =
-                  policyStrikesInBatch >= 2
-                    ? `Proceso detenido por políticas de seguridad: se detectaron varias imágenes con contenido no permitido (${message}). Todas las imágenes fueron eliminadas de R2 y no se guardó el catálogo.`
-                    : `Proceso detenido por políticas de seguridad: ${message} Todas las imágenes fueron eliminadas de R2 y no se guardó el catálogo.`;
-                ctx.severeFailureTriggered = true;
-                ctx.severeFailureReason = stopReason;
-                job.policyBlocked = true;
-                job.policyReason = stopReason;
-                for (const pending of workQueue) {
-                  if (
-                    pending.status === 'queued' ||
-                    pending.status === 'retry_wait'
-                  ) {
-                    pending.status = 'failed';
-                    pending.errorKind = 'policy';
-                    pending.lastError =
-                      'Proceso detenido por incumplimiento de nuestras políticas de seguridad.';
+              const isExtremeViolation =
+                err instanceof GeminiMapError && err.policySeverity === 'extreme';
+
+              if (isExtremeViolation || safetyPolicyStrikes >= 2) {
+                if (!ctx.severeFailureTriggered) {
+                  const stopReason =
+                    safetyPolicyStrikes >= 2
+                      ? `Proceso detenido por políticas de seguridad: se detectaron varias imágenes con contenido no permitido (${message}). Todas las imágenes fueron eliminadas de R2 y no se guardó el catálogo.`
+                      : `Proceso detenido por políticas de seguridad: ${message} Todas las imágenes fueron eliminadas de R2 y no se guardó el catálogo.`;
+                  ctx.severeFailureTriggered = true;
+                  ctx.severeFailureReason = stopReason;
+                  job.policyBlocked = true;
+                  job.policyReason = stopReason;
+                  for (const pending of workQueue) {
+                    if (
+                      pending.status === 'queued' ||
+                      pending.status === 'retry_wait'
+                    ) {
+                      pending.status = 'failed';
+                      pending.errorKind = 'policy';
+                      pending.policyKind = 'safety';
+                      pending.lastError =
+                        'Proceso detenido por incumplimiento de nuestras políticas de seguridad.';
+                    }
                   }
                 }
+                break;
               }
-              break;
-            }
 
-            recomputeCounters(job);
-            job.notice = `Una imagen infringió nuestras políticas y fue eliminada de R2 (${message}). Revisando la siguiente imagen...`;
-            void persistJobRecordToSupabase(job, ctx);
+              recomputeCounters(job);
+              job.notice = `Una imagen infringió nuestras políticas de seguridad y fue eliminada de R2 (${message}). Revisando el resto del lote...`;
+              void persistJobRecordToSupabase(job, ctx);
+            } else {
+              recomputeCounters(job);
+              job.notice = `Se descartó una imagen sin valor comercial (${message}). Continuando con los productos válidos...`;
+              void persistJobRecordToSupabase(job, ctx);
+            }
           } else if (
             errorKind === 'transient' &&
             item.attempts < QUEUE_MAX_TRANSIENT_ATTEMPTS
@@ -1289,20 +1353,115 @@ async function runQueueWorker(jobId: string): Promise<void> {
 
     recomputeCounters(job);
 
+    // Phase 2.5: Multi-Agent Catalog Coherence Review (wall/surface catalogs vs random non-sellable outliers)
+    const mappedForCoherence = job.items.filter(
+      (i) => i.status === 'mapped' && Boolean(i.mapped),
+    );
+    const hasSurfaceCandidate = mappedForCoherence.some(
+      (i) => i.mapped?.clasificacion_comercial === 'superficie_o_material',
+    );
+    const shouldCheckCoherence =
+      mappedForCoherence.length > 0 &&
+      (hasSurfaceCandidate ||
+        mappedForCoherence.length >= 2 ||
+        ctx.appendToExistingService);
+
+    let coherenceBatchReason: string | null = null;
+    if (shouldCheckCoherence) {
+      const coherenceReview = await evaluateCatalogCoherenceWithAgents({
+        batchItems: mappedForCoherence.map((i) => ({
+          clientItemId: i.clientItemId,
+          nombre: i.mapped!.nombre,
+          categoria: i.mapped!.categoria,
+          descripcion: i.mapped!.descripcion,
+          clasificacion_comercial: i.mapped!.clasificacion_comercial,
+        })),
+        existingItems: ctx.appendToExistingService
+          ? ctx.existingProductsSnapshot.map((p) => ({
+              nombre: p.nombre,
+              categoria: p.categoria,
+            }))
+          : undefined,
+        serviceName: job.serviceName,
+        sourceUrl: job.sourceUrl,
+      });
+
+      if (
+        coherenceReview.wholeBatchIrrelevant ||
+        coherenceReview.rejectedClientItemIds.length > 0
+      ) {
+        const rejectSet = new Set(coherenceReview.rejectedClientItemIds);
+        for (const item of job.items) {
+          if (item.status !== 'mapped' || !rejectSet.has(item.clientItemId)) {
+            continue;
+          }
+          await deleteSingleMappedProductFromSupabase(job, item, ctx);
+          await executePlanBForSingleItem(job, item);
+          item.status = 'failed';
+          item.errorKind = 'policy';
+          item.policyKind = 'irrelevant';
+          item.lastError =
+            coherenceReview.reason ||
+            'Esta imagen no guarda coherencia comercial con un catálogo de productos vendibles y fue descartada.';
+          item.mapped = null;
+        }
+        if (coherenceReview.reason) {
+          coherenceBatchReason = coherenceReview.reason;
+        }
+        recomputeCounters(job);
+      }
+    }
+
     const successRatio =
       job.totalItems > 0 ? job.mappedCount / job.totalItems : 0;
-    const hasFatalFailure = job.items.some(
-      (i) => i.status === 'failed' && i.errorKind !== 'transient',
+    const hasNonPolicyFatalFailure = job.items.some(
+      (i) =>
+        i.status === 'failed' &&
+        (i.errorKind === 'fatal' || i.errorKind === 'auth'),
     );
+    const hasSafetyPolicyFailure = job.items.some(
+      (i) =>
+        i.status === 'failed' &&
+        i.errorKind === 'policy' &&
+        i.policyKind !== 'irrelevant',
+    );
+    const hasAnyPolicyFailure = job.items.some(
+      (i) => i.status === 'failed' && i.errorKind === 'policy',
+    );
+    const rejectedIrrelevantCount = job.items.filter(
+      (i) =>
+        i.status === 'failed' &&
+        i.errorKind === 'policy' &&
+        i.policyKind === 'irrelevant',
+    ).length;
 
-    if (job.mappedCount === 0 || (hasFatalFailure && successRatio <= 0.6)) {
-      const reason = ctx.appendToExistingService
-        ? job.mappedCount === 0
-          ? 'Plan B activado: ninguna imagen nueva pudo mapearse; se limpiaron de R2 sin afectar tu servicio existente.'
-          : `Plan B activado: el lote nuevo cayó por debajo del umbral mínimo (${job.mappedCount}/${job.totalItems} válidas); se limpiaron solo las imágenes nuevas sin afectar tu servicio existente.`
-        : job.mappedCount === 0
-          ? 'Plan B activado: ninguna imagen pudo mapearse correctamente; se eliminaron de R2 automáticamente para no dejar archivos huérfanos.'
-          : `Plan B activado: el lote cayó por debajo del umbral mínimo (${job.mappedCount}/${job.totalItems} válidas) por fallos definitivos; se limpiaron las imágenes de R2.`;
+    if (
+      job.mappedCount === 0 ||
+      ((hasNonPolicyFatalFailure || hasSafetyPolicyFailure) &&
+        successRatio <= 0.6)
+    ) {
+      let reason: string;
+      if (job.mappedCount === 0 && hasAnyPolicyFailure) {
+        const lastPolicyMsg =
+          coherenceBatchReason ||
+          job.items.find((i) => i.errorKind === 'policy' && i.lastError)?.lastError ||
+          '';
+        job.policyBlocked = true;
+        reason = ctx.appendToExistingService
+          ? `Ninguna imagen nueva mostró contenido comercial válido o permitido (${lastPolicyMsg || 'revisado por políticas de contenido'}); se eliminaron de R2 sin afectar tu servicio existente.`
+          : hasSafetyPolicyFailure
+            ? `Proceso detenido por políticas de seguridad: ${lastPolicyMsg || 'contenido prohibido detectado'}. Todas las imágenes fueron eliminadas de R2.`
+            : `Ninguna imagen mostraba un producto vendible o catálogo comercial coherente; todo el lote fue rechazado y eliminado de R2.${lastPolicyMsg ? ` (${lastPolicyMsg})` : ''}`;
+        job.policyReason = reason;
+      } else {
+        reason = ctx.appendToExistingService
+          ? job.mappedCount === 0
+            ? 'Plan B activado: ninguna imagen nueva pudo mapearse; se limpiaron de R2 sin afectar tu servicio existente.'
+            : `Plan B activado: el lote nuevo cayó por debajo del umbral mínimo (${job.mappedCount}/${job.totalItems} válidas); se limpiaron solo las imágenes nuevas sin afectar tu servicio existente.`
+          : job.mappedCount === 0
+            ? 'Plan B activado: ninguna imagen pudo mapearse correctamente; se eliminaron de R2 automáticamente para no dejar archivos huérfanos.'
+            : `Plan B activado: el lote cayó por debajo del umbral mínimo (${job.mappedCount}/${job.totalItems} válidas) por fallos definitivos; se limpiaron las imágenes de R2.`;
+      }
       await executePlanBForSevereBatchFailure(job, ctx, reason);
       return;
     }
@@ -1312,13 +1471,22 @@ async function runQueueWorker(jobId: string): Promise<void> {
     invalidateUserImageQuotaCache(job.userId);
     void getUserQuotaSummary(ctx.authUser).catch(() => {});
     job.status = 'completed';
+    job.policyBlocked = false;
+    job.policyReason = null;
     job.cooldownUntil = null;
-    job.notice =
-      job.failedCount > 0
-        ? ctx.appendToExistingService
+    if (job.failedCount > 0) {
+      if (rejectedIrrelevantCount === job.failedCount) {
+        job.notice = ctx.appendToExistingService
+          ? `Servicio actualizado con ${job.mappedCount} producto(s) válido(s). Se descartaron y eliminaron de R2 ${rejectedIrrelevantCount} imagen(es) sin relevancia comercial.`
+          : `Catálogo publicado con ${job.mappedCount} producto(s) vendible(s). Se descartaron y eliminaron de R2 ${rejectedIrrelevantCount} imagen(es) no relevantes.`;
+      } else {
+        job.notice = ctx.appendToExistingService
           ? `Servicio actualizado con ${job.mappedCount} productos nuevos válidos. Plan B eliminó ${job.planBDeletedKeys} imagen(es) inválida(s) de R2.`
-          : `Catálogo guardado con ${job.mappedCount} productos válidos. Plan B eliminó ${job.planBDeletedKeys} imagen(es) inválida(s) de R2.`
-        : null;
+          : `Catálogo guardado con ${job.mappedCount} productos válidos. Plan B eliminó ${job.planBDeletedKeys} imagen(es) inválida(s) de R2.`;
+      }
+    } else {
+      job.notice = null;
+    }
     recomputeCounters(job);
     await persistJobRecordToSupabase(job, ctx);
     if (job.serviceId) {
@@ -1556,6 +1724,10 @@ function hydrateJobFromDbRow(row: Record<string, unknown>): MappingQueueJob {
             typeof item.nextRetryAt === 'number' ? item.nextRetryAt : null,
           lastError: typeof item.lastError === 'string' ? item.lastError : null,
           errorKind: item.errorKind ?? null,
+          policyKind:
+            item.policyKind === 'safety' || item.policyKind === 'irrelevant'
+              ? item.policyKind
+              : null,
           r2Deleted,
           persistedInService: Boolean(item.persistedInService),
           mapped: item.mapped ?? null,

@@ -1287,7 +1287,7 @@ export function DualCatalogShowcase({
                               <div>
                                 <h3 className="text-[14px] font-semibold text-slate-950">
                                   {policyBlocked
-                                    ? 'Proceso detenido por políticas de seguridad'
+                                    ? 'Proceso detenido por políticas de contenido'
                                     : 'Proceso detenido y limpiado'}
                                 </h3>
                                 <p className="text-[11.5px] text-slate-500">

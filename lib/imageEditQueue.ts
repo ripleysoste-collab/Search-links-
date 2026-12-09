@@ -393,6 +393,10 @@ async function resolveServiceAndTargetProduct(
     image_url: string;
     r2_key: string | null;
   } | null;
+  siblingProducts: Array<{
+    nombre: string;
+    categoria: string;
+  }>;
 } | null> {
   const { data: srv, error: srvErr } = await supabase
     .from('servicios')
@@ -425,6 +429,15 @@ async function resolveServiceAndTargetProduct(
     matched = list.find((p) => String(p.image_url) === job.oldImageUrl) ?? null;
   }
 
+  const siblingProducts = list
+    .filter((p) => !matched || String(p.id) !== String(matched.id))
+    .slice(0, 10)
+    .map((p) => ({
+      nombre: String(p.nombre || ''),
+      categoria: String(p.categoria || 'General'),
+    }))
+    .filter((p) => Boolean(p.nombre));
+
   return {
     serviceRow: {
       id: String(srv.id),
@@ -452,6 +465,7 @@ async function resolveServiceAndTargetProduct(
               : null,
         }
       : null,
+    siblingProducts,
   };
 }
 
@@ -686,6 +700,19 @@ async function runEditImageWorker(options: {
     job.updatedAt = new Date().toISOString();
     await persistEditJobToSupabase(job, authUser.accessToken);
 
+    const editContextParts = [
+      resolvedServiceName ? `Servicio: ${resolvedServiceName}` : '',
+      resolved.siblingProducts.length > 0
+        ? `Otros artículos en este catálogo: ${resolved.siblingProducts
+            .map((p) => `${p.nombre} (${p.categoria})`)
+            .join(', ')}`
+        : resolvedProductName
+          ? `Producto que se está reemplazando: ${resolvedProductName} (${resolved.productRow?.categoria || 'General'})`
+          : '',
+    ].filter(Boolean);
+    const editContextHint =
+      editContextParts.length > 0 ? editContextParts.join(' · ') : undefined;
+
     const mapped = await scheduleVisionAgentTask(
       { userId: job.userId, priority: 'express' },
       (assignedAgent) =>
@@ -694,6 +721,7 @@ async function runEditImageWorker(options: {
           imageUrl: stored.url,
           preferredAgent: assignedAgent,
           maxAttempts: 3,
+          serviceContextHint: editContextHint,
         }),
     );
 

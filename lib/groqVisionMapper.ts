@@ -1,6 +1,15 @@
+export type GroqCommercialClassification =
+  | 'producto_vendible'
+  | 'superficie_o_material'
+  | 'vacio_o_solido'
+  | 'numeros_o_datos'
+  | 'entorno_sin_producto'
+  | 'peligroso_o_prohibido';
+
 export interface GroqVisionModerationResult {
   aprobada?: boolean;
   severidad?: 'none' | 'moderate' | 'extreme';
+  clasificacion_comercial?: GroqCommercialClassification;
   categoria?: string;
   motivo_usuario?: string;
 }
@@ -69,10 +78,27 @@ const GROQ_MAPPER_JSON_SCHEMA = {
           type: 'string',
           enum: ['none', 'moderate', 'extreme'],
         },
+        clasificacion_comercial: {
+          type: 'string',
+          enum: [
+            'producto_vendible',
+            'superficie_o_material',
+            'vacio_o_solido',
+            'numeros_o_datos',
+            'entorno_sin_producto',
+            'peligroso_o_prohibido',
+          ],
+        },
         categoria: { type: 'string' },
         motivo_usuario: { type: 'string' },
       },
-      required: ['aprobada', 'severidad', 'categoria', 'motivo_usuario'],
+      required: [
+        'aprobada',
+        'severidad',
+        'clasificacion_comercial',
+        'categoria',
+        'motivo_usuario',
+      ],
       additionalProperties: false,
     },
     analisis_visual: {

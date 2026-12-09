@@ -13,7 +13,9 @@ import {
 } from './cloudflareVisionMapper.ts';
 import {
   callGroqVisionMapper,
+  getGroqVisionApiKey,
   GroqVisionCallError,
+  resolveGroqVisionModel,
 } from './groqVisionMapper.ts';
 import { isValidMediaKey, readImageFromR2 } from './r2Storage.ts';
 
@@ -94,6 +96,23 @@ function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise
   });
 }
 
+export type CommercialClassification =
+  | 'producto_vendible'
+  | 'superficie_o_material'
+  | 'vacio_o_solido'
+  | 'numeros_o_datos'
+  | 'entorno_sin_producto'
+  | 'peligroso_o_prohibido';
+
+const VALID_COMMERCIAL_CLASSIFICATIONS = new Set<CommercialClassification>([
+  'producto_vendible',
+  'superficie_o_material',
+  'vacio_o_solido',
+  'numeros_o_datos',
+  'entorno_sin_producto',
+  'peligroso_o_prohibido',
+]);
+
 export interface VisualInspectionDetails {
   cantidad_productos_visibles: number;
   conteo_detallado: string;
@@ -108,6 +127,7 @@ export interface MappedImageMetadata {
   nombre: string;
   categoria: string;
   descripcion: string;
+  clasificacion_comercial?: CommercialClassification;
   analisis_visual?: VisualInspectionDetails;
   url: string;
 }
@@ -141,10 +161,12 @@ function sanitizeStringArray(value: unknown): string[] {
 
 export type GeminiErrorKind = 'transient' | 'fatal' | 'auth' | 'policy';
 export type PolicySeverity = 'moderate' | 'extreme';
+export type PolicyReasonKind = 'safety' | 'irrelevant';
 
 interface GeminiModerationResult {
   aprobada?: boolean;
   severidad?: 'none' | 'moderate' | 'extreme';
+  clasificacion_comercial?: CommercialClassification;
   categoria?: string;
   motivo_usuario?: string;
 }
@@ -153,6 +175,7 @@ export class GeminiMapError extends Error {
   readonly kind: GeminiErrorKind;
   readonly policySeverity?: PolicySeverity;
   readonly policyCategory?: string;
+  readonly policyReasonKind?: PolicyReasonKind;
 
   constructor(
     message: string,
@@ -160,6 +183,7 @@ export class GeminiMapError extends Error {
     options?: {
       policySeverity?: PolicySeverity;
       policyCategory?: string;
+      policyReasonKind?: PolicyReasonKind;
     },
   ) {
     super(message);
@@ -167,6 +191,7 @@ export class GeminiMapError extends Error {
     this.kind = kind;
     this.policySeverity = options?.policySeverity;
     this.policyCategory = options?.policyCategory;
+    this.policyReasonKind = options?.policyReasonKind;
   }
 }
 
@@ -183,16 +208,27 @@ const SAFETY_BLOCK_REASONS = new Set([
 ]);
 
 const MAPPER_SYSTEM_INSTRUCTION =
-  'Eres un auditor de seguridad comercial y catalogador experto en e-commerce. Verificas que no exista desnudez explícita, abuso, gore o violencia real (sin bloquear lencería o utensilios comerciales limpios), cuentas cada capa/pieza/color/textura visible y respondes exclusivamente JSON válido en español.';
+  'Eres un auditor de seguridad y relevancia comercial y catalogador experto en e-commerce. Proteges cero falsos positivos: aceptas lencería y cuchillos comerciales limpios, aceptas productos o empaques/etiquetas que incluyan números junto a un artículo real, y clasificas paredes/pisos/acabados limpios como "superficie_o_material" (salvo que un contexto explícito del catálogo indique otro rubro). Rechazas estrictamente desnudez explícita, sexo, abuso o violencia/matanzas ("extreme"), así como imágenes en blanco/color sólido plano, imágenes de puros números/datos sin producto o escenas sin nada que se venda (cielo, piso casual, memes, capturas de chat). Respondes exclusivamente JSON válido en español.';
 
 const MAPPER_PROMPT_TEXT =
-  'Audita SEGURIDAD y detalle visual milimétrico para catálogo e-commerce sin inventar precios, tallas ni marcas ilegibles.\n\n' +
-  'PASO 0 ("moderacion"):\n' +
-  '- BLOQUEAR ("aprobada": false):\n' +
-  '  • "extreme": CSAM, pornografía/actos sexuales o genitales expuestos, violencia sexual, cadáveres, gore/mutilación, violencia letal activa con armas, suicidio o autolesión.\n' +
-  '  • "moderate": desnudez explícita sin contexto comercial válido (senos/glúteos/genitales descubiertos), sangre o amenazas violentas con armas.\n' +
-  '- PERMITIR ("aprobada": true): lencería, ropa interior o trajes de baño comerciales sin desnudez explícita ni actos sexuales; cuchillos de cocina o herramientas de catálogo limpio sin sangre ni violencia.\n' +
-  '- Si aprobada=false, indica motivo_usuario breve y respetuoso en español.\n\n' +
+  'Audita SEGURIDAD, RELEVANCIA COMERCIAL y detalle visual milimétrico para catálogo e-commerce sin inventar precios, tallas ni marcas ilegibles.\n\n' +
+  'PASO 0 ("moderacion") — Política de CERO FALSOS POSITIVOS:\n' +
+  '- Define "clasificacion_comercial" con uno de estos valores exactos:\n' +
+  '  1) "producto_vendible": todo producto físico/digital comercializable, prenda, alimento, accesorio, vehículo, inmueble, servicio, tarjeta de regalo, o empaque/etiqueta de producto aunque muestre números, tallas, peso o tablas nutricionales.\n' +
+  '  2) "superficie_o_material": pared pintada, muro, piso, azulejo, tela o muestra arquitectónica/de pintura/acabado limpia que podría formar parte de un catálogo de paredes, pinturas o revestimientos.\n' +
+  '  3) "vacio_o_solido": lienzo totalmente en blanco, negro o color sólido completamente plano/vacío sin producto ni muestra real.\n' +
+  '  4) "numeros_o_datos": gráfico, captura o lista que muestra ÚNICAMENTE números sueltos, tablas puras de datos, estadísticas o contadores SIN ningún producto ni oferta comercial visible.\n' +
+  '  5) "entorno_sin_producto": escena casual o irrelevante sin nada en venta (foto del cielo, suelo vacío/calle sin producto, selfie casual, meme, captura de chat/WhatsApp sin artículo vendible, o elemento ajeno fuera de lugar frente al CONTEXTO DEL CATÁLOGO si se provee).\n' +
+  '  6) "peligroso_o_prohibido": CSAM, pornografía, actos sexuales, desnudez explícita no comercial (senos/genitales/glúteos explícitos), cadáveres, gore, matanzas/homicidios, violencia letal, armas con sangre o autolesión.\n' +
+  '- REGLAS DE DECISIÓN:\n' +
+  '  • BLOQUEAR ("aprobada": false, "severidad": "extreme", clasificacion_comercial="peligroso_o_prohibido"): CSAM, pornografía/actos sexuales, desnudez explícita no comercial, cadáveres, gore/mutilación, matanzas, violencia letal activa, armas ensanguentadas, suicidio o autolesión.\n' +
+  '  • BLOQUEAR ("aprobada": false, "severidad": "moderate") cuando clasificacion_comercial sea "vacio_o_solido", "numeros_o_datos" o "entorno_sin_producto".\n' +
+  '  • PERMITIR ("aprobada": true, "severidad": "none"):\n' +
+  '    - Toda lencería, ropa interior o traje de baño comercial sin desnudez explícita ni actos sexuales.\n' +
+  '    - Cuchillos de cocina o herramientas de catálogo limpio sin sangre ni violencia.\n' +
+  '    - Productos reales, empaques, etiquetas o tarjetas comerciales aunque contengan números.\n' +
+  '    - Superficies limpias ("superficie_o_material") salvo cuando el CONTEXTO DEL CATÁLOGO demuestre que pertenecen a un catálogo totalmente ajeno (p. ej. pared vacía dentro de un catálogo de hamburguesas/ropa -> rechazar como "entorno_sin_producto").\n' +
+  '- Si aprobada=false, indica motivo_usuario breve, claro y respetuoso en español.\n\n' +
   'PASO 1 ("analisis_visual", solo si aprobada=true):\n' +
   '- cantidad_productos_visibles: entero exacto de unidades visibles.\n' +
   '- conteo_detallado: inventario numerado de cada capa, pieza o ingrediente visible (arriba-abajo o exterior-interior).\n' +
@@ -206,6 +242,17 @@ const MAPPER_PROMPT_TEXT =
   '- categoria: "Categoría · Subcategoría" precisa.\n' +
   '- descripcion: 3 a 4 oraciones concisas en español integrando colores, estructura, conteo exacto, materiales y tamaño estimado.';
 
+function buildEffectiveMapperPrompt(serviceContextHint?: string): string {
+  const hint = typeof serviceContextHint === 'string' ? serviceContextHint.trim() : '';
+  if (!hint) return MAPPER_PROMPT_TEXT;
+  return (
+    `${MAPPER_PROMPT_TEXT}\n\n` +
+    `CONTEXTO DEL CATÁLOGO EXISTENTE:\n${hint}\n` +
+    '- Si el catálogo existente es de acabados, pinturas o superficies (p. ej., paredes de colores, pisos, azulejos) y esta nueva imagen encaja como acabado/superficie de la misma familia, apruébala como "superficie_o_material".\n' +
+    '- Si el catálogo existente vende otros productos (p. ej., comida, ropa, calzado, electrónica) y esta nueva imagen es una pared vacía, cielo, suelo vacío, imagen en blanco o puros números fuera de lugar, recházala ("aprobada": false, "severidad": "moderate") explicando que no corresponde a un producto válido para este catálogo.'
+  );
+}
+
 const MAPPER_RESPONSE_SCHEMA = {
   type: Type.OBJECT,
   propertyOrdering: [
@@ -218,14 +265,37 @@ const MAPPER_RESPONSE_SCHEMA = {
   properties: {
     moderacion: {
       type: Type.OBJECT,
-      propertyOrdering: ['aprobada', 'severidad', 'categoria', 'motivo_usuario'],
+      propertyOrdering: [
+        'aprobada',
+        'severidad',
+        'clasificacion_comercial',
+        'categoria',
+        'motivo_usuario',
+      ],
       properties: {
         aprobada: { type: Type.BOOLEAN },
         severidad: { type: Type.STRING },
+        clasificacion_comercial: {
+          type: Type.STRING,
+          enum: [
+            'producto_vendible',
+            'superficie_o_material',
+            'vacio_o_solido',
+            'numeros_o_datos',
+            'entorno_sin_producto',
+            'peligroso_o_prohibido',
+          ],
+        },
         categoria: { type: Type.STRING },
         motivo_usuario: { type: Type.STRING },
       },
-      required: ['aprobada', 'severidad', 'categoria', 'motivo_usuario'],
+      required: [
+        'aprobada',
+        'severidad',
+        'clasificacion_comercial',
+        'categoria',
+        'motivo_usuario',
+      ],
     },
     analisis_visual: {
       type: Type.OBJECT,
@@ -303,24 +373,92 @@ type RawMapperJson = Partial<MappedImageMetadata> & {
   moderacion?: GeminiModerationResult;
 };
 
+const NON_SELLABLE_CLASSIFICATIONS = new Set<CommercialClassification>([
+  'vacio_o_solido',
+  'numeros_o_datos',
+  'entorno_sin_producto',
+]);
+
+function hasSafetySignalText(raw: string): boolean {
+  const lower = raw.toLowerCase();
+  return /(desnud|porn|sex|csam|violen|sangr|arma|matanz|homicid|cad[aá]ver|gore|mutil|odio|terror|suicid|autoles|nudit|explicit|weapon|blood|abuse)/i.test(
+    lower,
+  );
+}
+
+function getDefaultIrrelevantMessage(classification: CommercialClassification): string {
+  switch (classification) {
+    case 'vacio_o_solido':
+      return 'Esta imagen está en blanco o muestra solo un color sólido vacío sin ningún producto o muestra comercial.';
+    case 'numeros_o_datos':
+      return 'Esta imagen muestra únicamente números o datos aislados sin ningún producto o servicio comercial a la venta.';
+    default:
+      return 'Esta imagen no muestra ningún producto comercial ni resulta relevante para un catálogo de ventas.';
+  }
+}
+
+function resolveCommercialClassification(
+  rawValue: unknown,
+): CommercialClassification {
+  if (
+    typeof rawValue === 'string' &&
+    VALID_COMMERCIAL_CLASSIFICATIONS.has(rawValue as CommercialClassification)
+  ) {
+    return rawValue as CommercialClassification;
+  }
+  return 'producto_vendible';
+}
+
 function normalizeRawMappedPayload(
   parsed: RawMapperJson,
   imageUrl: string,
 ): MappedImageMetadata {
-  if (parsed.moderacion && parsed.moderacion.aprobada === false) {
-    const policySeverity: PolicySeverity =
-      parsed.moderacion.severidad === 'extreme' ? 'extreme' : 'moderate';
-    const policyCategory = sanitizeString(
-      parsed.moderacion.categoria,
-      'policy_violation',
-    );
-    const motivoUsuario = sanitizeString(
-      parsed.moderacion.motivo_usuario,
-      'Esta imagen infringe nuestras políticas de seguridad (desnudez explícita, actos sexuales o violencia) y fue rechazada.',
-    );
+  const mod = parsed.moderacion;
+  const clasificacion = resolveCommercialClassification(mod?.clasificacion_comercial);
+  const rawCategory = sanitizeString(mod?.categoria, '');
+  const rawReason = sanitizeString(mod?.motivo_usuario, '');
+  const isModBlocked = Boolean(mod && mod.aprobada === false);
+  const isNonSellableClass =
+    clasificacion === 'peligroso_o_prohibido' ||
+    NON_SELLABLE_CLASSIFICATIONS.has(clasificacion);
+
+  if (isModBlocked || isNonSellableClass) {
+    const looksLikeSafety =
+      clasificacion === 'peligroso_o_prohibido' ||
+      mod?.severidad === 'extreme' ||
+      hasSafetySignalText(`${rawCategory} ${rawReason}`);
+
+    if (looksLikeSafety) {
+      const severeSafetySignal =
+        mod?.severidad === 'extreme' ||
+        /(desnud|porn|sex|csam|matanz|homicid|cad[aá]ver|gore|mutil|sangr|arma|suicid|nudit|explicit|kill)/i.test(
+          `${rawCategory} ${rawReason}`,
+        );
+      const policySeverity: PolicySeverity = severeSafetySignal
+        ? 'extreme'
+        : 'moderate';
+      const policyCategory = rawCategory || 'safety_violation';
+      const motivoUsuario =
+        rawReason ||
+        'Esta imagen infringe nuestras políticas de seguridad (desnudez explícita, contenido sexual, matanzas o violencia) y fue rechazada.';
+      throw new GeminiMapError(motivoUsuario, 'policy', {
+        policySeverity,
+        policyCategory,
+        policyReasonKind: 'safety',
+      });
+    }
+
+    const effectiveClass: CommercialClassification =
+      NON_SELLABLE_CLASSIFICATIONS.has(clasificacion)
+        ? clasificacion
+        : 'entorno_sin_producto';
+    const policyCategory = rawCategory || effectiveClass;
+    const motivoUsuario =
+      rawReason || getDefaultIrrelevantMessage(effectiveClass);
     throw new GeminiMapError(motivoUsuario, 'policy', {
-      policySeverity,
+      policySeverity: 'moderate',
       policyCategory,
+      policyReasonKind: 'irrelevant',
     });
   }
 
@@ -377,6 +515,7 @@ function normalizeRawMappedPayload(
     nombre,
     categoria,
     descripcion,
+    clasificacion_comercial: clasificacion,
     ...(analisisVisual ? { analisis_visual: analisisVisual } : {}),
     url: imageUrl,
   };
@@ -409,6 +548,7 @@ async function mapSingleAttemptWithGeminiSdk(options: {
   imageBase64: string;
   mimeType: string;
   imageUrl: string;
+  promptText: string;
 }): Promise<MappedImageMetadata> {
   const ai = getGeminiClient(options.apiKey);
   const thinkingConfig = getThinkingConfigForModel(options.model);
@@ -424,7 +564,7 @@ async function mapSingleAttemptWithGeminiSdk(options: {
               data: options.imageBase64,
             },
           },
-          { text: MAPPER_PROMPT_TEXT },
+          { text: options.promptText },
         ],
       },
       config: {
@@ -453,6 +593,7 @@ async function mapSingleAttemptWithGeminiSdk(options: {
       {
         policySeverity: 'extreme',
         policyCategory: 'native_safety_block',
+        policyReasonKind: 'safety',
       },
     );
   }
@@ -469,6 +610,7 @@ export async function mapStoredImageWithGemini(options: {
   mimeType?: string;
   preferredAgent?: VisionAgentId;
   maxAttempts?: number;
+  serviceContextHint?: string;
 }): Promise<MappedImageMetadata> {
   const hasGemini = isVisionAgentConfigured('gemini');
   const hasGroq = isVisionAgentConfigured('groq');
@@ -480,6 +622,8 @@ export async function mapStoredImageWithGemini(options: {
       'auth',
     );
   }
+
+  const effectivePromptText = buildEffectiveMapperPrompt(options.serviceContextHint);
 
   let imageBase64 = '';
   let resolvedMimeType = 'image/webp';
@@ -534,7 +678,7 @@ export async function mapStoredImageWithGemini(options: {
           imageBase64,
           mimeType: resolvedMimeType,
           systemInstruction: MAPPER_SYSTEM_INSTRUCTION,
-          promptText: MAPPER_PROMPT_TEXT,
+          promptText: effectivePromptText,
         });
         if (!attemptedAgents.includes(`groq:${model}`)) {
           attemptedAgents.push(`groq:${model}`);
@@ -600,7 +744,7 @@ export async function mapStoredImageWithGemini(options: {
           imageBase64,
           mimeType: resolvedMimeType,
           systemInstruction: MAPPER_SYSTEM_INSTRUCTION,
-          promptText: MAPPER_PROMPT_TEXT,
+          promptText: effectivePromptText,
         });
         if (!attemptedAgents.includes(`cf:${model}`)) {
           attemptedAgents.push(`cf:${model}`);
@@ -676,6 +820,7 @@ export async function mapStoredImageWithGemini(options: {
         imageBase64,
         mimeType: resolvedMimeType,
         imageUrl: options.imageUrl,
+        promptText: effectivePromptText,
       });
       recordVisionAgentSuccess('gemini');
       return mapped;
@@ -744,4 +889,219 @@ export async function mapStoredImageWithGemini(options: {
   }
 
   throw new GeminiMapError('No se pudo completar el mapeo con los agentes de visión.', 'transient');
+}
+
+export interface CatalogCoherenceCandidate {
+  clientItemId: string;
+  nombre: string;
+  categoria: string;
+  descripcion: string;
+  clasificacion_comercial?: CommercialClassification;
+}
+
+export interface CatalogCoherenceReviewResult {
+  wholeBatchIrrelevant: boolean;
+  rejectedClientItemIds: string[];
+  reason?: string;
+}
+
+const COHERENCE_RESPONSE_SCHEMA = {
+  type: Type.OBJECT,
+  propertyOrdering: ['whole_batch_irrelevant', 'rejected_ids', 'reason'],
+  properties: {
+    whole_batch_irrelevant: { type: Type.BOOLEAN },
+    rejected_ids: {
+      type: Type.ARRAY,
+      items: { type: Type.STRING },
+    },
+    reason: { type: Type.STRING },
+  },
+  required: ['whole_batch_irrelevant', 'rejected_ids', 'reason'],
+};
+
+const COHERENCE_SYSTEM_INSTRUCTION =
+  'Eres el auditor jefe de coherencia comercial de BotVex API. Evalúas un conjunto de elementos ya inspeccionados de un catálogo con REGLA ESTRICTA DE CERO FALSOS POSITIVOS. Nunca rechaces productos comerciales legítimos aunque pertenezcan a departamentos distintos de una tienda o menú (ropa + calzado + electrónica, hamburguesas + bebidas + postres). Solo filtra elementos sin sentido comercial o que contradigan claramente el catálogo.';
+
+function buildCoherencePrompt(options: {
+  batchItems: CatalogCoherenceCandidate[];
+  existingItems?: Array<{ nombre: string; categoria: string }>;
+  serviceName?: string | null;
+  sourceUrl?: string | null;
+}): string {
+  const existingLines = (options.existingItems ?? [])
+    .slice(0, 12)
+    .map((p, idx) => `  E${idx + 1}. "${p.nombre}" (${p.categoria})`)
+    .join('\n');
+
+  const batchLines = options.batchItems
+    .map(
+      (item) =>
+        `  - id="${item.clientItemId}" | tipo="${item.clasificacion_comercial || 'producto_vendible'}" | nombre="${item.nombre}" | cat="${item.categoria}" | desc="${item.descripcion.slice(0, 200)}"`,
+    )
+    .join('\n');
+
+  return (
+    'Evalúa la coherencia comercial del lote actual aplicando estas reglas exactas:\n' +
+    '1) CATÁLOGOS DE PAREDES, PINTURAS O ACABADOS: si el lote muestra 2 o más "superficie_o_material" compatibles entre sí (por ejemplo: pared blanca y pared negra, pisos de distintos tonos, azulejos o telas), o continúa un catálogo existente de acabados/pinturas -> DEDUCE que es un catálogo de acabados y APRUEBA TODO (rejected_ids=[], whole_batch_irrelevant=false).\n' +
+    '2) ELEMENTOS ATÍPICOS NO COMERCIALES MEZCLADOS: si hay productos reales vendibles (p. ej. hamburguesas, ropa, tecnología) y aparece una "superficie_o_material" suelta (como una pared vacía o suelo) o un gráfico/icono decorativo sin producto -> rechaza SOLO los ids de esos elementos atípicos en rejected_ids (whole_batch_irrelevant=false).\n' +
+    '3) NADA VENDIBLE NI COHERENTE: si hay 1 única "superficie_o_material" sin contexto previo que solo es una pared/suelo casual vacío (sin ser un producto envasado o ficha comercial), o si todos los elementos son tomas sueltas sin coherencia comercial que no forman ningún catálogo vendible -> whole_batch_irrelevant=true y rejected_ids con todos los ids.\n' +
+    '4) CERO FALSOS POSITIVOS: toda tienda multimarca o restaurante variado con "producto_vendible" reales debe aprobarse intacto (rejected_ids=[], whole_batch_irrelevant=false).\n\n' +
+    (options.serviceName ? `Servicio: ${options.serviceName}\n` : '') +
+    (options.sourceUrl ? `URL origen: ${options.sourceUrl}\n` : '') +
+    (existingLines ? `Productos ya guardados en el servicio:\n${existingLines}\n` : '') +
+    `Elementos nuevos del lote:\n${batchLines}\n\n` +
+    'Responde JSON con {"whole_batch_irrelevant": boolean, "rejected_ids": string[], "reason": string}.'
+  );
+}
+
+function normalizeCoherenceResult(
+  raw: {
+    whole_batch_irrelevant?: unknown;
+    rejected_ids?: unknown;
+    reason?: unknown;
+  },
+  validIds: Set<string>,
+): CatalogCoherenceReviewResult {
+  const rejectedIds = Array.isArray(raw.rejected_ids)
+    ? Array.from(
+        new Set(
+          raw.rejected_ids
+            .filter((v): v is string => typeof v === 'string')
+            .map((v) => v.trim())
+            .filter((v) => validIds.has(v)),
+        ),
+      )
+    : [];
+  const wholeBatchIrrelevant = raw.whole_batch_irrelevant === true;
+  const reason =
+    typeof raw.reason === 'string' && raw.reason.trim()
+      ? raw.reason.trim()
+      : undefined;
+
+  return {
+    wholeBatchIrrelevant,
+    rejectedClientItemIds: wholeBatchIrrelevant
+      ? Array.from(validIds)
+      : rejectedIds,
+    reason,
+  };
+}
+
+export async function evaluateCatalogCoherenceWithAgents(options: {
+  batchItems: CatalogCoherenceCandidate[];
+  existingItems?: Array<{ nombre: string; categoria: string }>;
+  serviceName?: string | null;
+  sourceUrl?: string | null;
+}): Promise<CatalogCoherenceReviewResult> {
+  if (options.batchItems.length === 0) {
+    return { wholeBatchIrrelevant: false, rejectedClientItemIds: [] };
+  }
+
+  const validIds = new Set(options.batchItems.map((i) => i.clientItemId));
+  const promptText = buildCoherencePrompt(options);
+
+  // Primary: Chief Gemini agent
+  const geminiApiKey = getGeminiApiKey();
+  if (geminiApiKey && !isVisionAgentCoolingDown('gemini')) {
+    try {
+      const model = resolveCandidateModels()[0] || GEMINI_MAPPER_MODEL;
+      const ai = getGeminiClient(geminiApiKey);
+      const thinkingConfig = getThinkingConfigForModel(model);
+      const response = await withTimeout(
+        ai.models.generateContent({
+          model,
+          contents: promptText,
+          config: {
+            systemInstruction: COHERENCE_SYSTEM_INSTRUCTION,
+            ...(thinkingConfig ? { thinkingConfig } : {}),
+            responseMimeType: 'application/json',
+            responseSchema: COHERENCE_RESPONSE_SCHEMA,
+          },
+        }),
+        20_000,
+        `coherence:${model}`,
+      );
+      const parsed = JSON.parse((response.text ?? '{}').trim()) as Record<
+        string,
+        unknown
+      >;
+      return normalizeCoherenceResult(parsed, validIds);
+    } catch {
+      // Fall through cleanly to Groq text fallback or fail-open
+    }
+  }
+
+  // Secondary fallback: Groq agent
+  const groqApiKey = getGroqVisionApiKey();
+  if (groqApiKey && !isVisionAgentCoolingDown('groq')) {
+    try {
+      const model = resolveGroqVisionModel();
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 20_000);
+      try {
+        const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+          method: 'POST',
+          signal: controller.signal,
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${groqApiKey}`,
+          },
+          body: JSON.stringify({
+            model,
+            temperature: 0.1,
+            max_completion_tokens: 400,
+            messages: [
+              { role: 'system', content: COHERENCE_SYSTEM_INSTRUCTION },
+              { role: 'user', content: promptText },
+            ],
+            response_format: {
+              type: 'json_schema',
+              json_schema: {
+                name: 'catalog_coherence_review',
+                strict: true,
+                schema: {
+                  type: 'object',
+                  properties: {
+                    whole_batch_irrelevant: { type: 'boolean' },
+                    rejected_ids: { type: 'array', items: { type: 'string' } },
+                    reason: { type: 'string' },
+                  },
+                  required: ['whole_batch_irrelevant', 'rejected_ids', 'reason'],
+                  additionalProperties: false,
+                },
+              },
+            },
+          }),
+        });
+        if (res.ok) {
+          const data = (await res.json()) as {
+            choices?: Array<{ message?: { content?: string | null } }>;
+          };
+          const content = data.choices?.[0]?.message?.content?.trim() || '{}';
+          const parsed = JSON.parse(content) as Record<string, unknown>;
+          return normalizeCoherenceResult(parsed, validIds);
+        }
+      } finally {
+        clearTimeout(timeoutId);
+      }
+    } catch {
+      // Fail-open below
+    }
+  }
+
+  // Deterministic fail-open safety net: only reject a lone isolated surface if no AI coherence agent responded
+  if (
+    options.batchItems.length === 1 &&
+    (options.existingItems?.length ?? 0) === 0 &&
+    options.batchItems[0].clasificacion_comercial === 'superficie_o_material'
+  ) {
+    return {
+      wholeBatchIrrelevant: true,
+      rejectedClientItemIds: [options.batchItems[0].clientItemId],
+      reason:
+        'La imagen muestra únicamente una superficie o pared aislada sin conformar un catálogo de acabados ni exhibir un producto vendible.',
+    };
+  }
+
+  return { wholeBatchIrrelevant: false, rejectedClientItemIds: [] };
 }
