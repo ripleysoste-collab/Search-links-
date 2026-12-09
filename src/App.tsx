@@ -241,6 +241,7 @@ export default function App() {
   );
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isMobileNotificationsOpen, setIsMobileNotificationsOpen] = useState(false);
+  const [isMobileQuotaOpen, setIsMobileQuotaOpen] = useState(false);
   const [isMobileAccountModalOpen, setIsMobileAccountModalOpen] = useState(false);
   const [isMobileLanguageModalOpen, setIsMobileLanguageModalOpen] = useState(false);
   const [isMobileConnectServerOpen, setIsMobileConnectServerOpen] = useState(false);
@@ -1740,6 +1741,9 @@ export default function App() {
       );
     }
     clearPendingJobTracking(userId, job.id);
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('searchlink:quota-updated'));
+    }
   };
 
   const monitorBackgroundMappingJob = async (
@@ -1939,6 +1943,9 @@ export default function App() {
         services: updated,
       });
     }
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('searchlink:quota-updated'));
+    }
   };
 
   const handleProductImageUpdated = (event: ProductImageUpdatedEvent) => {
@@ -2008,6 +2015,9 @@ export default function App() {
         // Ignore storage quota errors
       }
       void pullAndIngestServerNotifications(authUserRef.current.id, tRef.current);
+    }
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('searchlink:quota-updated'));
     }
   };
 
@@ -2081,6 +2091,9 @@ export default function App() {
         }
       });
     }
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('searchlink:quota-updated'));
+    }
   };
 
   const handleStartNewProduct = () => {
@@ -2090,6 +2103,7 @@ export default function App() {
     setDesktopMenuView('menu');
     setIsMobileMenuOpen(false);
     setIsMobileNotificationsOpen(false);
+    setIsMobileQuotaOpen(false);
     setIsMobileAccountModalOpen(false);
     setIsMobileLanguageModalOpen(false);
     setIsMobileConnectServerOpen(false);
@@ -2321,6 +2335,7 @@ export default function App() {
       setDesktopMenuView('menu');
       setIsMobileMenuOpen(false);
       setIsMobileNotificationsOpen(false);
+      setIsMobileQuotaOpen(false);
       setIsMobileAccountModalOpen(false);
       setIsMobileLanguageModalOpen(false);
       setIsMobileConnectServerOpen(false);
@@ -2342,6 +2357,7 @@ export default function App() {
       setDesktopMenuView('menu');
       setIsMobileMenuOpen(false);
       setIsMobileNotificationsOpen(false);
+      setIsMobileQuotaOpen(false);
       setIsMobileAccountModalOpen(false);
       setIsMobileLanguageModalOpen(false);
       setIsMobileConnectServerOpen(false);
@@ -2371,6 +2387,7 @@ export default function App() {
       setDesktopMenuView('menu');
       setIsMobileMenuOpen(false);
       setIsMobileNotificationsOpen(false);
+      setIsMobileQuotaOpen(false);
       setIsMobileAccountModalOpen(false);
       setIsMobileLanguageModalOpen(false);
       setIsMobileConnectServerOpen(false);
@@ -2780,6 +2797,7 @@ export default function App() {
         setIsDesktopMenuOpen(false);
         setDesktopMenuView('menu');
         setIsMobileNotificationsOpen(false);
+        setIsMobileQuotaOpen(false);
         setIsMobileAccountModalOpen(false);
         setIsMobileLanguageModalOpen(false);
         setIsMobileConnectServerOpen(false);
@@ -2793,7 +2811,7 @@ export default function App() {
       }
     }
 
-    // notifications | google-account | advanced-settings | organization | connect-server | language
+    // notifications | google-account | advanced-settings | organization | quota | connect-server | language
     setSelectedStoreServiceId(null);
     setSelectedSchemaServiceId(null);
     setSelectedApiKeyServiceId(null);
@@ -2814,6 +2832,7 @@ export default function App() {
     }
 
     setIsMobileNotificationsOpen(route.kind === 'notifications');
+    setIsMobileQuotaOpen(route.kind === 'quota');
     setIsMobileAccountModalOpen(route.kind === 'google-account');
     setIsMobileAdvancedSettingsOpen(route.kind === 'advanced-settings');
     setIsMobilePanelOpen(route.kind === 'organization');
@@ -2826,6 +2845,7 @@ export default function App() {
       (isDesktopMenuOpen && desktopMenuView !== 'menu') ||
         isMobilePanelOpen ||
         isMobileNotificationsOpen ||
+        isMobileQuotaOpen ||
         isMobileAccountModalOpen ||
         isMobileLanguageModalOpen ||
         isMobileConnectServerOpen ||
@@ -3024,6 +3044,7 @@ export default function App() {
       return { kind: 'organization' };
     }
     if (isMobileNotificationsOpen) return { kind: 'notifications' };
+    if (isMobileQuotaOpen) return { kind: 'quota' };
     if (isMobileConnectServerOpen) return { kind: 'connect-server' };
     if (isMobileAdvancedSettingsOpen) return { kind: 'advanced-settings' };
     if (isMobileAccountModalOpen) return { kind: 'google-account' };
@@ -3812,6 +3833,7 @@ export default function App() {
     setDesktopMenuView('menu');
     setIsMobileMenuOpen(false);
     setIsMobileNotificationsOpen(false);
+    setIsMobileQuotaOpen(false);
     setIsMobileAccountModalOpen(false);
     setIsMobileLanguageModalOpen(false);
     setIsMobileConnectServerOpen(false);
@@ -3870,6 +3892,9 @@ export default function App() {
       } catch {
         // Ignore storage errors
       }
+    }
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('searchlink:quota-updated'));
     }
 
     return { deletedR2Count: res.deletedR2Count };
@@ -3976,6 +4001,7 @@ export default function App() {
       !isDesktopMenuOpen &&
       !isMobileMenuOpen &&
       !isMobileNotificationsOpen &&
+      !isMobileQuotaOpen &&
       !isMobileAccountModalOpen &&
       !isMobileLanguageModalOpen &&
       !isMobileConnectServerOpen &&
@@ -4061,6 +4087,7 @@ export default function App() {
         if (
           isDesktopMenuOpen ||
           isMobileNotificationsOpen ||
+          isMobileQuotaOpen ||
           isMobileAccountModalOpen ||
           isMobileLanguageModalOpen ||
           isMobileConnectServerOpen ||
@@ -4094,6 +4121,7 @@ export default function App() {
     desktopMenuView,
     isMobileMenuOpen,
     isMobileNotificationsOpen,
+    isMobileQuotaOpen,
     isMobileAccountModalOpen,
     isMobileLanguageModalOpen,
     isMobileConnectServerOpen,
@@ -6127,6 +6155,7 @@ export default function App() {
               paused={
                 isMobileMenuOpen ||
                 isMobileNotificationsOpen ||
+                isMobileQuotaOpen ||
                 isMobileAccountModalOpen ||
                 isMobileLanguageModalOpen ||
                 isMobileConnectServerOpen ||
@@ -6211,6 +6240,7 @@ export default function App() {
                 nextView === 'google-account' ||
                 nextView === 'advanced-settings' ||
                 nextView === 'organization' ||
+                nextView === 'quota' ||
                 nextView === 'connect-server' ||
                 nextView === 'language')
             ) {
@@ -6490,6 +6520,9 @@ export default function App() {
           onFreeEditConsumed={() => {
             setFreeEditsUsed((prev) => prev + 1);
             setDailyEditsUsed((prev) => prev + 1);
+            if (typeof window !== 'undefined') {
+              window.dispatchEvent(new CustomEvent('searchlink:quota-updated'));
+            }
             void fetchAccountQuotaSummary().then((summary) => {
               if (!summary) return;
               if (typeof summary.freeEditsUsed === 'number') {
@@ -6508,6 +6541,7 @@ export default function App() {
         <MobileAccountMenu
           menuOpen={isMobileMenuOpen}
           notificationsModalOpen={isMobileNotificationsOpen}
+          quotaModalOpen={isMobileQuotaOpen}
           accountModalOpen={isMobileAccountModalOpen}
           languageModalOpen={isMobileLanguageModalOpen}
           connectServerModalOpen={isMobileConnectServerOpen}
@@ -6544,6 +6578,8 @@ export default function App() {
             navigateToAppRoute({ kind: 'notifications' })
           }
           onCloseNotificationsModal={() => navigateToAppRoute({ kind: 'home' })}
+          onOpenQuotaModal={() => navigateToAppRoute({ kind: 'quota' })}
+          onCloseQuotaModal={() => navigateToAppRoute({ kind: 'home' })}
           onOpenAccountModal={() => navigateToAppRoute({ kind: 'google-account' })}
           onCloseAccountModal={() => navigateToAppRoute({ kind: 'home' })}
           onOpenLanguageModal={() => navigateToAppRoute({ kind: 'language' })}
@@ -6617,6 +6653,9 @@ export default function App() {
           onFreeEditConsumed={() => {
             setFreeEditsUsed((prev) => prev + 1);
             setDailyEditsUsed((prev) => prev + 1);
+            if (typeof window !== 'undefined') {
+              window.dispatchEvent(new CustomEvent('searchlink:quota-updated'));
+            }
             void fetchAccountQuotaSummary().then((summary) => {
               if (!summary) return;
               if (typeof summary.freeEditsUsed === 'number') {

@@ -84,6 +84,66 @@ const VISUAL_STAGE_BEAT_MS = 420;
 const editJobsById = new Map<string, ServiceImageEditJob>();
 const activeJobKeys = new Set<string>();
 const editJobsTableMissingByUser = new Map<string, boolean>();
+const editsTotalMemoryByUser = new Map<string, number>();
+
+export function clearUserEditQuotaMemory(userId: string): void {
+  if (!userId) return;
+  editsTotalMemoryByUser.delete(userId);
+  editJobsTableMissingByUser.delete(userId);
+}
+
+async function recordCompletedUserImageEdit(
+  authUser: AuthenticatedRequestUser,
+): Promise<void> {
+  const prevMem = editsTotalMemoryByUser.get(authUser.userId) ?? 0;
+  editsTotalMemoryByUser.set(authUser.userId, prevMem + 1);
+
+  const monthKey = getCurrentMonthKey();
+  const dayKey = getCurrentDayKey();
+  const admin = getSupabaseAdminClient();
+
+  if (admin) {
+    try {
+      const { data, error } = await admin.rpc('record_user_completed_image_edit', {
+        p_user_id: authUser.userId,
+        p_month_key: monthKey,
+        p_day_key: dayKey,
+      });
+      if (!error && data && typeof data === 'object') {
+        const editsTotal = Number((data as Record<string, unknown>).edits_total);
+        if (Number.isFinite(editsTotal)) {
+          editsTotalMemoryByUser.set(
+            authUser.userId,
+            Math.max(prevMem + 1, Math.trunc(editsTotal)),
+          );
+        }
+        return;
+      }
+    } catch {
+      // Fallback below
+    }
+  }
+
+  const userClient = createUserSupabaseClient(authUser.accessToken);
+  if (!userClient) return;
+  try {
+    const { data, error } = await userClient.rpc('record_my_completed_image_edit', {
+      p_month_key: monthKey,
+      p_day_key: dayKey,
+    });
+    if (!error && data && typeof data === 'object') {
+      const editsTotal = Number((data as Record<string, unknown>).edits_total);
+      if (Number.isFinite(editsTotal)) {
+        editsTotalMemoryByUser.set(
+          authUser.userId,
+          Math.max(prevMem + 1, Math.trunc(editsTotal)),
+        );
+      }
+    }
+  } catch {
+    // Keep non-fatal in-memory counter if SQL migration hasn't been executed yet
+  }
+}
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, Math.max(0, ms)));
@@ -709,6 +769,7 @@ async function runEditImageWorker(options: {
     };
     job.updatedAt = new Date().toISOString();
     await persistEditJobToSupabase(job, authUser.accessToken);
+    await recordCompletedUserImageEdit(authUser);
 
     pushServerNotification({
       userId: job.userId,
@@ -847,6 +908,68 @@ export async function countUserImageEdits(
     monthlyUsed: monthlyJobIds.size,
     dailyUsed: dailyJobIds.size,
   };
+}
+
+export async function getUserTotalImageEdits(
+  authUser: AuthenticatedRequestUser,
+): Promise<number> {
+  const memTotal = editsTotalMemoryByUser.get(authUser.userId) ?? 0;
+  let validInMemJobs = 0;
+  for (const job of editJobsById.values()) {
+    if (job.userId !== authUser.userId) continue;
+    if (job.stage === 'failed' || job.stage === 'policy_blocked') continue;
+    validInMemJobs += 1;
+  }
+
+  let dbCounterTotal = 0;
+  let historicalJobsTotal = 0;
+
+  const supabase = createUserSupabaseClient(authUser.accessToken);
+  if (supabase) {
+    try {
+      const { data: rpcData, error: rpcErr } = await supabase.rpc(
+        'get_my_account_quota_counters',
+      );
+      if (!rpcErr && rpcData && typeof rpcData === 'object') {
+        const parsed = Number((rpcData as Record<string, unknown>).edits_total);
+        if (Number.isFinite(parsed) && parsed >= 0) {
+          dbCounterTotal = Math.trunc(parsed);
+        }
+      }
+    } catch {
+      // Non-fatal fallback
+    }
+
+    if (!editJobsTableMissingByUser.get(authUser.userId)) {
+      try {
+        const { count, error } = await supabase
+          .from('servicio_edicion_trabajos')
+          .select('id', { count: 'exact', head: true })
+          .eq('user_id', authUser.userId)
+          .neq('stage', 'failed')
+          .neq('stage', 'policy_blocked');
+
+        if (isMissingRelationError(error)) {
+          editJobsTableMissingByUser.set(authUser.userId, true);
+        } else if (typeof count === 'number' && Number.isFinite(count)) {
+          historicalJobsTotal = Math.max(0, Math.trunc(count));
+        }
+      } catch {
+        // Non-fatal fallback
+      }
+    }
+  }
+
+  const resolved = Math.max(
+    memTotal,
+    validInMemJobs,
+    dbCounterTotal,
+    historicalJobsTotal,
+  );
+  if (resolved > memTotal) {
+    editsTotalMemoryByUser.set(authUser.userId, resolved);
+  }
+  return resolved;
 }
 
 export async function countUserMonthlyImageEdits(

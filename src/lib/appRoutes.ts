@@ -27,6 +27,7 @@ export const NOTIFICATIONS_PATH = '/notificaciones';
 export const GOOGLE_ACCOUNT_PATH = '/cuenta-google';
 export const ADVANCED_SETTINGS_PATH = '/ajustes-avanzados';
 export const ORGANIZATION_PATH = '/organizacion';
+export const QUOTA_PATH = '/cuota';
 export const CONNECT_SERVER_PATH = '/conectar-servidor';
 export const LANGUAGE_PATH = '/idioma';
 export const STORE_PATH = '/mi-tienda';
@@ -56,6 +57,7 @@ export type AppRoute =
   | { kind: 'google-account' }
   | { kind: 'advanced-settings' }
   | { kind: 'organization' }
+  | { kind: 'quota' }
   | { kind: 'connect-server' }
   | { kind: 'language' }
   | { kind: 'store'; slug?: string }
@@ -429,6 +431,7 @@ export function parseAppRoute(pathname: string): AppRoute {
   if (normalized === GOOGLE_ACCOUNT_PATH) return { kind: 'google-account' };
   if (normalized === ADVANCED_SETTINGS_PATH) return { kind: 'advanced-settings' };
   if (normalized === ORGANIZATION_PATH) return { kind: 'organization' };
+  if (normalized === QUOTA_PATH) return { kind: 'quota' };
   if (normalized === CONNECT_SERVER_PATH) return { kind: 'connect-server' };
   if (normalized === LANGUAGE_PATH) return { kind: 'language' };
 
@@ -543,6 +546,8 @@ export function buildAppRoutePath(route: AppRoute): string {
       return ADVANCED_SETTINGS_PATH;
     case 'organization':
       return ORGANIZATION_PATH;
+    case 'quota':
+      return QUOTA_PATH;
     case 'connect-server':
       return CONNECT_SERVER_PATH;
     case 'language':
@@ -606,6 +611,7 @@ export function isProtectedAppRoute(route: AppRoute): boolean {
     route.kind === 'google-account' ||
     route.kind === 'advanced-settings' ||
     route.kind === 'organization' ||
+    route.kind === 'quota' ||
     route.kind === 'connect-server' ||
     route.kind === 'language' ||
     route.kind === 'store' ||

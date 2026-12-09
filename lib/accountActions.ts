@@ -1,7 +1,11 @@
 import type { IncomingHttpHeaders } from 'node:http';
 import { createClient } from '@supabase/supabase-js';
 import { hasImageBankPlusAccess } from './imageBank.ts';
-import { countUserImageEdits } from './imageEditQueue.ts';
+import {
+  clearUserEditQuotaMemory,
+  countUserImageEdits,
+  getUserTotalImageEdits,
+} from './imageEditQueue.ts';
 import {
   clearUserVerificationCacheByUserId,
   DEFAULT_SUSPEND_MESSAGE,
@@ -100,6 +104,31 @@ function extractSafeMediaKey(
   return null;
 }
 
+const lastSyncedImagesByUser = new Map<string, number>();
+
+export async function syncAccountQuotaImagesCounter(
+  authUser: AuthenticatedRequestUser,
+  totalConsumedImages: number,
+): Promise<void> {
+  const safeCount = Math.max(0, Math.trunc(totalConsumedImages));
+  const prevSynced = lastSyncedImagesByUser.get(authUser.userId);
+  if (prevSynced === safeCount) return;
+
+  const userClient = createAuthenticatedUserClient(authUser.accessToken);
+  if (!userClient) return;
+
+  try {
+    const { error } = await userClient.rpc('sync_my_quota_images_total', {
+      p_images_consumed: safeCount,
+    });
+    if (!error) {
+      lastSyncedImagesByUser.set(authUser.userId, safeCount);
+    }
+  } catch {
+    // Non-fatal if migration not executed yet
+  }
+}
+
 export interface UserQuotaSummary {
   ok: true;
   isAdmin: boolean;
@@ -115,6 +144,7 @@ export interface UserQuotaSummary {
   freeEditsLimit: number;
   dailyEditsUsed: number;
   dailyEditsLimit: number;
+  totalEditsUsed: number;
   maxServices: number;
 }
 
@@ -128,12 +158,13 @@ export async function getUserQuotaSummary(
   const hasPlusAccess =
     planTier !== 'free' ||
     hasImageBankPlusAccess(authUser.email, authUser.appMetadata);
-  const [activeImagesCount, ledger, editCounts] = await Promise.all([
+  const [activeImagesCount, ledger, editCounts, totalEditsUsed] = await Promise.all([
     fetchUserActiveDbImageCount(authUser),
     !isAdmin && planTier === 'free'
       ? fetchUserFreeUsageLedger(authUser)
       : Promise.resolve({ freeImagesUsed: 0, freeChatUsed: 0 }),
     countUserImageEdits(authUser),
+    getUserTotalImageEdits(authUser),
   ]);
   const carriedFreeImagesUsed =
     !isAdmin && planTier === 'free' ? ledger.freeImagesUsed : 0;
@@ -143,6 +174,8 @@ export async function getUserQuotaSummary(
       : activeImagesCount;
   const freeLimit = isAdmin ? 50 : planLimits.maxImages;
   const remainingFreeImages = Math.max(0, freeLimit - totalFreeImagesUsed);
+
+  void syncAccountQuotaImagesCounter(authUser, totalFreeImagesUsed);
 
   return {
     ok: true,
@@ -165,6 +198,7 @@ export async function getUserQuotaSummary(
       planTier === 'free'
         ? FREE_PLAN_MAX_IMAGE_EDITS_MONTHLY
         : planLimits.maxImageEditsDaily,
+    totalEditsUsed,
     maxServices:
       planTier === 'free' ? FREE_PLAN_MAX_SERVICES : planLimits.maxServices,
   };
@@ -330,6 +364,7 @@ export async function purgeAllUserR2Images(
   }
   invalidateCoreCatalogCache();
   invalidateUserImageQuotaCache(authUser.userId);
+  lastSyncedImagesByUser.delete(authUser.userId);
 
   const quota = await getUserQuotaSummary(authUser);
 
@@ -499,6 +534,8 @@ export async function deleteUserCoreService(
       : undefined,
   );
   invalidateUserImageQuotaCache(authUser.userId);
+  lastSyncedImagesByUser.delete(authUser.userId);
+  void getUserQuotaSummary(authUser).catch(() => {});
 
   return {
     ok: true,
@@ -754,6 +791,8 @@ export async function deleteServiceProductImageForUser(
       : undefined,
   );
   invalidateUserImageQuotaCache(authUser.userId);
+  lastSyncedImagesByUser.delete(authUser.userId);
+  void getUserQuotaSummary(authUser).catch(() => {});
 
   void triggerServerAgencyAutoSyncOnServiceUpdated({
     authUser,
@@ -1302,6 +1341,8 @@ export async function permanentlyDeleteUserAccount(
   }
   invalidateCoreCatalogCache();
   clearUserVerificationCacheByUserId(authUser.userId);
+  clearUserEditQuotaMemory(authUser.userId);
+  lastSyncedImagesByUser.delete(authUser.userId);
 
   return {
     ok: true,

@@ -153,11 +153,11 @@ export function getExtractMaxPerOwner(): number {
 }
 
 export function getImageProxyMaxConcurrent(): number {
-  return parseIntEnv(process.env.IMAGE_PROXY_MAX_CONCURRENT, 16, 2, 64);
+  return parseIntEnv(process.env.IMAGE_PROXY_MAX_CONCURRENT, 24, 2, 64);
 }
 
 export function getImageProxyMaxQueue(): number {
-  return parseIntEnv(process.env.IMAGE_PROXY_MAX_QUEUE, 48, 4, 200);
+  return parseIntEnv(process.env.IMAGE_PROXY_MAX_QUEUE, 240, 4, 500);
 }
 
 export function getImageProxyMaxPerOwner(): number {
@@ -179,11 +179,8 @@ const imageProxyPool = new BoundedConcurrencyPool({
   name: 'image-proxy',
   busyMessage:
     'Demasiadas descargas de imágenes simultáneas. Reintenta en unos segundos.',
-  perOwnerMessage:
-    'Demasiadas descargas de imágenes desde tu conexión. Espera un momento.',
   getMaxConcurrent: getImageProxyMaxConcurrent,
   getMaxQueue: getImageProxyMaxQueue,
-  getMaxPerOwner: getImageProxyMaxPerOwner,
 });
 
 export function runWithExtractSlot<T>(

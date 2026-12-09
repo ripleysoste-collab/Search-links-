@@ -52,6 +52,7 @@ import {
 } from '../lib/appRoutes';
 import { AdvancedSettingsView } from './AdvancedSettingsView';
 import { NotificationsView } from './NotificationsView';
+import { AccountQuotaView } from './AccountQuotaView';
 import { useNotifications } from '../lib/notificationsStore';
 import { MobileJsonEditorModal } from './MobileJsonEditorModal';
 import {
@@ -81,6 +82,7 @@ import { downloadServiceTrafficReportPdf } from '../lib/trafficPdfExport';
 interface MobileAccountMenuProps {
   menuOpen: boolean;
   notificationsModalOpen: boolean;
+  quotaModalOpen: boolean;
   accountModalOpen: boolean;
   languageModalOpen: boolean;
   connectServerModalOpen: boolean;
@@ -126,6 +128,8 @@ interface MobileAccountMenuProps {
   onCloseMenu: () => void;
   onOpenNotificationsModal: () => void;
   onCloseNotificationsModal: () => void;
+  onOpenQuotaModal: () => void;
+  onCloseQuotaModal: () => void;
   onOpenAccountModal: () => void;
   onCloseAccountModal: () => void;
   onOpenLanguageModal: () => void;
@@ -201,6 +205,7 @@ function getUserDisplayInfo(
 export function MobileAccountMenu({
   menuOpen,
   notificationsModalOpen,
+  quotaModalOpen,
   accountModalOpen,
   languageModalOpen,
   connectServerModalOpen,
@@ -235,6 +240,8 @@ export function MobileAccountMenu({
   onCloseMenu,
   onOpenNotificationsModal,
   onCloseNotificationsModal,
+  onOpenQuotaModal,
+  onCloseQuotaModal,
   onOpenAccountModal,
   onCloseAccountModal,
   onOpenLanguageModal,
@@ -744,6 +751,18 @@ export function MobileAccountMenu({
                     <button
                       type="button"
                       onClick={() => {
+                        onCloseMenu();
+                        onOpenQuotaModal();
+                      }}
+                      className="w-full py-3 text-left text-[14px] font-medium text-slate-800 hover:text-slate-950 transition-colors cursor-pointer"
+                    >
+                      {t.menu.quota}
+                    </button>
+                  </li>
+                  <li>
+                    <button
+                      type="button"
+                      onClick={() => {
                         if (isFreePlan) {
                           setConnectServerPremiumNotice(t.menu.connectServerPremiumNotice);
                           return;
@@ -781,6 +800,18 @@ export function MobileAccountMenu({
                       className="w-full py-3 text-left text-[14px] font-medium text-slate-800 hover:text-slate-950 transition-colors cursor-pointer"
                     >
                       {t.menu.language}
+                    </button>
+                  </li>
+                  <li>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onCloseMenu();
+                        onOpenPlans();
+                      }}
+                      className="w-full py-3 text-left text-[14px] font-medium text-slate-800 hover:text-slate-950 transition-colors cursor-pointer"
+                    >
+                      {t.menu.plans}
                     </button>
                   </li>
                   <li>
@@ -987,18 +1018,6 @@ export function MobileAccountMenu({
                         </motion.div>
                       )}
                     </AnimatePresence>
-                  </li>
-                  <li>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onCloseMenu();
-                        onOpenPlans();
-                      }}
-                      className="w-full py-3 text-left text-[14px] font-medium text-slate-800 hover:text-slate-950 transition-colors cursor-pointer"
-                    >
-                      {t.menu.plans}
-                    </button>
                   </li>
                 </ul>
               </nav>
@@ -2205,6 +2224,43 @@ export function MobileAccountMenu({
                   onOpenDocumentation(docId);
                 }
               }}
+            />
+          </motion.section>
+        )}
+      </AnimatePresence>
+
+      {/* 3c-ter. Mobile full-screen white Cuota de imágenes view */}
+      <AnimatePresence>
+        {quotaModalOpen && (
+          <motion.section
+            role="dialog"
+            aria-modal="true"
+            aria-label={t.quota.title}
+            initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 12 }}
+            animate={shouldReduceMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
+            exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 10 }}
+            transition={{ duration: shouldReduceMotion ? 0 : 0.24, ease: [0.22, 1, 0.36, 1] }}
+            className="fixed inset-0 z-50 lg:hidden bg-white flex flex-col"
+          >
+            <header className="flex items-center justify-between px-4 pt-3.5 pb-3 border-b border-slate-200/80 bg-white/95 backdrop-blur-sm shrink-0 z-20">
+              <span className="text-[15px] font-semibold tracking-tight text-slate-950 truncate">
+                {t.quota.title}
+              </span>
+
+              <button
+                type="button"
+                onClick={onCloseQuotaModal}
+                aria-label={t.quota.closeAria}
+                className="w-8 h-8 -mr-1 rounded-full flex items-center justify-center text-slate-500 hover:text-slate-900 hover:bg-slate-100/90 transition-colors cursor-pointer shrink-0"
+              >
+                <X className="w-4.5 h-4.5" aria-hidden="true" />
+              </button>
+            </header>
+
+            <AccountQuotaView
+              userId={user.id}
+              planTier={planTier}
+              variant="mobile"
             />
           </motion.section>
         )}

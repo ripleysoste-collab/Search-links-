@@ -159,6 +159,7 @@ export interface AccountQuotaSummary {
   freeEditsLimit?: number;
   dailyEditsUsed?: number;
   dailyEditsLimit?: number;
+  totalEditsUsed?: number;
   maxServices?: number;
 }
 

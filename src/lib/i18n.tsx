@@ -227,6 +227,7 @@ export interface TranslationDictionary {
     languagesTitle: string;
     myStore: string;
     organization: string;
+    quota: string;
     signOut: string;
     signOutError: string;
     usernameLabel: string;
@@ -259,6 +260,14 @@ export interface TranslationDictionary {
     connectServerPremiumNotice: string;
     premiumFeatureIconAria: string;
     paidAccountCrownAria: string;
+  };
+  quota: {
+    title: string;
+    closeAria: string;
+    imagesConsumedLabel: string;
+    imagesPlanTotalLabel: string;
+    imagesEditedTotalLabel: string;
+    editsPlanTotalLabel: string;
   };
   notifications: {
     title: string;
@@ -1196,6 +1205,7 @@ const ES_DICTIONARY: TranslationDictionary = {
     languagesTitle: 'Idiomas disponibles',
     myStore: 'Mi tienda',
     organization: 'Organización',
+    quota: 'Cuota',
     signOut: 'Cerrar sesión',
     signOutError: 'No se pudo cerrar sesión. Intenta de nuevo.',
     usernameLabel: 'Nombre',
@@ -1229,6 +1239,14 @@ const ES_DICTIONARY: TranslationDictionary = {
     connectServerPremiumNotice: 'Conectar tu servidor es una función premium.',
     premiumFeatureIconAria: 'Función premium',
     paidAccountCrownAria: 'Cuenta con plan de pago',
+  },
+  quota: {
+    title: 'Cuota de imágenes',
+    closeAria: 'Cerrar Cuota de imágenes',
+    imagesConsumedLabel: 'Imágenes consumidas',
+    imagesPlanTotalLabel: 'Total de imágenes del plan',
+    imagesEditedTotalLabel: 'Imágenes editadas en total',
+    editsPlanTotalLabel: 'Total de ediciones del plan',
   },
   auth: {
     acceptTermsLabel: 'Acepto los términos y políticas de privacidad de BotVex API.',
@@ -2425,6 +2443,7 @@ const EN_DICTIONARY: TranslationDictionary = {
     languagesTitle: 'Available languages',
     myStore: 'My store',
     organization: 'Organization',
+    quota: 'Quota',
     signOut: 'Sign out',
     signOutError: 'Could not sign out. Please try again.',
     usernameLabel: 'Name',
@@ -2458,6 +2477,14 @@ const EN_DICTIONARY: TranslationDictionary = {
     connectServerPremiumNotice: 'Connect your server is a premium feature.',
     premiumFeatureIconAria: 'Premium feature',
     paidAccountCrownAria: 'Paid plan account',
+  },
+  quota: {
+    title: 'Image quota',
+    closeAria: 'Close Image quota',
+    imagesConsumedLabel: 'Images consumed',
+    imagesPlanTotalLabel: 'Total plan images',
+    imagesEditedTotalLabel: 'Total edited images',
+    editsPlanTotalLabel: 'Total plan edits',
   },
   auth: {
     acceptTermsLabel: 'I accept the BotVex API terms of service and privacy policy.',
@@ -3654,6 +3681,7 @@ const PT_DICTIONARY: TranslationDictionary = {
     languagesTitle: 'Idiomas disponíveis',
     myStore: 'Minha loja',
     organization: 'Organização',
+    quota: 'Cota',
     signOut: 'Sair',
     signOutError: 'Não foi possível sair. Tente novamente.',
     usernameLabel: 'Nome',
@@ -3687,6 +3715,14 @@ const PT_DICTIONARY: TranslationDictionary = {
     connectServerPremiumNotice: 'Conectar seu servidor é um recurso premium.',
     premiumFeatureIconAria: 'Recurso premium',
     paidAccountCrownAria: 'Conta com plano pago',
+  },
+  quota: {
+    title: 'Cota de imagens',
+    closeAria: 'Fechar Cota de imagens',
+    imagesConsumedLabel: 'Imagens consumidas',
+    imagesPlanTotalLabel: 'Total de imagens do plano',
+    imagesEditedTotalLabel: 'Imagens editadas no total',
+    editsPlanTotalLabel: 'Total de edições do plano',
   },
   auth: {
     acceptTermsLabel:

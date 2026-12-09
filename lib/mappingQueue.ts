@@ -6,6 +6,7 @@ import {
   type MappedImageMetadata,
 } from './geminiMapper.ts';
 import { fetchProxiedImage } from './imageProxy.ts';
+import { getUserQuotaSummary } from './accountActions.ts';
 import {
   invalidateUserImageQuotaCache,
   isImageKeyTrackedForUser,
@@ -1280,6 +1281,7 @@ async function runQueueWorker(jobId: string): Promise<void> {
       }
       invalidateJobServiceCaches(job, ctx);
       invalidateUserImageQuotaCache(job.userId);
+      void getUserQuotaSummary(ctx.authUser).catch(() => {});
       recomputeCounters(job);
       await persistJobRecordToSupabase(job, ctx);
       return;
@@ -1308,6 +1310,7 @@ async function runQueueWorker(jobId: string): Promise<void> {
     await syncFinalSnapshotToSupabase(job, ctx);
     invalidateJobServiceCaches(job, ctx);
     invalidateUserImageQuotaCache(job.userId);
+    void getUserQuotaSummary(ctx.authUser).catch(() => {});
     job.status = 'completed';
     job.cooldownUntil = null;
     job.notice =

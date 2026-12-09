@@ -36,6 +36,7 @@ import {
 } from '../lib/pdfExport';
 import { downloadServiceSchemaZip } from '../lib/schemaExport';
 import { MobileJsonEditorModal } from './MobileJsonEditorModal';
+import { ResilientCatalogImage } from './ResilientCatalogImage';
 import { useI18n } from '../lib/i18n';
 
 export type ImageCompressionStatus =
@@ -144,7 +145,6 @@ export function MobileCatalogCarousel({
     useState<CatalogPdfExportKind | null>(null);
   const [isJsonEditorOpen, setIsJsonEditorOpen] = useState(false);
   const [fullscreenImage, setFullscreenImage] = useState<CatalogImageItem | null>(null);
-  const [failedIds, setFailedIds] = useState<Record<string, boolean>>({});
   const [expandedMappedIds, setExpandedMappedIds] = useState<Record<string, boolean>>({});
   const [copiedMetadataId, setCopiedMetadataId] = useState<string | null>(null);
   const copyTimerRef = useRef<number | null>(null);
@@ -764,56 +764,42 @@ export function MobileCatalogCarousel({
                           : { gridTemplateRows: `repeat(${idleMobileRows}, minmax(0, 1fr))` }),
                       }}
                     >
-                      {images.map((item) => {
-                        const hasError = Boolean(failedIds[item.id]);
-
-                        return (
-                          <div
-                            key={`mobile-thumb-${item.id}`}
-                            className={`relative w-full ${
-                              isIdleScrollableGrid ? 'aspect-square' : 'h-full'
-                            } overflow-hidden rounded-lg bg-slate-900/[0.04] ring-1 ring-inset ring-black/[0.04] [touch-action:pan-x_pan-y]`}
+                      {images.map((item) => (
+                        <div
+                          key={`mobile-thumb-${item.id}`}
+                          className={`relative w-full ${
+                            isIdleScrollableGrid ? 'aspect-square' : 'h-full'
+                          } overflow-hidden rounded-lg bg-slate-900/[0.04] ring-1 ring-inset ring-black/[0.04] [touch-action:pan-x_pan-y]`}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => setFullscreenImage(item)}
+                            aria-label={t.pipeline.viewProductAria(item.alt)}
+                            className="w-full h-full block active:scale-[0.96] transition-transform duration-100 [touch-action:pan-x_pan-y] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/60"
                           >
+                            <ResilientCatalogImage
+                              src={item.url}
+                              alt={item.alt}
+                              iconClassName="w-3.5 h-3.5"
+                              className="w-full h-full object-cover select-none pointer-events-none"
+                              draggable={false}
+                            />
+                          </button>
+                          {onRemoveImage && !isExtracting && !showCompressionBox && (
                             <button
                               type="button"
-                              onClick={() => setFullscreenImage(item)}
-                              aria-label={t.pipeline.viewProductAria(item.alt)}
-                              className="w-full h-full block active:scale-[0.96] transition-transform duration-100 [touch-action:pan-x_pan-y] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/60"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onRemoveImage(item.id);
+                              }}
+                              aria-label={t.pipeline.removePreviewImageAria(item.alt)}
+                              className="absolute top-1 right-1 z-10 w-5 h-5 rounded-full bg-black/65 hover:bg-rose-600 text-white border border-white/25 shadow-sm flex items-center justify-center active:scale-90 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                             >
-                              {hasError ? (
-                                <div className="w-full h-full flex items-center justify-center bg-slate-900/[0.06] text-slate-400">
-                                  <ImageIcon className="w-3.5 h-3.5" aria-hidden="true" />
-                                </div>
-                              ) : (
-                                <img
-                                  src={item.url}
-                                  alt={item.alt}
-                                  referrerPolicy="no-referrer"
-                                  decoding="sync"
-                                  onError={() =>
-                                    setFailedIds((prev) => ({ ...prev, [item.id]: true }))
-                                  }
-                                  className="w-full h-full object-cover select-none pointer-events-none"
-                                  draggable={false}
-                                />
-                              )}
+                              <X className="w-3 h-3 stroke-[2.5]" aria-hidden="true" />
                             </button>
-                            {onRemoveImage && !isExtracting && !showCompressionBox && (
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  onRemoveImage(item.id);
-                                }}
-                                aria-label={t.pipeline.removePreviewImageAria(item.alt)}
-                                className="absolute top-1 right-1 z-10 w-5 h-5 rounded-full bg-black/65 hover:bg-rose-600 text-white border border-white/25 shadow-sm flex items-center justify-center active:scale-90 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
-                              >
-                                <X className="w-3 h-3 stroke-[2.5]" aria-hidden="true" />
-                              </button>
-                            )}
-                          </div>
-                        );
-                      })}
+                          )}
+                        </div>
+                      ))}
                     </div>
                   )}
                 </motion.section>
@@ -971,39 +957,25 @@ export function MobileCatalogCarousel({
                             : { gridTemplateRows: `repeat(${mobileRows}, minmax(0, 1fr))` }),
                         }}
                       >
-                        {images.map((item) => {
-                          const hasError = Boolean(failedIds[item.id]);
-
-                          return (
-                            <button
-                              key={`comp-left-thumb-${item.id}`}
-                              type="button"
-                              onClick={() => setFullscreenImage(item)}
-                              aria-label={t.pipeline.viewProductAria(item.alt)}
-                              className={`relative w-full ${
-                                isDenseMobileGrid ? 'aspect-square' : 'h-full'
-                              } overflow-hidden rounded-xl bg-slate-900/[0.04] ring-1 ring-inset ring-black/[0.04] active:scale-[0.96] transition-transform duration-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/60`}
-                            >
-                              {hasError ? (
-                                <div className="w-full h-full flex items-center justify-center bg-slate-900/[0.06] text-slate-400">
-                                  <ImageIcon className="w-4 h-4" aria-hidden="true" />
-                                </div>
-                              ) : (
-                                <img
-                                  src={item.url}
-                                  alt={item.alt}
-                                  referrerPolicy="no-referrer"
-                                  decoding="sync"
-                                  onError={() =>
-                                    setFailedIds((prev) => ({ ...prev, [item.id]: true }))
-                                  }
-                                  className="w-full h-full object-cover select-none"
-                                  draggable={false}
-                                />
-                              )}
-                            </button>
-                          );
-                        })}
+                        {images.map((item) => (
+                          <button
+                            key={`comp-left-thumb-${item.id}`}
+                            type="button"
+                            onClick={() => setFullscreenImage(item)}
+                            aria-label={t.pipeline.viewProductAria(item.alt)}
+                            className={`relative w-full ${
+                              isDenseMobileGrid ? 'aspect-square' : 'h-full'
+                            } overflow-hidden rounded-xl bg-slate-900/[0.04] ring-1 ring-inset ring-black/[0.04] active:scale-[0.96] transition-transform duration-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/60`}
+                          >
+                            <ResilientCatalogImage
+                              src={item.url}
+                              alt={item.alt}
+                              iconClassName="w-4 h-4"
+                              className="w-full h-full object-cover select-none"
+                              draggable={false}
+                            />
+                          </button>
+                        ))}
                       </div>
                     </section>
                   </div>
@@ -1043,7 +1015,6 @@ export function MobileCatalogCarousel({
                       >
                         {images.map((item) => {
                           const status = compressionStatuses[item.id] ?? 'pending';
-                          const hasError = Boolean(failedIds[item.id]);
 
                           return (
                             <div
@@ -1059,23 +1030,14 @@ export function MobileCatalogCarousel({
                               }`}
                             >
                               {status === 'pending' && (
-                                hasError ? (
-                                  <div className="w-full h-full flex items-center justify-center bg-slate-100 text-slate-400">
-                                    <ImageIcon className="w-4 h-4" aria-hidden="true" />
-                                  </div>
-                                ) : (
-                                  <img
-                                    src={item.url}
-                                    alt={item.alt}
-                                    referrerPolicy="no-referrer"
-                                    decoding="sync"
-                                    onError={() =>
-                                      setFailedIds((prev) => ({ ...prev, [item.id]: true }))
-                                    }
-                                    className="w-full h-full object-cover select-none"
-                                    draggable={false}
-                                  />
-                                )
+                                <ResilientCatalogImage
+                                  src={item.url}
+                                  alt={item.alt}
+                                  placeholderClassName="w-full h-full flex items-center justify-center bg-slate-100 text-slate-400"
+                                  iconClassName="w-4 h-4"
+                                  className="w-full h-full object-cover select-none"
+                                  draggable={false}
+                                />
                               )}
 
                               {status === 'rendering' && (
@@ -1165,7 +1127,6 @@ export function MobileCatalogCarousel({
                         >
                           {images.map((item) => {
                             const status = uploadStatuses[item.id] ?? 'pending';
-                            const hasError = Boolean(failedIds[item.id]);
 
                             return (
                               <button
@@ -1177,23 +1138,13 @@ export function MobileCatalogCarousel({
                                   isDenseMobileGrid ? 'aspect-square' : 'h-full'
                                 } overflow-hidden rounded-xl bg-slate-900/[0.04] ring-1 ring-inset ring-black/[0.04] active:scale-[0.96] transition-transform duration-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/60`}
                               >
-                                {hasError ? (
-                                  <div className="w-full h-full flex items-center justify-center bg-slate-900/[0.06] text-slate-400">
-                                    <ImageIcon className="w-4 h-4" aria-hidden="true" />
-                                  </div>
-                                ) : (
-                                  <img
-                                    src={item.url}
-                                    alt={item.alt}
-                                    referrerPolicy="no-referrer"
-                                    decoding="sync"
-                                    onError={() =>
-                                      setFailedIds((prev) => ({ ...prev, [item.id]: true }))
-                                    }
-                                    className="w-full h-full object-cover select-none"
-                                    draggable={false}
-                                  />
-                                )}
+                                <ResilientCatalogImage
+                                  src={item.url}
+                                  alt={item.alt}
+                                  iconClassName="w-4 h-4"
+                                  className="w-full h-full object-cover select-none"
+                                  draggable={false}
+                                />
 
                                 {status === 'uploading' && (
                                   <motion.div
@@ -1741,40 +1692,27 @@ export function MobileCatalogCarousel({
                         : { gridTemplateRows: `repeat(${mobileRows}, minmax(0, 1fr))` }),
                     }}
                   >
-                    {images.map((item) => {
-                      const hasError = Boolean(failedIds[item.id]);
-
-                      return (
-                        <div
-                          key={`unified-thumb-${item.id}`}
-                          className={`relative w-full ${
-                            isDenseMobileGrid ? 'aspect-square' : 'h-full'
-                          } overflow-hidden rounded-xl bg-slate-900/[0.04] ring-1 ring-inset ring-black/[0.04]`}
+                    {images.map((item) => (
+                      <div
+                        key={`unified-thumb-${item.id}`}
+                        className={`relative w-full ${
+                          isDenseMobileGrid ? 'aspect-square' : 'h-full'
+                        } overflow-hidden rounded-xl bg-slate-900/[0.04] ring-1 ring-inset ring-black/[0.04]`}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => setFullscreenImage(item)}
+                          aria-label={t.pipeline.viewProductAria(item.alt)}
+                          className="w-full h-full block active:scale-[0.96] transition-transform duration-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/60"
                         >
-                          <button
-                            type="button"
-                            onClick={() => setFullscreenImage(item)}
-                            aria-label={t.pipeline.viewProductAria(item.alt)}
-                            className="w-full h-full block active:scale-[0.96] transition-transform duration-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/60"
-                          >
-                            {hasError ? (
-                              <div className="w-full h-full flex items-center justify-center bg-slate-900/[0.06] text-slate-400">
-                                <ImageIcon className="w-4 h-4" aria-hidden="true" />
-                              </div>
-                            ) : (
-                              <img
-                                src={item.url}
-                                alt={item.alt}
-                                referrerPolicy="no-referrer"
-                                decoding="sync"
-                                onError={() =>
-                                  setFailedIds((prev) => ({ ...prev, [item.id]: true }))
-                                }
-                                className="w-full h-full object-cover select-none"
-                                draggable={false}
-                              />
-                            )}
-                          </button>
+                          <ResilientCatalogImage
+                            src={item.url}
+                            alt={item.alt}
+                            iconClassName="w-4 h-4"
+                            className="w-full h-full object-cover select-none"
+                            draggable={false}
+                          />
+                        </button>
                           {onRemoveImage && !isExtracting && !showCompressionBox && (
                             <button
                               type="button"
@@ -1789,8 +1727,7 @@ export function MobileCatalogCarousel({
                             </button>
                           )}
                         </div>
-                      );
-                    })}
+                    ))}
                   </div>
                 )}
               </section>

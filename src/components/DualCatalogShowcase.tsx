@@ -6,7 +6,6 @@ import {
   Check,
   Copy,
   Eye,
-  Image as ImageIcon,
   Loader2,
   ShieldAlert,
   X,
@@ -28,6 +27,7 @@ import type {
   ImageUploadStatus,
 } from './MobileCatalogCarousel';
 import { LIGHT_TOKEN_CLASSES, tokenizeJsonLine } from './MobileJsonEditorModal';
+import { ResilientCatalogImage } from './ResilientCatalogImage';
 import { useI18n } from '../lib/i18n';
 
 export interface ServiceCredentialsDisplay {
@@ -229,7 +229,6 @@ export function DualCatalogShowcase({
     images.map(() => Boolean(shouldReduceMotion || isFileUploadFlow)),
   );
   const [flights, setFlights] = useState<ActiveFlight[]>([]);
-  const [failedIds, setFailedIds] = useState<Record<string, boolean>>({});
 
   // Expanded 80% desktop modal state
   const [expandedMode, setExpandedMode] = useState<ExpandedMode | null>(null);
@@ -382,15 +381,6 @@ export function DualCatalogShowcase({
     setContentVisible(false);
     setHoveredImage(null);
   }, [isSplitWorkspaceActive, clearExpandTimers]);
-
-  useEffect(() => {
-    images.forEach((item) => {
-      const img = new Image();
-      img.referrerPolicy = 'no-referrer';
-      img.src = item.url;
-      img.decode?.().catch(() => {});
-    });
-  }, [images]);
 
   const prevImagesLenRef = useRef(images.length);
   useEffect(() => {
@@ -993,13 +983,7 @@ export function DualCatalogShowcase({
                       title={t.pipeline.clickToViewTitle(item.alt)}
                       className="relative w-full h-full overflow-hidden rounded-xl bg-slate-50 ring-1 ring-inset ring-black/[0.04] hover:brightness-95 active:scale-[0.98] transition-all duration-150 cursor-zoom-in focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/70"
                     >
-                      <TileImage
-                        item={item}
-                        hasError={Boolean(failedIds[item.id])}
-                        onError={() =>
-                          setFailedIds((prev) => ({ ...prev, [item.id]: true }))
-                        }
-                      />
+                      <TileImage item={item} />
                     </button>
                   ))}
                 </div>
@@ -1455,13 +1439,7 @@ export function DualCatalogShowcase({
                                 title={mappedResults[item.id]?.nombre || item.alt}
                                 className="relative aspect-square w-full overflow-hidden rounded-xl bg-slate-50 border border-slate-200/85 hover:brightness-95 active:scale-[0.97] transition-all duration-150 cursor-zoom-in focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
                               >
-                                <TileImage
-                                  item={item}
-                                  hasError={Boolean(failedIds[item.id])}
-                                  onError={() =>
-                                    setFailedIds((prev) => ({ ...prev, [item.id]: true }))
-                                  }
-                                />
+                                <TileImage item={item} />
                               </button>
                             ))}
                           </div>
@@ -1707,13 +1685,7 @@ export function DualCatalogShowcase({
                         }}
                         className="absolute overflow-hidden rounded-[10px] bg-white shadow-xs cursor-zoom-in"
                       >
-                        <TileImage
-                          item={item}
-                          hasError={Boolean(failedIds[item.id])}
-                          onError={() =>
-                            setFailedIds((prev) => ({ ...prev, [item.id]: true }))
-                          }
-                        />
+                        <TileImage item={item} />
                         {onRemoveImage && !isFileUploadFlow && (
                           <button
                             type="button"
@@ -1744,10 +1716,6 @@ export function DualCatalogShowcase({
                       targetY={targetY}
                       tileWidth={tileWidth}
                       tileHeight={tileHeight}
-                      hasError={Boolean(failedIds[item.id])}
-                      onError={() =>
-                        setFailedIds((prev) => ({ ...prev, [item.id]: true }))
-                      }
                       onRemove={
                         onRemoveImage && !isFileUploadFlow
                           ? () => onRemoveImage(item.id)
@@ -1912,10 +1880,6 @@ export function DualCatalogShowcase({
                   tileHeight={tileHeight}
                   rowWidth={rects.right.width}
                   rowHeight={rowHeight}
-                  hasError={Boolean(failedIds[item.id])}
-                  onError={() =>
-                    setFailedIds((prev) => ({ ...prev, [item.id]: true }))
-                  }
                 />
               );
             })}
@@ -2012,13 +1976,7 @@ export function DualCatalogShowcase({
                         className="relative w-full h-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 cursor-zoom-in"
                         title={t.pipeline.doubleClickFullscreen(item.alt)}
                       >
-                        <TileImage
-                          item={item}
-                          hasError={Boolean(failedIds[item.id])}
-                          onError={() =>
-                            setFailedIds((prev) => ({ ...prev, [item.id]: true }))
-                          }
-                        />
+                        <TileImage item={item} />
                         <div className="pointer-events-none absolute inset-x-0 bottom-0 p-2.5 bg-gradient-to-t from-slate-950/65 via-slate-950/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-150 flex items-end justify-between">
                           <span className="text-xs font-medium text-white truncate">
                             {item.alt}
@@ -2193,8 +2151,6 @@ interface ShrinkingIntroTileProps {
   targetY: number;
   tileWidth: number;
   tileHeight: number;
-  hasError: boolean;
-  onError: () => void;
   onRemove?: () => void;
   removeAriaLabel?: string;
 }
@@ -2208,8 +2164,6 @@ function ShrinkingIntroTile({
   targetY,
   tileWidth,
   tileHeight,
-  hasError,
-  onError,
   onRemove,
   removeAriaLabel,
 }: ShrinkingIntroTileProps) {
@@ -2255,7 +2209,7 @@ function ShrinkingIntroTile({
       style={{ zIndex: settled ? 10 + index : 50 + index }}
       className="absolute overflow-hidden bg-white shadow-xs"
     >
-      <TileImage item={item} hasError={hasError} onError={onError} />
+      <TileImage item={item} />
       {settled && onRemove && (
         <button
           type="button"
@@ -2288,8 +2242,6 @@ interface FlightToUrlCardProps {
   tileHeight: number;
   rowWidth: number;
   rowHeight: number;
-  hasError: boolean;
-  onError: () => void;
 }
 
 function FlightToUrlCard({
@@ -2306,8 +2258,6 @@ function FlightToUrlCard({
   tileHeight,
   rowWidth,
   rowHeight,
-  hasError,
-  onError,
 }: FlightToUrlCardProps) {
   const midMorphWidth = Math.min(rowWidth * 0.72, 240);
   const midMorphHeight = Math.max(rowHeight * 1.45, 32);
@@ -2344,7 +2294,7 @@ function FlightToUrlCard({
         }}
         className="absolute inset-0"
       >
-        <TileImage item={item} hasError={hasError} onError={onError} />
+        <TileImage item={item} />
       </motion.div>
 
       <motion.div
@@ -2367,27 +2317,17 @@ function FlightToUrlCard({
 
 interface TileImageProps {
   item: CatalogImageItem;
-  hasError: boolean;
-  onError: () => void;
 }
 
-function TileImage({ item, hasError, onError }: TileImageProps) {
-  if (hasError) {
-    return (
-      <div className="w-full h-full flex items-center justify-center bg-white text-slate-400">
-        <ImageIcon className="w-5 h-5" aria-hidden="true" />
-      </div>
-    );
-  }
-
+function TileImage({ item }: TileImageProps) {
   return (
-    <img
+    <ResilientCatalogImage
       src={item.url}
       alt={item.alt}
-      referrerPolicy="no-referrer"
       loading="eager"
-      decoding="sync"
-      onError={onError}
+      decoding="async"
+      placeholderClassName="w-full h-full flex items-center justify-center bg-white text-slate-400"
+      iconClassName="w-5 h-5"
       className="w-full h-full object-cover select-none"
       draggable={false}
     />

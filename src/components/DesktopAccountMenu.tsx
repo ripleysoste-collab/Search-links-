@@ -44,6 +44,7 @@ import {
 } from '../lib/appRoutes';
 import { AdvancedSettingsView } from './AdvancedSettingsView';
 import { NotificationsView } from './NotificationsView';
+import { AccountQuotaView } from './AccountQuotaView';
 import { useNotifications } from '../lib/notificationsStore';
 import { LIGHT_TOKEN_CLASSES, tokenizeJsonLine } from './MobileJsonEditorModal';
 import {
@@ -73,6 +74,7 @@ export type DesktopMenuView =
   | 'google-account'
   | 'advanced-settings'
   | 'organization'
+  | 'quota'
   | 'connect-server'
   | 'store'
   | 'schema'
@@ -517,6 +519,7 @@ export function DesktopAccountMenu({
     view === 'google-account' ||
     view === 'advanced-settings' ||
     view === 'organization' ||
+    view === 'quota' ||
     view === 'connect-server' ||
     view === 'store' ||
     view === 'schema' ||
@@ -570,6 +573,8 @@ export function DesktopAccountMenu({
         ? t.menu.advancedSettings
         : view === 'organization'
           ? t.menu.organization
+          : view === 'quota'
+            ? t.quota.title
           : view === 'connect-server'
             ? t.connectServer.title
             : view === 'store'
@@ -623,6 +628,8 @@ export function DesktopAccountMenu({
                 ? t.menu.advancedSettings
                 : view === 'organization'
                   ? t.menu.organization
+                  : view === 'quota'
+                    ? t.quota.title
                   : view === 'connect-server'
                     ? t.connectServer.title
                     : view === 'store'
@@ -1220,6 +1227,15 @@ export function DesktopAccountMenu({
                     <li>
                       <button
                         type="button"
+                        onClick={() => onViewChange('quota')}
+                        className="w-full py-3 text-left text-[14px] font-medium text-slate-800 hover:text-slate-950 transition-colors duration-150 focus-visible:outline-none focus-visible:text-slate-950 cursor-pointer"
+                      >
+                        {t.menu.quota}
+                      </button>
+                    </li>
+                    <li>
+                      <button
+                        type="button"
                         onClick={() => {
                           if (isFreePlan) {
                             setConnectServerPremiumNotice(t.menu.connectServerPremiumNotice);
@@ -1254,6 +1270,18 @@ export function DesktopAccountMenu({
                         className="w-full py-3 text-left text-[14px] font-medium text-slate-800 hover:text-slate-950 transition-colors duration-150 focus-visible:outline-none focus-visible:text-slate-950 cursor-pointer"
                       >
                         {t.menu.language}
+                      </button>
+                    </li>
+                    <li>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onClose();
+                          onOpenPlans();
+                        }}
+                        className="w-full py-3 text-left text-[14px] font-medium text-slate-800 hover:text-slate-950 transition-colors duration-150 focus-visible:outline-none focus-visible:text-slate-950 cursor-pointer"
+                      >
+                        {t.menu.plans}
                       </button>
                     </li>
                     <li>
@@ -1460,18 +1488,6 @@ export function DesktopAccountMenu({
                           </motion.div>
                         )}
                       </AnimatePresence>
-                    </li>
-                    <li>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          onClose();
-                          onOpenPlans();
-                        }}
-                        className="w-full py-3 text-left text-[14px] font-medium text-slate-800 hover:text-slate-950 transition-colors duration-150 focus-visible:outline-none focus-visible:text-slate-950 cursor-pointer"
-                      >
-                        {t.menu.plans}
-                      </button>
                     </li>
                   </ul>
                 </motion.nav>
@@ -1941,6 +1957,21 @@ export function DesktopAccountMenu({
                       {t.menu.languageLocalStorageHint}
                     </p>
                   </div>
+                </motion.div>
+              ) : view === 'quota' ? (
+                <motion.div
+                  key="desktop-quota-view"
+                  initial={shouldReduceMotion ? undefined : { opacity: 0, x: 14 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={shouldReduceMotion ? undefined : { opacity: 0, x: 14 }}
+                  transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+                  className="flex-1 min-h-0 bg-white flex flex-col"
+                >
+                  <AccountQuotaView
+                    userId={user.id}
+                    planTier={planTier ?? 'free'}
+                    variant="desktop"
+                  />
                 </motion.div>
               ) : view === 'notifications' ? (
                 <motion.div

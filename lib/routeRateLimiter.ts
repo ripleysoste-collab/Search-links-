@@ -91,7 +91,7 @@ export function consumeGeneralApiRateLimit(clientIp: string): RateLimitDecision 
 }
 
 export function consumeImageProxyRateLimit(clientIp: string): RateLimitDecision {
-  return imageProxyLimiter.consume(`ip:${clientIp}`, 180, ONE_MINUTE_MS);
+  return imageProxyLimiter.consume(`ip:${clientIp}`, 600, ONE_MINUTE_MS);
 }
 
 export function consumeChatBurstRateLimit(actorKey: string): RateLimitDecision {
