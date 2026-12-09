@@ -101,8 +101,35 @@ const telegramChatBindings = new Map<string, TelegramChatBinding>();
 const registeredWebhookByTokenHash = new Map<string, string>();
 const processedUpdateIds = new Map<number, number>();
 const UPDATE_DEDUP_TTL_MS = 5 * 60 * 1000;
+const chatFloodBuckets = new Map<string, { count: number; resetAt: number }>();
+const CHAT_FLOOD_WINDOW_MS = 60 * 1000;
+const CHAT_FLOOD_MAX_PER_MIN = 15;
 let stateLoadedFromDisk = false;
 let pendingPersistTimer: ReturnType<typeof setTimeout> | null = null;
+
+function consumeTelegramChatFloodSlot(chatId: string): boolean {
+  const now = Date.now();
+  if (chatFloodBuckets.size > 5000) {
+    for (const [k, entry] of chatFloodBuckets.entries()) {
+      if (entry.resetAt <= now) {
+        chatFloodBuckets.delete(k);
+      }
+    }
+  }
+  const existing = chatFloodBuckets.get(chatId);
+  if (!existing || existing.resetAt <= now) {
+    chatFloodBuckets.set(chatId, {
+      count: 1,
+      resetAt: now + CHAT_FLOOD_WINDOW_MS,
+    });
+    return true;
+  }
+  if (existing.count >= CHAT_FLOOD_MAX_PER_MIN) {
+    return false;
+  }
+  existing.count += 1;
+  return true;
+}
 
 let cachedBotInfo: {
   tokenHash: string;
@@ -1230,8 +1257,18 @@ export async function handleTelegramWebhookUpdate(
     return;
   }
 
+  // Only allow private 1:1 chats so nobody can invite the bot into public groups/channels
+  if (msg.chat.type && msg.chat.type !== 'private') {
+    return;
+  }
+
   const chatId = String(msg.chat.id).trim();
   if (!chatId) return;
+
+  // Anti-flood protection per Telegram chat_id (prevents spam if someone finds @bot via Telegram search)
+  if (!consumeTelegramChatFloodSlot(chatId)) {
+    return;
+  }
 
   const rawText =
     typeof msg.text === 'string'
