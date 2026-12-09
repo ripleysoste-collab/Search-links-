@@ -1,6 +1,15 @@
-import { useState, type CSSProperties } from 'react';
-import { motion, useReducedMotion } from 'motion/react';
-import { ArrowRight, ArrowUpRight, Layers, Paperclip, Plus, Send } from 'lucide-react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { motion, useInView, useReducedMotion } from 'motion/react';
+import {
+  ArrowRight,
+  ArrowUpRight,
+  Globe,
+  Layers,
+  Paperclip,
+  Plus,
+  Search,
+  Send,
+} from 'lucide-react';
 import carElectricSedan from '../assets/images/car_electric_sedan_1795004872845.jpg';
 import carLuxurySuv from '../assets/images/car_luxury_suv_1795004873558.jpg';
 import catBurger from '../assets/images/cat_burger_1794774386629.jpg';
@@ -32,8 +41,14 @@ import officeErgonomicChair from '../assets/images/office_ergonomic_chair_179500
 import prodBotanicalCandle from '../assets/images/prod_botanical_candle_1796855017746.jpg';
 import prodCeramicLamp from '../assets/images/prod_ceramic_lamp_1796855015961.jpg';
 import prodEspressoBag from '../assets/images/prod_espresso_bag_1796855017155.jpg';
+import prodGoldChronograph from '../assets/images/prod_gold_chronograph_1796855461805.jpg';
 import prodLeatherTote from '../assets/images/prod_leather_tote_1796855016650.jpg';
+import prodLinenBackpack from '../assets/images/prod_linen_backpack_1796855461478.jpg';
+import prodMatchaTin from '../assets/images/prod_matcha_tin_1796855460857.jpg';
+import prodOliveOilBottle from '../assets/images/prod_olive_oil_bottle_1796855462261.jpg';
+import prodSculpturalVase from '../assets/images/prod_sculptural_vase_1796855461591.jpg';
 import prodVintageCamera from '../assets/images/prod_vintage_camera_1796855017258.jpg';
+import prodVinylTurntable from '../assets/images/prod_vinyl_turntable_1796855460901.jpg';
 import skincareSerumGlass from '../assets/images/skincare_serum_glass_1795004874985.jpg';
 import whiteCourtSneaker from '../assets/images/white_court_sneaker_1795003832742.jpg';
 import whiteRunnerSneaker from '../assets/images/white_runner_sneaker_1795003832857.jpg';
@@ -187,7 +202,6 @@ interface FanCardSpec {
   ];
 }
 
-// Each chat card uses its own distinct brand, category, and non-repeated studio product imagery
 const FAN_CARDS: FanCardSpec[] = [
   {
     id: 'whatsapp',
@@ -556,32 +570,27 @@ function StaticChatFanCard({
   );
 }
 
-interface CloudStreamParticle {
-  id: string;
-  src: string;
-  alt: string;
-  yOffsetPx: number;
-  durationSec: number;
-  delaySec: number;
-  rotateDeg: number;
-  scale: number;
-  staticPos: number;
-}
-
-const STREAM_SOURCE_IMAGES: Array<{ src: string; alt: string }> = [
+// 42 verified studio product assets shared across cloud emission & automated URL search grid
+const ALL_PRODUCT_ASSETS: Array<{ src: string; alt: string }> = [
   { src: prodEspressoBag, alt: 'Artisan specialty coffee bag' },
+  { src: prodVinylTurntable, alt: 'Walnut and brushed aluminum vinyl turntable' },
   { src: whiteCourtSneaker, alt: 'White court leather sneaker' },
   { src: prodLeatherTote, alt: 'Cognac full-grain leather tote' },
+  { src: prodMatchaTin, alt: 'Ceramic matcha tea bowl and steel canister' },
   { src: skincareSerumGlass, alt: 'Botanical facial serum bottle' },
   { src: ff08StreetTacos, alt: 'Artisan street tacos platter' },
   { src: prodCeramicLamp, alt: 'Sculptural cream ceramic lamp' },
+  { src: prodLinenBackpack, alt: 'Slate canvas and leather commuter backpack' },
   { src: carElectricSedan, alt: 'Electric touring sedan' },
   { src: catHeadphones, alt: 'Wireless studio headphones' },
   { src: prodBotanicalCandle, alt: 'Amber glass scented candle' },
+  { src: prodSculpturalVase, alt: 'Fluted terracotta ceramic vase' },
   { src: catWatch, alt: 'Minimalist steel chronograph watch' },
   { src: ff01Cheeseburger, alt: 'Brioche smash cheeseburger' },
   { src: prodVintageCamera, alt: 'Classic 35mm rangefinder camera' },
+  { src: prodOliveOilBottle, alt: 'Dark glass extra virgin olive oil bottle' },
   { src: catChair, alt: 'Minimalist Nordic lounge chair' },
+  { src: prodGoldChronograph, alt: 'Champagne gold mechanical wristwatch' },
   { src: whiteRunnerSneaker, alt: 'White running sneaker' },
   { src: ff15GlazedDonut, alt: 'Artisan glazed donut' },
   { src: catPerfume, alt: 'Glass botanical fragrance bottle' },
@@ -607,18 +616,30 @@ const STREAM_SOURCE_IMAGES: Array<{ src: string; alt: string }> = [
   { src: ff13SubSandwich, alt: 'Baked hero sub sandwich' },
 ];
 
-// 5 spread lanes emitting continuously out of the cloud across 36 distinct photos
+interface CloudStreamParticle {
+  id: string;
+  src: string;
+  alt: string;
+  yOffsetPx: number;
+  durationSec: number;
+  delaySec: number;
+  rotateDeg: number;
+  scale: number;
+  staticPos: number;
+}
+
 const LANE_Y_OFFSETS = [-176, -92, 0, 92, 176];
 const LANE_DURATIONS = [8.6, 7.4, 9.2, 7.9, 8.8];
 const LANE_ROTATIONS = [-5, 3.5, -2.5, 4.5, -4];
 
-const CLOUD_STREAM_PARTICLES: CloudStreamParticle[] = STREAM_SOURCE_IMAGES.map(
+const CLOUD_STREAM_PARTICLES: CloudStreamParticle[] = ALL_PRODUCT_ASSETS.map(
   (img, idx) => {
     const lane = idx % LANE_Y_OFFSETS.length;
     const slotInLane = Math.floor(idx / LANE_Y_OFFSETS.length);
-    const itemsInLane = Math.ceil(STREAM_SOURCE_IMAGES.length / LANE_Y_OFFSETS.length);
+    const itemsInLane = Math.ceil(
+      ALL_PRODUCT_ASSETS.length / LANE_Y_OFFSETS.length,
+    );
     const durationSec = LANE_DURATIONS[lane];
-    // Negative delay pre-seeds the stream evenly across all 36 photos on first paint
     const phase = (slotInLane + lane * 0.21) / itemsInLane;
     const delaySec = -Number((phase * durationSec).toFixed(2));
     const jitterY = ((idx % 3) - 1) * 14;
@@ -633,7 +654,7 @@ const CLOUD_STREAM_PARTICLES: CloudStreamParticle[] = STREAM_SOURCE_IMAGES.map(
       delaySec,
       rotateDeg: LANE_ROTATIONS[lane] + (idx % 2 === 0 ? 1.5 : -1.5),
       scale,
-      staticPos: 0.12 + ((idx * 17) % 72) / 100,
+      staticPos: 0.12 + ((idx * 17) % 74) / 100,
     };
   },
 );
@@ -653,7 +674,7 @@ function CloudStreamTile({ particle }: { particle: CloudStreamParticle }) {
   return (
     <div
       style={customVars}
-      className="botvex-cloud-stream-item pointer-events-none select-none absolute left-0 top-1/2 -mt-6 sm:-mt-7 w-11 h-11 sm:w-14 sm:h-14 lg:w-[60px] lg:h-[60px] rounded-xl bg-white p-0.5 shadow-[0_12px_26px_-8px_rgba(15,23,42,0.22)] ring-1 ring-slate-900/[0.08] overflow-hidden"
+      className="botvex-cloud-stream-item pointer-events-none select-none absolute left-0 top-1/2 -mt-6 sm:-mt-7 w-11 h-11 sm:w-14 sm:h-14 lg:w-[60px] lg:h-[60px] rounded-xl bg-slate-100 p-0.5 shadow-[0_12px_26px_-8px_rgba(15,23,42,0.22)] ring-1 ring-slate-900/[0.08] overflow-hidden"
     >
       {failed ? (
         <div className="w-full h-full rounded-[10px] bg-emerald-50 flex items-center justify-center text-emerald-600">
@@ -663,8 +684,8 @@ function CloudStreamTile({ particle }: { particle: CloudStreamParticle }) {
         <img
           src={particle.src}
           alt={particle.alt}
-          loading="lazy"
-          decoding="async"
+          loading="eager"
+          decoding="sync"
           referrerPolicy="no-referrer"
           onError={() => setFailed(true)}
           className="w-full h-full rounded-[10px] object-cover"
@@ -692,7 +713,6 @@ function CloudConsumptionSection({
       }}
       className="relative w-full py-10 sm:py-14 lg:py-16"
     >
-      {/* Editorial Lead-In */}
       <div className="max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 mb-6 sm:mb-8">
         <div className="max-w-2xl space-y-2.5">
           <p className="text-[12.5px] font-medium text-emerald-700">
@@ -711,7 +731,7 @@ function CloudConsumptionSection({
         </div>
       </div>
 
-      {/* Large Open Background Animation Stage — No boxed frame, full presence on Phone & Desktop */}
+      {/* Large Open Background Cloud Emission Stage */}
       <div
         aria-label="Continuous cloud ingestion and real product miniature stream animation"
         className="relative w-full max-w-[1440px] mx-auto h-[400px] sm:h-[470px] lg:h-[540px] overflow-hidden [--emit-x:260px] sm:[--emit-x:500px] md:[--emit-x:660px] lg:[--emit-x:840px] xl:[--emit-x:1020px] [--emit-spread:0.7] sm:[--emit-spread:0.86] lg:[--emit-spread:1]"
@@ -722,13 +742,11 @@ function CloudConsumptionSection({
             'linear-gradient(to right, black 0%, black 86%, transparent 100%)',
         }}
       >
-        {/* Soft Ambient Radial Glow Behind Big Cloud */}
         <div
           aria-hidden="true"
           className="pointer-events-none absolute left-2 sm:left-8 lg:left-14 top-1/2 -translate-y-1/2 w-[220px] h-[220px] sm:w-[320px] sm:h-[320px] lg:w-[400px] lg:h-[400px] rounded-full bg-emerald-400/18 blur-3xl z-0"
         />
 
-        {/* Delicate Curved Flow Arcs Guiding Miniatures Out of the Cloud */}
         <svg
           viewBox="0 0 1200 500"
           fill="none"
@@ -773,7 +791,6 @@ function CloudConsumptionSection({
           />
         </svg>
 
-        {/* Infinite Stream Emitter Anchor Positioned Inside the Right Rim of the Cloud */}
         <div
           aria-hidden="true"
           className="pointer-events-none absolute left-[118px] sm:left-[182px] md:left-[215px] lg:left-[265px] xl:left-[305px] top-0 bottom-0 right-0 z-20"
@@ -783,7 +800,6 @@ function CloudConsumptionSection({
           ))}
         </div>
 
-        {/* Large Sculptural Architectural Cloud on the Left — Breathing & Consuming */}
         <div className="pointer-events-none select-none absolute left-1 sm:left-6 lg:left-12 xl:left-16 top-1/2 -translate-y-1/2 z-30">
           <motion.div
             animate={
@@ -804,7 +820,6 @@ function CloudConsumptionSection({
             }
             className="relative w-[178px] sm:w-[258px] md:w-[300px] lg:w-[355px] xl:w-[395px] will-change-transform"
           >
-            {/* Subtle Continuous Consumption Pulse Ring */}
             {!reduceMotion && (
               <motion.div
                 aria-hidden="true"
@@ -842,13 +857,11 @@ function CloudConsumptionSection({
                 </linearGradient>
               </defs>
 
-              {/* Soft Translucent Volumetric Cloud Body */}
               <path
                 d="M94 134 H64 C41 134 25 117.5 25 96 C25 76.5 39 60.2 58.2 56.8 C64.2 32.1 86.5 14 113.2 14 C137.8 14 159 29.2 166.7 51 C172.6 48.1 179.3 46.5 186.5 46.5 C212 46.5 232.2 66.1 232.2 90.8 C244.1 94.6 252.2 105.7 252.2 118.8 C252.2 128.2 244.5 134 233.8 134 H174 H94 Z"
                 fill="url(#botvex-big-cloud-fill)"
               />
 
-              {/* Delicate Inner Emerald Contour */}
               <path
                 d="M72 114 C54 114 42 101 42 85 C42 71 52 59.4 66 57 C71.5 38.5 89 25.5 109.5 25.5 C129.5 25.5 146.2 36.8 153 53 C158.2 50.2 164.2 48.7 170.5 48.7 C190.5 48.7 206.5 64 206.5 83.2 C219.8 85.4 228.8 95.3 228.8 107.4 C228.8 120.4 217.8 130.5 203.2 130.5"
                 stroke="#10b981"
@@ -858,7 +871,6 @@ function CloudConsumptionSection({
                 strokeLinejoin="round"
               />
 
-              {/* Primary Crisp Architectural Cloud Outline */}
               <path
                 d="M94 134 H64 C41 134 25 117.5 25 96 C25 76.5 39 60.2 58.2 56.8 C64.2 32.1 86.5 14 113.2 14 C137.8 14 159 29.2 166.7 51 C172.6 48.1 179.3 46.5 186.5 46.5 C212 46.5 232.2 66.1 232.2 90.8 C244.1 94.6 252.2 105.7 252.2 118.8 C252.2 128.2 244.5 134 233.8 134 H174"
                 stroke="#0f172a"
@@ -867,7 +879,6 @@ function CloudConsumptionSection({
                 strokeLinejoin="round"
               />
 
-              {/* Bottom Intake Bridge & Consumption Stream Lines */}
               <path
                 d="M103 134 Q134 128 165 134"
                 stroke="#0f172a"
@@ -926,6 +937,353 @@ function CloudConsumptionSection({
   );
 }
 
+interface SearchCycleConfig {
+  url: string;
+  items: Array<{ src: string; alt: string }>;
+}
+
+const SEARCH_CYCLES: SearchCycleConfig[] = [
+  {
+    url: 'https://mystore.town.com',
+    items: [
+      ALL_PRODUCT_ASSETS[0],
+      ALL_PRODUCT_ASSETS[1],
+      ALL_PRODUCT_ASSETS[2],
+      ALL_PRODUCT_ASSETS[3],
+      ALL_PRODUCT_ASSETS[4],
+      ALL_PRODUCT_ASSETS[5],
+      ALL_PRODUCT_ASSETS[7],
+      ALL_PRODUCT_ASSETS[8],
+      ALL_PRODUCT_ASSETS[10],
+      ALL_PRODUCT_ASSETS[11],
+      ALL_PRODUCT_ASSETS[12],
+      ALL_PRODUCT_ASSETS[13],
+      ALL_PRODUCT_ASSETS[15],
+      ALL_PRODUCT_ASSETS[16],
+      ALL_PRODUCT_ASSETS[17],
+      ALL_PRODUCT_ASSETS[18],
+      ALL_PRODUCT_ASSETS[19],
+      ALL_PRODUCT_ASSETS[21],
+      ALL_PRODUCT_ASSETS[22],
+      ALL_PRODUCT_ASSETS[23],
+    ],
+  },
+  {
+    url: 'https://atelier-nord.store/catalog',
+    items: [
+      ALL_PRODUCT_ASSETS[9],
+      ALL_PRODUCT_ASSETS[26],
+      ALL_PRODUCT_ASSETS[25],
+      ALL_PRODUCT_ASSETS[17],
+      ALL_PRODUCT_ASSETS[7],
+      ALL_PRODUCT_ASSETS[12],
+      ALL_PRODUCT_ASSETS[1],
+      ALL_PRODUCT_ASSETS[15],
+      ALL_PRODUCT_ASSETS[3],
+      ALL_PRODUCT_ASSETS[8],
+      ALL_PRODUCT_ASSETS[18],
+      ALL_PRODUCT_ASSETS[13],
+      ALL_PRODUCT_ASSETS[10],
+      ALL_PRODUCT_ASSETS[22],
+      ALL_PRODUCT_ASSETS[27],
+      ALL_PRODUCT_ASSETS[29],
+      ALL_PRODUCT_ASSETS[11],
+      ALL_PRODUCT_ASSETS[5],
+      ALL_PRODUCT_ASSETS[21],
+      ALL_PRODUCT_ASSETS[23],
+    ],
+  },
+  {
+    url: 'https://crave-kitchen.town.com',
+    items: [
+      ALL_PRODUCT_ASSETS[14],
+      ALL_PRODUCT_ASSETS[6],
+      ALL_PRODUCT_ASSETS[20],
+      ALL_PRODUCT_ASSETS[24],
+      ALL_PRODUCT_ASSETS[28],
+      ALL_PRODUCT_ASSETS[30],
+      ALL_PRODUCT_ASSETS[31],
+      ALL_PRODUCT_ASSETS[32],
+      ALL_PRODUCT_ASSETS[33],
+      ALL_PRODUCT_ASSETS[34],
+      ALL_PRODUCT_ASSETS[35],
+      ALL_PRODUCT_ASSETS[36],
+      ALL_PRODUCT_ASSETS[37],
+      ALL_PRODUCT_ASSETS[38],
+      ALL_PRODUCT_ASSETS[39],
+      ALL_PRODUCT_ASSETS[40],
+      ALL_PRODUCT_ASSETS[41],
+      ALL_PRODUCT_ASSETS[16],
+      ALL_PRODUCT_ASSETS[4],
+      ALL_PRODUCT_ASSETS[0],
+    ],
+  },
+];
+
+type SearchAnimPhase = 'typing' | 'searching' | 'revealing' | 'holding' | 'hiding';
+
+function SearchExtractionTile({
+  item,
+  visible,
+  reduceMotion,
+}: {
+  item: { src: string; alt: string };
+  visible: boolean;
+  reduceMotion: boolean | null;
+}) {
+  const [failed, setFailed] = useState(false);
+
+  return (
+    <motion.div
+      initial={false}
+      animate={
+        visible
+          ? { opacity: 1, scale: 1, y: 0 }
+          : reduceMotion
+            ? { opacity: 0 }
+            : { opacity: 0, scale: 0.68, y: 12 }
+      }
+      transition={{
+        duration: reduceMotion ? 0 : 0.22,
+        ease: [0.22, 1, 0.36, 1],
+      }}
+      className="aspect-square rounded-[20px] sm:rounded-[22px] bg-white p-1 shadow-[0_14px_30px_-14px_rgba(15,23,42,0.18)] ring-1 ring-slate-900/[0.07] overflow-hidden select-none pointer-events-none will-change-transform"
+    >
+      <div className="w-full h-full rounded-[16px] sm:rounded-[18px] bg-slate-100 overflow-hidden">
+        {failed ? (
+          <div className="w-full h-full flex items-center justify-center bg-emerald-50 text-emerald-600">
+            <Layers className="w-4 h-4" aria-hidden="true" />
+          </div>
+        ) : (
+          <img
+            src={item.src}
+            alt={item.alt}
+            loading="eager"
+            decoding="sync"
+            referrerPolicy="no-referrer"
+            onError={() => setFailed(true)}
+            className="w-full h-full object-cover"
+          />
+        )}
+      </div>
+    </motion.div>
+  );
+}
+
+function UrlSearchExtractionSection({
+  reduceMotion,
+}: {
+  reduceMotion: boolean | null;
+}) {
+  const sectionRef = useRef<HTMLElement | null>(null);
+  const hasEnteredView = useInView(sectionRef, { once: true, amount: 0.16 });
+
+  const [cycleIndex, setCycleIndex] = useState(0);
+  const [phase, setPhase] = useState<SearchAnimPhase>('typing');
+  const [typedLength, setTypedLength] = useState(0);
+  const [visibleCount, setVisibleCount] = useState(0);
+
+  const currentCycle = SEARCH_CYCLES[cycleIndex];
+  const targetUrl = currentCycle.url;
+  const totalItems = currentCycle.items.length;
+
+  useEffect(() => {
+    if (reduceMotion) {
+      setTypedLength(targetUrl.length);
+      setVisibleCount(totalItems);
+      setPhase('holding');
+      return;
+    }
+
+    if (!hasEnteredView) return;
+
+    if (phase === 'typing') {
+      if (typedLength < targetUrl.length) {
+        const timer = window.setTimeout(() => {
+          setTypedLength((prev) => prev + 1);
+        }, 42);
+        return () => window.clearTimeout(timer);
+      }
+      const nextPhaseTimer = window.setTimeout(() => {
+        setPhase('searching');
+      }, 220);
+      return () => window.clearTimeout(nextPhaseTimer);
+    }
+
+    if (phase === 'searching') {
+      const timer = window.setTimeout(() => {
+        setPhase('revealing');
+      }, 1150);
+      return () => window.clearTimeout(timer);
+    }
+
+    if (phase === 'revealing') {
+      if (visibleCount < totalItems) {
+        const timer = window.setTimeout(() => {
+          setVisibleCount((prev) => prev + 1);
+        }, 55);
+        return () => window.clearTimeout(timer);
+      }
+      const holdTimer = window.setTimeout(() => {
+        setPhase('holding');
+      }, 180);
+      return () => window.clearTimeout(holdTimer);
+    }
+
+    if (phase === 'holding') {
+      const timer = window.setTimeout(() => {
+        setPhase('hiding');
+      }, 2300);
+      return () => window.clearTimeout(timer);
+    }
+
+    if (phase === 'hiding') {
+      if (visibleCount > 0) {
+        const timer = window.setTimeout(() => {
+          setVisibleCount((prev) => prev - 1);
+        }, 45);
+        return () => window.clearTimeout(timer);
+      }
+      const restartTimer = window.setTimeout(() => {
+        setCycleIndex((prev) => (prev + 1) % SEARCH_CYCLES.length);
+        setTypedLength(0);
+        setPhase('typing');
+      }, 320);
+      return () => window.clearTimeout(restartTimer);
+    }
+  }, [hasEnteredView, phase, reduceMotion, targetUrl, totalItems, typedLength, visibleCount]);
+
+  const displayedUrl = reduceMotion
+    ? targetUrl
+    : targetUrl.slice(0, typedLength);
+
+  const searchSubtitle =
+    phase === 'typing'
+      ? 'Entering store address...'
+      : phase === 'searching'
+        ? 'Scanning storefront for product frames...'
+        : phase === 'hiding'
+          ? 'Preparing next store scan...'
+          : `${visibleCount} product images isolated`;
+
+  return (
+    <motion.section
+      ref={sectionRef}
+      id="url-extraction"
+      aria-labelledby="url-extraction-heading"
+      initial={reduceMotion ? { opacity: 1 } : { opacity: 0, y: 36 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, amount: 0.14 }}
+      transition={{
+        duration: reduceMotion ? 0 : 0.65,
+        ease: [0.22, 1, 0.36, 1],
+      }}
+      className="relative w-full max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-20 sm:pt-10 sm:pb-24 lg:pt-12 lg:pb-28"
+    >
+      {/* Editorial Heading */}
+      <div className="max-w-2xl mx-auto text-center space-y-3 mb-8 sm:mb-10">
+        <p className="text-[12.5px] font-medium text-emerald-700">
+          Automated URL Discovery
+        </p>
+        <h2
+          id="url-extraction-heading"
+          className="text-[clamp(1.75rem,3vw,2.65rem)] font-semibold tracking-[-0.025em] leading-[1.12] text-slate-950 [text-wrap:balance]"
+        >
+          Search any store link. Extract every product cleanly.
+        </h2>
+        <p className="text-[14.5px] sm:text-[15.5px] leading-[1.6] text-slate-600">
+          Paste a website address and watch Search Link locate, isolate, and
+          organize high-resolution storefront photography automatically.
+        </p>
+      </div>
+
+      {/* Large Animated Search Bar + Bottom Magnifying Glass */}
+      <div className="max-w-3xl mx-auto flex flex-col items-center">
+        <div
+          aria-label="Automated store URL search bar preview"
+          className={`w-full rounded-full bg-white border transition-colors duration-300 px-5 sm:px-7 py-3.5 sm:py-4.5 flex items-center gap-3 sm:gap-4 shadow-[0_22px_54px_-18px_rgba(15,23,42,0.14)] ${
+            phase === 'searching'
+              ? 'border-emerald-500/70 ring-4 ring-emerald-500/10'
+              : 'border-slate-200/90'
+          }`}
+        >
+          <Globe
+            className="w-5 h-5 text-emerald-600 shrink-0"
+            aria-hidden="true"
+          />
+          <div className="flex-1 min-w-0 font-mono text-[14px] sm:text-[17px] font-medium text-slate-900 tracking-tight truncate">
+            <span>{displayedUrl}</span>
+            {!reduceMotion && phase === 'typing' && (
+              <motion.span
+                aria-hidden="true"
+                animate={{ opacity: [1, 0, 1] }}
+                transition={{ duration: 0.75, repeat: Infinity }}
+                className="inline-block w-[2px] h-[1.1em] bg-emerald-600 align-middle ml-0.5"
+              />
+            )}
+          </div>
+          <span className="hidden sm:inline-block text-[12px] font-medium text-slate-400 shrink-0">
+            Storefront URL
+          </span>
+        </div>
+
+        {/* Bottom Animated Magnifying Glass */}
+        <div className="mt-5 mb-7 sm:mb-9 flex flex-col items-center gap-2.5">
+          <motion.div
+            animate={
+              reduceMotion
+                ? undefined
+                : phase === 'searching'
+                  ? {
+                      x: [-28, 28, -18, 18, 0],
+                      y: [0, -6, 4, -5, 0],
+                      rotate: [-12, 14, -8, 10, 0],
+                      scale: [1, 1.08, 1.04, 1.08, 1],
+                    }
+                  : { x: 0, y: 0, rotate: 0, scale: 1 }
+            }
+            transition={{
+              duration: phase === 'searching' ? 1.1 : 0.3,
+              ease: 'easeInOut',
+            }}
+            className={`w-12 h-12 rounded-full bg-white flex items-center justify-center transition-shadow duration-300 ${
+              phase === 'searching'
+                ? 'ring-2 ring-emerald-500/60 shadow-[0_14px_30px_-8px_rgba(16,185,129,0.42)]'
+                : 'ring-1 ring-slate-200/90 shadow-[0_10px_24px_-10px_rgba(15,23,42,0.16)]'
+            }`}
+          >
+            <Search
+              className={`w-5 h-5 transition-colors duration-300 ${
+                phase === 'searching' ? 'text-emerald-600' : 'text-slate-700'
+              }`}
+              aria-hidden="true"
+            />
+          </motion.div>
+
+          <p className="text-[12.5px] font-medium text-slate-500 tabular-nums">
+            {searchSubtitle}
+          </p>
+        </div>
+      </div>
+
+      {/* 20 Discovered Product Frames — 10 across x 2 rows on desktop, 5x4 tablet, 4x5 mobile */}
+      <div
+        aria-label="Discovered storefront product thumbnails grid"
+        className="w-full grid grid-cols-4 sm:grid-cols-5 lg:grid-cols-10 gap-2.5 sm:gap-3 lg:gap-3.5"
+      >
+        {currentCycle.items.map((item, idx) => (
+          <SearchExtractionTile
+            key={`${cycleIndex}-${idx}`}
+            item={item}
+            visible={reduceMotion ? true : idx < visibleCount}
+            reduceMotion={reduceMotion}
+          />
+        ))}
+      </div>
+    </motion.section>
+  );
+}
+
 export function DashboardPresentationPage({
   isAuthenticated,
   onOpenAuth,
@@ -933,6 +1291,16 @@ export function DashboardPresentationPage({
   onOpenDocumentation,
 }: DashboardPresentationPageProps) {
   const shouldReduceMotion = useReducedMotion();
+
+  // Eagerly decode all bundled product photos so animations never flash empty frames
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    ALL_PRODUCT_ASSETS.forEach((asset) => {
+      const preloader = new window.Image();
+      preloader.decoding = 'async';
+      preloader.src = asset.src;
+    });
+  }, []);
 
   const handlePrimaryStart = () => {
     if (isAuthenticated) {
@@ -954,7 +1322,6 @@ export function DashboardPresentationPage({
       {/* Transparent Top Bar Floating Directly on the Mint Interface (No White Box) */}
       <header className="relative z-40 w-full bg-transparent">
         <div className="max-w-[1360px] mx-auto px-3.5 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2.5 sm:gap-8">
-          {/* Zone 1: Brand Wordmark */}
           <button
             type="button"
             onClick={onOpenWorkspace}
@@ -964,7 +1331,6 @@ export function DashboardPresentationPage({
             <SearchLinkLogo onDarkBackground={false} size="sm" />
           </button>
 
-          {/* Zone 2: Clean Curated Documentation & Legal Links */}
           <nav
             aria-label="Documentation and legal navigation"
             className="flex items-center gap-3 sm:gap-6 lg:gap-7 text-[12px] sm:text-[13.5px] font-medium text-slate-600"
@@ -999,7 +1365,6 @@ export function DashboardPresentationPage({
             </button>
           </nav>
 
-          {/* Zone 3: Small "Get Started" Button Floating Directly on Canvas */}
           <div className="shrink-0">
             <button
               type="button"
@@ -1020,7 +1385,6 @@ export function DashboardPresentationPage({
           className="w-full max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 pt-4 pb-10 sm:pt-8 sm:pb-14 lg:min-h-[calc(100dvh-72px)] lg:flex lg:items-center"
         >
           <div className="w-full grid grid-cols-1 min-[1200px]:grid-cols-12 items-center gap-10 min-[1200px]:gap-8">
-            {/* Left Column: Platform Proposition */}
             <motion.div
               initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: 14 }}
               animate={{ opacity: 1, y: 0 }}
@@ -1075,7 +1439,6 @@ export function DashboardPresentationPage({
               </p>
             </motion.div>
 
-            {/* Right Column: 5 Fanned Static Channel Chat Cards */}
             <div className="min-[1200px]:col-span-8 w-full">
               <div className="-mx-4 px-4 md:mx-0 md:px-0">
                 <div
@@ -1102,6 +1465,9 @@ export function DashboardPresentationPage({
 
         {/* 2. Scroll-Triggered Cloud Consumption & Infinite Miniatures Stream */}
         <CloudConsumptionSection reduceMotion={shouldReduceMotion} />
+
+        {/* 3. Scroll-Triggered Automated URL Search & Rounded Thumbnail Grid Showcase */}
+        <UrlSearchExtractionSection reduceMotion={shouldReduceMotion} />
       </main>
     </div>
   );
