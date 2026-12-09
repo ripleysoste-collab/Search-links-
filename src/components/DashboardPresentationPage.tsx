@@ -1,270 +1,543 @@
-import { useEffect, useRef, useState } from 'react';
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { useState } from 'react';
+import { motion, useReducedMotion } from 'motion/react';
+import { ArrowRight, ArrowUpRight, Layers, Paperclip, Plus, Send } from 'lucide-react';
+import carElectricSedan from '../assets/images/car_electric_sedan_1795004872845.jpg';
+import carLuxurySuv from '../assets/images/car_luxury_suv_1795004873558.jpg';
+import catChair from '../assets/images/cat_chair_1794774388745.jpg';
+import catHeadphones from '../assets/images/cat_headphones_1794774386382.jpg';
+import catPlant from '../assets/images/cat_plant_1794774389702.jpg';
+import catSunglasses from '../assets/images/cat_sunglasses_1794774388676.jpg';
+import catWatch from '../assets/images/cat_watch_1794774386848.jpg';
+import gamingKeyboardMate from '../assets/images/gaming_keyboard_mate_1795004873748.jpg';
+import whiteCourtSneaker from '../assets/images/white_court_sneaker_1795003832742.jpg';
+import whiteRunnerSneaker from '../assets/images/white_runner_sneaker_1795003832857.jpg';
 import {
-  ArrowRight,
-  ArrowUpRight,
-  BookOpen,
-  ChevronDown,
-  FileCode2,
-  Layers,
-  Menu,
-  ShieldCheck,
-  X,
-} from 'lucide-react';
-import desktopDesertBg from '../assets/images/bg_desert_desktop_1794853953945.jpg';
-import heroStudioImg from '../assets/images/dashboard_hero_studio_1796853240087.jpg';
-import catalogFlatlayImg from '../assets/images/dashboard_catalog_flatlay_1796853240701.jpg';
-import channelDeviceImg from '../assets/images/dashboard_channel_device_1796853241314.jpg';
-import sampleSneakerImg from '../assets/images/white_court_sneaker_1795003832742.jpg';
-import sampleSerumImg from '../assets/images/skincare_serum_glass_1795004874985.jpg';
-import sampleChairImg from '../assets/images/office_ergonomic_chair_1795004874135.jpg';
-import sampleSedanImg from '../assets/images/car_electric_sedan_1795004872845.jpg';
+  InstagramLogoIcon,
+  TelegramLogoIcon,
+  WhatsAppLogoIcon,
+} from './ChannelTestLogos';
 import type { LegalDocId } from './LegalDocumentPage';
 import { SearchLinkLogo } from './SearchLinkLogo';
+
+const WHATSAPP_WALLPAPER_URL =
+  '/assets/aistudio/IMG_20261118_070436_08aaef60.jpg';
 
 interface DashboardPresentationPageProps {
   isAuthenticated: boolean;
   onOpenAuth: () => void;
   onOpenWorkspace: () => void;
-  onOpenPlans: () => void;
+  onOpenPlans?: () => void;
   onOpenDocumentation: (docId: LegalDocId) => void;
 }
 
-interface EditorialImageProps {
-  src: string;
-  alt: string;
-  title: string;
-  eager?: boolean;
-  className?: string;
-}
-
-function EditorialImage({
-  src,
-  alt,
-  title,
-  eager = false,
-  className = '',
-}: EditorialImageProps) {
-  const [failed, setFailed] = useState(false);
-
-  if (failed) {
-    return (
-      <div
-        className={`flex flex-col items-center justify-center bg-gradient-to-br from-slate-100 via-slate-50 to-emerald-50/60 text-slate-600 p-6 text-center ${className}`}
-      >
-        <Layers className="w-7 h-7 text-slate-400 mb-2" aria-hidden="true" />
-        <p className="text-sm font-medium text-slate-800">{title}</p>
-      </div>
-    );
-  }
-
+function MessengerLogoIcon({ className = 'w-5 h-5' }: { className?: string }) {
   return (
-    <img
-      src={src}
-      alt={alt}
-      loading={eager ? 'eager' : 'lazy'}
-      decoding={eager ? 'sync' : 'async'}
-      referrerPolicy="no-referrer"
-      onError={() => setFailed(true)}
+    <svg
+      viewBox="0 0 32 32"
+      fill="none"
+      aria-hidden="true"
       className={className}
-    />
+    >
+      <defs>
+        <linearGradient
+          id="botvex-messenger-grad"
+          x1="16"
+          y1="2"
+          x2="16"
+          y2="30"
+          gradientUnits="userSpaceOnUse"
+        >
+          <stop offset="0%" stopColor="#00B2FF" />
+          <stop offset="100%" stopColor="#006AFF" />
+        </linearGradient>
+      </defs>
+      <circle cx="16" cy="16" r="16" fill="url(#botvex-messenger-grad)" />
+      <path
+        d="M16 7.4C11.03 7.4 7 11.12 7 15.72C7 18.33 8.31 20.66 10.37 22.17V25.2L13.27 23.6C14.13 23.84 15.05 23.97 16 23.97C20.97 23.97 25 20.25 25 15.65C25 11.05 20.97 7.4 16 7.4Z"
+        fill="white"
+      />
+      <path
+        d="M10.8 18.1L14.35 12.48L17.15 15.32L21.12 12.48L17.52 18.08L14.77 15.26L10.8 18.1Z"
+        fill="url(#botvex-messenger-grad)"
+      />
+    </svg>
   );
 }
 
-const CAPABILITIES_LIST = [
-  {
-    index: '01.',
-    title: 'Direct Storefront & Batch Extraction',
-    body: 'Paste any storefront URL or drop image batches. Search Link isolates product frames, filters duplicates, and queues clean assets in seconds.',
-  },
-  {
-    index: '02.',
-    title: 'Client-Side WebP Compression & R2 Delivery',
-    body: 'Every image is compressed to lightweight WebP before upload and stored on Cloudflare R2 with permanent high-speed public URLs.',
-  },
-  {
-    index: '03.',
-    title: 'Multi-Agent Vision & Catalog Indexing',
-    body: 'Three coordinated AI agents structure product titles, categories, subcategories, and descriptions into production JSON and OpenAPI specs.',
-  },
-  {
-    index: '04.',
-    title: 'Endpoint Governance & Traffic Protection',
-    body: 'Control API keys, per-minute and daily request thresholds, anomaly filters, and instant endpoint suspension from one workspace.',
-  },
-] as const;
+function DiscordLogoIcon({ className = 'w-5 h-5' }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 32 32"
+      fill="none"
+      aria-hidden="true"
+      className={className}
+    >
+      <circle cx="16" cy="16" r="16" fill="#5865F2" />
+      <path
+        d="M21.95 11.18A12.9 12.9 0 0 0 18.73 10.18C18.59 10.43 18.43 10.76 18.32 11.03A12 12 0 0 0 13.68 11.03C13.57 10.76 13.41 10.43 13.27 10.18A12.9 12.9 0 0 0 10.05 11.18C8.01 14.23 7.46 17.2 7.73 20.13A13 13 0 0 0 11.68 22.13C12 21.7 12.28 21.24 12.52 20.76C12.06 20.59 11.62 20.38 11.2 20.13C11.31 20.05 11.42 19.96 11.52 19.88C14.07 21.06 16.84 21.06 19.36 19.88C19.47 19.96 19.58 20.05 19.68 20.13C19.26 20.38 18.82 20.59 18.36 20.76C18.6 21.24 18.88 21.7 19.2 22.13A12.95 12.95 0 0 0 23.15 20.13C23.47 16.73 22.6 13.79 21.95 11.18ZM13.38 18.33C12.61 18.33 11.98 17.62 11.98 16.76C11.98 15.89 12.6 15.18 13.38 15.18C14.17 15.18 14.8 15.9 14.78 16.76C14.78 17.62 14.17 18.33 13.38 18.33ZM18.62 18.33C17.85 18.33 17.22 17.62 17.22 16.76C17.22 15.89 17.84 15.18 18.62 15.18C19.41 15.18 20.03 15.9 20.02 16.76C20.02 17.62 19.41 18.33 18.62 18.33Z"
+        fill="white"
+      />
+    </svg>
+  );
+}
 
-const CURATED_SAMPLES = [
-  {
-    id: 'sneaker',
-    name: 'Minimalist Court Sneaker',
-    taxonomy: 'Footwear · Low-Top',
-    meta: 'WebP 42 KB · Indexed',
-    image: sampleSneakerImg,
-    alt: 'Studio photograph of a minimalist white court leather sneaker',
-  },
-  {
-    id: 'serum',
-    name: 'Botanical Repair Serum',
-    taxonomy: 'Skincare · Treatments',
-    meta: 'WebP 38 KB · Indexed',
-    image: sampleSerumImg,
-    alt: 'Amber glass dropper bottle of botanical skincare facial serum',
-  },
-  {
-    id: 'chair',
-    name: 'Ergonomic Studio Task Chair',
-    taxonomy: 'Workspace · Seating',
-    meta: 'WebP 51 KB · Indexed',
-    image: sampleChairImg,
-    alt: 'Modern ergonomic studio task chair in neutral gray upholstery',
-  },
-  {
-    id: 'sedan',
-    name: 'Electric Touring Sedan',
-    taxonomy: 'Mobility · Electric Vehicles',
-    meta: 'WebP 64 KB · Indexed',
-    image: sampleSedanImg,
-    alt: 'Sleek electric touring sedan in minimalist architectural light',
-  },
-] as const;
+interface MiniThumbProps {
+  src: string;
+  alt: string;
+  title: string;
+  price: string;
+  dark?: boolean;
+}
 
-const TOP_DOCS_MENU: Array<{ id: LegalDocId; label: string; summary: string }> = [
-  {
-    id: 'implementation-guide',
-    label: 'Implementation Guide',
-    summary: 'Connect endpoints to n8n, Make, ManyChat, and custom bots.',
-  },
-  {
-    id: 'catalog-extraction',
-    label: 'Catalog Extraction & R2',
-    summary: 'How URL extraction, WebP optimization, and storage operate.',
-  },
-  {
-    id: 'traffic',
-    label: 'Traffic & Rate Limits',
-    summary: 'Configure per-minute caps, anomaly shields, and endpoint freeze.',
-  },
-  {
-    id: 'image-edit',
-    label: 'AI Image Editing',
-    summary: 'Background replacement, studio lighting, and quota rules.',
-  },
-  {
-    id: 'subscriptions',
-    label: 'Plans & Quotas',
-    summary: 'Free, Plus, Plus Max, Pro, and Pro Max service allocations.',
-  },
-  {
-    id: 'company',
-    label: 'About Search Link Core',
-    summary: 'Platform architecture, governance, and official credits.',
-  },
-];
+function MiniProductThumb({ src, alt, title, price, dark = false }: MiniThumbProps) {
+  const [failed, setFailed] = useState(false);
 
-const FOOTER_DOC_GROUPS: Array<{
-  heading: string;
-  links: Array<{ id: LegalDocId; label: string }>;
-}> = [
+  return (
+    <div
+      className={`rounded-lg overflow-hidden border ${
+        dark
+          ? 'bg-[#1E1F22] border-white/10'
+          : 'bg-white border-slate-200/80'
+      }`}
+    >
+      <div className="aspect-square w-full overflow-hidden bg-slate-100">
+        {failed ? (
+          <div className="w-full h-full flex items-center justify-center bg-slate-100 text-slate-400">
+            <Layers className="w-3.5 h-3.5" aria-hidden="true" />
+          </div>
+        ) : (
+          <img
+            src={src}
+            alt={alt}
+            loading="eager"
+            decoding="sync"
+            referrerPolicy="no-referrer"
+            onError={() => setFailed(true)}
+            className="w-full h-full object-cover"
+          />
+        )}
+      </div>
+      <div className="px-1.5 py-1">
+        <p
+          className={`text-[8.5px] font-semibold leading-tight truncate ${
+            dark ? 'text-slate-100' : 'text-slate-900'
+          }`}
+        >
+          {title}
+        </p>
+        <p
+          className={`text-[8px] tabular-nums leading-tight ${
+            dark ? 'text-[#949BA4]' : 'text-slate-500'
+          }`}
+        >
+          {price}
+        </p>
+      </div>
+    </div>
+  );
+}
+
+type FanPlatformId =
+  | 'whatsapp'
+  | 'instagram'
+  | 'telegram'
+  | 'messenger'
+  | 'discord';
+
+interface FanCardSpec {
+  id: FanPlatformId;
+  label: string;
+  storeName: string;
+  subline: string;
+  userPrompt: string;
+  botIntro: string;
+  inputPlaceholder: string;
+  timestamp: string;
+  desktopArcClass: string;
+  mobileArcClass: string;
+  items: [
+    { src: string; alt: string; title: string; price: string },
+    { src: string; alt: string; title: string; price: string },
+  ];
+}
+
+const FAN_CARDS: FanCardSpec[] = [
   {
-    heading: 'Documentation',
-    links: [
-      { id: 'implementation-guide', label: 'Implementation Guide' },
-      { id: 'catalog-extraction', label: 'Catalog Extraction & R2' },
-      { id: 'traffic', label: 'Traffic & Security Docs' },
-      { id: 'image-edit', label: 'AI Image Editing Docs' },
-      { id: 'subscriptions', label: 'Subscriptions & Quotas' },
-      { id: 'agency', label: 'Agency Mode' },
-      { id: 'agency-guide', label: 'Agency Implementation Guide' },
+    id: 'whatsapp',
+    label: 'WhatsApp',
+    storeName: 'Veloce Shoes',
+    subline: 'WhatsApp Catalog',
+    userPrompt: 'White sneakers?',
+    botIntro: 'Two models ready in stock:',
+    inputPlaceholder: 'Message',
+    timestamp: '10:42',
+    desktopArcClass: 'md:-rotate-[5deg] md:translate-y-5 md:z-10',
+    mobileArcClass: 'max-md:-rotate-[2.5deg] max-md:translate-y-2',
+    items: [
+      {
+        src: whiteCourtSneaker,
+        alt: 'Minimalist white court sneaker',
+        title: 'Court Low',
+        price: '$118',
+      },
+      {
+        src: whiteRunnerSneaker,
+        alt: 'White athletic running sneaker',
+        title: 'Aero Run',
+        price: '$134',
+      },
     ],
   },
   {
-    heading: 'Legal & Governance',
-    links: [
-      { id: 'company', label: 'Search Link Core' },
-      { id: 'privacy', label: 'Privacy Policy' },
-      { id: 'terms', label: 'Terms & Conditions' },
-      { id: 'content', label: 'Content Policy' },
-      { id: 'cookies', label: 'Cookie Policy' },
-      { id: 'liability', label: 'Intellectual Property & Liability' },
-      { id: 'agency-liability', label: 'Agency Mode Liability' },
+    id: 'instagram',
+    label: 'Instagram',
+    storeName: 'nua.studio',
+    subline: 'Instagram DM',
+    userPrompt: 'Watches & shades?',
+    botIntro: 'Latest drops from our studio:',
+    inputPlaceholder: 'Message...',
+    timestamp: '14:18',
+    desktopArcClass: 'md:-rotate-[2.5deg] md:translate-y-1.5 md:z-20',
+    mobileArcClass: 'max-md:-rotate-[1deg] max-md:translate-y-0.5',
+    items: [
+      {
+        src: catWatch,
+        alt: 'Steel minimalist wristwatch',
+        title: 'Chrono Steel',
+        price: '$240',
+      },
+      {
+        src: catSunglasses,
+        alt: 'Dark acetate sunglasses',
+        title: 'Solar Frame',
+        price: '$145',
+      },
+    ],
+  },
+  {
+    id: 'telegram',
+    label: 'Telegram',
+    storeName: 'Apex Motors',
+    subline: 'Telegram Bot',
+    userPrompt: 'Electric lineup?',
+    botIntro: 'Available electric vehicles:',
+    inputPlaceholder: 'Write a message...',
+    timestamp: '11:05',
+    desktopArcClass: 'md:rotate-0 md:-translate-y-2.5 md:z-30',
+    mobileArcClass: 'max-md:rotate-0 max-md:-translate-y-1 max-md:z-20',
+    items: [
+      {
+        src: carElectricSedan,
+        alt: 'Electric touring sedan',
+        title: 'Touring EV',
+        price: '$48k',
+      },
+      {
+        src: carLuxurySuv,
+        alt: 'Luxury electric SUV',
+        title: 'Apex SUV',
+        price: '$62k',
+      },
+    ],
+  },
+  {
+    id: 'messenger',
+    label: 'Messenger',
+    storeName: 'Casa Nórdica',
+    subline: 'Messenger',
+    userPrompt: 'Oak chairs?',
+    botIntro: 'Ready for express delivery:',
+    inputPlaceholder: 'Aa',
+    timestamp: '16:20',
+    desktopArcClass: 'md:rotate-[2.5deg] md:translate-y-1.5 md:z-20',
+    mobileArcClass: 'max-md:rotate-[1deg] max-md:translate-y-0.5',
+    items: [
+      {
+        src: catChair,
+        alt: 'Nordic oak lounge chair',
+        title: 'Oak Lounge',
+        price: '$320',
+      },
+      {
+        src: catPlant,
+        alt: 'Ceramic studio planter',
+        title: 'Clay Planter',
+        price: '$48',
+      },
+    ],
+  },
+  {
+    id: 'discord',
+    label: 'Discord',
+    storeName: '#catalog-bot',
+    subline: 'Discord App',
+    userPrompt: '/catalog studio gear',
+    botIntro: 'BotVex · Indexed Match',
+    inputPlaceholder: 'Message #catalog-bot',
+    timestamp: '21:10',
+    desktopArcClass: 'md:rotate-[5deg] md:translate-y-5 md:z-10',
+    mobileArcClass: 'max-md:rotate-[2.5deg] max-md:translate-y-2',
+    items: [
+      {
+        src: catHeadphones,
+        alt: 'Wireless studio headphones',
+        title: 'Studio ANC',
+        price: '$290',
+      },
+      {
+        src: gamingKeyboardMate,
+        alt: 'Compact mechanical keyboard',
+        title: 'Tactile 75%',
+        price: '$165',
+      },
     ],
   },
 ];
 
-const SAMPLE_API_JSON = `{
-  "service": "atelier-nord-catalog",
-  "status": "active",
-  "total": 4,
-  "products": [
-    {
-      "id": "prd_01J9XK2M",
-      "name": "Minimalist Court Sneaker",
-      "category": "Footwear",
-      "subcategory": "Low-Top",
-      "image_url": "https://cdn.botvexapi.com/court-sneaker.webp"
+function PlatformLogo({ id }: { id: FanPlatformId }) {
+  switch (id) {
+    case 'whatsapp':
+      return <WhatsAppLogoIcon className="w-5 h-5 shrink-0" />;
+    case 'instagram':
+      return <InstagramLogoIcon className="w-5 h-5 shrink-0" />;
+    case 'telegram':
+      return <TelegramLogoIcon className="w-5 h-5 shrink-0" />;
+    case 'messenger':
+      return <MessengerLogoIcon className="w-5 h-5 shrink-0" />;
+    case 'discord':
+      return <DiscordLogoIcon className="w-5 h-5 shrink-0" />;
+  }
+}
+
+function StaticChatFanCard({
+  card,
+  index,
+  reduceMotion,
+}: {
+  card: FanCardSpec;
+  index: number;
+  reduceMotion: boolean | null;
+}) {
+  const isDiscord = card.id === 'discord';
+  const [waBgFailed, setWaBgFailed] = useState(false);
+
+  const canvasClass = (() => {
+    switch (card.id) {
+      case 'whatsapp':
+        return 'bg-[#EFEAE2]';
+      case 'instagram':
+        return 'bg-gradient-to-b from-[#FDF2F8]/55 via-white to-white';
+      case 'telegram':
+        return 'bg-gradient-to-br from-[#D7EAC8] via-[#C3DFCB] to-[#9FC8DE]';
+      case 'messenger':
+        return 'bg-gradient-to-b from-[#EFF6FF]/65 via-white to-white';
+      case 'discord':
+        return 'bg-[#313338]';
     }
-  ]
-}`;
+  })();
+
+  const userBubbleClass = (() => {
+    switch (card.id) {
+      case 'whatsapp':
+        return 'self-end rounded-xl rounded-tr-xs bg-[#D9FDD3] text-[#111B21] shadow-[0_1px_1px_rgba(15,23,42,0.12)]';
+      case 'instagram':
+        return 'self-end rounded-2xl rounded-br-xs bg-gradient-to-br from-[#6D28D9] via-[#C026D3] to-[#EC4899] text-white';
+      case 'telegram':
+        return 'self-end rounded-xl rounded-br-xs bg-[#EEFFDE] text-slate-900 shadow-[0_1px_1px_rgba(15,23,42,0.12)]';
+      case 'messenger':
+        return 'self-end rounded-2xl rounded-br-xs bg-[#0084FF] text-white';
+      case 'discord':
+        return 'self-stretch rounded-lg bg-[#383A40] border border-white/[0.06] text-[#DBDEE1]';
+    }
+  })();
+
+  const botBubbleClass = (() => {
+    switch (card.id) {
+      case 'whatsapp':
+        return 'rounded-xl rounded-tl-xs bg-white text-[#111B21] shadow-[0_1px_2px_rgba(15,23,42,0.12)]';
+      case 'instagram':
+        return 'rounded-2xl rounded-bl-xs bg-[#F3F4F6] text-slate-900 border border-slate-200/70';
+      case 'telegram':
+        return 'rounded-xl rounded-bl-xs bg-white text-slate-900 shadow-[0_1px_2px_rgba(15,23,42,0.12)]';
+      case 'messenger':
+        return 'rounded-2xl rounded-bl-xs bg-[#F0F2F5] text-slate-900';
+      case 'discord':
+        return 'rounded-lg bg-[#2B2D31] border border-[#5865F2]/45 text-[#DBDEE1]';
+    }
+  })();
+
+  return (
+    <motion.div
+      aria-label={`${card.label} visual catalog preview`}
+      initial={reduceMotion ? { opacity: 1 } : { opacity: 0, y: 16 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{
+        duration: reduceMotion ? 0 : 0.45,
+        delay: reduceMotion ? 0 : index * 0.055,
+        ease: [0.22, 1, 0.36, 1],
+      }}
+      className={`snap-center shrink-0 w-[160px] md:w-[132px] lg:w-[156px] min-[1200px]:w-[146px] xl:w-[154px] 2xl:w-[162px] h-[312px] md:h-[296px] lg:h-[318px] rounded-[22px] overflow-hidden flex flex-col select-none pointer-events-none transition-transform duration-300 ${
+        isDiscord
+          ? 'bg-[#2B2D31] ring-1 ring-slate-950/30 shadow-[0_22px_44px_-16px_rgba(15,23,42,0.38)]'
+          : 'bg-white ring-1 ring-slate-900/[0.08] shadow-[0_20px_42px_-16px_rgba(15,23,42,0.22)]'
+      } ${card.mobileArcClass} ${card.desktopArcClass}`}
+    >
+      {/* Platform Header */}
+      <div
+        className={`px-2.5 py-2 flex items-center gap-2 border-b shrink-0 ${
+          isDiscord
+            ? 'bg-[#2B2D31] border-[#1E1F22]'
+            : 'bg-white border-slate-200/75'
+        }`}
+      >
+        <PlatformLogo id={card.id} />
+        <div className="min-w-0">
+          <p
+            className={`text-[10.5px] font-semibold leading-tight truncate ${
+              isDiscord ? 'text-white' : 'text-slate-950'
+            }`}
+          >
+            {card.storeName}
+          </p>
+          <p
+            className={`text-[8.5px] leading-tight truncate ${
+              isDiscord ? 'text-[#949BA4]' : 'text-slate-500'
+            }`}
+          >
+            {card.subline}
+          </p>
+        </div>
+      </div>
+
+      {/* Emblematic Platform Chat Surface */}
+      <div
+        className={`relative flex-1 px-2 py-2.5 flex flex-col justify-between gap-2 overflow-hidden ${canvasClass}`}
+      >
+        {card.id === 'whatsapp' && !waBgFailed && (
+          <img
+            src={WHATSAPP_WALLPAPER_URL}
+            alt=""
+            aria-hidden="true"
+            loading="eager"
+            decoding="sync"
+            referrerPolicy="no-referrer"
+            onError={() => setWaBgFailed(true)}
+            className="pointer-events-none select-none absolute inset-0 w-full h-full object-cover opacity-[0.34]"
+          />
+        )}
+
+        <div className="relative z-10 flex flex-col gap-2">
+          {/* Outgoing customer query */}
+          <div className={`px-2.5 py-1.5 max-w-[92%] ${userBubbleClass}`}>
+            <p className="text-[9.5px] font-medium leading-snug">
+              {card.userPrompt}
+            </p>
+          </div>
+
+          {/* Bot response + 2-card catalog grid */}
+          <div className={`p-2 space-y-1.5 ${botBubbleClass}`}>
+            <div className="flex items-center justify-between gap-1">
+              <p
+                className={`text-[9px] font-medium leading-tight truncate ${
+                  isDiscord ? 'text-[#949CF7]' : 'text-slate-600'
+                }`}
+              >
+                {card.botIntro}
+              </p>
+              <span
+                className={`text-[7.5px] tabular-nums shrink-0 ${
+                  isDiscord ? 'text-[#949BA4]' : 'text-slate-400'
+                }`}
+              >
+                {card.timestamp}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 gap-1.5">
+              <MiniProductThumb
+                src={card.items[0].src}
+                alt={card.items[0].alt}
+                title={card.items[0].title}
+                price={card.items[0].price}
+                dark={isDiscord}
+              />
+              <MiniProductThumb
+                src={card.items[1].src}
+                alt={card.items[1].alt}
+                title={card.items[1].title}
+                price={card.items[1].price}
+                dark={isDiscord}
+              />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Platform Bottom Input Composer */}
+      <div
+        className={`px-2 py-1.5 border-t shrink-0 ${
+          isDiscord
+            ? 'bg-[#313338] border-[#1E1F22]'
+            : card.id === 'whatsapp'
+              ? 'bg-[#F0F2F5] border-slate-200/70'
+              : 'bg-white border-slate-200/75'
+        }`}
+      >
+        <div
+          className={`h-6 rounded-full px-2 flex items-center justify-between gap-1.5 ${
+            isDiscord
+              ? 'bg-[#383A40] text-[#949BA4]'
+              : card.id === 'whatsapp'
+                ? 'bg-white text-slate-400 border border-slate-200/70'
+                : 'bg-[#F3F4F6] text-slate-400'
+          }`}
+        >
+          <span className="inline-flex items-center gap-1 min-w-0">
+            {card.id === 'telegram' ? (
+              <Paperclip className="w-2.5 h-2.5 shrink-0 text-slate-400" aria-hidden="true" />
+            ) : (
+              <Plus
+                className={`w-2.5 h-2.5 shrink-0 ${
+                  card.id === 'messenger'
+                    ? 'text-[#0084FF]'
+                    : isDiscord
+                      ? 'text-[#B5BAC1]'
+                      : 'text-slate-400'
+                }`}
+                aria-hidden="true"
+              />
+            )}
+            <span className="text-[8.5px] truncate">{card.inputPlaceholder}</span>
+          </span>
+          <Send
+            className={`w-2.5 h-2.5 shrink-0 ${
+              card.id === 'telegram'
+                ? 'text-[#2AABEE]'
+                : card.id === 'messenger'
+                  ? 'text-[#0084FF]'
+                  : card.id === 'whatsapp'
+                    ? 'text-[#25D366]'
+                    : card.id === 'instagram'
+                      ? 'text-[#DD2A7B]'
+                      : 'text-[#5865F2]'
+            }`}
+            aria-hidden="true"
+          />
+        </div>
+      </div>
+    </motion.div>
+  );
+}
 
 export function DashboardPresentationPage({
   isAuthenticated,
   onOpenAuth,
   onOpenWorkspace,
-  onOpenPlans,
   onOpenDocumentation,
 }: DashboardPresentationPageProps) {
   const shouldReduceMotion = useReducedMotion();
-  const [isDocsMenuOpen, setIsDocsMenuOpen] = useState(false);
-  const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
-  const docsDropdownRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      if (
-        docsDropdownRef.current &&
-        !docsDropdownRef.current.contains(event.target as Node)
-      ) {
-        setIsDocsMenuOpen(false);
-      }
-    };
-    const handleEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setIsDocsMenuOpen(false);
-        setIsMobileNavOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    window.addEventListener('keydown', handleEscape);
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
-      window.removeEventListener('keydown', handleEscape);
-    };
-  }, []);
-
-  const revealInitial = shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: 26 };
-  const revealWhileInView = shouldReduceMotion
-    ? { opacity: 1 }
-    : { opacity: 1, y: 0 };
-  const revealTransition = {
-    duration: shouldReduceMotion ? 0 : 0.6,
-    ease: [0.22, 1, 0.36, 1] as const,
-  };
-  const viewportConfig = { once: true, amount: 0.16 } as const;
-
-  const scrollToSection = (id: string) => {
-    setIsMobileNavOpen(false);
-    setIsDocsMenuOpen(false);
-    if (typeof document === 'undefined') return;
-    const target = document.getElementById(id);
-    if (target) {
-      target.scrollIntoView({ behavior: shouldReduceMotion ? 'auto' : 'smooth' });
-    }
-  };
 
   const handlePrimaryStart = () => {
-    setIsMobileNavOpen(false);
-    setIsDocsMenuOpen(false);
     if (isAuthenticated) {
       onOpenWorkspace();
     } else {
@@ -273,673 +546,145 @@ export function DashboardPresentationPage({
   };
 
   return (
-    <div className="relative min-h-dvh w-full overflow-x-hidden bg-[#f4fbf7] lg:bg-[#0e1013] text-slate-900">
-      {/* Mobile-only unified mint ambient backdrop matching Home */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none select-none fixed inset-0 z-0 overflow-hidden lg:hidden"
-        style={{
-          background:
-            'radial-gradient(circle at 85% 88%, rgba(16,185,129,0.13) 0%, transparent 56%), radial-gradient(circle at 16% 18%, rgba(16,185,129,0.08) 0%, transparent 54%), linear-gradient(180deg, #f8fcfa 0%, #f4fbf7 52%, #f2fbf6 100%)',
-        }}
-      />
-
-      {/* Desktop-only AI-generated daytime desert background matching Home */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none select-none fixed inset-0 z-0 hidden lg:block overflow-hidden bg-[#0e1013]"
-      >
-        <img
-          src={desktopDesertBg}
-          alt=""
-          decoding="sync"
-          className="w-full h-full object-cover object-center"
-        />
-        <div className="absolute inset-0 bg-black/28" />
-        <div className="absolute inset-0 bg-gradient-to-b from-black/65 via-black/30 to-black/60" />
-      </div>
-
-      {/* Top Navigation Bar — 3-zone contract */}
-      <header className="sticky top-0 z-40 w-full backdrop-blur-xl bg-white/80 lg:bg-black/35 border-b border-slate-900/[0.07] lg:border-white/15">
-        <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between gap-8">
-          {/* Zone 1: Single-element Brand Wordmark */}
+    <div
+      className="relative min-h-dvh w-full overflow-x-hidden bg-[#f4fbf7] text-slate-900 flex flex-col"
+      style={{
+        backgroundColor: '#f4fbf7',
+        backgroundImage:
+          'radial-gradient(circle at 85% 88%, rgba(16,185,129,0.13) 0%, transparent 56%), radial-gradient(circle at 16% 18%, rgba(16,185,129,0.08) 0%, transparent 54%), linear-gradient(180deg, #f8fcfa 0%, #f4fbf7 52%, #f2fbf6 100%)',
+      }}
+    >
+      {/* Top Bar — Brand left, Privacy + Terms + compact Get Started right */}
+      <header className="sticky top-0 z-40 w-full backdrop-blur-md bg-[#f8fcfa]/75 border-b border-slate-900/[0.06]">
+        <div className="max-w-[1360px] mx-auto px-3.5 sm:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between gap-2.5 sm:gap-8">
+          {/* Zone 1: Brand Wordmark */}
           <button
             type="button"
             onClick={onOpenWorkspace}
-            className="whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 lg:focus-visible:ring-white rounded-md"
             aria-label="Open BotVex API workspace"
+            className="whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 rounded-md py-1"
           >
-            <SearchLinkLogo onDarkBackground="desktop" size="md" />
+            <SearchLinkLogo onDarkBackground={false} size="sm" />
           </button>
 
-          {/* Zone 2: Concise single-line navigation links */}
+          {/* Zone 2: Clean single-line legal navigation */}
           <nav
-            aria-label="Primary sections"
-            className="hidden lg:flex items-center gap-7 text-[13.5px] font-medium text-white/90"
+            aria-label="Legal navigation"
+            className="flex items-center gap-3 sm:gap-7 text-[12.5px] sm:text-[13.5px] font-medium text-slate-600"
           >
             <button
               type="button"
-              onClick={() => scrollToSection('capabilities')}
-              className="hover:text-white hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:underline"
+              onClick={() => onOpenDocumentation('privacy')}
+              className="py-2 hover:text-slate-950 hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:underline"
             >
-              Capabilities
+              Privacy
             </button>
             <button
               type="button"
-              onClick={() => scrollToSection('workflow')}
-              className="hover:text-white hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:underline"
+              onClick={() => onOpenDocumentation('terms')}
+              className="py-2 hover:text-slate-950 hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:underline"
             >
-              Architecture
+              Terms
             </button>
-            <button
-              type="button"
-              onClick={() => scrollToSection('channels')}
-              className="hover:text-white hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:underline"
-            >
-              Channels
-            </button>
-            <button
-              type="button"
-              onClick={onOpenPlans}
-              className="hover:text-white hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:underline"
-            >
-              Plans
-            </button>
-
-            <div className="relative" ref={docsDropdownRef}>
-              <button
-                type="button"
-                onClick={() => setIsDocsMenuOpen((prev) => !prev)}
-                aria-expanded={isDocsMenuOpen}
-                aria-haspopup="menu"
-                className="inline-flex items-center gap-1 hover:text-white hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:underline"
-              >
-                <span>Documentation</span>
-                <ChevronDown
-                  className={`w-3.5 h-3.5 transition-transform duration-150 ${
-                    isDocsMenuOpen ? 'rotate-180' : ''
-                  }`}
-                  aria-hidden="true"
-                />
-              </button>
-
-              <AnimatePresence>
-                {isDocsMenuOpen && (
-                  <motion.div
-                    role="menu"
-                    initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 8 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 8 }}
-                    transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
-                    className="absolute right-0 mt-3 w-[340px] rounded-2xl bg-white border border-slate-200/90 shadow-[0_24px_56px_-16px_rgba(15,23,42,0.28)] p-2 text-slate-900"
-                  >
-                    <div className="px-3 py-2 border-b border-slate-100">
-                      <p className="text-[12px] font-semibold text-slate-900">
-                        Platform Documentation
-                      </p>
-                      <p className="text-[11.5px] text-slate-500">
-                        Implementation guides, API rules, and quotas.
-                      </p>
-                    </div>
-                    <div className="py-1 space-y-0.5">
-                      {TOP_DOCS_MENU.map((doc) => (
-                        <button
-                          key={doc.id}
-                          type="button"
-                          role="menuitem"
-                          onClick={() => {
-                            setIsDocsMenuOpen(false);
-                            onOpenDocumentation(doc.id);
-                          }}
-                          className="w-full text-left px-3 py-2 rounded-xl hover:bg-slate-50 transition-colors cursor-pointer flex items-start justify-between gap-2 group"
-                        >
-                          <div className="min-w-0">
-                            <p className="text-[13px] font-medium text-slate-900 group-hover:text-blue-600 transition-colors">
-                              {doc.label}
-                            </p>
-                            <p className="text-[11.5px] text-slate-500 leading-snug line-clamp-1">
-                              {doc.summary}
-                            </p>
-                          </div>
-                          <ArrowUpRight
-                            className="w-3.5 h-3.5 text-slate-400 group-hover:text-blue-600 shrink-0 mt-0.5"
-                            aria-hidden="true"
-                          />
-                        </button>
-                      ))}
-                    </div>
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </div>
           </nav>
 
-          {/* Zone 3: Single Primary Action + Mobile Menu Trigger */}
-          <div className="flex items-center gap-2.5 shrink-0">
+          {/* Zone 3: Small "Get Started" CTA */}
+          <div className="shrink-0">
             <button
               type="button"
               onClick={handlePrimaryStart}
-              className="px-4 py-2 min-h-[38px] rounded-full text-[13px] font-semibold bg-slate-950 text-white hover:bg-slate-800 lg:bg-white lg:text-slate-950 lg:hover:bg-slate-100 transition-colors whitespace-nowrap shrink-0 cursor-pointer shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 lg:focus-visible:ring-white"
+              className="px-3.5 py-1.5 min-h-[34px] rounded-full bg-slate-950 hover:bg-slate-800 text-white text-[12px] sm:text-[12.5px] font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-950 focus-visible:ring-offset-2"
             >
-              {isAuthenticated ? 'Open Workspace' : 'Get Started'}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setIsMobileNavOpen((prev) => !prev)}
-              aria-expanded={isMobileNavOpen}
-              aria-label="Toggle navigation menu"
-              className="lg:hidden w-10 h-10 rounded-full flex items-center justify-center text-slate-700 hover:bg-slate-900/5 transition-colors cursor-pointer"
-            >
-              {isMobileNavOpen ? (
-                <X className="w-5 h-5" aria-hidden="true" />
-              ) : (
-                <Menu className="w-5 h-5" aria-hidden="true" />
-              )}
+              Get Started
             </button>
           </div>
         </div>
-
-        {/* Clean collapsible mobile menu */}
-        <AnimatePresence>
-          {isMobileNavOpen && (
-            <motion.div
-              initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -8 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -8 }}
-              transition={{ duration: 0.16 }}
-              className="lg:hidden border-t border-slate-900/[0.07] bg-white/95 backdrop-blur-xl px-4 py-3 space-y-1"
-            >
-              <button
-                type="button"
-                onClick={() => scrollToSection('capabilities')}
-                className="w-full text-left px-3 py-2.5 rounded-xl text-[14px] font-medium text-slate-800 hover:bg-slate-100 cursor-pointer"
-              >
-                Capabilities
-              </button>
-              <button
-                type="button"
-                onClick={() => scrollToSection('workflow')}
-                className="w-full text-left px-3 py-2.5 rounded-xl text-[14px] font-medium text-slate-800 hover:bg-slate-100 cursor-pointer"
-              >
-                Architecture
-              </button>
-              <button
-                type="button"
-                onClick={() => scrollToSection('channels')}
-                className="w-full text-left px-3 py-2.5 rounded-xl text-[14px] font-medium text-slate-800 hover:bg-slate-100 cursor-pointer"
-              >
-                Channels
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setIsMobileNavOpen(false);
-                  onOpenPlans();
-                }}
-                className="w-full text-left px-3 py-2.5 rounded-xl text-[14px] font-medium text-slate-800 hover:bg-slate-100 cursor-pointer"
-              >
-                Plans
-              </button>
-              <button
-                type="button"
-                onClick={() => scrollToSection('documentation')}
-                className="w-full text-left px-3 py-2.5 rounded-xl text-[14px] font-medium text-slate-800 hover:bg-slate-100 cursor-pointer"
-              >
-                Documentation & Credits
-              </button>
-            </motion.div>
-          )}
-        </AnimatePresence>
       </header>
 
-      {/* Main Content Container */}
-      <main className="relative z-10 max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 pt-8 sm:pt-12 lg:pt-14 pb-16 space-y-16 lg:space-y-24">
-        {/* 1. HERO SPLIT SECTION — Text + Studio Image side-by-side on desktop */}
+      {/* First Screen Stage — Balanced Hero Copy + 5 Fanned Chat Cards */}
+      <main className="relative z-10 flex-1 w-full max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 py-7 sm:py-10 lg:py-12 flex items-center">
         <section
           aria-labelledby="dashboard-hero-title"
-          className="rounded-3xl bg-white/88 lg:bg-white/95 backdrop-blur-xl border border-slate-200/85 lg:border-white/90 shadow-[0_24px_60px_-22px_rgba(15,23,42,0.16)] lg:shadow-[0_32px_80px_-24px_rgba(0,0,0,0.48)] overflow-hidden"
+          className="w-full grid grid-cols-1 min-[1200px]:grid-cols-12 items-center gap-10 min-[1200px]:gap-8"
         >
-          <div className="grid grid-cols-1 lg:grid-cols-12 items-stretch">
-            {/* Hero Left Copy */}
-            <motion.div
-              initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: 18 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: shouldReduceMotion ? 0 : 0.55, ease: [0.22, 1, 0.36, 1] }}
-              className="lg:col-span-6 p-6 sm:p-10 lg:p-12 flex flex-col justify-between gap-8"
-            >
-              <div className="space-y-5">
-                <p className="text-[12.5px] font-medium text-slate-500 tracking-tight">
-                  BotVex API by Search Link Core · Visual Catalog Engine
-                </p>
-
-                <h1
-                  id="dashboard-hero-title"
-                  className="text-[clamp(2.25rem,3.8vw,3.5rem)] font-semibold tracking-[-0.03em] leading-[1.06] text-slate-950 [text-wrap:balance]"
-                >
-                  Turn raw store URLs into visual product APIs.
-                </h1>
-
-                <p className="text-[15.5px] sm:text-[16px] leading-[1.65] text-slate-600 max-w-[54ch]">
-                  Extract storefront catalogs, compress product photography into
-                  lightweight WebP on Cloudflare R2, and index structured items with
-                  three coordinated AI vision agents ready for live bots and
-                  applications.
-                </p>
-              </div>
-
-              <div className="space-y-5">
-                <div className="flex flex-wrap items-center gap-4">
-                  <button
-                    type="button"
-                    onClick={handlePrimaryStart}
-                    className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-slate-950 hover:bg-slate-800 text-white text-[14px] font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer shadow-[0_12px_28px_-10px_rgba(15,23,42,0.45)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900"
-                  >
-                    <span>
-                      {isAuthenticated ? 'Go to Extractor' : 'Create Free Account'}
-                    </span>
-                    <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={onOpenWorkspace}
-                    className="inline-flex items-center gap-1.5 text-[14px] font-medium text-slate-700 hover:text-slate-950 hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                  >
-                    <span>Try live URL extractor</span>
-                    <ArrowUpRight className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  </button>
-                </div>
-
-                <p className="text-[12.5px] text-slate-500">
-                  Instant REST endpoints · OpenAPI 3.0 & PDF exports · Supabase & R2
-                  backed
-                </p>
-              </div>
-            </motion.div>
-
-            {/* Hero Right Visual */}
-            <motion.div
-              initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, scale: 0.985 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ duration: shouldReduceMotion ? 0 : 0.65, ease: [0.22, 1, 0.36, 1] }}
-              className="lg:col-span-6 relative min-h-[260px] sm:min-h-[340px] lg:min-h-[500px] bg-slate-100"
-            >
-              <EditorialImage
-                src={heroStudioImg}
-                eager
-                title="BotVex Studio Visual Indexing"
-                alt="Architectural studio desk with laptop displaying a structured visual product grid against a sunlit desert backdrop"
-                className="w-full h-full lg:h-full object-cover"
-              />
-            </motion.div>
-          </div>
-        </section>
-
-        {/* Proof Metrics Row (placed outside hero split per layout rules) */}
-        <motion.section
-          aria-label="Platform capabilities overview"
-          initial={revealInitial}
-          whileInView={revealWhileInView}
-          viewport={viewportConfig}
-          transition={revealTransition}
-          className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5"
-        >
-          {[
-            {
-              value: 'Up to 74%',
-              label: 'Lighter WebP product assets',
-              detail: 'In-browser compression before R2 upload',
-            },
-            {
-              value: '3 Agents',
-              label: 'Coordinated vision & mapping',
-              detail: 'Clean titles, categories & descriptions',
-            },
-            {
-              value: '< 180 ms',
-              label: 'Edge REST catalog delivery',
-              detail: 'Scoped Bearer keys & JSON responses',
-            },
-            {
-              value: '5 Tiers',
-              label: 'Built-in traffic governance',
-              detail: 'Rate limits, security filters & instant pause',
-            },
-          ].map((stat) => (
-            <div
-              key={stat.label}
-              className="rounded-2xl bg-white/88 lg:bg-white/94 backdrop-blur-xl border border-slate-200/80 lg:border-white/85 px-5 py-4.5 shadow-[0_12px_30px_-14px_rgba(15,23,42,0.12)] lg:shadow-[0_18px_40px_-18px_rgba(0,0,0,0.35)]"
-            >
-              <p className="text-[22px] sm:text-[26px] font-semibold tracking-tight text-slate-950 tabular-nums">
-                {stat.value}
+          {/* Left Column: Core Idea of the Platform */}
+          <motion.div
+            initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: 14 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{
+              duration: shouldReduceMotion ? 0 : 0.45,
+              ease: [0.22, 1, 0.36, 1],
+            }}
+            className="min-[1200px]:col-span-4 space-y-6 max-w-xl"
+          >
+            <div className="space-y-4">
+              <p className="text-[12.5px] font-medium text-slate-500">
+                BotVex API by Search Link Core
               </p>
-              <p className="mt-1 text-[13.5px] font-medium text-slate-800">
-                {stat.label}
-              </p>
-              <p className="mt-0.5 text-[12px] text-slate-500 leading-snug">
-                {stat.detail}
+
+              <h1
+                id="dashboard-hero-title"
+                className="text-[clamp(2.15rem,3.4vw,3.1rem)] font-semibold tracking-[-0.03em] leading-[1.06] text-slate-950 [text-wrap:balance]"
+              >
+                One visual catalog API for every messaging channel.
+              </h1>
+
+              <p className="text-[15px] sm:text-[15.5px] leading-[1.65] text-slate-600 max-w-[44ch]">
+                Turn any store link or product batch into structured, fast-loading
+                catalogs stored in WebP. Connect one REST endpoint so automated
+                bots deliver real product cards inside WhatsApp, Instagram,
+                Telegram, Messenger, and Discord.
               </p>
             </div>
-          ))}
-        </motion.section>
 
-        {/* 2. CAPABILITIES SPLIT — Scroll-loaded flatlay image left + Editorial 01-04 list right */}
-        <motion.section
-          id="capabilities"
-          aria-labelledby="capabilities-heading"
-          initial={revealInitial}
-          whileInView={revealWhileInView}
-          viewport={viewportConfig}
-          transition={revealTransition}
-          className="rounded-3xl bg-white/88 lg:bg-white/95 backdrop-blur-xl border border-slate-200/85 lg:border-white/90 shadow-[0_24px_60px_-22px_rgba(15,23,42,0.14)] lg:shadow-[0_32px_80px_-24px_rgba(0,0,0,0.45)] overflow-hidden"
-        >
-          <div className="grid grid-cols-1 lg:grid-cols-12 items-stretch">
-            {/* Image Left on Desktop */}
-            <div className="lg:col-span-5 relative min-h-[260px] sm:min-h-[340px] bg-stone-100 order-2 lg:order-1">
-              <EditorialImage
-                src={catalogFlatlayImg}
-                title="Multi-category Retail Catalog"
-                alt="Minimalist luxury sneaker, glass skincare dropper bottle, wireless headphones, and leather wallet arranged on pale limestone"
-                className="w-full h-full lg:h-full object-cover"
-              />
+            <div className="flex flex-wrap items-center gap-4 pt-1">
+              <button
+                type="button"
+                onClick={handlePrimaryStart}
+                className="inline-flex items-center gap-2 px-5 py-2.5 min-h-[42px] rounded-full bg-slate-950 hover:bg-slate-800 text-white text-[13.5px] font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer shadow-[0_12px_26px_-10px_rgba(15,23,42,0.35)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-950 focus-visible:ring-offset-2"
+              >
+                <span>{isAuthenticated ? 'Open Workspace' : 'Get Started'}</span>
+                <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
+              </button>
+
+              <button
+                type="button"
+                onClick={onOpenWorkspace}
+                className="inline-flex items-center gap-1.5 py-2 text-[13.5px] font-medium text-slate-700 hover:text-slate-950 hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <span>Try URL extractor</span>
+                <ArrowUpRight className="w-4 h-4 shrink-0" aria-hidden="true" />
+              </button>
             </div>
 
-            {/* Text Right on Desktop */}
-            <div className="lg:col-span-7 p-6 sm:p-10 lg:p-12 space-y-8 order-1 lg:order-2">
-              <div className="space-y-2.5">
-                <p className="text-[12.5px] font-medium text-slate-500">
-                  Core Pipeline · From Raw URL to Production Endpoint
-                </p>
-                <h2
-                  id="capabilities-heading"
-                  className="text-[clamp(1.65rem,2.8vw,2.35rem)] font-semibold tracking-tight leading-[1.15] text-slate-950 [text-wrap:balance]"
-                >
-                  Every step calibrated for speed, accuracy, and cost control.
-                </h2>
-              </div>
+            <p className="text-[12px] text-slate-500">
+              REST JSON endpoints · WebP asset optimization · Multi-agent AI indexing
+            </p>
+          </motion.div>
 
-              <div className="divide-y divide-slate-200/80">
-                {CAPABILITIES_LIST.map((item) => (
-                  <div
-                    key={item.index}
-                    className="py-4 first:pt-0 last:pb-0 flex items-start gap-4"
-                  >
-                    <span className="text-[13px] font-semibold text-blue-600 tabular-nums shrink-0 pt-0.5">
-                      {item.index}
-                    </span>
-                    <div className="space-y-1 min-w-0">
-                      <h3 className="text-[15.5px] font-semibold text-slate-950 tracking-tight">
-                        {item.title}
-                      </h3>
-                      <p className="text-[14px] text-slate-600 leading-relaxed">
-                        {item.body}
-                      </p>
-                    </div>
-                  </div>
+          {/* Right Column: 5 Fanned Static Channel Chat Cards */}
+          <div className="min-[1200px]:col-span-8 w-full">
+            <div className="-mx-4 px-4 md:mx-0 md:px-0">
+              <div
+                aria-label="Supported messaging platforms visual showcase"
+                className="flex flex-nowrap items-center justify-start md:justify-center gap-3 md:gap-2.5 xl:gap-3 overflow-x-auto md:overflow-visible px-2 pt-5 pb-8 md:py-8 snap-x snap-mandatory [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+              >
+                {FAN_CARDS.map((card, index) => (
+                  <StaticChatFanCard
+                    key={card.id}
+                    card={card}
+                    index={index}
+                    reduceMotion={shouldReduceMotion}
+                  />
                 ))}
               </div>
             </div>
+
+            <p className="mt-1 text-center min-[1200px]:text-right text-[11.5px] text-slate-500">
+              WhatsApp · Instagram · Telegram · Messenger · Discord
+            </p>
           </div>
-        </motion.section>
-
-        {/* 3. ARCHITECTURE SPLIT — API JSON Left + Visual Curated Catalog Right */}
-        <motion.section
-          id="workflow"
-          aria-labelledby="workflow-heading"
-          initial={revealInitial}
-          whileInView={revealWhileInView}
-          viewport={viewportConfig}
-          transition={revealTransition}
-          className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-stretch"
-        >
-          {/* Left Side: Developer Output & OpenAPI */}
-          <div className="lg:col-span-5 rounded-3xl bg-white/88 lg:bg-white/95 backdrop-blur-xl border border-slate-200/85 lg:border-white/90 p-6 sm:p-8 lg:p-10 shadow-[0_24px_60px_-22px_rgba(15,23,42,0.14)] lg:shadow-[0_32px_80px_-24px_rgba(0,0,0,0.45)] flex flex-col justify-between gap-6">
-            <div className="space-y-3">
-              <p className="text-[12.5px] font-medium text-slate-500">
-                Structured Outputs · JSON & OpenAPI 3.0
-              </p>
-              <h2
-                id="workflow-heading"
-                className="text-[clamp(1.5rem,2.4vw,2rem)] font-semibold tracking-tight leading-[1.18] text-slate-950 [text-wrap:balance]"
-              >
-                Clean schemas ready for n8n, Make, and custom agents.
-              </h2>
-              <p className="text-[14px] text-slate-600 leading-relaxed">
-                Every mapped service generates a scoped Bearer API key, clean public
-                slug, downloadable OpenAPI ZIP bundle, and PDF catalog sheet.
-              </p>
-            </div>
-
-            <div className="rounded-2xl bg-slate-950 text-slate-100 p-4 sm:p-5 overflow-x-auto border border-slate-800">
-              <div className="flex items-center justify-between gap-3 pb-3 mb-3 border-b border-slate-800/90 text-[11.5px] text-slate-400">
-                <span className="inline-flex items-center gap-1.5 font-mono">
-                  <FileCode2 className="w-3.5 h-3.5 text-emerald-400" aria-hidden="true" />
-                  <span>GET /api/v1/services/atelier-nord-catalog</span>
-                </span>
-                <span className="font-mono tabular-nums text-emerald-400">200 OK</span>
-              </div>
-              <pre className="text-[12px] leading-relaxed font-mono text-slate-200 tabular-nums whitespace-pre">
-                {SAMPLE_API_JSON}
-              </pre>
-            </div>
-
-            <div>
-              <button
-                type="button"
-                onClick={() => onOpenDocumentation('implementation-guide')}
-                className="inline-flex items-center gap-1.5 text-[13.5px] font-semibold text-blue-600 hover:text-blue-700 hover:underline underline-offset-4 cursor-pointer"
-              >
-                <BookOpen className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span>Read Implementation Guide</span>
-              </button>
-            </div>
-          </div>
-
-          {/* Right Side: Lazy-loaded 2x2 Visual Product Showcase */}
-          <div className="lg:col-span-7 rounded-3xl bg-white/88 lg:bg-white/95 backdrop-blur-xl border border-slate-200/85 lg:border-white/90 p-6 sm:p-8 lg:p-10 shadow-[0_24px_60px_-22px_rgba(15,23,42,0.14)] lg:shadow-[0_32px_80px_-24px_rgba(0,0,0,0.45)] flex flex-col justify-between gap-6">
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <h3 className="text-[17px] font-semibold text-slate-950 tracking-tight">
-                Indexed Visual Catalog Preview
-              </h3>
-              <span className="text-[12.5px] text-slate-500">
-                Normalized categories · R2 hosted assets
-              </span>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {CURATED_SAMPLES.map((sample) => (
-                <div
-                  key={sample.id}
-                  className="group rounded-2xl border border-slate-200/85 bg-white overflow-hidden transition-transform duration-200 hover:-translate-y-0.5"
-                >
-                  <div className="aspect-[4/3] bg-slate-100 overflow-hidden">
-                    <EditorialImage
-                      src={sample.image}
-                      title={sample.name}
-                      alt={sample.alt}
-                      className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
-                    />
-                  </div>
-                  <div className="p-3.5 space-y-1">
-                    <p className="text-[14px] font-semibold text-slate-950 truncate">
-                      {sample.name}
-                    </p>
-                    <p className="text-[12px] text-slate-500 truncate">
-                      {sample.taxonomy}
-                    </p>
-                    <p className="text-[11.5px] text-slate-400 tabular-nums">
-                      {sample.meta}
-                    </p>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </motion.section>
-
-        {/* 4. CHANNELS & CONVERSION SPLIT — BotVex AI Live Web & Telegram + Next Channels */}
-        <motion.section
-          id="channels"
-          aria-labelledby="channels-heading"
-          initial={revealInitial}
-          whileInView={revealWhileInView}
-          viewport={viewportConfig}
-          transition={revealTransition}
-          className="rounded-3xl bg-white/88 lg:bg-white/95 backdrop-blur-xl border border-slate-200/85 lg:border-white/90 shadow-[0_24px_60px_-22px_rgba(15,23,42,0.14)] lg:shadow-[0_32px_80px_-24px_rgba(0,0,0,0.45)] overflow-hidden"
-        >
-          <div className="grid grid-cols-1 lg:grid-cols-12 items-stretch">
-            <div className="lg:col-span-7 p-6 sm:p-10 lg:p-12 flex flex-col justify-between gap-7">
-              <div className="space-y-4">
-                <p className="text-[12.5px] font-medium text-slate-500">
-                  BotVex AI · Instant Multi-Channel Testing
-                </p>
-                <h2
-                  id="channels-heading"
-                  className="text-[clamp(1.65rem,2.8vw,2.35rem)] font-semibold tracking-tight leading-[1.15] text-slate-950 [text-wrap:balance]"
-                >
-                  Test your catalog live on Web and Telegram before shipping.
-                </h2>
-                <p className="text-[15px] text-slate-600 leading-relaxed max-w-[54ch]">
-                  Every service includes an integrated BotVex AI playground that
-                  automatically detects visitor language and returns real product
-                  photos. Generate a secure deep-link to test your catalog straight inside
-                  Telegram—with WhatsApp and Discord channels coming next.
-                </p>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-slate-200/80">
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2 text-slate-950 font-semibold text-[14px]">
-                    <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" aria-hidden="true" />
-                    <span>IP-Aware AI Replies</span>
-                  </div>
-                  <p className="text-[13px] text-slate-600 leading-relaxed">
-                    Keep your platform workspace in English while BotVex AI answers
-                    end customers in their regional language.
-                  </p>
-                </div>
-
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2 text-slate-950 font-semibold text-[14px]">
-                    <Layers className="w-4 h-4 text-blue-600 shrink-0" aria-hidden="true" />
-                    <span>Persistent Cloud Sessions</span>
-                  </div>
-                  <p className="text-[13px] text-slate-600 leading-relaxed">
-                    Scoped session links and atomic daily AI quotas backed by Supabase
-                    row-level security.
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-4">
-                <button
-                  type="button"
-                  onClick={handlePrimaryStart}
-                  className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-slate-950 hover:bg-slate-800 text-white text-[14px] font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                >
-                  <span>{isAuthenticated ? 'Open Workspace' : 'Sign Up Free'}</span>
-                  <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
-                </button>
-
-                <button
-                  type="button"
-                  onClick={onOpenPlans}
-                  className="px-5 py-2.5 rounded-full border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-[13.5px] font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                >
-                  Compare Plans
-                </button>
-              </div>
-            </div>
-
-            <div className="lg:col-span-5 relative min-h-[260px] sm:min-h-[340px] bg-stone-100">
-              <EditorialImage
-                src={channelDeviceImg}
-                title="Mobile Catalog Delivery"
-                alt="Titanium smartphone resting on a pale limestone block under soft daylight studio lighting"
-                className="w-full h-full lg:h-full object-cover"
-              />
-            </div>
-          </div>
-        </motion.section>
-
-        {/* 5. DOCUMENTATION DIRECTORY & ARCHITECTURAL CREDITS FOOTER */}
-        <motion.footer
-          id="documentation"
-          aria-labelledby="footer-credits-heading"
-          initial={revealInitial}
-          whileInView={revealWhileInView}
-          viewport={viewportConfig}
-          transition={revealTransition}
-          className="rounded-3xl bg-white/92 lg:bg-white/96 backdrop-blur-xl border border-slate-200/85 lg:border-white/90 p-6 sm:p-10 lg:p-12 shadow-[0_24px_60px_-22px_rgba(15,23,42,0.14)] lg:shadow-[0_32px_80px_-24px_rgba(0,0,0,0.45)]"
-        >
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-8 lg:gap-10 pb-8 border-b border-slate-200/85">
-            {/* Brand Summary */}
-            <div className="md:col-span-4 space-y-3">
-              <SearchLinkLogo monochrome={false} size="sm" />
-              <h2
-                id="footer-credits-heading"
-                className="text-[14.5px] font-semibold text-slate-950"
-              >
-                BotVex API by Search Link Core
-              </h2>
-              <p className="text-[13px] text-slate-600 leading-relaxed max-w-[34ch]">
-                Visual catalog extraction, WebP edge storage, and multi-agent AI
-                indexing engineered for high-reliability commerce automation.
-              </p>
-              <div className="pt-1">
-                <button
-                  type="button"
-                  onClick={onOpenWorkspace}
-                  className="text-[13px] font-medium text-blue-600 hover:text-blue-700 hover:underline underline-offset-4 cursor-pointer"
-                >
-                  Launch Workspace →
-                </button>
-              </div>
-            </div>
-
-            {/* Documentation & Legal Columns */}
-            {FOOTER_DOC_GROUPS.map((group) => (
-              <div key={group.heading} className="md:col-span-4 space-y-3">
-                <h3 className="text-[13px] font-semibold text-slate-950 tracking-tight">
-                  {group.heading}
-                </h3>
-                <ul className="space-y-2">
-                  {group.links.map((item) => (
-                    <li key={item.id}>
-                      <button
-                        type="button"
-                        onClick={() => onOpenDocumentation(item.id)}
-                        className="text-left text-[13.5px] text-slate-600 hover:text-slate-950 hover:underline underline-offset-4 transition-colors cursor-pointer"
-                      >
-                        {item.label}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
-          </div>
-
-          {/* Bottom Credits Line */}
-          <div className="pt-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-[12.5px] text-slate-500">
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-              <span className="font-medium text-slate-800">
-                © 2026 Search Link Core
-              </span>
-              <span aria-hidden="true">·</span>
-              <span>BotVex API Platform</span>
-              <span aria-hidden="true">·</span>
-              <span>All rights reserved</span>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <span>Built with Multi-Agent Vision</span>
-              <span aria-hidden="true">·</span>
-              <span>Cloudflare R2 & Supabase Infrastructure</span>
-            </div>
-          </div>
-        </motion.footer>
+        </section>
       </main>
     </div>
   );
