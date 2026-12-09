@@ -616,10 +616,10 @@ export function MobileOrganizationView({
             onClick={() => setStorePickerOpen((prev) => !prev)}
             aria-expanded={storePickerOpen}
             aria-label={t.org.openStoreAria}
-            className={`w-8 h-8 rounded-xl border flex items-center justify-center transition-colors cursor-pointer ${
+            className={`w-8 h-8 rounded-xl border bg-white flex items-center justify-center shadow-[0_2px_8px_rgba(15,23,42,0.06)] transition-all cursor-pointer ${
               storePickerOpen
-                ? 'border-slate-300 bg-slate-100 text-slate-950'
-                : 'border-slate-200/85 bg-slate-50/75 text-slate-600'
+                ? 'border-slate-300 text-slate-950 shadow-[0_4px_12px_rgba(15,23,42,0.1)]'
+                : 'border-slate-200/85 text-slate-600 hover:border-slate-300 hover:text-slate-950'
             }`}
           >
             <Store className="w-3.5 h-3.5" aria-hidden="true" />
@@ -716,7 +716,7 @@ export function MobileOrganizationView({
             </p>
           </div>
         ) : (
-          <ul className="space-y-2.5 pb-36">
+          <ul className="space-y-3 pb-36">
             {services.map((service) => {
               const isEditingThis = editingServiceId === service.id;
               const isConfirmingDelete = confirmDeleteServiceId === service.id;
@@ -726,7 +726,7 @@ export function MobileOrganizationView({
               return (
                 <li
                   key={`mob-srv-${service.id}`}
-                  className="rounded-2xl border border-slate-200/80 bg-slate-50/60 p-3.5 space-y-2"
+                  className="rounded-3xl border border-slate-200/75 bg-white p-4 space-y-2 shadow-[0_8px_20px_-6px_rgba(15,23,42,0.12),0_2px_6px_-1px_rgba(15,23,42,0.05)]"
                 >
                   <div className="flex items-center justify-between gap-2">
                     {isEditingThis ? (
@@ -795,8 +795,8 @@ export function MobileOrganizationView({
                         aria-label={t.org.moreActionsAria(service.name)}
                         className={`w-8 h-8 rounded-lg flex items-center justify-center transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 ${
                           isMenuOpenForThis
-                            ? 'bg-white text-slate-950 shadow-2xs'
-                            : 'text-slate-400 hover:text-slate-900 active:bg-white'
+                            ? 'bg-slate-100 text-slate-950'
+                            : 'text-slate-400 hover:text-slate-900 hover:bg-slate-100 active:bg-slate-100'
                         }`}
                       >
                         <MoreHorizontal className="w-4 h-4" aria-hidden="true" />

@@ -636,10 +636,10 @@ export function DesktopOrganizationView({
             aria-haspopup="menu"
             aria-label={t.org.openStoreServicesAria}
             title={t.org.viewStoreTitle}
-            className={`w-9 h-9 rounded-xl border flex items-center justify-center transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 ${
+            className={`w-9 h-9 rounded-xl border bg-white flex items-center justify-center shadow-[0_2px_8px_rgba(15,23,42,0.06)] transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 ${
               storePickerOpen
-                ? 'border-slate-300 bg-slate-100 text-slate-950'
-                : 'border-slate-200/85 bg-slate-50/75 text-slate-600 hover:text-slate-950 hover:bg-slate-100'
+                ? 'border-slate-300 text-slate-950 shadow-[0_4px_12px_rgba(15,23,42,0.1)]'
+                : 'border-slate-200/85 text-slate-600 hover:border-slate-300 hover:text-slate-950'
             }`}
           >
             <Store className="w-4 h-4" aria-hidden="true" />
@@ -748,7 +748,7 @@ export function DesktopOrganizationView({
               return (
                 <li
                   key={service.id}
-                  className="rounded-2xl border border-slate-200/85 bg-slate-50/70 p-4 space-y-3"
+                  className="rounded-3xl border border-slate-200/75 bg-white p-4 space-y-3 shadow-[0_8px_20px_-6px_rgba(15,23,42,0.12),0_2px_6px_-1px_rgba(15,23,42,0.05)]"
                 >
                   {/* Service name + rename icon */}
                   <div className="flex items-center justify-between gap-2">
@@ -794,7 +794,7 @@ export function DesktopOrganizationView({
                           }}
                           aria-label={t.org.renameServiceAria(service.name)}
                           title={t.org.renameServiceTitle}
-                          className="w-6 h-6 rounded-md flex items-center justify-center text-slate-400 hover:text-slate-900 hover:bg-white transition-colors cursor-pointer shrink-0"
+                          className="w-6 h-6 rounded-md flex items-center justify-center text-slate-400 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer shrink-0"
                         >
                           <Pencil className="w-3 h-3" aria-hidden="true" />
                         </button>
@@ -847,8 +847,8 @@ export function DesktopOrganizationView({
                         aria-label={t.org.moreActionsAria(service.name)}
                         className={`w-7 h-7 rounded-lg flex items-center justify-center transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 ${
                           openActionMenuServiceId === service.id
-                            ? 'bg-white text-slate-950 shadow-2xs'
-                            : 'text-slate-400 hover:text-slate-900 hover:bg-white'
+                            ? 'bg-slate-100 text-slate-950'
+                            : 'text-slate-400 hover:text-slate-900 hover:bg-slate-100'
                         }`}
                       >
                         <MoreHorizontal className="w-4 h-4" aria-hidden="true" />
