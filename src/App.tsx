@@ -32,6 +32,7 @@ import { PlanesPage } from './components/PlanesPage';
 import { PageCloudLoader } from './components/PageCloudLoader';
 import { HttpStatusView } from './components/HttpStatusView';
 import { BrowserEndpointJsonView } from './components/BrowserEndpointJsonView';
+import { WelcomeSurveyOverlay } from './components/WelcomeSurveyOverlay';
 import {
   IMAGE_BANK_PATH,
   PLANS_PATH,
@@ -120,15 +121,18 @@ import {
 } from './lib/searchLinkCore';
 import {
   createCoreServiceInSupabase,
+  fetchMyWelcomeSurveyStatusSafe,
   fetchUserCoreServicesSafe,
   fetchUserOrganizationSafe,
   getSupabaseAccessToken,
   renameCoreServiceInSupabase,
   rotateCoreServiceApiKeyInSupabase,
+  submitMyWelcomeSurveySafe,
   supabase,
   toggleCoreServiceActiveInSupabase,
   upsertUserOrganization,
 } from './lib/supabaseClient';
+import type { WelcomeSurveyCodes } from './lib/welcomeSurvey';
 import {
   AGENCY_SYNC_UPDATED_EVENT,
   hydrateAgencyConnectionFromCloud,
@@ -368,12 +372,24 @@ export default function App() {
   const [activeServiceCredentials, setActiveServiceCredentials] =
     useState<ServiceCredentialsDisplay | null>(null);
   const [guestIpBlocked, setGuestIpBlocked] = useState(false);
+  const isDevSurveyPreview = useMemo(() => {
+    if (typeof window === 'undefined') return false;
+    const isLocalHost =
+      window.location.hostname === 'localhost' ||
+      window.location.hostname === '127.0.0.1';
+    if (!isLocalHost) return false;
+    return new URLSearchParams(window.location.search).get('test_survey') === '1';
+  }, []);
+  const [showWelcomeSurvey, setShowWelcomeSurvey] = useState<boolean>(false);
+  const [isCheckingWelcomeSurvey, setIsCheckingWelcomeSurvey] =
+    useState<boolean>(false);
   const [isRouteBootLoading, setIsRouteBootLoading] = useState<boolean>(
     typeof window !== 'undefined',
   );
   const [isInterfaceTransitionLoading, setIsInterfaceTransitionLoading] =
     useState(false);
   const authUserRef = useRef<User | null>(null);
+  const checkedSurveyEmailRef = useRef<string | null>(null);
   const accountPlanTierRef = useRef<PlanTier>('free');
   const isPlanTierResolvedRef = useRef<boolean>(false);
   const authResolvedRef = useRef<boolean>(!supabase);
@@ -1029,6 +1045,14 @@ export default function App() {
     return () => window.clearTimeout(safetyTimer);
   }, [isInterfaceTransitionLoading]);
 
+  useEffect(() => {
+    if (!isCheckingWelcomeSurvey) return;
+    const safetyTimer = window.setTimeout(() => {
+      setIsCheckingWelcomeSurvey(false);
+    }, 7000);
+    return () => window.clearTimeout(safetyTimer);
+  }, [isCheckingWelcomeSurvey]);
+
   const syncAccountWorkspaceFromServer = async (
     currentUser: User,
     localOrgFallback: OrganizationProfile | null = null,
@@ -1177,6 +1201,9 @@ export default function App() {
 
   useEffect(() => {
     if (!authUser) {
+      checkedSurveyEmailRef.current = null;
+      setIsCheckingWelcomeSurvey(false);
+      setShowWelcomeSurvey(isDevSurveyPreview);
       setOrgProfile({
         name: 'Sin nombre',
         logoUrl: null,
@@ -1294,19 +1321,42 @@ export default function App() {
         return;
       }
 
+      const normalizedEmailKey =
+        authUser.email?.trim().toLowerCase() || authUser.id;
+      const shouldCheckSurvey =
+        checkedSurveyEmailRef.current !== normalizedEmailKey;
+      if (shouldCheckSurvey) {
+        setIsCheckingWelcomeSurvey(true);
+      }
+
       const shouldCheckBackgroundJob = !activeJobIdRef.current;
-      const [{ resolvedTier, latestServices }, activeJob] = await Promise.all([
-        syncAccountWorkspaceFromServer(
-          authUser,
-          localOrgProfile,
-          localServicesList,
-        ),
-        shouldCheckBackgroundJob
-          ? fetchActiveMappingJob().catch(() => null)
-          : Promise.resolve(null),
-      ]);
+      const [{ resolvedTier, latestServices }, activeJob, surveyStatus] =
+        await Promise.all([
+          syncAccountWorkspaceFromServer(
+            authUser,
+            localOrgProfile,
+            localServicesList,
+          ),
+          shouldCheckBackgroundJob
+            ? fetchActiveMappingJob().catch(() => null)
+            : Promise.resolve(null),
+          shouldCheckSurvey
+            ? fetchMyWelcomeSurveyStatusSafe()
+            : Promise.resolve({ completed: true, checked: false }),
+        ]);
 
       if (!active) return;
+
+      if (shouldCheckSurvey) {
+        checkedSurveyEmailRef.current = normalizedEmailKey;
+        if (isDevSurveyPreview) {
+          setShowWelcomeSurvey(true);
+        } else if (surveyStatus.checked && !surveyStatus.completed) {
+          setShowWelcomeSurvey(true);
+        } else {
+          setShowWelcomeSurvey(false);
+        }
+      }
 
       if (resolvedTier !== 'free') {
         if (pendingProtectedRouteRef.current?.kind === 'connect-server') {
@@ -1402,6 +1452,17 @@ export default function App() {
           }
         }
         finishRouteBootLoading();
+      }
+      if (shouldCheckSurvey) {
+        if (typeof window === 'undefined') {
+          setIsCheckingWelcomeSurvey(false);
+        } else {
+          window.requestAnimationFrame(() => {
+            window.requestAnimationFrame(() => {
+              if (active) setIsCheckingWelcomeSurvey(false);
+            });
+          });
+        }
       }
     })();
 
@@ -3780,6 +3841,15 @@ export default function App() {
       authUserRef.current = nextUser;
       setAuthUser(nextUser);
       if (nextUser) {
+        const nextEmailKey = nextUser.email?.trim().toLowerCase() || nextUser.id;
+        const currentRouteCheck = parseAppRoute(window.location.pathname);
+        if (
+          checkedSurveyEmailRef.current !== nextEmailKey &&
+          currentRouteCheck.kind !== 'api-endpoint' &&
+          currentRouteCheck.kind !== 'not-found'
+        ) {
+          setIsCheckingWelcomeSurvey(true);
+        }
         setIsAuthOpen(false);
         const pendingRoute = pendingProtectedRouteRef.current;
         if (pendingRoute) {
@@ -3803,6 +3873,8 @@ export default function App() {
           }
         }
       } else {
+        setShowWelcomeSurvey(isDevSurveyPreview);
+        setIsCheckingWelcomeSurvey(false);
         if (event !== 'INITIAL_SESSION' && !pendingInitialHydrationRef.current) {
           setIsRouteBootLoading(false);
           setIsInterfaceTransitionLoading(false);
@@ -5408,7 +5480,8 @@ export default function App() {
   };
 
   const isDesktopSplitActive = isFileUploadFlow && showMapBox;
-  const isCloudPageLoading = isRouteBootLoading || isInterfaceTransitionLoading;
+  const isCloudPageLoading =
+    isRouteBootLoading || isInterfaceTransitionLoading || isCheckingWelcomeSurvey;
 
   const handleReturnHomeFromStatus = () => {
     triggerBriefInterfaceLoader(() => {
@@ -5419,10 +5492,32 @@ export default function App() {
     });
   };
 
+  const handleSubmitWelcomeSurvey = async (codes: WelcomeSurveyCodes) => {
+    if (isDevSurveyPreview) {
+      return { ok: true };
+    }
+    return submitMyWelcomeSurveySafe(codes);
+  };
+
+  const handleFinishWelcomeSurveyTransition = () => {
+    triggerBriefInterfaceLoader(() => {
+      setShowWelcomeSurvey(false);
+      if (typeof window !== 'undefined' && isDevSurveyPreview) {
+        const cleanUrl = new URL(window.location.href);
+        cleanUrl.searchParams.delete('test_survey');
+        window.history.replaceState(
+          null,
+          '',
+          cleanUrl.pathname + cleanUrl.search + cleanUrl.hash,
+        );
+      }
+    }, 260);
+  };
+
   return (
     <>
       <PageCloudLoader visible={isCloudPageLoading} />
-      {isRouteBootLoading ? null : httpStatusPage ? (
+      {isRouteBootLoading || isCheckingWelcomeSurvey ? null : httpStatusPage ? (
         <HttpStatusView
           status={httpStatusPage.status}
           suspendMessage={httpStatusPage.suspendMessage}
@@ -5450,6 +5545,12 @@ export default function App() {
           onOpenDocumentation={(docId) =>
             openDocumentationRoute(docId, { fromPlans: true })
           }
+        />
+      ) : showWelcomeSurvey ? (
+        <WelcomeSurveyOverlay
+          open={showWelcomeSurvey}
+          onSubmitAnswers={handleSubmitWelcomeSurvey}
+          onFinishTransition={handleFinishWelcomeSurveyTransition}
         />
       ) : (
         <main

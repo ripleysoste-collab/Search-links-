@@ -585,3 +585,59 @@ export async function upsertExternalServerConfigSafe(input: {
 
   return { saved: true };
 }
+
+export interface WelcomeSurveyStatusResult {
+  completed: boolean;
+  checked: boolean;
+}
+
+export async function fetchMyWelcomeSurveyStatusSafe(): Promise<WelcomeSurveyStatusResult> {
+  if (!supabase) {
+    return { completed: true, checked: false };
+  }
+
+  try {
+    const { data, error } = await supabase.rpc('get_my_welcome_survey_status');
+    if (error || !data || typeof data !== 'object') {
+      return { completed: true, checked: false };
+    }
+    const payload = data as { completed?: unknown };
+    return {
+      completed: Boolean(payload.completed),
+      checked: true,
+    };
+  } catch {
+    return { completed: true, checked: false };
+  }
+}
+
+export async function submitMyWelcomeSurveySafe(codes: {
+  c1: number;
+  c2: number;
+  c3: number;
+  c4: number;
+}): Promise<{ ok: boolean; reason?: string }> {
+  if (!supabase) {
+    return { ok: false, reason: 'Supabase no está configurado.' };
+  }
+
+  try {
+    const { data, error } = await supabase.rpc('submit_my_welcome_survey', {
+      p_codigo_p1: codes.c1,
+      p_codigo_p2: codes.c2,
+      p_codigo_p3: codes.c3,
+      p_codigo_p4: codes.c4,
+    });
+    if (error) {
+      return { ok: false, reason: error.message };
+    }
+    const payload = (data ?? {}) as { ok?: unknown };
+    return { ok: Boolean(payload.ok ?? true) };
+  } catch (err) {
+    return {
+      ok: false,
+      reason: err instanceof Error ? err.message : 'Error de red.',
+    };
+  }
+}
+

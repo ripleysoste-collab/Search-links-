@@ -885,6 +885,22 @@ export interface TranslationDictionary {
       features: string[];
     };
   };
+  welcomeSurvey: {
+    dialogAria: string;
+    stepProgress: (step: number, total: number) => string;
+    backLabel: string;
+    savingLabel: string;
+    saveErrorNotice: string;
+    thanksMessage: string;
+    questions: Record<
+      'role' | 'size' | 'source' | 'goal',
+      {
+        title: string;
+        subtitle: string;
+        options: Record<string, { label: string; hint: string }>;
+      }
+    >;
+  };
 }
 
 const ES_DICTIONARY: TranslationDictionary = {
@@ -2123,6 +2139,56 @@ const ES_DICTIONARY: TranslationDictionary = {
       serviceName
         ? `Enviamos la actualización de «${serviceName}» a tu servidor (${servicesCount} servicio${servicesCount === 1 ? '' : 's'}, ${productsCount} producto${productsCount === 1 ? '' : 's'}).`
         : `Tu servidor recibió una actualización completa con ${servicesCount} servicio${servicesCount === 1 ? '' : 's'} y ${productsCount} producto${productsCount === 1 ? '' : 's'}.`,
+  },
+  welcomeSurvey: {
+    dialogAria: 'Encuesta de bienvenida',
+    stepProgress: (step, total) => `${step} de ${total}`,
+    backLabel: 'Atrás',
+    savingLabel: 'Guardando...',
+    saveErrorNotice: 'No se pudo guardar tu respuesta. Intenta tocar la opción de nuevo.',
+    thanksMessage: 'Gracias por tu tiempo',
+    questions: {
+      role: {
+        title: '¿Cómo te representas?',
+        subtitle: 'Elige el perfil que mejor describe tu trabajo hoy.',
+        options: {
+          agency: { label: 'Agencia', hint: 'Automatización y clientes' },
+          founder: { label: 'Fundador', hint: 'Dueño de tienda o marca' },
+          entrepreneur: { label: 'Emprendedor', hint: 'Proyecto independiente' },
+          developer: { label: 'Desarrollador', hint: 'Integraciones y APIs' },
+        },
+      },
+      size: {
+        title: '¿Qué tan grande es tu agencia o negocio?',
+        subtitle: 'Queremos entender el tamaño actual de tu operación.',
+        options: {
+          solo: { label: 'Solo yo', hint: '1 persona' },
+          small_team: { label: 'Equipo pequeño', hint: '2 a 10 personas' },
+          growing_team: { label: 'En crecimiento', hint: '11 a 50 personas' },
+          enterprise: { label: 'Empresa grande', hint: 'Más de 50 personas' },
+        },
+      },
+      source: {
+        title: '¿Por qué supiste de nuestra plataforma?',
+        subtitle: 'Selecciona el canal principal por el que nos encontraste.',
+        options: {
+          search: { label: 'Google o buscador', hint: '' },
+          social: { label: 'Redes sociales', hint: '' },
+          video: { label: 'YouTube o tutorial', hint: '' },
+          referral: { label: 'Recomendación', hint: '' },
+        },
+      },
+      goal: {
+        title: '¿Qué quieres lograr primero?',
+        subtitle: 'Tu objetivo inicial dentro de la plataforma.',
+        options: {
+          bot_catalog: { label: 'Catálogo para bots', hint: 'Conectar productos vía API' },
+          automation: { label: 'Automatizar con IA', hint: 'Conectar n8n, Make o agentes' },
+          agency_mode: { label: 'Modo Agencia', hint: 'Administrar clientes' },
+          optimize_images: { label: 'Optimizar imágenes', hint: 'Extraer y comprimir WebP' },
+        },
+      },
+    },
   },
 };
 
@@ -3363,6 +3429,56 @@ const EN_DICTIONARY: TranslationDictionary = {
       serviceName
         ? `Sent update for “${serviceName}” to your server (${servicesCount} service${servicesCount === 1 ? '' : 's'}, ${productsCount} product${productsCount === 1 ? '' : 's'}).`
         : `Your server received a full sync with ${servicesCount} service${servicesCount === 1 ? '' : 's'} and ${productsCount} product${productsCount === 1 ? '' : 's'}.`,
+  },
+  welcomeSurvey: {
+    dialogAria: 'Welcome survey',
+    stepProgress: (step, total) => `${step} of ${total}`,
+    backLabel: 'Back',
+    savingLabel: 'Saving...',
+    saveErrorNotice: 'Could not save your response. Please select the option again.',
+    thanksMessage: 'Thanks for your time',
+    questions: {
+      role: {
+        title: 'How do you represent yourself?',
+        subtitle: 'Choose the profile that best matches your current work.',
+        options: {
+          agency: { label: 'Agency', hint: 'Automation & clients' },
+          founder: { label: 'Founder', hint: 'Store or brand owner' },
+          entrepreneur: { label: 'Entrepreneur', hint: 'Independent venture' },
+          developer: { label: 'Developer', hint: 'APIs & integrations' },
+        },
+      },
+      size: {
+        title: 'How large is your agency or business?',
+        subtitle: 'Helps us understand your current team scale.',
+        options: {
+          solo: { label: 'Just me', hint: '1 person' },
+          small_team: { label: 'Small team', hint: '2 to 10 people' },
+          growing_team: { label: 'Growing team', hint: '11 to 50 people' },
+          enterprise: { label: 'Large company', hint: 'More than 50 people' },
+        },
+      },
+      source: {
+        title: 'How did you hear about our platform?',
+        subtitle: 'Select the main channel where you found us.',
+        options: {
+          search: { label: 'Google or search', hint: '' },
+          social: { label: 'Social media', hint: '' },
+          video: { label: 'YouTube or guide', hint: '' },
+          referral: { label: 'Recommendation', hint: '' },
+        },
+      },
+      goal: {
+        title: 'What do you want to achieve first?',
+        subtitle: 'Your main priority inside the platform.',
+        options: {
+          bot_catalog: { label: 'Bot catalog', hint: 'Serve products via API' },
+          automation: { label: 'AI automation', hint: 'Connect n8n, Make or agents' },
+          agency_mode: { label: 'Agency Mode', hint: 'Manage client accounts' },
+          optimize_images: { label: 'Optimize images', hint: 'Extract & compress WebP' },
+        },
+      },
+    },
   },
 };
 
@@ -4605,6 +4721,56 @@ const PT_DICTIONARY: TranslationDictionary = {
       serviceName
         ? `Enviamos a atualização de “${serviceName}” para o seu servidor (${servicesCount} serviço${servicesCount === 1 ? '' : 's'}, ${productsCount} produto${productsCount === 1 ? '' : 's'}).`
         : `Seu servidor recebeu uma sincronização completa com ${servicesCount} serviço${servicesCount === 1 ? '' : 's'} e ${productsCount} produto${productsCount === 1 ? '' : 's'}.`,
+  },
+  welcomeSurvey: {
+    dialogAria: 'Pesquisa de boas-vindas',
+    stepProgress: (step, total) => `${step} de ${total}`,
+    backLabel: 'Voltar',
+    savingLabel: 'Salvando...',
+    saveErrorNotice: 'Não foi possível salvar sua resposta. Toque na opção novamente.',
+    thanksMessage: 'Obrigado pelo seu tempo',
+    questions: {
+      role: {
+        title: 'Como você se representa?',
+        subtitle: 'Escolha o perfil que melhor descreve seu trabalho hoje.',
+        options: {
+          agency: { label: 'Agência', hint: 'Automação e clientes' },
+          founder: { label: 'Fundador', hint: 'Dono de loja ou marca' },
+          entrepreneur: { label: 'Empreendedor', hint: 'Projeto independente' },
+          developer: { label: 'Desenvolvedor', hint: 'Integrações e APIs' },
+        },
+      },
+      size: {
+        title: 'Qual é o tamanho da sua agência ou negócio?',
+        subtitle: 'Ajuda a entender a escala atual da sua operação.',
+        options: {
+          solo: { label: 'Só eu', hint: '1 pessoa' },
+          small_team: { label: 'Equipe pequena', hint: '2 a 10 pessoas' },
+          growing_team: { label: 'Em crescimento', hint: '11 a 50 pessoas' },
+          enterprise: { label: 'Empresa grande', hint: 'Mais de 50 pessoas' },
+        },
+      },
+      source: {
+        title: 'Como você ficou sabendo da nossa plataforma?',
+        subtitle: 'Selecione o canal principal por onde nos encontrou.',
+        options: {
+          search: { label: 'Google ou busca', hint: '' },
+          social: { label: 'Redes sociais', hint: '' },
+          video: { label: 'YouTube ou tutorial', hint: '' },
+          referral: { label: 'Indicação', hint: '' },
+        },
+      },
+      goal: {
+        title: 'O que você quer fazer primeiro?',
+        subtitle: 'Sua prioridade inicial dentro da plataforma.',
+        options: {
+          bot_catalog: { label: 'Catálogo para bots', hint: 'Conectar produtos via API' },
+          automation: { label: 'Automatizar com IA', hint: 'Conectar n8n, Make ou agentes' },
+          agency_mode: { label: 'Modo Agência', hint: 'Gerenciar clientes' },
+          optimize_images: { label: 'Otimizar imagens', hint: 'Extrair e comprimir WebP' },
+        },
+      },
+    },
   },
 };
 
