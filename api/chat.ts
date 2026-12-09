@@ -9,6 +9,7 @@ import {
 import {
   checkDailyLimit,
   consumeDailyLimit,
+  formatDailyChatLimitReachedMessage,
   getSearchLinkIaDailyLimitForTier,
   streamSearchLinkChat,
   type SearchLinkChatTurn,
@@ -112,18 +113,12 @@ export default async function handler(req: VercelLikeRequest, res: ServerRespons
       used: limitStatus.used,
       limit: limitStatus.limit,
       day: limitStatus.day,
-      error:
-        planTier !== 'free'
-          ? locale === 'en'
-            ? `You have reached your daily limit of ${limitStatus.limit} Search AI queries on the ${getPlanDisplayName(planTier)} plan.`
-            : locale === 'pt'
-              ? `Você atingiu seu limite diário de ${limitStatus.limit} consultas no Search IA no plano ${getPlanDisplayName(planTier)}.`
-              : `Has alcanzado tu límite diario de ${limitStatus.limit} consultas de Search IA en el plan ${getPlanDisplayName(planTier)}.`
-          : locale === 'en'
-            ? 'Your daily limit has been reached, upgrade to a premium plan.'
-            : locale === 'pt'
-              ? 'Seu limite diário foi atingido, assine um plano premium.'
-              : 'Su límite diario ha sido alcanzado, pasa a un plan premium.',
+      error: formatDailyChatLimitReachedMessage({
+        locale,
+        planTier,
+        limit: limitStatus.limit,
+        planDisplayName: getPlanDisplayName(planTier),
+      }),
     });
   }
 

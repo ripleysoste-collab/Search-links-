@@ -377,6 +377,13 @@ export interface TranslationDictionary {
     channelSoon: string;
     channelTestCarouselAria: string;
     telegramPendingSetup: string;
+    telegramGenerating: string;
+    telegramOpenBot: (botUsername: string) => string;
+    telegramLinkReady: string;
+    telegramCopyLink: string;
+    telegramLinkCopied: string;
+    telegramAuthRequired: string;
+    telegramLinkError: string;
     channelComingSoonNotice: (name: string) => string;
   };
   org: {
@@ -1346,6 +1353,14 @@ const ES_DICTIONARY: TranslationDictionary = {
     channelTestCarouselAria: 'Canales de prueba externos',
     telegramPendingSetup:
       'El bot de Telegram se activará al conectar el token en el servidor.',
+    telegramGenerating: 'Conectando con Telegram…',
+    telegramOpenBot: (botUsername) => `Abrir @${botUsername} en Telegram`,
+    telegramLinkReady: 'Pulsa Iniciar en Telegram para probar este catálogo:',
+    telegramCopyLink: 'Copiar enlace',
+    telegramLinkCopied: 'Enlace copiado',
+    telegramAuthRequired:
+      'Inicia sesión con Google para generar tu enlace de prueba en Telegram.',
+    telegramLinkError: 'No se pudo generar el enlace de Telegram. Intenta de nuevo.',
     channelComingSoonNotice: (name) =>
       `${name} estará disponible próximamente.`,
   },
@@ -2648,6 +2663,14 @@ const EN_DICTIONARY: TranslationDictionary = {
     channelTestCarouselAria: 'External test channels',
     telegramPendingSetup:
       'Telegram bot will go live right after connecting the server token.',
+    telegramGenerating: 'Connecting to Telegram…',
+    telegramOpenBot: (botUsername) => `Open @${botUsername} in Telegram`,
+    telegramLinkReady: 'Tap Start inside Telegram to test this catalog:',
+    telegramCopyLink: 'Copy link',
+    telegramLinkCopied: 'Link copied',
+    telegramAuthRequired:
+      'Sign in with Google to generate your Telegram test link.',
+    telegramLinkError: 'Could not generate the Telegram link. Please try again.',
     channelComingSoonNotice: (name) => `${name} will be available soon.`,
   },
   org: {
@@ -3949,6 +3972,14 @@ const PT_DICTIONARY: TranslationDictionary = {
     channelTestCarouselAria: 'Canais externos de teste',
     telegramPendingSetup:
       'O bot do Telegram será ativado ao conectar o token no servidor.',
+    telegramGenerating: 'Conectando ao Telegram…',
+    telegramOpenBot: (botUsername) => `Abrir @${botUsername} no Telegram`,
+    telegramLinkReady: 'Toque em Iniciar no Telegram para testar este catálogo:',
+    telegramCopyLink: 'Copiar link',
+    telegramLinkCopied: 'Link copiado',
+    telegramAuthRequired:
+      'Entre com o Google para gerar seu link de teste no Telegram.',
+    telegramLinkError: 'Não foi possível gerar o link do Telegram. Tente novamente.',
     channelComingSoonNotice: (name) => `${name} estará disponível em breve.`,
   },
   org: {

@@ -5,6 +5,7 @@ import {
   ArrowRight,
   Check,
   Copy,
+  ExternalLink,
   Eye,
   Loader2,
   ShieldAlert,
@@ -30,6 +31,10 @@ import { LIGHT_TOKEN_CLASSES, tokenizeJsonLine } from './MobileJsonEditorModal';
 import { ResilientCatalogImage } from './ResilientCatalogImage';
 import { useI18n } from '../lib/i18n';
 import { ChannelLogoIcon, type TestChannelId } from './ChannelTestLogos';
+import {
+  buildTelegramFallbackProductsFromPipeline,
+  requestTelegramTestLink,
+} from '../lib/telegramTestClient';
 
 export interface ServiceCredentialsDisplay {
   serviceName?: string;
@@ -271,6 +276,12 @@ export function DualCatalogShowcase({
   const [testChannelNotice, setTestChannelNotice] = useState<string | null>(
     null,
   );
+  const [isGeneratingTelegramLink, setIsGeneratingTelegramLink] = useState(false);
+  const [telegramLink, setTelegramLink] = useState<{
+    url: string;
+    botUsername: string;
+  } | null>(null);
+  const [copiedTelegramLink, setCopiedTelegramLink] = useState(false);
   const testNoticeTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
@@ -373,6 +384,12 @@ export function DualCatalogShowcase({
   };
 
   useEffect(() => {
+    setTelegramLink(null);
+    setTestChannelNotice(null);
+    setCopiedTelegramLink(false);
+  }, [serviceCredentials?.slug, images.length]);
+
+  useEffect(() => {
     return () => {
       if (testNoticeTimerRef.current !== null) {
         window.clearTimeout(testNoticeTimerRef.current);
@@ -380,24 +397,75 @@ export function DualCatalogShowcase({
     };
   }, []);
 
-  const handleSelectTestChannel = (channel: TestChannelId) => {
-    const names: Record<TestChannelId, string> = {
-      telegram: 'Telegram',
-      whatsapp: 'WhatsApp',
-      instagram: 'Instagram',
-    };
-    setTestChannelNotice(
-      channel === 'telegram'
-        ? t.chat.telegramPendingSetup
-        : t.chat.channelComingSoonNotice(names[channel]),
-    );
+  const showTempTestNotice = (msg: string) => {
+    setTestChannelNotice(msg);
     if (testNoticeTimerRef.current !== null) {
       window.clearTimeout(testNoticeTimerRef.current);
     }
     testNoticeTimerRef.current = window.setTimeout(() => {
       setTestChannelNotice(null);
       testNoticeTimerRef.current = null;
-    }, 4000);
+    }, 5000);
+  };
+
+  const handleCopyTelegramLink = async () => {
+    if (!telegramLink?.url || !navigator.clipboard?.writeText) return;
+    try {
+      await navigator.clipboard.writeText(telegramLink.url);
+      setCopiedTelegramLink(true);
+      window.setTimeout(() => setCopiedTelegramLink(false), 2200);
+    } catch {
+      // Ignore clipboard errors
+    }
+  };
+
+  const handleSelectTestChannel = async (channel: TestChannelId) => {
+    if (channel !== 'telegram') {
+      setTelegramLink(null);
+      const names: Record<Exclude<TestChannelId, 'telegram'>, string> = {
+        whatsapp: 'WhatsApp',
+        instagram: 'Instagram',
+      };
+      showTempTestNotice(t.chat.channelComingSoonNotice(names[channel]));
+      return;
+    }
+
+    if (isGeneratingTelegramLink) return;
+    setIsGeneratingTelegramLink(true);
+    setTestChannelNotice(null);
+    setCopiedTelegramLink(false);
+
+    const fallbackProducts = buildTelegramFallbackProductsFromPipeline(
+      images,
+      mappedResults,
+      compressionResults,
+    );
+    const res = await requestTelegramTestLink({
+      serviceSlug: serviceCredentials?.slug,
+      apiKey: serviceCredentials?.apiKey,
+      serviceName:
+        serviceCredentials?.serviceName ||
+        images[0]?.alt ||
+        t.common.productFallback,
+      organizationName,
+      locale,
+      fallbackProducts,
+    });
+
+    setIsGeneratingTelegramLink(false);
+    if (res.ok) {
+      setTelegramLink({ url: res.url, botUsername: res.botUsername });
+      return;
+    }
+
+    setTelegramLink(null);
+    if (res.authRequired) {
+      showTempTestNotice(t.chat.telegramAuthRequired);
+    } else if (res.notConfigured) {
+      showTempTestNotice(t.chat.telegramPendingSetup);
+    } else {
+      showTempTestNotice(res.error || t.chat.telegramLinkError);
+    }
   };
 
   // Fullscreen edge-to-edge image viewer state
@@ -1241,8 +1309,9 @@ export function DualCatalogShowcase({
                       <li key={`desktop-test-channel-${channel.id}`}>
                         <button
                           type="button"
-                          onClick={() => handleSelectTestChannel(channel.id)}
-                          className={`group w-full py-2.5 text-left text-[13.5px] transition-colors cursor-pointer flex items-center justify-between gap-3 focus-visible:outline-none focus-visible:underline ${
+                          disabled={channel.id === 'telegram' && isGeneratingTelegramLink}
+                          onClick={() => void handleSelectTestChannel(channel.id)}
+                          className={`group w-full py-2.5 text-left text-[13.5px] transition-colors cursor-pointer flex items-center justify-between gap-3 focus-visible:outline-none focus-visible:underline disabled:opacity-65 ${
                             channel.active
                               ? 'font-medium text-blue-600 hover:text-blue-700 active:opacity-70'
                               : 'font-normal text-slate-600 hover:text-slate-900'
@@ -1253,13 +1322,24 @@ export function DualCatalogShowcase({
                               channel={channel.id}
                               className="w-5 h-5 shrink-0"
                             />
-                            <span className="truncate">{channel.label}</span>
+                            <span className="truncate">
+                              {channel.id === 'telegram' && isGeneratingTelegramLink
+                                ? t.chat.telegramGenerating
+                                : channel.label}
+                            </span>
                           </span>
                           {channel.active ? (
-                            <ArrowRight
-                              className="w-3.5 h-3.5 text-blue-500/80 group-hover:translate-x-0.5 transition-transform shrink-0"
-                              aria-hidden="true"
-                            />
+                            channel.id === 'telegram' && isGeneratingTelegramLink ? (
+                              <Loader2
+                                className="w-3.5 h-3.5 text-blue-500 animate-spin shrink-0"
+                                aria-hidden="true"
+                              />
+                            ) : (
+                              <ArrowRight
+                                className="w-3.5 h-3.5 text-blue-500/80 group-hover:translate-x-0.5 transition-transform shrink-0"
+                                aria-hidden="true"
+                              />
+                            )
                           ) : (
                             <span className="text-[11px] font-medium text-slate-400 shrink-0">
                               {t.chat.channelSoon}
@@ -1269,6 +1349,41 @@ export function DualCatalogShowcase({
                       </li>
                     ))}
                   </ul>
+
+                  {telegramLink && (
+                    <div className="pt-2.5 mt-1 border-t border-slate-100 space-y-2">
+                      <p className="text-[11.5px] text-slate-500 leading-snug">
+                        {t.chat.telegramLinkReady}
+                      </p>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <a
+                          href={telegramLink.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-[#2AABEE] hover:bg-[#229ED9] text-white px-3 py-1.5 text-[11.5px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2AABEE]/50"
+                        >
+                          <span>{t.chat.telegramOpenBot(telegramLink.botUsername)}</span>
+                          <ExternalLink className="w-3 h-3 shrink-0" aria-hidden="true" />
+                        </a>
+                        <button
+                          type="button"
+                          onClick={() => void handleCopyTelegramLink()}
+                          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 px-2.5 py-1.5 text-[11.5px] font-medium text-slate-600 transition-colors cursor-pointer"
+                        >
+                          {copiedTelegramLink ? (
+                            <Check className="w-3 h-3 text-emerald-600" aria-hidden="true" />
+                          ) : (
+                            <Copy className="w-3 h-3" aria-hidden="true" />
+                          )}
+                          <span>
+                            {copiedTelegramLink
+                              ? t.chat.telegramLinkCopied
+                              : t.chat.telegramCopyLink}
+                          </span>
+                        </button>
+                      </div>
+                    </div>
+                  )}
 
                   {testChannelNotice && (
                     <p

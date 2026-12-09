@@ -105,7 +105,7 @@ function getGroqApiKey(): string {
   return cleanEnv(process.env.GROQ_API_KEY);
 }
 
-function isRawCoreKey(value: string | undefined): boolean {
+export function isRawCoreKey(value: string | undefined): boolean {
   if (!value) return false;
   const trimmed = value.trim();
   return (
@@ -305,6 +305,81 @@ export function reserveDailyChatAttempt(
     used: nextUsed,
     limit: effectiveLimit,
     cookieHeader,
+    key,
+    reservedCount: nextUsed,
+    enforced,
+  };
+}
+
+export function formatDailyChatLimitReachedMessage(options: {
+  locale: SupportedLocale;
+  planTier: PlanTier;
+  limit: number;
+  planDisplayName?: string;
+}): string {
+  const { locale, planTier, limit, planDisplayName } = options;
+  if (planTier !== 'free') {
+    const planLabel = planDisplayName || planTier;
+    if (locale === 'en') {
+      return `Your daily limit of ${limit} BotVex AI queries on the ${planLabel} plan has been reached.`;
+    }
+    if (locale === 'pt') {
+      return `Seu limite diário de ${limit} consultas no BotVex IA no plano ${planLabel} foi atingido.`;
+    }
+    return `Su límite diario ha sido alcanzado (${limit} consultas de BotVex IA en el plan ${planLabel}).`;
+  }
+
+  if (locale === 'en') {
+    return 'Your daily limit has been reached, upgrade to a premium plan.';
+  }
+  if (locale === 'pt') {
+    return 'Seu limite diário foi atingido, assine um plano premium.';
+  }
+  return 'Su límite diario ha sido alcanzado, pasa a un plan premium.';
+}
+
+export function reserveDailyChatAttemptForActor(
+  actorId: string,
+  carriedUsed = 0,
+  dailyLimit = SEARCH_LINK_IA_DAILY_LIMIT,
+): ReservedChatAttempt | RejectedChatAttempt {
+  const day = getTodayUtcDateString();
+  const effectiveLimit = Math.max(1, Math.trunc(dailyLimit));
+  const enforced = isDailyLimitEnforced();
+  const cleanActor = actorId.trim() || 'anon';
+  const key = `${cleanActor}:${day}`;
+  const ledgerCount =
+    Number.isFinite(carriedUsed) && carriedUsed > 0
+      ? Math.trunc(carriedUsed)
+      : 0;
+  const currentUsed = Math.max(dailyUsageMemory.get(key) ?? 0, ledgerCount);
+
+  if (enforced && currentUsed >= effectiveLimit) {
+    return {
+      allowed: false,
+      day,
+      used: currentUsed,
+      limit: effectiveLimit,
+    };
+  }
+
+  const nextUsed = currentUsed + 1;
+  dailyUsageMemory.set(key, nextUsed);
+
+  if (dailyUsageMemory.size > 5000) {
+    for (const mapKey of dailyUsageMemory.keys()) {
+      if (!mapKey.endsWith(`:${day}`)) {
+        dailyUsageMemory.delete(mapKey);
+      }
+    }
+  }
+
+  return {
+    allowed: true,
+    day,
+    used: nextUsed,
+    limit: effectiveLimit,
+    cookieHeader: '',
     key,
     reservedCount: nextUsed,
     enforced,
@@ -707,17 +782,31 @@ async function resolveWithGroqReasoning(options: {
   throw new Error(lastError);
 }
 
-export async function* streamSearchLinkChat(
+export type SearchLinkChatTurnResult =
+  | {
+      ok: true;
+      products: SearchLinkCoreProduct[];
+      reply: string;
+      totalCatalogProducts: number;
+      coreSource: 'live_core' | 'session_cache';
+    }
+  | {
+      ok: false;
+      status: number;
+      error: string;
+    };
+
+export async function runSearchLinkChatTurn(
   input: SearchLinkChatInput,
-): AsyncGenerator<SearchLinkChatStreamEvent> {
+): Promise<SearchLinkChatTurnResult> {
   const locale: SupportedLocale =
     input.locale === 'en' || input.locale === 'pt' || input.locale === 'es'
       ? input.locale
       : 'en';
   const cleanMessage = sanitizeSingleLineText(input.message, 600);
   if (!cleanMessage) {
-    yield {
-      type: 'error',
+    return {
+      ok: false,
       status: 400,
       error:
         locale === 'en'
@@ -726,13 +815,12 @@ export async function* streamSearchLinkChat(
             ? 'Escreva uma mensagem para consultar o catálogo.'
             : 'Escribe un mensaje para consultar el catálogo.',
     };
-    return;
   }
 
   const groqKey = getGroqApiKey();
   if (!groqKey) {
-    yield {
-      type: 'error',
+    return {
+      ok: false,
       status: 503,
       error:
         locale === 'en'
@@ -741,17 +829,15 @@ export async function* streamSearchLinkChat(
             ? 'O BotVex IA está temporariamente indisponível.'
             : 'BotVex IA no está disponible temporalmente.',
     };
-    return;
   }
 
   const catalog = await resolveCatalogForChat(input);
   if (!catalog.ok) {
-    yield {
-      type: 'error',
+    return {
+      ok: false,
       status: catalog.status,
       error: catalog.error,
     };
-    return;
   }
 
   const history = Array.isArray(input.history)
@@ -777,32 +863,16 @@ export async function* streamSearchLinkChat(
       message: cleanMessage,
     });
 
-    // Emit the reasoned, accurate product images FIRST above the text
-    yield {
-      type: 'products',
+    return {
+      ok: true,
       products: outcome.selectedProducts,
+      reply: outcome.reply,
       totalCatalogProducts: catalog.products.length,
       coreSource: catalog.coreSource,
     };
-
-    // Emit the short friendly reply cleanly below the images
-    yield {
-      type: 'delta',
-      text: outcome.reply,
-    };
-
-    yield {
-      type: 'done',
-      provider: 'groq',
-      dailyLimit: {
-        used: SEARCH_LINK_IA_DAILY_LIMIT,
-        limit: SEARCH_LINK_IA_DAILY_LIMIT,
-        day: getTodayUtcDateString(),
-      },
-    };
   } catch {
-    yield {
-      type: 'error',
+    return {
+      ok: false,
       status: 502,
       error:
         locale === 'en'
@@ -812,4 +882,42 @@ export async function* streamSearchLinkChat(
             : 'No se pudo completar la respuesta de BotVex IA. Intenta de nuevo.',
     };
   }
+}
+
+export async function* streamSearchLinkChat(
+  input: SearchLinkChatInput,
+): AsyncGenerator<SearchLinkChatStreamEvent> {
+  const result = await runSearchLinkChatTurn(input);
+  if (!result.ok) {
+    yield {
+      type: 'error',
+      status: result.status,
+      error: result.error,
+    };
+    return;
+  }
+
+  // Emit the reasoned, accurate product images FIRST above the text
+  yield {
+    type: 'products',
+    products: result.products,
+    totalCatalogProducts: result.totalCatalogProducts,
+    coreSource: result.coreSource,
+  };
+
+  // Emit the short friendly reply cleanly below the images
+  yield {
+    type: 'delta',
+    text: result.reply,
+  };
+
+  yield {
+    type: 'done',
+    provider: 'groq',
+    dailyLimit: {
+      used: SEARCH_LINK_IA_DAILY_LIMIT,
+      limit: SEARCH_LINK_IA_DAILY_LIMIT,
+      day: getTodayUtcDateString(),
+    },
+  };
 }
