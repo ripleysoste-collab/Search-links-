@@ -88,8 +88,8 @@ import {
 } from './lib/accountActions.ts';
 import {
   getSearchLinkIaDailyLimitForTier,
-  releaseDailyChatAttempt,
-  reserveDailyChatAttempt,
+  releaseDailyChatAttemptPersistent,
+  reserveDailyChatAttemptPersistent,
   streamSearchLinkChat,
   type SearchLinkChatTurn,
 } from './lib/searchLinkChat.ts';
@@ -102,6 +102,7 @@ import {
   pruneRouteRateLimiters,
 } from './lib/routeRateLimiter.ts';
 import {
+  detectAiResponseLocaleFromRequest,
   detectLocaleFromRequest,
   type SupportedLocale,
 } from './lib/localeDetection.ts';
@@ -1836,10 +1837,18 @@ async function startServer() {
           ? body.organizationName
           : undefined;
       const userId = authUser.userId;
-      const locale: SupportedLocale =
+      const bodyLocale: SupportedLocale =
         body.locale === 'en' || body.locale === 'pt' || body.locale === 'es'
           ? body.locale
-          : 'es';
+          : 'en';
+      const detectedAi = await detectAiResponseLocaleFromRequest(
+        req.headers,
+        req.socket?.remoteAddress,
+      );
+      const locale: SupportedLocale =
+        detectedAi.source !== 'default' ? detectedAi.locale : bodyLocale;
+      const preferredReplyLanguage =
+        detectedAi.source !== 'default' ? detectedAi.replyLanguageName : null;
       const history = Array.isArray(body.history)
         ? (body.history as SearchLinkChatTurn[])
         : undefined;
@@ -1880,13 +1889,13 @@ async function startServer() {
           ? (await fetchUserFreeUsageLedger(authUser)).freeChatUsed
           : 0;
 
-      const reservation = reserveDailyChatAttempt(
-        req.headers,
-        userId,
-        req.socket?.remoteAddress,
-        carriedChatUsed,
+      const reservation = await reserveDailyChatAttemptPersistent({
+        actorId: userId,
+        headers: req.headers,
+        remoteAddress: req.socket?.remoteAddress,
+        carriedUsed: carriedChatUsed,
         dailyLimit,
-      );
+      });
       if (!reservation.allowed) {
         return res.status(429).json({
           ok: false,
@@ -1921,10 +1930,11 @@ async function startServer() {
           organizationName,
           userId,
           locale,
+          preferredReplyLanguage,
           fallbackProducts,
         })) {
           if (evt.type === 'error' && !headersSentAsStream) {
-            releaseDailyChatAttempt(reservation);
+            await releaseDailyChatAttemptPersistent(reservation);
             return res.status(evt.status).json({
               ok: false,
               error: evt.error,
@@ -1957,7 +1967,7 @@ async function startServer() {
         }
       } catch {
         if (!headersSentAsStream) {
-          releaseDailyChatAttempt(reservation);
+          await releaseDailyChatAttemptPersistent(reservation);
           return res.status(500).json({ ok: false, error: 'Sin respuesta del servidor.' });
         }
       }
@@ -1965,7 +1975,7 @@ async function startServer() {
       if (headersSentAsStream) {
         return res.end();
       }
-      releaseDailyChatAttempt(reservation);
+      await releaseDailyChatAttemptPersistent(reservation);
       return res.status(500).json({ ok: false, error: 'Sin respuesta del servidor.' });
     },
   );
@@ -2002,10 +2012,18 @@ async function startServer() {
           ? req.headers.authorization.replace(/^Bearer\s+/i, '').trim()
           : '';
       const body = (req.body ?? {}) as Record<string, unknown>;
-      const locale: SupportedLocale =
+      const bodyLocale: SupportedLocale =
         body.locale === 'en' || body.locale === 'pt' || body.locale === 'es'
           ? body.locale
-          : 'es';
+          : 'en';
+      const detectedAi = await detectAiResponseLocaleFromRequest(
+        req.headers,
+        req.socket?.remoteAddress,
+      );
+      const locale: SupportedLocale =
+        detectedAi.source !== 'default' ? detectedAi.locale : bodyLocale;
+      const preferredReplyLanguage =
+        detectedAi.source !== 'default' ? detectedAi.replyLanguageName : null;
 
       try {
         const result = await createTelegramTestLink({
@@ -2025,6 +2043,7 @@ async function startServer() {
               ? body.organizationName
               : undefined,
           locale,
+          preferredReplyLanguage,
           fallbackProducts: body.fallbackProducts,
           requestOrigin: getRequestOrigin(req.headers),
         });

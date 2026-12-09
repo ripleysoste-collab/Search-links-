@@ -3,6 +3,7 @@ import type { IncomingHttpHeaders } from 'node:http';
 import type { SupportedLocale } from './localeDetection.ts';
 import type { PlanTier } from './planLimits.ts';
 import {
+  getSupabaseAdminClient,
   resolveSearchLinkCoreEndpoint,
   type SearchLinkCoreProduct,
   type SearchLinkCoreResponse,
@@ -60,6 +61,7 @@ export interface SearchLinkChatInput {
   organizationName?: string;
   userId?: string;
   locale?: SupportedLocale;
+  preferredReplyLanguage?: string | null;
   fallbackProducts?: Array<{
     id?: string;
     nombre: string;
@@ -229,6 +231,7 @@ export interface ReservedChatAttempt {
   key: string;
   reservedCount: number;
   enforced: boolean;
+  persistedActor?: string;
 }
 
 export interface RejectedChatAttempt {
@@ -400,6 +403,150 @@ export function releaseDailyChatAttempt(
   }
 }
 
+function buildSignedChatCookieHeader(
+  headers: IncomingHttpHeaders | undefined,
+  day: string,
+  count: number,
+): string {
+  if (!headers) return '';
+  const signedValue = signChatQuotaCookie(day, count);
+  const proto =
+    typeof headers['x-forwarded-proto'] === 'string'
+      ? headers['x-forwarded-proto']
+      : '';
+  const origin = typeof headers.origin === 'string' ? headers.origin : '';
+  const isHttps =
+    proto.toLowerCase().includes('https') ||
+    origin.toLowerCase().startsWith('https://');
+  const cookieAttrs = isHttps ? 'SameSite=None; Secure' : 'SameSite=Lax';
+  return `${SEARCH_LINK_IA_COOKIE_NAME}=${encodeURIComponent(signedValue)}; Path=/; HttpOnly; ${cookieAttrs}; Max-Age=86400`;
+}
+
+export async function reserveDailyChatAttemptPersistent(options: {
+  actorId: string;
+  headers?: IncomingHttpHeaders;
+  remoteAddress?: string;
+  carriedUsed?: number;
+  dailyLimit?: number;
+}): Promise<ReservedChatAttempt | RejectedChatAttempt> {
+  const day = getTodayUtcDateString();
+  const effectiveLimit = Math.max(
+    1,
+    Math.trunc(options.dailyLimit ?? SEARCH_LINK_IA_DAILY_LIMIT),
+  );
+  const enforced = isDailyLimitEnforced();
+  const cleanActor = options.actorId.trim().slice(0, 120) || 'anon';
+  const key = options.headers
+    ? getQuotaKey(options.headers, cleanActor, options.remoteAddress)
+    : `${cleanActor}:${day}`;
+
+  const cookies = options.headers
+    ? parseCookies(
+        typeof options.headers.cookie === 'string'
+          ? options.headers.cookie
+          : undefined,
+      )
+    : {};
+  const cookieCount = options.headers
+    ? parseChatQuotaCookie(cookies[SEARCH_LINK_IA_COOKIE_NAME], day)
+    : 0;
+  const ledgerCount =
+    typeof options.carriedUsed === 'number' &&
+    Number.isFinite(options.carriedUsed) &&
+    options.carriedUsed > 0
+      ? Math.trunc(options.carriedUsed)
+      : 0;
+  const localMinUsed = Math.max(
+    dailyUsageMemory.get(key) ?? 0,
+    cookieCount,
+    ledgerCount,
+  );
+
+  const admin = getSupabaseAdminClient();
+  if (enforced && admin) {
+    try {
+      const { data, error } = await admin.rpc('reserve_botvex_daily_usage', {
+        p_actor_id: cleanActor,
+        p_day_utc: day,
+        p_min_used: localMinUsed,
+        p_limit: effectiveLimit,
+      });
+      const row = Array.isArray(data) ? data[0] : data;
+      if (
+        !error &&
+        row &&
+        typeof row === 'object' &&
+        typeof (row as { allowed?: unknown }).allowed === 'boolean'
+      ) {
+        const allowed = Boolean((row as { allowed: boolean }).allowed);
+        const rawUsed = (row as { used_count?: unknown }).used_count;
+        const usedCount =
+          typeof rawUsed === 'number' && Number.isFinite(rawUsed)
+            ? Math.max(0, Math.trunc(rawUsed))
+            : localMinUsed;
+        dailyUsageMemory.set(key, usedCount);
+        if (!allowed) {
+          return {
+            allowed: false,
+            day,
+            used: usedCount,
+            limit: effectiveLimit,
+          };
+        }
+        return {
+          allowed: true,
+          day,
+          used: usedCount,
+          limit: effectiveLimit,
+          cookieHeader: buildSignedChatCookieHeader(
+            options.headers,
+            day,
+            usedCount,
+          ),
+          key,
+          reservedCount: usedCount,
+          enforced,
+          persistedActor: cleanActor,
+        };
+      }
+    } catch {
+      // Fall back to in-memory reservation if SQL table/RPC is not yet applied
+    }
+  }
+
+  return options.headers
+    ? reserveDailyChatAttempt(
+        options.headers,
+        cleanActor,
+        options.remoteAddress,
+        options.carriedUsed ?? 0,
+        effectiveLimit,
+      )
+    : reserveDailyChatAttemptForActor(
+        cleanActor,
+        options.carriedUsed ?? 0,
+        effectiveLimit,
+      );
+}
+
+export async function releaseDailyChatAttemptPersistent(
+  reservation: ReservedChatAttempt | null | undefined,
+): Promise<void> {
+  if (!reservation) return;
+  releaseDailyChatAttempt(reservation);
+  if (!reservation.persistedActor) return;
+  const admin = getSupabaseAdminClient();
+  if (!admin) return;
+  try {
+    await admin.rpc('release_botvex_daily_usage', {
+      p_actor_id: reservation.persistedActor,
+      p_day_utc: reservation.day,
+    });
+  } catch {
+    // Non-fatal
+  }
+}
+
 export function consumeDailyLimit(
   headers: IncomingHttpHeaders,
   userId?: string,
@@ -566,6 +713,7 @@ async function resolveWithGroqReasoning(options: {
   orgName: string;
   serviceName: string;
   locale: SupportedLocale;
+  preferredReplyLanguage?: string | null;
   products: SearchLinkCoreProduct[];
   history: SearchLinkChatTurn[];
   message: string;
@@ -597,6 +745,18 @@ async function resolveWithGroqReasoning(options: {
     options.products.slice(0, 100).map((p, idx) => [String(idx + 1), p]),
   );
 
+  const customIpLanguage =
+    options.preferredReplyLanguage &&
+    options.preferredReplyLanguage !== 'Spanish' &&
+    options.preferredReplyLanguage !== 'Portuguese' &&
+    options.preferredReplyLanguage !== 'English'
+      ? sanitizeSingleLineText(options.preferredReplyLanguage, 30)
+      : null;
+
+  const englishRuleLanguage = customIpLanguage
+    ? `Natural, warm, concise ${customIpLanguage} (matching the user's region, 1 or 2 short sentences, max 35 words).`
+    : 'Natural, warm, concise English (1 or 2 short sentences, max 35 words).';
+
   const systemInstruction =
     options.locale === 'en'
       ? `You are BotVex IA, a shopping advisor for "${options.orgName}" (${options.serviceName}).\n` +
@@ -610,7 +770,7 @@ async function resolveWithGroqReasoning(options: {
         `5) If asking for something NOT in the catalog, return product_ids: [] and politely suggest 1 or 2 real options that exist.\n` +
         `6) If it is just a greeting ("hi", "hello"), return product_ids: [] and greet briefly asking what they are looking for.\n\n` +
         `Rules for "reply":\n` +
-        `- Natural, warm, concise English (1 or 2 short sentences, max 35 words).\n` +
+        `- ${englishRuleLanguage}\n` +
         `- When product_ids is non-empty, product images appear right above your text, so never output long lists.`
       : options.locale === 'pt'
         ? `Você é o BotVex IA, consultor da "${options.orgName}" (${options.serviceName}).\n` +
@@ -858,6 +1018,7 @@ export async function runSearchLinkChatTurn(
       orgName: catalog.orgName,
       serviceName: catalog.serviceName,
       locale,
+      preferredReplyLanguage: input.preferredReplyLanguage,
       products: catalog.products,
       history,
       message: cleanMessage,

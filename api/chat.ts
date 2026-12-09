@@ -14,7 +14,10 @@ import {
   streamSearchLinkChat,
   type SearchLinkChatTurn,
 } from '../lib/searchLinkChat.ts';
-import type { SupportedLocale } from '../lib/localeDetection.ts';
+import {
+  detectAiResponseLocaleFromRequest,
+  type SupportedLocale,
+} from '../lib/localeDetection.ts';
 
 interface VercelLikeRequest extends IncomingMessage {
   body?: unknown;
@@ -70,10 +73,18 @@ export default async function handler(req: VercelLikeRequest, res: ServerRespons
       ? body.organizationName
       : undefined;
   const userId = authUser?.userId;
-  const locale: SupportedLocale =
+  const bodyLocale: SupportedLocale =
     body.locale === 'en' || body.locale === 'pt' || body.locale === 'es'
       ? body.locale
       : 'en';
+  const detectedAi = await detectAiResponseLocaleFromRequest(
+    req.headers,
+    req.socket?.remoteAddress,
+  );
+  const locale: SupportedLocale =
+    detectedAi.source !== 'default' ? detectedAi.locale : bodyLocale;
+  const preferredReplyLanguage =
+    detectedAi.source !== 'default' ? detectedAi.replyLanguageName : null;
   const history = Array.isArray(body.history)
     ? (body.history as SearchLinkChatTurn[])
     : undefined;
@@ -134,6 +145,7 @@ export default async function handler(req: VercelLikeRequest, res: ServerRespons
     organizationName,
     userId,
     locale,
+    preferredReplyLanguage,
     fallbackProducts,
   })) {
     if (evt.type === 'error' && !headersSentAsStream) {

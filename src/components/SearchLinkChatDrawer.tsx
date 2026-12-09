@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { ArrowUp, Check, Copy, ExternalLink, Loader2, Package, RotateCcw, X } from 'lucide-react';
+import { ArrowUp, ExternalLink, Loader2, Package, RotateCcw, X } from 'lucide-react';
 import { useI18n } from '../lib/i18n';
 import { resolveApiUrl } from '../lib/apiConfig';
 import { getSupabaseAccessToken } from '../lib/supabaseClient';
-import { requestTelegramTestLink } from '../lib/telegramTestClient';
+import { openTelegramDeepLink, requestTelegramTestLink } from '../lib/telegramTestClient';
 import type { OrganizationServiceItem } from './DesktopOrganizationView';
 import type { PlanTier } from '../lib/accountActionsClient';
 import { ChannelLogoIcon, type TestChannelId } from './ChannelTestLogos';
@@ -57,7 +57,6 @@ export function SearchLinkChatDrawer({
     url: string;
     botUsername: string;
   } | null>(null);
-  const [copiedTelegramLink, setCopiedTelegramLink] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const noticeTimerRef = useRef<number | null>(null);
@@ -123,7 +122,6 @@ export function SearchLinkChatDrawer({
   useEffect(() => {
     setChannelNotice(null);
     setTelegramLink(null);
-    setCopiedTelegramLink(false);
     return () => {
       if (noticeTimerRef.current !== null) {
         window.clearTimeout(noticeTimerRef.current);
@@ -142,17 +140,6 @@ export function SearchLinkChatDrawer({
     }, 5000);
   };
 
-  const handleCopyTelegramLink = async () => {
-    if (!telegramLink?.url || !navigator.clipboard?.writeText) return;
-    try {
-      await navigator.clipboard.writeText(telegramLink.url);
-      setCopiedTelegramLink(true);
-      window.setTimeout(() => setCopiedTelegramLink(false), 2200);
-    } catch {
-      // Ignore clipboard permission denial
-    }
-  };
-
   const handleSelectTestChannel = async (channel: TestChannelId) => {
     if (channel !== 'telegram') {
       setTelegramLink(null);
@@ -167,7 +154,6 @@ export function SearchLinkChatDrawer({
     if (!service || isGeneratingTelegramLink) return;
     setIsGeneratingTelegramLink(true);
     setChannelNotice(null);
-    setCopiedTelegramLink(false);
 
     const res = await requestTelegramTestLink({
       serviceId: service.id,
@@ -190,6 +176,7 @@ export function SearchLinkChatDrawer({
     setIsGeneratingTelegramLink(false);
     if (res.ok) {
       setTelegramLink({ url: res.url, botUsername: res.botUsername });
+      openTelegramDeepLink(res.url);
       return;
     }
 
@@ -508,44 +495,104 @@ export function SearchLinkChatDrawer({
                   </p>
                 </div>
 
-                {/* Compact rounded 3-card channel carousel centered in chat */}
-                <div className="mt-5 w-full max-w-[404px]">
+                {/* Floating side-by-side 3 channel cards with layered shadows & spring motion */}
+                <div className="mt-6 w-full max-w-[420px]">
                   <div
                     role="region"
                     aria-label={t.chat.channelTestCarouselAria}
-                    className="rounded-2xl border border-slate-200/90 bg-slate-50/75 p-1.5 sm:p-2 shadow-[0_8px_24px_-14px_rgba(15,23,42,0.14)]"
+                    className="grid grid-cols-3 gap-2.5 sm:gap-3.5"
                   >
-                    <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
-                      {(
-                        [
-                          { id: 'telegram', name: 'Telegram', active: true },
-                          { id: 'whatsapp', name: 'WhatsApp', active: false },
-                          { id: 'instagram', name: 'Instagram', active: false },
-                        ] as const
-                      ).map((ch) => (
-                        <div
-                          key={ch.id}
-                          className={`min-w-0 rounded-xl border px-2 sm:px-3 py-2.5 sm:py-3 flex flex-col items-center justify-between gap-2 sm:gap-2.5 transition-colors ${
-                            ch.active
-                              ? 'bg-white border-slate-200/95 shadow-[0_2px_8px_-4px_rgba(15,23,42,0.08)]'
-                              : 'bg-white/85 border-slate-200/70'
-                          }`}
-                        >
-                          <div className="flex flex-col items-center gap-1.5 min-w-0 w-full">
-                            <ChannelLogoIcon channel={ch.id} className="w-7 h-7 sm:w-8 sm:h-8" />
-                            <span className="text-[11.5px] sm:text-[12px] font-semibold text-slate-900 tracking-tight truncate max-w-full">
-                              {ch.name}
-                            </span>
+                    {(
+                      [
+                        {
+                          id: 'telegram',
+                          name: 'Telegram',
+                          active: true,
+                          cardShadow:
+                            'shadow-[0_14px_30px_-10px_rgba(42,171,238,0.28),0_4px_12px_-4px_rgba(15,23,42,0.10)] border-[#2AABEE]/25',
+                          glowBg: 'bg-[#2AABEE]/[0.08]',
+                        },
+                        {
+                          id: 'whatsapp',
+                          name: 'WhatsApp',
+                          active: false,
+                          cardShadow:
+                            'shadow-[0_12px_26px_-10px_rgba(15,23,42,0.14),0_2px_8px_-3px_rgba(15,23,42,0.06)] border-slate-200/90',
+                          glowBg: 'bg-emerald-500/[0.07]',
+                        },
+                        {
+                          id: 'instagram',
+                          name: 'Instagram',
+                          active: false,
+                          cardShadow:
+                            'shadow-[0_12px_26px_-10px_rgba(15,23,42,0.14),0_2px_8px_-3px_rgba(15,23,42,0.06)] border-slate-200/90',
+                          glowBg: 'bg-rose-500/[0.07]',
+                        },
+                      ] as const
+                    ).map((ch, idx) => (
+                      <motion.div
+                        key={ch.id}
+                        initial={
+                          shouldReduceMotion
+                            ? { opacity: 0 }
+                            : { opacity: 0, y: 14, scale: 0.94 }
+                        }
+                        animate={
+                          shouldReduceMotion
+                            ? { opacity: 1 }
+                            : { opacity: 1, y: 0, scale: 1 }
+                        }
+                        whileHover={
+                          shouldReduceMotion ? undefined : { y: -5, scale: 1.025 }
+                        }
+                        whileTap={
+                          shouldReduceMotion ? undefined : { scale: 0.97 }
+                        }
+                        transition={
+                          shouldReduceMotion
+                            ? { duration: 0.15 }
+                            : {
+                                type: 'spring',
+                                stiffness: 360,
+                                damping: 24,
+                                delay: idx * 0.06,
+                              }
+                        }
+                        className={`min-w-0 rounded-2xl border bg-white px-2.5 sm:px-3.5 py-3.5 sm:py-4 flex flex-col items-center justify-between gap-3 transition-shadow ${ch.cardShadow}`}
+                      >
+                        <div className="flex flex-col items-center gap-2 min-w-0 w-full">
+                          <div
+                            className={`w-11 h-11 sm:w-12 sm:h-12 rounded-2xl ${ch.glowBg} flex items-center justify-center shadow-[inset_0_1px_1px_rgba(255,255,255,0.85)]`}
+                          >
+                            <ChannelLogoIcon
+                              channel={ch.id}
+                              className="w-7 h-7 sm:w-8 sm:h-8"
+                            />
                           </div>
+                          <span className="text-[12px] sm:text-[12.5px] font-semibold text-slate-900 tracking-tight truncate max-w-full">
+                            {ch.name}
+                          </span>
+                        </div>
 
+                        {ch.id === 'telegram' && telegramLink ? (
+                          <a
+                            href={telegramLink.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="w-full min-h-[32px] rounded-xl px-2 sm:px-2.5 py-1.5 text-[11px] sm:text-[11.5px] font-semibold transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 bg-[#2AABEE] hover:bg-[#229ED9] active:scale-[0.98] text-white shadow-[0_6px_14px_-6px_rgba(42,171,238,0.75)] focus-visible:ring-[#2AABEE]/50 inline-flex items-center justify-center gap-1"
+                          >
+                            <span>{t.chat.testAction}</span>
+                            <ExternalLink className="w-3 h-3 shrink-0" aria-hidden="true" />
+                          </a>
+                        ) : (
                           <button
                             type="button"
                             disabled={ch.id === 'telegram' && isGeneratingTelegramLink}
                             onClick={() => void handleSelectTestChannel(ch.id)}
-                            className={`w-full min-h-[30px] rounded-lg px-2 sm:px-2.5 py-1 text-[11px] sm:text-[11.5px] font-semibold transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 inline-flex items-center justify-center gap-1 disabled:opacity-65 ${
+                            className={`w-full min-h-[32px] rounded-xl px-2 sm:px-2.5 py-1.5 text-[11px] sm:text-[11.5px] font-semibold transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 inline-flex items-center justify-center gap-1 disabled:opacity-65 ${
                               ch.active
-                                ? 'bg-[#2AABEE] hover:bg-[#229ED9] active:scale-[0.98] text-white focus-visible:ring-[#2AABEE]/50'
-                                : 'bg-slate-100 hover:bg-slate-200/75 text-slate-500 focus-visible:ring-slate-400'
+                                ? 'bg-[#2AABEE] hover:bg-[#229ED9] active:scale-[0.98] text-white shadow-[0_6px_14px_-6px_rgba(42,171,238,0.75)] focus-visible:ring-[#2AABEE]/50'
+                                : 'bg-slate-100 hover:bg-slate-200/80 text-slate-500 focus-visible:ring-slate-400'
                             }`}
                           >
                             {ch.id === 'telegram' && isGeneratingTelegramLink ? (
@@ -556,44 +603,27 @@ export function SearchLinkChatDrawer({
                               t.chat.channelSoon
                             )}
                           </button>
-                        </div>
-                      ))}
-                    </div>
+                        )}
+                      </motion.div>
+                    ))}
                   </div>
 
                   {telegramLink && (
-                    <div className="mt-3 rounded-xl border border-[#2AABEE]/30 bg-[#2AABEE]/[0.06] px-3.5 py-2.5 text-left space-y-2">
-                      <p className="text-[11.5px] text-slate-600 leading-snug">
-                        {t.chat.telegramLinkReady}
-                      </p>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <a
-                          href={telegramLink.url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1.5 rounded-lg bg-[#2AABEE] hover:bg-[#229ED9] text-white px-3 py-1.5 text-[11.5px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2AABEE]/50"
-                        >
-                          <span>{t.chat.telegramOpenBot(telegramLink.botUsername)}</span>
-                          <ExternalLink className="w-3 h-3 shrink-0" aria-hidden="true" />
-                        </a>
-                        <button
-                          type="button"
-                          onClick={() => void handleCopyTelegramLink()}
-                          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 px-2.5 py-1.5 text-[11.5px] font-medium text-slate-600 transition-colors cursor-pointer"
-                        >
-                          {copiedTelegramLink ? (
-                            <Check className="w-3 h-3 text-emerald-600" aria-hidden="true" />
-                          ) : (
-                            <Copy className="w-3 h-3" aria-hidden="true" />
-                          )}
-                          <span>
-                            {copiedTelegramLink
-                              ? t.chat.telegramLinkCopied
-                              : t.chat.telegramCopyLink}
-                          </span>
-                        </button>
-                      </div>
-                    </div>
+                    <motion.div
+                      initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 6 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      className="mt-3.5 flex items-center justify-center"
+                    >
+                      <a
+                        href={telegramLink.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-[#2AABEE]/10 hover:bg-[#2AABEE]/15 border border-[#2AABEE]/25 text-[#198BC6] px-3.5 py-1.5 text-[11.5px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2AABEE]/40"
+                      >
+                        <span>{t.chat.telegramOpenBot(telegramLink.botUsername)}</span>
+                        <ExternalLink className="w-3 h-3 shrink-0" aria-hidden="true" />
+                      </a>
+                    </motion.div>
                   )}
 
                   {channelNotice && (

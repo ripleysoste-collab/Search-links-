@@ -54,6 +54,25 @@ function isSafeTelegramDeepLink(rawUrl: unknown): rawUrl is string {
   }
 }
 
+export function openTelegramDeepLink(rawUrl: string): boolean {
+  if (typeof document === 'undefined' || !isSafeTelegramDeepLink(rawUrl)) {
+    return false;
+  }
+  try {
+    const anchor = document.createElement('a');
+    anchor.href = rawUrl.trim();
+    anchor.target = '_blank';
+    anchor.rel = 'noopener noreferrer';
+    anchor.style.display = 'none';
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function buildTelegramFallbackProductsFromPipeline(
   images: CatalogImageItem[],
   mappedResults: Record<string, MappedImageMetadata>,

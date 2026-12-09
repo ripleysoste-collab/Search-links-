@@ -42,6 +42,7 @@ import { useI18n } from '../lib/i18n';
 import { ChannelLogoIcon, type TestChannelId } from './ChannelTestLogos';
 import {
   buildTelegramFallbackProductsFromPipeline,
+  openTelegramDeepLink,
   requestTelegramTestLink,
 } from '../lib/telegramTestClient';
 
@@ -159,7 +160,6 @@ export function MobileCatalogCarousel({
     url: string;
     botUsername: string;
   } | null>(null);
-  const [copiedTelegramLink, setCopiedTelegramLink] = useState(false);
   const copyTimerRef = useRef<number | null>(null);
   const testNoticeTimerRef = useRef<number | null>(null);
   const [mergeStage, setMergeStage] = useState<'idle' | 'merging' | 'unified'>(
@@ -249,7 +249,6 @@ export function MobileCatalogCarousel({
   useEffect(() => {
     setTelegramLink(null);
     setTestChannelNotice(null);
-    setCopiedTelegramLink(false);
   }, [serviceCredentials?.slug, images.length]);
 
   useEffect(() => {
@@ -274,17 +273,6 @@ export function MobileCatalogCarousel({
     }, 5000);
   };
 
-  const handleCopyTelegramLink = async () => {
-    if (!telegramLink?.url || !navigator.clipboard?.writeText) return;
-    try {
-      await navigator.clipboard.writeText(telegramLink.url);
-      setCopiedTelegramLink(true);
-      window.setTimeout(() => setCopiedTelegramLink(false), 2200);
-    } catch {
-      // Ignore clipboard errors
-    }
-  };
-
   const handleSelectTestChannel = async (channel: TestChannelId) => {
     if (channel !== 'telegram') {
       setTelegramLink(null);
@@ -299,7 +287,6 @@ export function MobileCatalogCarousel({
     if (isGeneratingTelegramLink) return;
     setIsGeneratingTelegramLink(true);
     setTestChannelNotice(null);
-    setCopiedTelegramLink(false);
 
     const fallbackProducts = buildTelegramFallbackProductsFromPipeline(
       images,
@@ -321,6 +308,7 @@ export function MobileCatalogCarousel({
     setIsGeneratingTelegramLink(false);
     if (res.ok) {
       setTelegramLink({ url: res.url, botUsername: res.botUsername });
+      openTelegramDeepLink(res.url);
       return;
     }
 
@@ -1819,33 +1807,15 @@ export function MobileCatalogCarousel({
                             <p className="text-[11.5px] text-slate-500 leading-snug">
                               {t.chat.telegramLinkReady}
                             </p>
-                            <div className="flex flex-wrap items-center gap-2">
-                              <a
-                                href={telegramLink.url}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1.5 rounded-lg bg-[#2AABEE] hover:bg-[#229ED9] text-white px-3 py-1.5 text-[11.5px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2AABEE]/50"
-                              >
-                                <span>{t.chat.telegramOpenBot(telegramLink.botUsername)}</span>
-                                <ExternalLink className="w-3 h-3 shrink-0" aria-hidden="true" />
-                              </a>
-                              <button
-                                type="button"
-                                onClick={() => void handleCopyTelegramLink()}
-                                className="inline-flex items-center gap-1 rounded-lg border border-slate-900/[0.12] bg-white/80 hover:bg-white px-2.5 py-1.5 text-[11.5px] font-medium text-slate-600 transition-colors cursor-pointer"
-                              >
-                                {copiedTelegramLink ? (
-                                  <Check className="w-3 h-3 text-emerald-600" aria-hidden="true" />
-                                ) : (
-                                  <Copy className="w-3 h-3" aria-hidden="true" />
-                                )}
-                                <span>
-                                  {copiedTelegramLink
-                                    ? t.chat.telegramLinkCopied
-                                    : t.chat.telegramCopyLink}
-                                </span>
-                              </button>
-                            </div>
+                            <a
+                              href={telegramLink.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1.5 rounded-lg bg-[#2AABEE] hover:bg-[#229ED9] text-white px-3 py-1.5 text-[11.5px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2AABEE]/50"
+                            >
+                              <span>{t.chat.telegramOpenBot(telegramLink.botUsername)}</span>
+                              <ExternalLink className="w-3 h-3 shrink-0" aria-hidden="true" />
+                            </a>
                           </div>
                         )}
 

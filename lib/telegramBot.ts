@@ -17,8 +17,8 @@ import {
   formatDailyChatLimitReachedMessage,
   getSearchLinkIaDailyLimitForTier,
   isRawCoreKey,
-  releaseDailyChatAttempt,
-  reserveDailyChatAttemptForActor,
+  releaseDailyChatAttemptPersistent,
+  reserveDailyChatAttemptPersistent,
   runSearchLinkChatTurn,
   type SearchLinkChatTurn,
 } from './searchLinkChat.ts';
@@ -27,6 +27,9 @@ import {
   getSupabaseServerConfig,
   type SearchLinkCoreProduct,
 } from './supabaseServer.ts';
+
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 export interface TelegramFallbackProductInput {
   id?: string;
@@ -50,6 +53,7 @@ export interface TelegramCatalogSession {
   serviceName: string;
   organizationName: string;
   locale: SupportedLocale;
+  preferredReplyLanguage?: string | null;
   fallbackProducts: TelegramFallbackProductInput[];
   createdAt: number;
   expiresAt: number;
@@ -570,6 +574,324 @@ async function fetchUserServiceFallbackFromSupabase(options: {
   }
 }
 
+async function persistSessionCodeToSupabase(
+  session: TelegramCatalogSession,
+): Promise<void> {
+  const admin = getSupabaseAdminClient();
+  if (!admin) return;
+  try {
+    const safeServiceUuid =
+      session.serviceId && UUID_PATTERN.test(session.serviceId)
+        ? session.serviceId
+        : null;
+    await admin.from('telegram_bot_codigos').upsert(
+      {
+        start_code: session.token,
+        user_id: session.userId,
+        servicio_id: safeServiceUuid,
+        service_slug: session.serviceSlug ?? null,
+        service_name: session.serviceName,
+        organization_name: session.organizationName,
+        locale: session.locale,
+        preferred_reply_language: session.preferredReplyLanguage ?? null,
+        plan_tier: session.planTier,
+        is_admin_account: session.isAdminAccount,
+        fallback_products: session.fallbackProducts.slice(0, 100),
+        expires_at: new Date(session.expiresAt).toISOString(),
+      },
+      { onConflict: 'start_code' },
+    );
+  } catch {
+    // Non-fatal if migration hasn't been executed yet
+  }
+}
+
+async function fetchSessionCodeFromSupabase(
+  startCode: string,
+): Promise<TelegramCatalogSession | null> {
+  const admin = getSupabaseAdminClient();
+  if (!admin) return null;
+  try {
+    const { data, error } = await admin
+      .from('telegram_bot_codigos')
+      .select(
+        'start_code, user_id, servicio_id, service_slug, service_name, organization_name, locale, preferred_reply_language, plan_tier, is_admin_account, fallback_products, expires_at, created_at',
+      )
+      .eq('start_code', startCode)
+      .maybeSingle();
+
+    if (error || !data || typeof data.user_id !== 'string') return null;
+    const expiresAtMs = Date.parse(String(data.expires_at || ''));
+    if (!Number.isFinite(expiresAtMs) || expiresAtMs <= Date.now()) {
+      return null;
+    }
+
+    const serviceId =
+      typeof data.servicio_id === 'string' ? data.servicio_id : undefined;
+    const serviceSlug =
+      typeof data.service_slug === 'string' ? data.service_slug : undefined;
+    let fallbackProducts = sanitizeFallbackProducts(data.fallback_products);
+    let serviceName = sanitizeLine(data.service_name, 80) || 'Catalog';
+    let organizationName =
+      sanitizeLine(data.organization_name, 80) || 'Search Link';
+
+    if (fallbackProducts.length === 0 && (serviceId || serviceSlug)) {
+      const dbCatalog = await fetchServiceProductsByAdmin({
+        userId: data.user_id,
+        serviceId,
+        serviceSlug,
+      });
+      if (dbCatalog.products.length > 0) {
+        fallbackProducts = dbCatalog.products;
+      }
+      if (dbCatalog.serviceName) serviceName = dbCatalog.serviceName;
+      if (dbCatalog.organizationName) {
+        organizationName = dbCatalog.organizationName;
+      }
+    }
+
+    const planRaw = String(data.plan_tier || 'free');
+    const planTier: PlanTier =
+      planRaw === 'plus' ||
+      planRaw === 'plus_max' ||
+      planRaw === 'pro' ||
+      planRaw === 'pro_max'
+        ? planRaw
+        : 'free';
+
+    const session: TelegramCatalogSession = {
+      token: String(data.start_code),
+      userId: data.user_id,
+      userEmail: '',
+      planTier,
+      isAdminAccount: Boolean(data.is_admin_account),
+      serviceId,
+      serviceSlug,
+      serviceName,
+      organizationName,
+      locale: normalizeLocale(data.locale),
+      preferredReplyLanguage:
+        typeof data.preferred_reply_language === 'string'
+          ? data.preferred_reply_language
+          : null,
+      fallbackProducts,
+      createdAt: Date.parse(String(data.created_at || '')) || Date.now(),
+      expiresAt: expiresAtMs,
+    };
+
+    telegramSessions.set(session.token, session);
+    schedulePersistState();
+    return session;
+  } catch {
+    return null;
+  }
+}
+
+async function fetchServiceProductsByAdmin(options: {
+  userId: string;
+  serviceId?: string;
+  serviceSlug?: string;
+}): Promise<{
+  serviceName?: string;
+  organizationName?: string;
+  products: TelegramFallbackProductInput[];
+}> {
+  const admin = getSupabaseAdminClient();
+  if (!admin || (!options.serviceId && !options.serviceSlug)) {
+    return { products: [] };
+  }
+  try {
+    let srvQuery = admin
+      .from('servicios')
+      .select('id, nombre, public_slug')
+      .eq('user_id', options.userId);
+    if (options.serviceId && UUID_PATTERN.test(options.serviceId)) {
+      srvQuery = srvQuery.eq('id', options.serviceId);
+    } else if (options.serviceSlug) {
+      srvQuery = srvQuery.eq('public_slug', options.serviceSlug);
+    }
+    const { data: srvRow } = await srvQuery.maybeSingle();
+    if (!srvRow || typeof srvRow.id !== 'string') {
+      return { products: [] };
+    }
+    const [{ data: prodRows }, { data: orgRow }] = await Promise.all([
+      admin
+        .from('servicio_productos')
+        .select('id, nombre, categoria, subcategoria, descripcion, image_url')
+        .eq('servicio_id', srvRow.id)
+        .order('position', { ascending: true })
+        .limit(100),
+      admin
+        .from('organizacion')
+        .select('nombre')
+        .eq('user_id', options.userId)
+        .maybeSingle(),
+    ]);
+
+    const products: TelegramFallbackProductInput[] = (prodRows ?? [])
+      .filter((p) => p && typeof p.nombre === 'string' && p.nombre.trim())
+      .map((p) => {
+        const cat = sanitizeLine(p.categoria, 50) || 'General';
+        const sub =
+          sanitizeLine((p as Record<string, unknown>).subcategoria, 60) || cat;
+        const imgUrl = typeof p.image_url === 'string' ? p.image_url.trim() : '';
+        return {
+          id: String(p.id),
+          nombre: sanitizeLine(p.nombre, 100),
+          categoria: cat,
+          subcategoria: sub,
+          descripcion: sanitizeLine(p.descripcion, 240),
+          imagen_url: imgUrl || undefined,
+          url: imgUrl || undefined,
+        };
+      });
+
+    return {
+      serviceName:
+        typeof srvRow.nombre === 'string'
+          ? sanitizeLine(srvRow.nombre, 80)
+          : undefined,
+      organizationName:
+        orgRow && typeof orgRow.nombre === 'string'
+          ? sanitizeLine(orgRow.nombre, 80)
+          : undefined,
+      products,
+    };
+  } catch {
+    return { products: [] };
+  }
+}
+
+async function persistChatBindingToSupabase(
+  binding: TelegramChatBinding,
+): Promise<void> {
+  const admin = getSupabaseAdminClient();
+  if (!admin) return;
+  try {
+    const safeServiceUuid =
+      binding.serviceId && UUID_PATTERN.test(binding.serviceId)
+        ? binding.serviceId
+        : null;
+    await admin.from('telegram_bot_chats').upsert(
+      {
+        chat_id: binding.chatId,
+        start_code: binding.token,
+        user_id: binding.userId,
+        servicio_id: safeServiceUuid,
+        service_slug: binding.serviceSlug ?? null,
+        service_name: binding.serviceName,
+        organization_name: binding.organizationName,
+        locale: binding.locale,
+        preferred_reply_language: binding.preferredReplyLanguage ?? null,
+        plan_tier: binding.planTier,
+        is_admin_account: binding.isAdminAccount,
+        history: binding.history.slice(-6),
+        fallback_products: binding.fallbackProducts.slice(0, 100),
+        bound_at: new Date(binding.boundAt).toISOString(),
+        last_message_at: new Date(binding.lastMessageAt).toISOString(),
+      },
+      { onConflict: 'chat_id' },
+    );
+  } catch {
+    // Non-fatal
+  }
+}
+
+async function fetchChatBindingFromSupabase(
+  chatId: string,
+): Promise<TelegramChatBinding | null> {
+  const admin = getSupabaseAdminClient();
+  if (!admin) return null;
+  try {
+    const { data, error } = await admin
+      .from('telegram_bot_chats')
+      .select(
+        'chat_id, start_code, user_id, servicio_id, service_slug, service_name, organization_name, locale, preferred_reply_language, plan_tier, is_admin_account, history, fallback_products, bound_at, last_message_at',
+      )
+      .eq('chat_id', chatId)
+      .maybeSingle();
+
+    if (error || !data || typeof data.user_id !== 'string') return null;
+    const serviceId =
+      typeof data.servicio_id === 'string' ? data.servicio_id : undefined;
+    const serviceSlug =
+      typeof data.service_slug === 'string' ? data.service_slug : undefined;
+    let fallbackProducts = sanitizeFallbackProducts(data.fallback_products);
+    let serviceName = sanitizeLine(data.service_name, 80) || 'Catalog';
+    let organizationName =
+      sanitizeLine(data.organization_name, 80) || 'Search Link';
+
+    if (fallbackProducts.length === 0 && (serviceId || serviceSlug)) {
+      const dbCatalog = await fetchServiceProductsByAdmin({
+        userId: data.user_id,
+        serviceId,
+        serviceSlug,
+      });
+      if (dbCatalog.products.length > 0) {
+        fallbackProducts = dbCatalog.products;
+      }
+      if (dbCatalog.serviceName) serviceName = dbCatalog.serviceName;
+      if (dbCatalog.organizationName) {
+        organizationName = dbCatalog.organizationName;
+      }
+    }
+
+    const planRaw = String(data.plan_tier || 'free');
+    const planTier: PlanTier =
+      planRaw === 'plus' ||
+      planRaw === 'plus_max' ||
+      planRaw === 'pro' ||
+      planRaw === 'pro_max'
+        ? planRaw
+        : 'free';
+
+    const history: SearchLinkChatTurn[] = Array.isArray(data.history)
+      ? data.history
+          .filter(
+            (t): t is SearchLinkChatTurn =>
+              Boolean(t) &&
+              typeof t === 'object' &&
+              ((t as Record<string, unknown>).role === 'user' ||
+                (t as Record<string, unknown>).role === 'assistant') &&
+              typeof (t as Record<string, unknown>).text === 'string',
+          )
+          .slice(-6)
+      : [];
+
+    const now = Date.now();
+    const binding: TelegramChatBinding = {
+      chatId: String(data.chat_id),
+      token:
+        typeof data.start_code === 'string' ? data.start_code : `restored_${chatId}`,
+      userId: data.user_id,
+      userEmail: '',
+      planTier,
+      isAdminAccount: Boolean(data.is_admin_account),
+      serviceId,
+      serviceSlug,
+      serviceName,
+      organizationName,
+      locale: normalizeLocale(data.locale),
+      preferredReplyLanguage:
+        typeof data.preferred_reply_language === 'string'
+          ? data.preferred_reply_language
+          : null,
+      fallbackProducts,
+      history,
+      createdAt: now,
+      expiresAt: now + SESSION_TTL_MS,
+      boundAt: Date.parse(String(data.bound_at || '')) || now,
+      lastMessageAt: Date.parse(String(data.last_message_at || '')) || now,
+    };
+
+    telegramChatBindings.set(binding.chatId, binding);
+    schedulePersistState();
+    return binding;
+  } catch {
+    return null;
+  }
+}
+
 export async function createTelegramTestLink(input: {
   userId: string;
   userEmail: string;
@@ -581,6 +903,7 @@ export async function createTelegramTestLink(input: {
   serviceName?: string;
   organizationName?: string;
   locale?: SupportedLocale;
+  preferredReplyLanguage?: string | null;
   fallbackProducts?: unknown;
   requestOrigin?: string;
 }): Promise<
@@ -669,6 +992,7 @@ export async function createTelegramTestLink(input: {
     serviceName: serviceName || 'Catálogo',
     organizationName: organizationName || 'Search Link',
     locale: normalizeLocale(input.locale),
+    preferredReplyLanguage: input.preferredReplyLanguage ?? null,
     fallbackProducts,
     createdAt: now,
     expiresAt: now + SESSION_TTL_MS,
@@ -676,6 +1000,7 @@ export async function createTelegramTestLink(input: {
 
   telegramSessions.set(startCode, session);
   schedulePersistState();
+  await persistSessionCodeToSupabase(session);
 
   return {
     ok: true,
@@ -916,14 +1241,26 @@ export async function handleTelegramWebhookUpdate(
         : '';
   const trimmedText = rawText.trim();
   const telegramLangLocale = normalizeLocale(msg.from?.language_code);
-  const existingBinding = telegramChatBindings.get(chatId);
+  let existingBinding = telegramChatBindings.get(chatId);
+  if (!existingBinding) {
+    const restored = await fetchChatBindingFromSupabase(chatId);
+    if (restored) {
+      existingBinding = restored;
+    }
+  }
 
   // 1. Handle /start [code] — ALWAYS respond with automated greeting, never leave chat blank
   const startMatch = trimmedText.match(/^\/start(?:@[A-Za-z0-9_]+)?(?:\s+([A-Za-z0-9_-]{1,64}))?$/i);
   if (startMatch) {
     const startCode = (startMatch[1] || '').trim();
     if (startCode) {
-      const session = telegramSessions.get(startCode);
+      let session = telegramSessions.get(startCode);
+      if (!session || session.expiresAt <= Date.now()) {
+        const dbSession = await fetchSessionCodeFromSupabase(startCode);
+        if (dbSession) {
+          session = dbSession;
+        }
+      }
       if (session && session.expiresAt > Date.now()) {
         const now = Date.now();
         const binding: TelegramChatBinding = {
@@ -935,6 +1272,7 @@ export async function handleTelegramWebhookUpdate(
         };
         telegramChatBindings.set(chatId, binding);
         schedulePersistState();
+        void persistChatBindingToSupabase(binding);
 
         await sendTelegramText(
           botToken,
@@ -999,7 +1337,7 @@ export async function handleTelegramWebhookUpdate(
     return;
   }
 
-  // 5. Enforce shared daily account query limit (5 / 20 / 50 / 120 / 250)
+  // 5. Enforce shared daily account query limit (5 / 20 / 50 / 120 / 250) backed by DB + RAM
   const dailyLimit = getSearchLinkIaDailyLimitForTier(
     existingBinding.planTier,
     existingBinding.isAdminAccount,
@@ -1009,11 +1347,11 @@ export async function handleTelegramWebhookUpdate(
       ? await fetchFreeChatUsedByAdmin(existingBinding.userEmail)
       : 0;
 
-  const reservation = reserveDailyChatAttemptForActor(
-    existingBinding.userId || `tg:${chatId}`,
-    carriedChatUsed,
+  const reservation = await reserveDailyChatAttemptPersistent({
+    actorId: existingBinding.userId || `tg:${chatId}`,
+    carriedUsed: carriedChatUsed,
     dailyLimit,
-  );
+  });
 
   if (!reservation.allowed) {
     const limitMessage = formatDailyChatLimitReachedMessage({
@@ -1032,6 +1370,21 @@ export async function handleTelegramWebhookUpdate(
     action: 'typing',
   });
 
+  if (
+    !existingBinding.apiKey &&
+    existingBinding.fallbackProducts.length === 0 &&
+    (existingBinding.serviceId || existingBinding.serviceSlug)
+  ) {
+    const dbCatalog = await fetchServiceProductsByAdmin({
+      userId: existingBinding.userId,
+      serviceId: existingBinding.serviceId,
+      serviceSlug: existingBinding.serviceSlug,
+    });
+    if (dbCatalog.products.length > 0) {
+      existingBinding.fallbackProducts = dbCatalog.products;
+    }
+  }
+
   const result = await runSearchLinkChatTurn({
     message: trimmedText,
     history: existingBinding.history,
@@ -1041,11 +1394,12 @@ export async function handleTelegramWebhookUpdate(
     organizationName: existingBinding.organizationName,
     userId: existingBinding.userId,
     locale: existingBinding.locale,
+    preferredReplyLanguage: existingBinding.preferredReplyLanguage,
     fallbackProducts: existingBinding.fallbackProducts,
   });
 
   if (!result.ok) {
-    releaseDailyChatAttempt(reservation);
+    await releaseDailyChatAttemptPersistent(reservation);
     await sendTelegramText(botToken, chatId, result.error);
     return;
   }
@@ -1057,6 +1411,7 @@ export async function handleTelegramWebhookUpdate(
   ].slice(-6);
   existingBinding.lastMessageAt = Date.now();
   schedulePersistState();
+  void persistChatBindingToSupabase(existingBinding);
 
   const publicOrigin = resolvePublicHttpsOrigin(preferredOrigin);
   await deliverProductReplyToTelegram({

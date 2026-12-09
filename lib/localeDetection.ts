@@ -108,11 +108,76 @@ export function parseAcceptLanguageLocale(
   return null;
 }
 
+export interface AiResponseLocaleResult {
+  locale: SupportedLocale;
+  countryCode: string | null;
+  replyLanguageName: string | null;
+  source: 'geo' | 'header' | 'default';
+}
+
+const IP_COUNTRY_CACHE_TTL_MS = 6 * 60 * 60 * 1000;
+const MAX_IP_COUNTRY_CACHE_ENTRIES = 2000;
+const ipCountryCache = new Map<
+  string,
+  { countryCode: string | null; expiresAt: number }
+>();
+
+const COUNTRY_LANGUAGE_NAME_OVERRIDES: Record<string, string> = {
+  FR: 'French',
+  MC: 'French',
+  DE: 'German',
+  AT: 'German',
+  IT: 'Italian',
+  SM: 'Italian',
+  JP: 'Japanese',
+  KR: 'Korean',
+  CN: 'Chinese',
+  TW: 'Chinese',
+  NL: 'Dutch',
+  RU: 'Russian',
+  PL: 'Polish',
+  TR: 'Turkish',
+  SA: 'Arabic',
+  AE: 'Arabic',
+  EG: 'Arabic',
+  MA: 'Arabic',
+  SE: 'Swedish',
+  NO: 'Norwegian',
+  DK: 'Danish',
+  FI: 'Finnish',
+  GR: 'Greek',
+  RO: 'Romanian',
+  UA: 'Ukrainian',
+  ID: 'Indonesian',
+  TH: 'Thai',
+  VN: 'Vietnamese',
+};
+
+export function mapCountryToLanguageName(
+  countryCode: string | null | undefined,
+): string | null {
+  if (!countryCode) return null;
+  const upper = countryCode.trim().toUpperCase();
+  if (SPANISH_COUNTRIES.has(upper)) return 'Spanish';
+  if (PORTUGUESE_COUNTRIES.has(upper)) return 'Portuguese';
+  if (COUNTRY_LANGUAGE_NAME_OVERRIDES[upper]) {
+    return COUNTRY_LANGUAGE_NAME_OVERRIDES[upper];
+  }
+  return 'English';
+}
+
 async function lookupCountryByIp(ip: string): Promise<string | null> {
   if (!ip || isPrivateOrInternalIp(ip)) return null;
 
+  const now = Date.now();
+  const cached = ipCountryCache.get(ip);
+  if (cached && cached.expiresAt > now) {
+    return cached.countryCode;
+  }
+
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 700);
+  let resolved: string | null = null;
   try {
     const response = await fetch(
       `https://ipapi.co/${encodeURIComponent(ip)}/country/`,
@@ -121,14 +186,82 @@ async function lookupCountryByIp(ip: string): Promise<string | null> {
         headers: { Accept: 'text/plain' },
       },
     );
-    if (!response.ok) return null;
-    const text = await response.text();
-    return normalizeCountryCode(text);
+    if (response.ok) {
+      const text = await response.text();
+      resolved = normalizeCountryCode(text);
+    }
   } catch {
-    return null;
+    resolved = null;
   } finally {
     clearTimeout(timer);
   }
+
+  if (ipCountryCache.size >= MAX_IP_COUNTRY_CACHE_ENTRIES) {
+    const oldest = ipCountryCache.keys().next().value;
+    if (oldest) ipCountryCache.delete(oldest);
+  }
+  ipCountryCache.set(ip, {
+    countryCode: resolved,
+    expiresAt: now + IP_COUNTRY_CACHE_TTL_MS,
+  });
+
+  return resolved;
+}
+
+export async function detectAiResponseLocaleFromRequest(
+  headers: IncomingHttpHeaders,
+  remoteAddress?: string,
+): Promise<AiResponseLocaleResult> {
+  const headerCountry =
+    normalizeCountryCode(readHeaderString(headers, 'cf-ipcountry')) ||
+    normalizeCountryCode(readHeaderString(headers, 'x-vercel-ip-country')) ||
+    normalizeCountryCode(readHeaderString(headers, 'x-country-code'));
+
+  if (headerCountry) {
+    return {
+      locale: mapCountryToLocale(headerCountry),
+      countryCode: headerCountry,
+      replyLanguageName: mapCountryToLanguageName(headerCountry),
+      source: 'geo',
+    };
+  }
+
+  const clientIp = getClientIp(headers, remoteAddress);
+  if (clientIp && !isPrivateOrInternalIp(clientIp)) {
+    const ipCountry = await lookupCountryByIp(clientIp);
+    if (ipCountry) {
+      return {
+        locale: mapCountryToLocale(ipCountry),
+        countryCode: ipCountry,
+        replyLanguageName: mapCountryToLanguageName(ipCountry),
+        source: 'geo',
+      };
+    }
+  }
+
+  const headerLocale = parseAcceptLanguageLocale(
+    readHeaderString(headers, 'accept-language'),
+  );
+  if (headerLocale) {
+    return {
+      locale: headerLocale,
+      countryCode: null,
+      replyLanguageName:
+        headerLocale === 'es'
+          ? 'Spanish'
+          : headerLocale === 'pt'
+            ? 'Portuguese'
+            : 'English',
+      source: 'header',
+    };
+  }
+
+  return {
+    locale: 'en',
+    countryCode: null,
+    replyLanguageName: 'English',
+    source: 'default',
+  };
 }
 
 export async function detectLocaleFromRequest(
