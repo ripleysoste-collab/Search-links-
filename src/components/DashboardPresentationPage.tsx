@@ -1,14 +1,40 @@
-import { useState } from 'react';
+import { useState, type CSSProperties } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { ArrowRight, ArrowUpRight, Layers, Paperclip, Plus, Send } from 'lucide-react';
 import carElectricSedan from '../assets/images/car_electric_sedan_1795004872845.jpg';
 import carLuxurySuv from '../assets/images/car_luxury_suv_1795004873558.jpg';
+import catBurger from '../assets/images/cat_burger_1794774386629.jpg';
 import catChair from '../assets/images/cat_chair_1794774388745.jpg';
 import catHeadphones from '../assets/images/cat_headphones_1794774386382.jpg';
+import catMug from '../assets/images/cat_mug_1794774389939.jpg';
+import catPerfume from '../assets/images/cat_perfume_1794774388613.jpg';
+import catPizza from '../assets/images/cat_pizza_1794774388665.jpg';
 import catPlant from '../assets/images/cat_plant_1794774389702.jpg';
 import catSunglasses from '../assets/images/cat_sunglasses_1794774388676.jpg';
 import catWatch from '../assets/images/cat_watch_1794774386848.jpg';
+import ff01Cheeseburger from '../assets/images/ff_01_cheeseburger.jpg';
+import ff02PepperoniPizza from '../assets/images/ff_02_pepperoni_pizza.jpg';
+import ff03FrenchFries from '../assets/images/ff_03_french_fries.jpg';
+import ff04HotDog from '../assets/images/ff_04_hot_dog.jpg';
+import ff05FriedChicken from '../assets/images/ff_05_fried_chicken.jpg';
+import ff06BuffaloWings from '../assets/images/ff_06_buffalo_wings.jpg';
+import ff07OnionRings from '../assets/images/ff_07_onion_rings.jpg';
+import ff08StreetTacos from '../assets/images/ff_08_street_tacos.jpg';
+import ff09ChickenBurrito from '../assets/images/ff_09_chicken_burrito.jpg';
+import ff10ChickenQuesadilla from '../assets/images/ff_10_chicken_quesadilla.jpg';
+import ff11ChickenWrap from '../assets/images/ff_11_chicken_wrap.jpg';
+import ff12ClubSandwich from '../assets/images/ff_12_club_sandwich.jpg';
+import ff13SubSandwich from '../assets/images/ff_13_sub_sandwich.jpg';
+import ff14ChocolateShake from '../assets/images/ff_14_chocolate_shake.jpg';
+import ff15GlazedDonut from '../assets/images/ff_15_glazed_donut.jpg';
 import gamingKeyboardMate from '../assets/images/gaming_keyboard_mate_1795004873748.jpg';
+import officeErgonomicChair from '../assets/images/office_ergonomic_chair_1795004874135.jpg';
+import prodBotanicalCandle from '../assets/images/prod_botanical_candle_1796855017746.jpg';
+import prodCeramicLamp from '../assets/images/prod_ceramic_lamp_1796855015961.jpg';
+import prodEspressoBag from '../assets/images/prod_espresso_bag_1796855017155.jpg';
+import prodLeatherTote from '../assets/images/prod_leather_tote_1796855016650.jpg';
+import prodVintageCamera from '../assets/images/prod_vintage_camera_1796855017258.jpg';
+import skincareSerumGlass from '../assets/images/skincare_serum_glass_1795004874985.jpg';
 import whiteCourtSneaker from '../assets/images/white_court_sneaker_1795003832742.jpg';
 import whiteRunnerSneaker from '../assets/images/white_runner_sneaker_1795003832857.jpg';
 import {
@@ -161,134 +187,135 @@ interface FanCardSpec {
   ];
 }
 
+// Each chat card uses its own distinct brand, category, and non-repeated studio product imagery
 const FAN_CARDS: FanCardSpec[] = [
   {
     id: 'whatsapp',
     label: 'WhatsApp',
-    storeName: 'Veloce Shoes',
+    storeName: 'Terracotta Coffee',
     subline: 'WhatsApp Catalog',
-    userPrompt: 'White sneakers?',
-    botIntro: 'Two models ready in stock:',
+    userPrompt: 'Specialty beans & mugs?',
+    botIntro: 'Freshly roasted in stock:',
     inputPlaceholder: 'Message',
     timestamp: '10:42',
     desktopArcClass: 'md:-rotate-[5deg] md:translate-y-5 md:z-10',
     mobileArcClass: 'max-md:-rotate-[2.5deg] max-md:translate-y-2',
     items: [
       {
-        src: whiteCourtSneaker,
-        alt: 'Minimalist white court sneaker',
-        title: 'Court Low',
-        price: '$118',
+        src: prodEspressoBag,
+        alt: 'Matte terracotta specialty coffee bean bag',
+        title: 'Ethiopia Guji',
+        price: '$22',
       },
       {
-        src: whiteRunnerSneaker,
-        alt: 'White athletic running sneaker',
-        title: 'Aero Run',
-        price: '$134',
+        src: catMug,
+        alt: 'Handcrafted ceramic stoneware coffee mug',
+        title: 'Stoneware Mug',
+        price: '$28',
       },
     ],
   },
   {
     id: 'instagram',
     label: 'Instagram',
-    storeName: 'nua.studio',
+    storeName: 'maison.sol',
     subline: 'Instagram DM',
-    userPrompt: 'Watches & shades?',
-    botIntro: 'Latest drops from our studio:',
+    userPrompt: 'Botanical gift picks?',
+    botIntro: 'Studio favorites ready today:',
     inputPlaceholder: 'Message...',
     timestamp: '14:18',
     desktopArcClass: 'md:-rotate-[2.5deg] md:translate-y-1.5 md:z-20',
     mobileArcClass: 'max-md:-rotate-[1deg] max-md:translate-y-0.5',
     items: [
       {
-        src: catWatch,
-        alt: 'Steel minimalist wristwatch',
-        title: 'Chrono Steel',
-        price: '$240',
+        src: skincareSerumGlass,
+        alt: 'Amber glass botanical facial serum',
+        title: 'Repair Serum',
+        price: '$64',
       },
       {
-        src: catSunglasses,
-        alt: 'Dark acetate sunglasses',
-        title: 'Solar Frame',
-        price: '$145',
+        src: prodBotanicalCandle,
+        alt: 'Amber apothecary scented candle with brass lid',
+        title: 'Santal Candle',
+        price: '$46',
       },
     ],
   },
   {
     id: 'telegram',
     label: 'Telegram',
-    storeName: 'Apex Motors',
+    storeName: 'Kino Carry',
     subline: 'Telegram Bot',
-    userPrompt: 'Electric lineup?',
-    botIntro: 'Available electric vehicles:',
+    userPrompt: 'Weekend travel gear?',
+    botIntro: 'Curated carry editions:',
     inputPlaceholder: 'Write a message...',
     timestamp: '11:05',
     desktopArcClass: 'md:rotate-0 md:-translate-y-2.5 md:z-30',
     mobileArcClass: 'max-md:rotate-0 max-md:-translate-y-1 max-md:z-20',
     items: [
       {
-        src: carElectricSedan,
-        alt: 'Electric touring sedan',
-        title: 'Touring EV',
-        price: '$48k',
+        src: prodLeatherTote,
+        alt: 'Full-grain cognac leather minimalist tote bag',
+        title: 'Cognac Tote',
+        price: '$310',
       },
       {
-        src: carLuxurySuv,
-        alt: 'Luxury electric SUV',
-        title: 'Apex SUV',
-        price: '$62k',
+        src: prodVintageCamera,
+        alt: 'Silver and black 35mm rangefinder camera',
+        title: 'Rangefinder M3',
+        price: '$1,280',
       },
     ],
   },
   {
     id: 'messenger',
     label: 'Messenger',
-    storeName: 'Casa Nórdica',
+    storeName: 'Forma Living',
     subline: 'Messenger',
-    userPrompt: 'Oak chairs?',
-    botIntro: 'Ready for express delivery:',
+    userPrompt: 'Desk lamp & seating?',
+    botIntro: 'Ready for express dispatch:',
     inputPlaceholder: 'Aa',
     timestamp: '16:20',
     desktopArcClass: 'md:rotate-[2.5deg] md:translate-y-1.5 md:z-20',
     mobileArcClass: 'max-md:rotate-[1deg] max-md:translate-y-0.5',
     items: [
       {
-        src: catChair,
-        alt: 'Nordic oak lounge chair',
-        title: 'Oak Lounge',
-        price: '$320',
+        src: prodCeramicLamp,
+        alt: 'Cream ceramic mushroom table lamp on stone',
+        title: 'Cream Lamp',
+        price: '$195',
       },
       {
-        src: catPlant,
-        alt: 'Ceramic studio planter',
-        title: 'Clay Planter',
-        price: '$48',
+        src: officeErgonomicChair,
+        alt: 'Ergonomic neutral studio task chair',
+        title: 'Studio Chair',
+        price: '$440',
       },
     ],
   },
   {
     id: 'discord',
     label: 'Discord',
-    storeName: '#catalog-bot',
+    storeName: '#crave-order',
     subline: 'Discord App',
-    userPrompt: '/catalog studio gear',
-    botIntro: 'BotVex · Indexed Match',
-    inputPlaceholder: 'Message #catalog-bot',
+    userPrompt: '/menu burger & shake',
+    botIntro: 'BotVex · Kitchen Match',
+    inputPlaceholder: 'Message #crave-order',
     timestamp: '21:10',
     desktopArcClass: 'md:rotate-[5deg] md:translate-y-5 md:z-10',
     mobileArcClass: 'max-md:rotate-[2.5deg] max-md:translate-y-2',
     items: [
       {
-        src: catHeadphones,
-        alt: 'Wireless studio headphones',
-        title: 'Studio ANC',
-        price: '$290',
+        src: ff01Cheeseburger,
+        alt: 'Double smash cheeseburger on toasted brioche',
+        title: 'Brioche Melt',
+        price: '$14',
       },
       {
-        src: gamingKeyboardMate,
-        alt: 'Compact mechanical keyboard',
-        title: 'Tactile 75%',
-        price: '$165',
+        src: ff14ChocolateShake,
+        alt: 'Dark chocolate milkshake in tall glass',
+        title: 'Cocoa Shake',
+        price: '$8',
       },
     ],
   },
@@ -529,6 +556,376 @@ function StaticChatFanCard({
   );
 }
 
+interface CloudStreamParticle {
+  id: string;
+  src: string;
+  alt: string;
+  yOffsetPx: number;
+  durationSec: number;
+  delaySec: number;
+  rotateDeg: number;
+  scale: number;
+  staticPos: number;
+}
+
+const STREAM_SOURCE_IMAGES: Array<{ src: string; alt: string }> = [
+  { src: prodEspressoBag, alt: 'Artisan specialty coffee bag' },
+  { src: whiteCourtSneaker, alt: 'White court leather sneaker' },
+  { src: prodLeatherTote, alt: 'Cognac full-grain leather tote' },
+  { src: skincareSerumGlass, alt: 'Botanical facial serum bottle' },
+  { src: ff08StreetTacos, alt: 'Artisan street tacos platter' },
+  { src: prodCeramicLamp, alt: 'Sculptural cream ceramic lamp' },
+  { src: carElectricSedan, alt: 'Electric touring sedan' },
+  { src: catHeadphones, alt: 'Wireless studio headphones' },
+  { src: prodBotanicalCandle, alt: 'Amber glass scented candle' },
+  { src: catWatch, alt: 'Minimalist steel chronograph watch' },
+  { src: ff01Cheeseburger, alt: 'Brioche smash cheeseburger' },
+  { src: prodVintageCamera, alt: 'Classic 35mm rangefinder camera' },
+  { src: catChair, alt: 'Minimalist Nordic lounge chair' },
+  { src: whiteRunnerSneaker, alt: 'White running sneaker' },
+  { src: ff15GlazedDonut, alt: 'Artisan glazed donut' },
+  { src: catPerfume, alt: 'Glass botanical fragrance bottle' },
+  { src: gamingKeyboardMate, alt: 'Compact mechanical keyboard' },
+  { src: catSunglasses, alt: 'Dark acetate frame sunglasses' },
+  { src: ff02PepperoniPizza, alt: 'Stone-baked pepperoni pizza' },
+  { src: officeErgonomicChair, alt: 'Ergonomic studio task chair' },
+  { src: carLuxurySuv, alt: 'Luxury electric SUV' },
+  { src: catMug, alt: 'Ceramic stoneware coffee mug' },
+  { src: ff14ChocolateShake, alt: 'Rich cocoa milkshake' },
+  { src: catPlant, alt: 'Indoor studio plant in ceramic pot' },
+  { src: ff05FriedChicken, alt: 'Crispy seasoned fried chicken' },
+  { src: catBurger, alt: 'Signature gourmet burger' },
+  { src: ff09ChickenBurrito, alt: 'Grilled wrapped burrito' },
+  { src: catPizza, alt: 'Artisan wood-fired pizza' },
+  { src: ff03FrenchFries, alt: 'Golden seasoned french fries' },
+  { src: ff12ClubSandwich, alt: 'Toasted artisan club sandwich' },
+  { src: ff06BuffaloWings, alt: 'Glazed buffalo wings' },
+  { src: ff10ChickenQuesadilla, alt: 'Crisp folded quesadilla' },
+  { src: ff04HotDog, alt: 'Classic gourmet hot dog' },
+  { src: ff07OnionRings, alt: 'Crispy golden onion rings' },
+  { src: ff11ChickenWrap, alt: 'Fresh grilled artisan wrap' },
+  { src: ff13SubSandwich, alt: 'Baked hero sub sandwich' },
+];
+
+// 5 spread lanes emitting continuously out of the cloud across 36 distinct photos
+const LANE_Y_OFFSETS = [-176, -92, 0, 92, 176];
+const LANE_DURATIONS = [8.6, 7.4, 9.2, 7.9, 8.8];
+const LANE_ROTATIONS = [-5, 3.5, -2.5, 4.5, -4];
+
+const CLOUD_STREAM_PARTICLES: CloudStreamParticle[] = STREAM_SOURCE_IMAGES.map(
+  (img, idx) => {
+    const lane = idx % LANE_Y_OFFSETS.length;
+    const slotInLane = Math.floor(idx / LANE_Y_OFFSETS.length);
+    const itemsInLane = Math.ceil(STREAM_SOURCE_IMAGES.length / LANE_Y_OFFSETS.length);
+    const durationSec = LANE_DURATIONS[lane];
+    // Negative delay pre-seeds the stream evenly across all 36 photos on first paint
+    const phase = (slotInLane + lane * 0.21) / itemsInLane;
+    const delaySec = -Number((phase * durationSec).toFixed(2));
+    const jitterY = ((idx % 3) - 1) * 14;
+    const scale = 0.88 + (idx % 4) * 0.06;
+
+    return {
+      id: `cloud-thumb-${idx}`,
+      src: img.src,
+      alt: img.alt,
+      yOffsetPx: LANE_Y_OFFSETS[lane] + jitterY,
+      durationSec,
+      delaySec,
+      rotateDeg: LANE_ROTATIONS[lane] + (idx % 2 === 0 ? 1.5 : -1.5),
+      scale,
+      staticPos: 0.12 + ((idx * 17) % 72) / 100,
+    };
+  },
+);
+
+function CloudStreamTile({ particle }: { particle: CloudStreamParticle }) {
+  const [failed, setFailed] = useState(false);
+
+  const customVars = {
+    '--emit-y': `${particle.yOffsetPx}px`,
+    '--emit-dur': `${particle.durationSec}s`,
+    '--emit-delay': `${particle.delaySec}s`,
+    '--emit-rot': `${particle.rotateDeg}deg`,
+    '--emit-scale': String(particle.scale),
+    '--static-pos': String(particle.staticPos),
+  } as CSSProperties;
+
+  return (
+    <div
+      style={customVars}
+      className="botvex-cloud-stream-item pointer-events-none select-none absolute left-0 top-1/2 -mt-6 sm:-mt-7 w-11 h-11 sm:w-14 sm:h-14 lg:w-[60px] lg:h-[60px] rounded-xl bg-white p-0.5 shadow-[0_12px_26px_-8px_rgba(15,23,42,0.22)] ring-1 ring-slate-900/[0.08] overflow-hidden"
+    >
+      {failed ? (
+        <div className="w-full h-full rounded-[10px] bg-emerald-50 flex items-center justify-center text-emerald-600">
+          <Layers className="w-4 h-4" aria-hidden="true" />
+        </div>
+      ) : (
+        <img
+          src={particle.src}
+          alt={particle.alt}
+          loading="lazy"
+          decoding="async"
+          referrerPolicy="no-referrer"
+          onError={() => setFailed(true)}
+          className="w-full h-full rounded-[10px] object-cover"
+        />
+      )}
+    </div>
+  );
+}
+
+function CloudConsumptionSection({
+  reduceMotion,
+}: {
+  reduceMotion: boolean | null;
+}) {
+  return (
+    <motion.section
+      id="cloud-stream"
+      aria-labelledby="cloud-stream-heading"
+      initial={reduceMotion ? { opacity: 1 } : { opacity: 0, y: 36 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, amount: 0.14 }}
+      transition={{
+        duration: reduceMotion ? 0 : 0.65,
+        ease: [0.22, 1, 0.36, 1],
+      }}
+      className="relative w-full py-10 sm:py-14 lg:py-16"
+    >
+      {/* Editorial Lead-In */}
+      <div className="max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 mb-6 sm:mb-8">
+        <div className="max-w-2xl space-y-2.5">
+          <p className="text-[12.5px] font-medium text-emerald-700">
+            Live Cloud Consumption & Asset Delivery
+          </p>
+          <h2
+            id="cloud-stream-heading"
+            className="text-[clamp(1.75rem,3vw,2.65rem)] font-semibold tracking-[-0.025em] leading-[1.12] text-slate-950 [text-wrap:balance]"
+          >
+            Ingested in the cloud, emitted as real catalog media.
+          </h2>
+          <p className="text-[14.5px] sm:text-[15.5px] leading-[1.6] text-slate-600 max-w-[54ch]">
+            Every catalog image is compressed to WebP, absorbed into global edge
+            storage, and streamed in real time to your API endpoints.
+          </p>
+        </div>
+      </div>
+
+      {/* Large Open Background Animation Stage — No boxed frame, full presence on Phone & Desktop */}
+      <div
+        aria-label="Continuous cloud ingestion and real product miniature stream animation"
+        className="relative w-full max-w-[1440px] mx-auto h-[400px] sm:h-[470px] lg:h-[540px] overflow-hidden [--emit-x:260px] sm:[--emit-x:500px] md:[--emit-x:660px] lg:[--emit-x:840px] xl:[--emit-x:1020px] [--emit-spread:0.7] sm:[--emit-spread:0.86] lg:[--emit-spread:1]"
+        style={{
+          maskImage:
+            'linear-gradient(to right, black 0%, black 86%, transparent 100%)',
+          WebkitMaskImage:
+            'linear-gradient(to right, black 0%, black 86%, transparent 100%)',
+        }}
+      >
+        {/* Soft Ambient Radial Glow Behind Big Cloud */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute left-2 sm:left-8 lg:left-14 top-1/2 -translate-y-1/2 w-[220px] h-[220px] sm:w-[320px] sm:h-[320px] lg:w-[400px] lg:h-[400px] rounded-full bg-emerald-400/18 blur-3xl z-0"
+        />
+
+        {/* Delicate Curved Flow Arcs Guiding Miniatures Out of the Cloud */}
+        <svg
+          viewBox="0 0 1200 500"
+          fill="none"
+          aria-hidden="true"
+          preserveAspectRatio="none"
+          className="pointer-events-none select-none absolute inset-0 w-full h-full z-10 opacity-55"
+        >
+          <path
+            d="M250 250 C440 220, 680 95, 1180 68"
+            stroke="#10b981"
+            strokeOpacity="0.24"
+            strokeWidth="1.25"
+            strokeDasharray="4 6"
+          />
+          <path
+            d="M250 250 C460 232, 700 165, 1180 154"
+            stroke="#0f172a"
+            strokeOpacity="0.12"
+            strokeWidth="1.15"
+            strokeDasharray="3 6"
+          />
+          <path
+            d="M250 250 L1180 250"
+            stroke="#10b981"
+            strokeOpacity="0.28"
+            strokeWidth="1.3"
+            strokeDasharray="4 6"
+          />
+          <path
+            d="M250 250 C460 268, 700 335, 1180 346"
+            stroke="#0f172a"
+            strokeOpacity="0.12"
+            strokeWidth="1.15"
+            strokeDasharray="3 6"
+          />
+          <path
+            d="M250 250 C440 280, 680 405, 1180 432"
+            stroke="#10b981"
+            strokeOpacity="0.24"
+            strokeWidth="1.25"
+            strokeDasharray="4 6"
+          />
+        </svg>
+
+        {/* Infinite Stream Emitter Anchor Positioned Inside the Right Rim of the Cloud */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute left-[118px] sm:left-[182px] md:left-[215px] lg:left-[265px] xl:left-[305px] top-0 bottom-0 right-0 z-20"
+        >
+          {CLOUD_STREAM_PARTICLES.map((particle) => (
+            <CloudStreamTile key={particle.id} particle={particle} />
+          ))}
+        </div>
+
+        {/* Large Sculptural Architectural Cloud on the Left — Breathing & Consuming */}
+        <div className="pointer-events-none select-none absolute left-1 sm:left-6 lg:left-12 xl:left-16 top-1/2 -translate-y-1/2 z-30">
+          <motion.div
+            animate={
+              reduceMotion
+                ? undefined
+                : {
+                    scale: [1, 1.028, 1],
+                  }
+            }
+            transition={
+              reduceMotion
+                ? undefined
+                : {
+                    duration: 3.4,
+                    repeat: Infinity,
+                    ease: 'easeInOut',
+                  }
+            }
+            className="relative w-[178px] sm:w-[258px] md:w-[300px] lg:w-[355px] xl:w-[395px] will-change-transform"
+          >
+            {/* Subtle Continuous Consumption Pulse Ring */}
+            {!reduceMotion && (
+              <motion.div
+                aria-hidden="true"
+                animate={{
+                  scale: [0.92, 1.08, 0.92],
+                  opacity: [0.18, 0.45, 0.18],
+                }}
+                transition={{
+                  duration: 3.4,
+                  repeat: Infinity,
+                  ease: 'easeInOut',
+                }}
+                className="absolute inset-4 rounded-full border border-emerald-500/35 blur-[1px]"
+              />
+            )}
+
+            <svg
+              viewBox="0 0 260 175"
+              fill="none"
+              aria-hidden="true"
+              className="w-full h-auto drop-shadow-[0_24px_48px_rgba(15,23,42,0.12)]"
+            >
+              <defs>
+                <linearGradient
+                  id="botvex-big-cloud-fill"
+                  x1="36"
+                  y1="26"
+                  x2="225"
+                  y2="145"
+                  gradientUnits="userSpaceOnUse"
+                >
+                  <stop offset="0%" stopColor="#ffffff" stopOpacity="0.96" />
+                  <stop offset="55%" stopColor="#f4fbf7" stopOpacity="0.92" />
+                  <stop offset="100%" stopColor="#e6f7ef" stopOpacity="0.88" />
+                </linearGradient>
+              </defs>
+
+              {/* Soft Translucent Volumetric Cloud Body */}
+              <path
+                d="M94 134 H64 C41 134 25 117.5 25 96 C25 76.5 39 60.2 58.2 56.8 C64.2 32.1 86.5 14 113.2 14 C137.8 14 159 29.2 166.7 51 C172.6 48.1 179.3 46.5 186.5 46.5 C212 46.5 232.2 66.1 232.2 90.8 C244.1 94.6 252.2 105.7 252.2 118.8 C252.2 128.2 244.5 134 233.8 134 H174 H94 Z"
+                fill="url(#botvex-big-cloud-fill)"
+              />
+
+              {/* Delicate Inner Emerald Contour */}
+              <path
+                d="M72 114 C54 114 42 101 42 85 C42 71 52 59.4 66 57 C71.5 38.5 89 25.5 109.5 25.5 C129.5 25.5 146.2 36.8 153 53 C158.2 50.2 164.2 48.7 170.5 48.7 C190.5 48.7 206.5 64 206.5 83.2 C219.8 85.4 228.8 95.3 228.8 107.4 C228.8 120.4 217.8 130.5 203.2 130.5"
+                stroke="#10b981"
+                strokeOpacity="0.45"
+                strokeWidth="1.35"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+
+              {/* Primary Crisp Architectural Cloud Outline */}
+              <path
+                d="M94 134 H64 C41 134 25 117.5 25 96 C25 76.5 39 60.2 58.2 56.8 C64.2 32.1 86.5 14 113.2 14 C137.8 14 159 29.2 166.7 51 C172.6 48.1 179.3 46.5 186.5 46.5 C212 46.5 232.2 66.1 232.2 90.8 C244.1 94.6 252.2 105.7 252.2 118.8 C252.2 128.2 244.5 134 233.8 134 H174"
+                stroke="#0f172a"
+                strokeWidth="2.1"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+
+              {/* Bottom Intake Bridge & Consumption Stream Lines */}
+              <path
+                d="M103 134 Q134 128 165 134"
+                stroke="#0f172a"
+                strokeOpacity="0.28"
+                strokeWidth="1.4"
+                strokeDasharray="3.5 4.5"
+                strokeLinecap="round"
+              />
+
+              <path
+                d="M106 30.5 C115 27.6 125.5 29.2 133.5 34.2"
+                stroke="#0f172a"
+                strokeOpacity="0.2"
+                strokeWidth="1.3"
+                strokeLinecap="round"
+              />
+
+              <line
+                x1="108"
+                y1="141"
+                x2="115"
+                y2="165"
+                stroke="#0f172a"
+                strokeOpacity="0.16"
+                strokeWidth="1.25"
+                strokeDasharray="2.5 4"
+                strokeLinecap="round"
+              />
+              <line
+                x1="134"
+                y1="138"
+                x2="134"
+                y2="168"
+                stroke="#10b981"
+                strokeOpacity="0.38"
+                strokeWidth="1.4"
+                strokeDasharray="2.5 4"
+                strokeLinecap="round"
+              />
+              <line
+                x1="160"
+                y1="141"
+                x2="153"
+                y2="165"
+                stroke="#0f172a"
+                strokeOpacity="0.16"
+                strokeWidth="1.25"
+                strokeDasharray="2.5 4"
+                strokeLinecap="round"
+              />
+            </svg>
+          </motion.div>
+        </div>
+      </div>
+    </motion.section>
+  );
+}
+
 export function DashboardPresentationPage({
   isAuthenticated,
   onOpenAuth,
@@ -554,9 +951,9 @@ export function DashboardPresentationPage({
           'radial-gradient(circle at 85% 88%, rgba(16,185,129,0.13) 0%, transparent 56%), radial-gradient(circle at 16% 18%, rgba(16,185,129,0.08) 0%, transparent 54%), linear-gradient(180deg, #f8fcfa 0%, #f4fbf7 52%, #f2fbf6 100%)',
       }}
     >
-      {/* Top Bar — Brand left, Privacy + Terms + compact Get Started right */}
-      <header className="sticky top-0 z-40 w-full backdrop-blur-md bg-[#f8fcfa]/75 border-b border-slate-900/[0.06]">
-        <div className="max-w-[1360px] mx-auto px-3.5 sm:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between gap-2.5 sm:gap-8">
+      {/* Transparent Top Bar Floating Directly on the Mint Interface (No White Box) */}
+      <header className="relative z-40 w-full bg-transparent">
+        <div className="max-w-[1360px] mx-auto px-3.5 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2.5 sm:gap-8">
           {/* Zone 1: Brand Wordmark */}
           <button
             type="button"
@@ -567,11 +964,25 @@ export function DashboardPresentationPage({
             <SearchLinkLogo onDarkBackground={false} size="sm" />
           </button>
 
-          {/* Zone 2: Clean single-line legal navigation */}
+          {/* Zone 2: Clean Curated Documentation & Legal Links */}
           <nav
-            aria-label="Legal navigation"
-            className="flex items-center gap-3 sm:gap-7 text-[12.5px] sm:text-[13.5px] font-medium text-slate-600"
+            aria-label="Documentation and legal navigation"
+            className="flex items-center gap-3 sm:gap-6 lg:gap-7 text-[12px] sm:text-[13.5px] font-medium text-slate-600"
           >
+            <button
+              type="button"
+              onClick={() => onOpenDocumentation('implementation-guide')}
+              className="py-2 hover:text-slate-950 hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:underline"
+            >
+              Guides
+            </button>
+            <button
+              type="button"
+              onClick={() => onOpenDocumentation('subscriptions')}
+              className="hidden sm:inline-block py-2 hover:text-slate-950 hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:underline"
+            >
+              Quotas
+            </button>
             <button
               type="button"
               onClick={() => onOpenDocumentation('privacy')}
@@ -588,7 +999,7 @@ export function DashboardPresentationPage({
             </button>
           </nav>
 
-          {/* Zone 3: Small "Get Started" CTA */}
+          {/* Zone 3: Small "Get Started" Button Floating Directly on Canvas */}
           <div className="shrink-0">
             <button
               type="button"
@@ -601,90 +1012,96 @@ export function DashboardPresentationPage({
         </div>
       </header>
 
-      {/* First Screen Stage — Balanced Hero Copy + 5 Fanned Chat Cards */}
-      <main className="relative z-10 flex-1 w-full max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 py-7 sm:py-10 lg:py-12 flex items-center">
+      {/* Main Page Flow */}
+      <main className="relative z-10 flex-1 w-full">
+        {/* 1. First Screen Stage — Hero Copy + 5 Fanned Distinct Chat Cards */}
         <section
           aria-labelledby="dashboard-hero-title"
-          className="w-full grid grid-cols-1 min-[1200px]:grid-cols-12 items-center gap-10 min-[1200px]:gap-8"
+          className="w-full max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 pt-4 pb-10 sm:pt-8 sm:pb-14 lg:min-h-[calc(100dvh-72px)] lg:flex lg:items-center"
         >
-          {/* Left Column: Core Idea of the Platform */}
-          <motion.div
-            initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: 14 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{
-              duration: shouldReduceMotion ? 0 : 0.45,
-              ease: [0.22, 1, 0.36, 1],
-            }}
-            className="min-[1200px]:col-span-4 space-y-6 max-w-xl"
-          >
-            <div className="space-y-4">
-              <p className="text-[12.5px] font-medium text-slate-500">
-                BotVex API by Search Link Core
-              </p>
+          <div className="w-full grid grid-cols-1 min-[1200px]:grid-cols-12 items-center gap-10 min-[1200px]:gap-8">
+            {/* Left Column: Platform Proposition */}
+            <motion.div
+              initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: 14 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{
+                duration: shouldReduceMotion ? 0 : 0.45,
+                ease: [0.22, 1, 0.36, 1],
+              }}
+              className="min-[1200px]:col-span-4 space-y-6 max-w-xl"
+            >
+              <div className="space-y-4">
+                <p className="text-[12.5px] font-medium text-slate-500">
+                  BotVex API by Search Link Core
+                </p>
 
-              <h1
-                id="dashboard-hero-title"
-                className="text-[clamp(2.15rem,3.4vw,3.1rem)] font-semibold tracking-[-0.03em] leading-[1.06] text-slate-950 [text-wrap:balance]"
-              >
-                One visual catalog API for every messaging channel.
-              </h1>
+                <h1
+                  id="dashboard-hero-title"
+                  className="text-[clamp(2.15rem,3.4vw,3.1rem)] font-semibold tracking-[-0.03em] leading-[1.06] text-slate-950 [text-wrap:balance]"
+                >
+                  One visual catalog API for every messaging channel.
+                </h1>
 
-              <p className="text-[15px] sm:text-[15.5px] leading-[1.65] text-slate-600 max-w-[44ch]">
-                Turn any store link or product batch into structured, fast-loading
-                catalogs stored in WebP. Connect one REST endpoint so automated
-                bots deliver real product cards inside WhatsApp, Instagram,
-                Telegram, Messenger, and Discord.
-              </p>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-4 pt-1">
-              <button
-                type="button"
-                onClick={handlePrimaryStart}
-                className="inline-flex items-center gap-2 px-5 py-2.5 min-h-[42px] rounded-full bg-slate-950 hover:bg-slate-800 text-white text-[13.5px] font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer shadow-[0_12px_26px_-10px_rgba(15,23,42,0.35)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-950 focus-visible:ring-offset-2"
-              >
-                <span>{isAuthenticated ? 'Open Workspace' : 'Get Started'}</span>
-                <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
-              </button>
-
-              <button
-                type="button"
-                onClick={onOpenWorkspace}
-                className="inline-flex items-center gap-1.5 py-2 text-[13.5px] font-medium text-slate-700 hover:text-slate-950 hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                <span>Try URL extractor</span>
-                <ArrowUpRight className="w-4 h-4 shrink-0" aria-hidden="true" />
-              </button>
-            </div>
-
-            <p className="text-[12px] text-slate-500">
-              REST JSON endpoints · WebP asset optimization · Multi-agent AI indexing
-            </p>
-          </motion.div>
-
-          {/* Right Column: 5 Fanned Static Channel Chat Cards */}
-          <div className="min-[1200px]:col-span-8 w-full">
-            <div className="-mx-4 px-4 md:mx-0 md:px-0">
-              <div
-                aria-label="Supported messaging platforms visual showcase"
-                className="flex flex-nowrap items-center justify-start md:justify-center gap-3 md:gap-2.5 xl:gap-3 overflow-x-auto md:overflow-visible px-2 pt-5 pb-8 md:py-8 snap-x snap-mandatory [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-              >
-                {FAN_CARDS.map((card, index) => (
-                  <StaticChatFanCard
-                    key={card.id}
-                    card={card}
-                    index={index}
-                    reduceMotion={shouldReduceMotion}
-                  />
-                ))}
+                <p className="text-[15px] sm:text-[15.5px] leading-[1.65] text-slate-600 max-w-[44ch]">
+                  Turn any store link or product batch into structured, fast-loading
+                  catalogs stored in WebP. Connect one REST endpoint so automated
+                  bots deliver real product cards inside WhatsApp, Instagram,
+                  Telegram, Messenger, and Discord.
+                </p>
               </div>
-            </div>
 
-            <p className="mt-1 text-center min-[1200px]:text-right text-[11.5px] text-slate-500">
-              WhatsApp · Instagram · Telegram · Messenger · Discord
-            </p>
+              <div className="flex flex-wrap items-center gap-4 pt-1">
+                <button
+                  type="button"
+                  onClick={handlePrimaryStart}
+                  className="inline-flex items-center gap-2 px-5 py-2.5 min-h-[42px] rounded-full bg-slate-950 hover:bg-slate-800 text-white text-[13.5px] font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer shadow-[0_12px_26px_-10px_rgba(15,23,42,0.35)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-950 focus-visible:ring-offset-2"
+                >
+                  <span>{isAuthenticated ? 'Open Workspace' : 'Get Started'}</span>
+                  <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={onOpenWorkspace}
+                  className="inline-flex items-center gap-1.5 py-2 text-[13.5px] font-medium text-slate-700 hover:text-slate-950 hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <span>Try URL extractor</span>
+                  <ArrowUpRight className="w-4 h-4 shrink-0" aria-hidden="true" />
+                </button>
+              </div>
+
+              <p className="text-[12px] text-slate-500">
+                REST JSON endpoints · WebP asset optimization · Multi-agent AI indexing
+              </p>
+            </motion.div>
+
+            {/* Right Column: 5 Fanned Static Channel Chat Cards */}
+            <div className="min-[1200px]:col-span-8 w-full">
+              <div className="-mx-4 px-4 md:mx-0 md:px-0">
+                <div
+                  aria-label="Supported messaging platforms visual showcase"
+                  className="flex flex-nowrap items-center justify-start md:justify-center gap-3 md:gap-2.5 xl:gap-3 overflow-x-auto md:overflow-visible px-2 pt-5 pb-8 md:py-8 snap-x snap-mandatory [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                >
+                  {FAN_CARDS.map((card, index) => (
+                    <StaticChatFanCard
+                      key={card.id}
+                      card={card}
+                      index={index}
+                      reduceMotion={shouldReduceMotion}
+                    />
+                  ))}
+                </div>
+              </div>
+
+              <p className="mt-1 text-center min-[1200px]:text-right text-[11.5px] text-slate-500">
+                WhatsApp · Instagram · Telegram · Messenger · Discord
+              </p>
+            </div>
           </div>
         </section>
+
+        {/* 2. Scroll-Triggered Cloud Consumption & Infinite Miniatures Stream */}
+        <CloudConsumptionSection reduceMotion={shouldReduceMotion} />
       </main>
     </div>
   );
