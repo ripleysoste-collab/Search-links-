@@ -29,6 +29,7 @@ import type {
 import { LIGHT_TOKEN_CLASSES, tokenizeJsonLine } from './MobileJsonEditorModal';
 import { ResilientCatalogImage } from './ResilientCatalogImage';
 import { useI18n } from '../lib/i18n';
+import { ChannelLogoIcon, type TestChannelId } from './ChannelTestLogos';
 
 export interface ServiceCredentialsDisplay {
   serviceName?: string;
@@ -267,6 +268,10 @@ export function DualCatalogShowcase({
   );
   const [exportingPdfKind, setExportingPdfKind] =
     useState<CatalogPdfExportKind | null>(null);
+  const [testChannelNotice, setTestChannelNotice] = useState<string | null>(
+    null,
+  );
+  const testNoticeTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     if (isReadOnlyReplay) {
@@ -365,6 +370,34 @@ export function DualCatalogShowcase({
       totalProducts: images.length,
       locale,
     });
+  };
+
+  useEffect(() => {
+    return () => {
+      if (testNoticeTimerRef.current !== null) {
+        window.clearTimeout(testNoticeTimerRef.current);
+      }
+    };
+  }, []);
+
+  const handleSelectTestChannel = (channel: TestChannelId) => {
+    const names: Record<TestChannelId, string> = {
+      telegram: 'Telegram',
+      whatsapp: 'WhatsApp',
+      instagram: 'Instagram',
+    };
+    setTestChannelNotice(
+      channel === 'telegram'
+        ? t.chat.telegramPendingSetup
+        : t.chat.channelComingSoonNotice(names[channel]),
+    );
+    if (testNoticeTimerRef.current !== null) {
+      window.clearTimeout(testNoticeTimerRef.current);
+    }
+    testNoticeTimerRef.current = window.setTimeout(() => {
+      setTestChannelNotice(null);
+      testNoticeTimerRef.current = null;
+    }, 4000);
   };
 
   // Fullscreen edge-to-edge image viewer state
@@ -1162,6 +1195,89 @@ export function DualCatalogShowcase({
                       </button>
                     </li>
                   </ul>
+                </section>
+              </motion.div>
+            )}
+
+            {/* Fourth left card below Productividad: Pruebas (Telegram / WhatsApp / Instagram) */}
+            {hasLifecycleUnlocked && (
+              <motion.div
+                initial={
+                  shouldReduceMotion || isReadOnlyReplay
+                    ? false
+                    : { opacity: 0, y: 12 }
+                }
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+                className="shrink-0 flex flex-col pt-0.5"
+              >
+                <h2 className="text-sm font-semibold text-white tracking-tight mb-2 pl-1 drop-shadow-[0_1px_10px_rgba(0,0,0,0.65)] shrink-0">
+                  {t.pipeline.stageTestsTitle}
+                </h2>
+                <section
+                  aria-label={t.pipeline.stageTestsTitle}
+                  className="w-full rounded-3xl bg-white border border-white/85 shadow-[0_20px_50px_-12px_rgba(0,0,0,0.45)] px-5 py-3"
+                >
+                  <ul className="divide-y divide-slate-100/90">
+                    {(
+                      [
+                        {
+                          id: 'telegram',
+                          label: t.pipeline.testChannelActions.telegram,
+                          active: true,
+                        },
+                        {
+                          id: 'whatsapp',
+                          label: t.pipeline.testChannelActions.whatsapp,
+                          active: false,
+                        },
+                        {
+                          id: 'instagram',
+                          label: t.pipeline.testChannelActions.instagram,
+                          active: false,
+                        },
+                      ] as const
+                    ).map((channel) => (
+                      <li key={`desktop-test-channel-${channel.id}`}>
+                        <button
+                          type="button"
+                          onClick={() => handleSelectTestChannel(channel.id)}
+                          className={`group w-full py-2.5 text-left text-[13.5px] transition-colors cursor-pointer flex items-center justify-between gap-3 focus-visible:outline-none focus-visible:underline ${
+                            channel.active
+                              ? 'font-medium text-blue-600 hover:text-blue-700 active:opacity-70'
+                              : 'font-normal text-slate-600 hover:text-slate-900'
+                          }`}
+                        >
+                          <span className="flex items-center gap-2.5 min-w-0">
+                            <ChannelLogoIcon
+                              channel={channel.id}
+                              className="w-5 h-5 shrink-0"
+                            />
+                            <span className="truncate">{channel.label}</span>
+                          </span>
+                          {channel.active ? (
+                            <ArrowRight
+                              className="w-3.5 h-3.5 text-blue-500/80 group-hover:translate-x-0.5 transition-transform shrink-0"
+                              aria-hidden="true"
+                            />
+                          ) : (
+                            <span className="text-[11px] font-medium text-slate-400 shrink-0">
+                              {t.chat.channelSoon}
+                            </span>
+                          )}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+
+                  {testChannelNotice && (
+                    <p
+                      role="status"
+                      className="pt-2 mt-1 border-t border-slate-100 text-[11.5px] text-slate-500 leading-snug"
+                    >
+                      {testChannelNotice}
+                    </p>
+                  )}
                 </section>
               </motion.div>
             )}

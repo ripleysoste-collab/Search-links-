@@ -1,18 +1,18 @@
-import catBackpack from '../assets/images/cat_backpack_1794774389556.jpg';
-import catBurger from '../assets/images/cat_burger_1794774386629.jpg';
-import catCake from '../assets/images/cat_cake_1794774389136.jpg';
-import catCamera from '../assets/images/cat_camera_1794774387996.jpg';
-import catChair from '../assets/images/cat_chair_1794774388745.jpg';
-import catCoffee from '../assets/images/cat_coffee_1794774387098.jpg';
-import catHeadphones from '../assets/images/cat_headphones_1794774386382.jpg';
-import catMug from '../assets/images/cat_mug_1794774389939.jpg';
-import catPerfume from '../assets/images/cat_perfume_1794774388613.jpg';
-import catPizza from '../assets/images/cat_pizza_1794774388665.jpg';
-import catPlant from '../assets/images/cat_plant_1794774389702.jpg';
-import catSneaker from '../assets/images/cat_sneaker_1794774385326.jpg';
-import catSunglasses from '../assets/images/cat_sunglasses_1794774388676.jpg';
-import catSushi from '../assets/images/cat_sushi_1794774388442.jpg';
-import catWatch from '../assets/images/cat_watch_1794774386848.jpg';
+import ffCheeseburger from '../assets/images/ff_01_cheeseburger.jpg';
+import ffPepperoniPizza from '../assets/images/ff_02_pepperoni_pizza.jpg';
+import ffFrenchFries from '../assets/images/ff_03_french_fries.jpg';
+import ffHotDog from '../assets/images/ff_04_hot_dog.jpg';
+import ffFriedChicken from '../assets/images/ff_05_fried_chicken.jpg';
+import ffBuffaloWings from '../assets/images/ff_06_buffalo_wings.jpg';
+import ffOnionRings from '../assets/images/ff_07_onion_rings.jpg';
+import ffStreetTacos from '../assets/images/ff_08_street_tacos.jpg';
+import ffChickenBurrito from '../assets/images/ff_09_chicken_burrito.jpg';
+import ffChickenQuesadilla from '../assets/images/ff_10_chicken_quesadilla.jpg';
+import ffChickenWrap from '../assets/images/ff_11_chicken_wrap.jpg';
+import ffClubSandwich from '../assets/images/ff_12_club_sandwich.jpg';
+import ffSubSandwich from '../assets/images/ff_13_sub_sandwich.jpg';
+import ffChocolateShake from '../assets/images/ff_14_chocolate_shake.jpg';
+import ffGlazedDonut from '../assets/images/ff_15_glazed_donut.jpg';
 
 export interface CatalogImageItem {
   id: string;
@@ -25,95 +25,123 @@ export interface CatalogImageItem {
   savedPercent?: number;
 }
 
+/**
+ * 15 locally bundled CC0 Public Domain fast-food product photos
+ * shared across Desktop (DualCatalogShowcase) and Mobile (MobileCatalogCarousel).
+ */
 export const CATALOG_SAMPLE_IMAGES: CatalogImageItem[] = [
   {
-    id: 'sneaker',
-    url: catSneaker,
-    cleanUrl: 'https://cdn.botvexapi.com/zapatilla-cuero.jpg',
-    alt: 'Zapatilla minimalista de cuero blanco',
+    id: 'cheeseburger',
+    url: ffCheeseburger,
+    cleanUrl: 'https://cdn.botvexapi.com/cheeseburger-fries.jpg',
+    sourcePageUrl:
+      'https://www.rawpixel.com/image/6023344/photo-image-public-domain-food-hamburger',
+    alt: 'Classic cheeseburger platter with shoestring fries',
   },
   {
-    id: 'burger',
-    url: catBurger,
-    cleanUrl: 'https://cdn.botvexapi.com/hamburguesa-artesanal.jpg',
-    alt: 'Hamburguesa artesanal con queso cheddar',
+    id: 'pepperoni-pizza',
+    url: ffPepperoniPizza,
+    cleanUrl: 'https://cdn.botvexapi.com/pepperoni-pizza.jpg',
+    sourcePageUrl:
+      'https://commons.wikimedia.org/w/index.php?curid=162172587',
+    alt: 'Hot pepperoni pizza slices fresh from the oven',
   },
   {
-    id: 'headphones',
-    url: catHeadphones,
-    cleanUrl: 'https://cdn.botvexapi.com/audifonos-mate.jpg',
-    alt: 'Audífonos inalámbricos negros mate',
+    id: 'french-fries',
+    url: ffFrenchFries,
+    cleanUrl: 'https://cdn.botvexapi.com/crispy-french-fries.jpg',
+    sourcePageUrl:
+      'https://commons.wikimedia.org/w/index.php?curid=113264465',
+    alt: 'Golden crispy salted french fries',
   },
   {
-    id: 'coffee',
-    url: catCoffee,
-    cleanUrl: 'https://cdn.botvexapi.com/cafe-latte.jpg',
-    alt: 'Café latte frío en vaso de cristal',
+    id: 'hot-dog',
+    url: ffHotDog,
+    cleanUrl: 'https://cdn.botvexapi.com/loaded-hot-dog.jpg',
+    sourcePageUrl: 'https://wordpress.org/photos/photo/5726a0bdde/',
+    alt: 'Loaded hot dog in sesame bun with fries and sauces',
   },
   {
-    id: 'watch',
-    url: catWatch,
-    cleanUrl: 'https://cdn.botvexapi.com/reloj-cuero.jpg',
-    alt: 'Reloj minimalista con correa de cuero',
+    id: 'fried-chicken',
+    url: ffFriedChicken,
+    cleanUrl: 'https://cdn.botvexapi.com/crispy-fried-chicken.jpg',
+    sourcePageUrl: 'https://commons.wikimedia.org/w/index.php?curid=61659983',
+    alt: 'Crispy southern fried chicken served in baskets',
   },
   {
-    id: 'pizza',
-    url: catPizza,
-    cleanUrl: 'https://cdn.botvexapi.com/pizza-margarita.jpg',
-    alt: 'Pizza margarita artesanal recién horneada',
+    id: 'buffalo-wings',
+    url: ffBuffaloWings,
+    cleanUrl: 'https://cdn.botvexapi.com/buffalo-chicken-wings.jpg',
+    sourcePageUrl:
+      'https://www.flickr.com/photos/7633518@N08/55174138176',
+    alt: 'Spicy glazed buffalo chicken wings with ranch dip',
   },
   {
-    id: 'perfume',
-    url: catPerfume,
-    cleanUrl: 'https://cdn.botvexapi.com/perfume-ambar.jpg',
-    alt: 'Frasco de perfume de vidrio ámbar',
+    id: 'onion-rings',
+    url: ffOnionRings,
+    cleanUrl: 'https://cdn.botvexapi.com/crispy-onion-rings.jpg',
+    sourcePageUrl: 'https://wordpress.org/photos/photo/3586aa90d6/',
+    alt: 'Golden battered onion rings with dipping sauce',
   },
   {
-    id: 'camera',
-    url: catCamera,
-    cleanUrl: 'https://cdn.botvexapi.com/camara-retro.jpg',
-    alt: 'Cámara fotográfica compacta plateada y negra',
+    id: 'street-tacos',
+    url: ffStreetTacos,
+    cleanUrl: 'https://cdn.botvexapi.com/street-tacos.jpg',
+    sourcePageUrl: 'https://stocksnap.io/photo/mexican-tacos-UPG7YS3LGW',
+    alt: 'Mexican street tacos with fresh cilantro, onion, and lime',
   },
   {
-    id: 'sushi',
-    url: catSushi,
-    cleanUrl: 'https://cdn.botvexapi.com/nigiri-salmon.jpg',
-    alt: 'Plato de nigiri de salmón fresco',
+    id: 'chicken-burrito',
+    url: ffChickenBurrito,
+    cleanUrl: 'https://cdn.botvexapi.com/grilled-chicken-burrito.jpg',
+    sourcePageUrl:
+      'https://commons.wikimedia.org/w/index.php?curid=113332258',
+    alt: 'Grilled chicken burrito served with fresh lime wedges',
   },
   {
-    id: 'chair',
-    url: catChair,
-    cleanUrl: 'https://cdn.botvexapi.com/silla-nordica.jpg',
-    alt: 'Silla escandinava de roble y tela beige',
+    id: 'chicken-quesadilla',
+    url: ffChickenQuesadilla,
+    cleanUrl: 'https://cdn.botvexapi.com/chicken-quesadilla.jpg',
+    sourcePageUrl: 'https://commons.wikimedia.org/w/index.php?curid=41349883',
+    alt: 'Toasted chicken quesadilla with guacamole and pico de gallo',
   },
   {
-    id: 'sunglasses',
-    url: catSunglasses,
-    cleanUrl: 'https://cdn.botvexapi.com/gafas-carey.jpg',
-    alt: 'Gafas de sol clásicas estilo carey',
+    id: 'chicken-wrap',
+    url: ffChickenWrap,
+    cleanUrl: 'https://cdn.botvexapi.com/chicken-shawarma-wrap.jpg',
+    sourcePageUrl:
+      'https://commons.wikimedia.org/w/index.php?curid=130489661',
+    alt: 'Roasted chicken wrap rolled in toasted flatbread',
   },
   {
-    id: 'cake',
-    url: catCake,
-    cleanUrl: 'https://cdn.botvexapi.com/pastel-chocolate.jpg',
-    alt: 'Porción de pastel de chocolate oscuro',
+    id: 'club-sandwich',
+    url: ffClubSandwich,
+    cleanUrl: 'https://cdn.botvexapi.com/triple-club-sandwich.jpg',
+    sourcePageUrl:
+      'https://www.flickr.com/photos/28764274@N03/28803796215',
+    alt: 'Triple-decker club sandwich with bacon, turkey, and tomato',
   },
   {
-    id: 'backpack',
-    url: catBackpack,
-    cleanUrl: 'https://cdn.botvexapi.com/mochila-lona.jpg',
-    alt: 'Mochila urbana de lona verde oliva',
+    id: 'sub-sandwich',
+    url: ffSubSandwich,
+    cleanUrl: 'https://cdn.botvexapi.com/loaded-sub-sandwich.jpg',
+    sourcePageUrl:
+      'https://commons.wikimedia.org/w/index.php?curid=116894550',
+    alt: 'Loaded cold cut submarine sandwich with crisp vegetables',
   },
   {
-    id: 'plant',
-    url: catPlant,
-    cleanUrl: 'https://cdn.botvexapi.com/planta-monstera.jpg',
-    alt: 'Planta monstera en maceta de cerámica blanca',
+    id: 'chocolate-shake',
+    url: ffChocolateShake,
+    cleanUrl: 'https://cdn.botvexapi.com/chocolate-milkshake.jpg',
+    sourcePageUrl:
+      'https://www.rawpixel.com/image/5924486/photo-image-public-domain-free-drink',
+    alt: 'Chocolate milkshake topped with whipped cream and chocolate curls',
   },
   {
-    id: 'mug',
-    url: catMug,
-    cleanUrl: 'https://cdn.botvexapi.com/taza-ceramica.jpg',
-    alt: 'Taza artesanal de cerámica moteada',
+    id: 'glazed-donut',
+    url: ffGlazedDonut,
+    cleanUrl: 'https://cdn.botvexapi.com/glazed-donut.jpg',
+    sourcePageUrl: 'https://stocksnap.io/photo/glazed-donut-BELCASR7PK',
+    alt: 'Sugar-glazed donut served fresh on wooden board',
   },
 ];

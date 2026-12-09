@@ -373,6 +373,11 @@ export interface TranslationDictionary {
     preparingReply: string;
     queryingCatalog: string;
     sendAria: string;
+    testAction: string;
+    channelSoon: string;
+    channelTestCarouselAria: string;
+    telegramPendingSetup: string;
+    channelComingSoonNotice: (name: string) => string;
   };
   org: {
     apiHintPrefixDesktop: string;
@@ -683,9 +688,15 @@ export interface TranslationDictionary {
     stageMappingTitle: string;
     stageMetadataTitle: string;
     stageProductivityTitle: string;
+    stageTestsTitle: string;
     stageReceivingTitle: string;
     stageUploadingTitle: string;
     stageViewApiTitle: string;
+    testChannelActions: {
+      telegram: string;
+      whatsapp: string;
+      instagram: string;
+    };
     removePreviewImageAria: (name: string) => string;
     tapBorderToExpand: string;
     useAsBackgroundAria: (alt: string) => string;
@@ -1330,6 +1341,13 @@ const ES_DICTIONARY: TranslationDictionary = {
     preparingReply: 'Preparando respuesta…',
     queryingCatalog: 'Consultando catálogo en vivo…',
     sendAria: 'Enviar mensaje',
+    testAction: 'Probar',
+    channelSoon: 'Pronto',
+    channelTestCarouselAria: 'Canales de prueba externos',
+    telegramPendingSetup:
+      'El bot de Telegram se activará al conectar el token en el servidor.',
+    channelComingSoonNotice: (name) =>
+      `${name} estará disponible próximamente.`,
   },
   org: {
     apiHintPrefixDesktop:
@@ -1713,9 +1731,15 @@ const ES_DICTIONARY: TranslationDictionary = {
     stageMappingTitle: 'Mapeando con IA…',
     stageMetadataTitle: 'URLs limpias',
     stageProductivityTitle: 'Productividad',
+    stageTestsTitle: 'Pruebas',
     stageReceivingTitle: 'Recibiendo URLs finales…',
     stageUploadingTitle: 'Subiendo a BotVex Cloud…',
     stageViewApiTitle: 'Tu API lista',
+    testChannelActions: {
+      telegram: 'Probar en Telegram',
+      whatsapp: 'Probar en WhatsApp',
+      instagram: 'Probar en Instagram',
+    },
     removePreviewImageAria: (name) => `Quitar ${name} del lote`,
     tapBorderToExpand: 'Toca el borde para ampliar',
     useAsBackgroundAria: (alt) => `Usar ${alt} como fondo`,
@@ -2619,6 +2643,12 @@ const EN_DICTIONARY: TranslationDictionary = {
     preparingReply: 'Preparing reply…',
     queryingCatalog: 'Querying live catalog…',
     sendAria: 'Send message',
+    testAction: 'Test',
+    channelSoon: 'Soon',
+    channelTestCarouselAria: 'External test channels',
+    telegramPendingSetup:
+      'Telegram bot will go live right after connecting the server token.',
+    channelComingSoonNotice: (name) => `${name} will be available soon.`,
   },
   org: {
     apiHintPrefixDesktop:
@@ -3001,9 +3031,15 @@ const EN_DICTIONARY: TranslationDictionary = {
     stageMappingTitle: 'Mapping with AI…',
     stageMetadataTitle: 'Clean URLs',
     stageProductivityTitle: 'Productivity',
+    stageTestsTitle: 'Tests',
     stageReceivingTitle: 'Receiving final URLs…',
     stageUploadingTitle: 'Uploading to BotVex Cloud…',
     stageViewApiTitle: 'Your API ready',
+    testChannelActions: {
+      telegram: 'Test on Telegram',
+      whatsapp: 'Test on WhatsApp',
+      instagram: 'Test on Instagram',
+    },
     removePreviewImageAria: (name) => `Remove ${name} from batch`,
     tapBorderToExpand: 'Tap border to expand',
     useAsBackgroundAria: (alt) => `Use ${alt} as background`,
@@ -3908,6 +3944,12 @@ const PT_DICTIONARY: TranslationDictionary = {
     preparingReply: 'Preparando resposta…',
     queryingCatalog: 'Consultando catálogo ao vivo…',
     sendAria: 'Enviar mensagem',
+    testAction: 'Testar',
+    channelSoon: 'Em breve',
+    channelTestCarouselAria: 'Canais externos de teste',
+    telegramPendingSetup:
+      'O bot do Telegram será ativado ao conectar o token no servidor.',
+    channelComingSoonNotice: (name) => `${name} estará disponível em breve.`,
   },
   org: {
     apiHintPrefixDesktop:
@@ -4291,9 +4333,15 @@ const PT_DICTIONARY: TranslationDictionary = {
     stageMappingTitle: 'Mapeando com IA…',
     stageMetadataTitle: 'URLs limpas',
     stageProductivityTitle: 'Produtividade',
+    stageTestsTitle: 'Testes',
     stageReceivingTitle: 'Recebendo URLs finais…',
     stageUploadingTitle: 'Enviando para o BotVex Cloud…',
     stageViewApiTitle: 'Sua API pronta',
+    testChannelActions: {
+      telegram: 'Testar no Telegram',
+      whatsapp: 'Testar no WhatsApp',
+      instagram: 'Testar no Instagram',
+    },
     removePreviewImageAria: (name) => `Remover ${name} do lote`,
     tapBorderToExpand: 'Toque na borda para ampliar',
     useAsBackgroundAria: (alt) => `Usar ${alt} como fundo`,

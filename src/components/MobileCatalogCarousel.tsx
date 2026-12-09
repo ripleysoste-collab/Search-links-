@@ -38,6 +38,7 @@ import { downloadServiceSchemaZip } from '../lib/schemaExport';
 import { MobileJsonEditorModal } from './MobileJsonEditorModal';
 import { ResilientCatalogImage } from './ResilientCatalogImage';
 import { useI18n } from '../lib/i18n';
+import { ChannelLogoIcon, type TestChannelId } from './ChannelTestLogos';
 
 export type ImageCompressionStatus =
   | 'pending'
@@ -135,7 +136,7 @@ export function MobileCatalogCarousel({
   const viewApiCardRef = useRef<HTMLDivElement>(null);
   const [activeCard, setActiveCard] = useState<0 | 1 | 2>(0);
   const [activeCompressionCard, setActiveCompressionCard] = useState<
-    0 | 1 | 2 | 3 | 4 | 5 | 6 | 7
+    0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8
   >(0);
   const [showLifecycleBox, setShowLifecycleBox] = useState(
     Boolean(isReadOnlyReplay),
@@ -147,7 +148,9 @@ export function MobileCatalogCarousel({
   const [fullscreenImage, setFullscreenImage] = useState<CatalogImageItem | null>(null);
   const [expandedMappedIds, setExpandedMappedIds] = useState<Record<string, boolean>>({});
   const [copiedMetadataId, setCopiedMetadataId] = useState<string | null>(null);
+  const [testChannelNotice, setTestChannelNotice] = useState<string | null>(null);
   const copyTimerRef = useRef<number | null>(null);
+  const testNoticeTimerRef = useRef<number | null>(null);
   const [mergeStage, setMergeStage] = useState<'idle' | 'merging' | 'unified'>(
     isReadOnlyReplay ? 'unified' : 'idle',
   );
@@ -237,8 +240,31 @@ export function MobileCatalogCarousel({
       if (copyTimerRef.current !== null) {
         window.clearTimeout(copyTimerRef.current);
       }
+      if (testNoticeTimerRef.current !== null) {
+        window.clearTimeout(testNoticeTimerRef.current);
+      }
     };
   }, []);
+
+  const handleSelectTestChannel = (channel: TestChannelId) => {
+    const names: Record<TestChannelId, string> = {
+      telegram: 'Telegram',
+      whatsapp: 'WhatsApp',
+      instagram: 'Instagram',
+    };
+    setTestChannelNotice(
+      channel === 'telegram'
+        ? t.chat.telegramPendingSetup
+        : t.chat.channelComingSoonNotice(names[channel]),
+    );
+    if (testNoticeTimerRef.current !== null) {
+      window.clearTimeout(testNoticeTimerRef.current);
+    }
+    testNoticeTimerRef.current = window.setTimeout(() => {
+      setTestChannelNotice(null);
+      testNoticeTimerRef.current = null;
+    }, 4000);
+  };
 
   const handleCopyMetadataUrl = async (itemId: string, urlToCopy: string) => {
     let copied = false;
@@ -591,7 +617,7 @@ export function MobileCatalogCarousel({
     const maxScroll = el.scrollWidth - el.clientWidth;
     if (maxScroll <= 0) return;
     const totalSteps = showViewApiBox
-      ? 7
+      ? 8
       : showLifecycleBox
         ? 5
         : showMapBox
@@ -605,7 +631,7 @@ export function MobileCatalogCarousel({
       totalSteps,
       Math.max(0, Math.round((el.scrollLeft / maxScroll) * totalSteps)),
     );
-    setActiveCompressionCard(index as 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7);
+    setActiveCompressionCard(index as 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8);
   };
 
   const fullMappedJsonText = useMemo(() => {
@@ -1644,6 +1670,81 @@ export function MobileCatalogCarousel({
                       </section>
                     </motion.div>
                   )}
+
+                  {/* Card 9: "Pruebas" box — sits right next to "Productividad" for external chat testing */}
+                  {showViewApiBox && (
+                    <motion.div
+                      initial={shouldReduceMotion ? false : { opacity: 0, x: 24, scale: 0.97 }}
+                      animate={{ opacity: 1, x: 0, scale: 1 }}
+                      transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1] }}
+                      className="w-[78vw] max-w-[308px] shrink-0 snap-start flex flex-col"
+                    >
+                      <h2 className="text-[14px] font-semibold text-slate-950 tracking-[-0.015em] mb-2 pl-1">
+                        {t.pipeline.stageTestsTitle}
+                      </h2>
+
+                      <section
+                        aria-label={t.pipeline.stageTestsTitle}
+                        className="h-[min(42dvh,310px)] min-h-[245px] w-full rounded-[18px] bg-transparent border border-slate-900/[0.11] px-4 py-3 flex flex-col justify-center overflow-y-auto"
+                      >
+                        <ul className="divide-y divide-slate-900/[0.07]">
+                          {(
+                            [
+                              {
+                                id: 'telegram',
+                                label: t.pipeline.testChannelActions.telegram,
+                                active: true,
+                              },
+                              {
+                                id: 'whatsapp',
+                                label: t.pipeline.testChannelActions.whatsapp,
+                                active: false,
+                              },
+                              {
+                                id: 'instagram',
+                                label: t.pipeline.testChannelActions.instagram,
+                                active: false,
+                              },
+                            ] as const
+                          ).map((channel) => (
+                            <li key={`mobile-test-channel-${channel.id}`}>
+                              <button
+                                type="button"
+                                onClick={() => handleSelectTestChannel(channel.id)}
+                                className={`w-full py-2.5 text-left text-[13px] active:opacity-65 transition-opacity cursor-pointer flex items-center justify-between gap-2.5 focus-visible:outline-none focus-visible:underline ${
+                                  channel.active
+                                    ? 'font-medium text-blue-600'
+                                    : 'font-normal text-slate-700'
+                                }`}
+                              >
+                                <span className="flex items-center gap-2.5 min-w-0">
+                                  <ChannelLogoIcon
+                                    channel={channel.id}
+                                    className="w-5 h-5 shrink-0"
+                                  />
+                                  <span className="truncate">{channel.label}</span>
+                                </span>
+                                {!channel.active && (
+                                  <span className="text-[11px] font-medium text-slate-400 shrink-0">
+                                    {t.chat.channelSoon}
+                                  </span>
+                                )}
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
+
+                        {testChannelNotice && (
+                          <p
+                            role="status"
+                            className="pt-2.5 mt-1 border-t border-slate-900/[0.07] text-[11.5px] text-slate-500 leading-snug"
+                          >
+                            {testChannelNotice}
+                          </p>
+                        )}
+                      </section>
+                    </motion.div>
+                  )}
                 </div>
               </div>
 
@@ -1653,7 +1754,7 @@ export function MobileCatalogCarousel({
                 className="flex items-center justify-center gap-1.5 mt-0.5"
               >
                 {(showViewApiBox
-                  ? [0, 1, 2, 3, 4, 5, 6, 7]
+                  ? [0, 1, 2, 3, 4, 5, 6, 7, 8]
                   : showLifecycleBox
                     ? [0, 1, 2, 3, 4, 5]
                     : showMapBox

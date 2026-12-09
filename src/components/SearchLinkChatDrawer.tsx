@@ -6,6 +6,7 @@ import { resolveApiUrl } from '../lib/apiConfig';
 import { getSupabaseAccessToken } from '../lib/supabaseClient';
 import type { OrganizationServiceItem } from './DesktopOrganizationView';
 import type { PlanTier } from '../lib/accountActionsClient';
+import { ChannelLogoIcon, type TestChannelId } from './ChannelTestLogos';
 
 interface ChatProductCard {
   id: string;
@@ -49,8 +50,10 @@ export function SearchLinkChatDrawer({
   const [isSending, setIsSending] = useState(false);
   const [dailyLimitUsed, setDailyLimitUsed] = useState(false);
   const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
+  const [channelNotice, setChannelNotice] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const noticeTimerRef = useRef<number | null>(null);
 
   const dailyChatLimit =
     planTier === 'pro_max'
@@ -108,6 +111,35 @@ export function SearchLinkChatDrawer({
     if (!dailyLimitUsed) {
       inputRef.current?.focus();
     }
+  };
+
+  useEffect(() => {
+    setChannelNotice(null);
+    return () => {
+      if (noticeTimerRef.current !== null) {
+        window.clearTimeout(noticeTimerRef.current);
+      }
+    };
+  }, [service?.id]);
+
+  const handleSelectTestChannel = (channel: TestChannelId) => {
+    const labelMap: Record<TestChannelId, string> = {
+      telegram: 'Telegram',
+      whatsapp: 'WhatsApp',
+      instagram: 'Instagram',
+    };
+    const nextNotice =
+      channel === 'telegram'
+        ? t.chat.telegramPendingSetup
+        : t.chat.channelComingSoonNotice(labelMap[channel]);
+    setChannelNotice(nextNotice);
+    if (noticeTimerRef.current !== null) {
+      window.clearTimeout(noticeTimerRef.current);
+    }
+    noticeTimerRef.current = window.setTimeout(() => {
+      setChannelNotice(null);
+      noticeTimerRef.current = null;
+    }, 4000);
   };
 
   const updateAssistantMessage = (
@@ -402,8 +434,8 @@ export function SearchLinkChatDrawer({
             className="flex-1 overflow-y-auto px-5 sm:px-8 py-6 bg-white flex flex-col"
           >
             {activeMessages.length === 0 ? (
-              <div className="flex-1 flex flex-col items-center justify-center text-center px-4 select-none">
-                <div className="max-w-sm space-y-2">
+              <div className="flex-1 flex flex-col items-center justify-center text-center px-0 sm:px-4">
+                <div className="max-w-sm space-y-2 select-none px-2 sm:px-0">
                   <p className="text-lg font-semibold tracking-tight text-slate-950">
                     BotVex IA
                   </p>
@@ -413,6 +445,62 @@ export function SearchLinkChatDrawer({
                       : ''}
                     {service.name} · {t.chat.liveProducts(service.itemCount)}
                   </p>
+                </div>
+
+                {/* Compact rounded 3-card channel carousel centered in chat */}
+                <div className="mt-5 w-full max-w-[404px]">
+                  <div
+                    role="region"
+                    aria-label={t.chat.channelTestCarouselAria}
+                    className="rounded-2xl border border-slate-200/90 bg-slate-50/75 p-1.5 sm:p-2 shadow-[0_8px_24px_-14px_rgba(15,23,42,0.14)]"
+                  >
+                    <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
+                      {(
+                        [
+                          { id: 'telegram', name: 'Telegram', active: true },
+                          { id: 'whatsapp', name: 'WhatsApp', active: false },
+                          { id: 'instagram', name: 'Instagram', active: false },
+                        ] as const
+                      ).map((ch) => (
+                        <div
+                          key={ch.id}
+                          className={`min-w-0 rounded-xl border px-2 sm:px-3 py-2.5 sm:py-3 flex flex-col items-center justify-between gap-2 sm:gap-2.5 transition-colors ${
+                            ch.active
+                              ? 'bg-white border-slate-200/95 shadow-[0_2px_8px_-4px_rgba(15,23,42,0.08)]'
+                              : 'bg-white/85 border-slate-200/70'
+                          }`}
+                        >
+                          <div className="flex flex-col items-center gap-1.5 min-w-0 w-full">
+                            <ChannelLogoIcon channel={ch.id} className="w-7 h-7 sm:w-8 sm:h-8" />
+                            <span className="text-[11.5px] sm:text-[12px] font-semibold text-slate-900 tracking-tight truncate max-w-full">
+                              {ch.name}
+                            </span>
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={() => handleSelectTestChannel(ch.id)}
+                            className={`w-full min-h-[30px] rounded-lg px-2 sm:px-2.5 py-1 text-[11px] sm:text-[11.5px] font-semibold transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 ${
+                              ch.active
+                                ? 'bg-[#2AABEE] hover:bg-[#229ED9] active:scale-[0.98] text-white focus-visible:ring-[#2AABEE]/50'
+                                : 'bg-slate-100 hover:bg-slate-200/75 text-slate-500 focus-visible:ring-slate-400'
+                            }`}
+                          >
+                            {ch.active ? t.chat.testAction : t.chat.channelSoon}
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {channelNotice && (
+                    <p
+                      role="status"
+                      className="mt-2.5 text-[11.5px] text-slate-500 leading-snug"
+                    >
+                      {channelNotice}
+                    </p>
+                  )}
                 </div>
               </div>
             ) : (

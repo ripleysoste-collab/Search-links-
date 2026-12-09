@@ -380,6 +380,74 @@ export default function App() {
     if (!isLocalHost) return false;
     return new URLSearchParams(window.location.search).get('test_survey') === '1';
   }, []);
+  const devChannelsPreview = useMemo<'chat' | 'pipeline' | null>(() => {
+    if (typeof window === 'undefined') return null;
+    const isLocalHost =
+      window.location.hostname === 'localhost' ||
+      window.location.hostname === '127.0.0.1';
+    if (!isLocalHost) return null;
+    const mode = new URLSearchParams(window.location.search).get('test_channels');
+    return mode === 'chat' || mode === 'pipeline' ? mode : null;
+  }, []);
+  const devPipelinePreviewProps = useMemo(() => {
+    if (devChannelsPreview !== 'pipeline') return null;
+    const compStatuses: Record<string, 'done'> = {};
+    const upStatuses: Record<string, 'done'> = {};
+    const recStatuses: Record<string, 'received'> = {};
+    const mStatuses: Record<string, 'mapped'> = {};
+    const mResults: Record<
+      string,
+      {
+        nombre: string;
+        categoria: string;
+        subcategoria: string;
+        descripcion: string;
+        url: string;
+      }
+    > = {};
+    const cResults: Record<
+      string,
+      {
+        url: string;
+        cleanUrl: string;
+        savedPercent: number;
+        compressedBytes: number;
+      }
+    > = {};
+    for (const item of CATALOG_SAMPLE_IMAGES) {
+      compStatuses[item.id] = 'done';
+      upStatuses[item.id] = 'done';
+      recStatuses[item.id] = 'received';
+      mStatuses[item.id] = 'mapped';
+      mResults[item.id] = {
+        nombre: item.alt,
+        categoria: 'Fast Food',
+        subcategoria: 'Fast Food',
+        descripcion: item.alt,
+        url: item.cleanUrl,
+      };
+      cResults[item.id] = {
+        url: item.cleanUrl,
+        cleanUrl: item.cleanUrl,
+        savedPercent: 42,
+        compressedBytes: 94000,
+      };
+    }
+    return {
+      compStatuses,
+      upStatuses,
+      recStatuses,
+      mStatuses,
+      mResults,
+      cResults,
+      credentials: {
+        serviceName: 'FastBite Demo',
+        apiKey: 'sl_core_demo_preview_key',
+        endpointUrl: 'https://botvexapi.com/api/v1/fastbite-demo',
+        slug: 'fastbite-demo',
+      },
+    };
+  }, [devChannelsPreview]);
   const [showWelcomeSurvey, setShowWelcomeSurvey] = useState<boolean>(false);
   const [isCheckingWelcomeSurvey, setIsCheckingWelcomeSurvey] =
     useState<boolean>(false);
@@ -6330,20 +6398,30 @@ export default function App() {
           (isDesktopMenuOpen && Boolean(authUser)) ||
           isImageBankOpen
         }
-        isFileUploadFlow={isFileUploadFlow}
-        showCompressionBox={showCompressionBox}
-        compressionStatuses={compressionStatuses}
-        showUploadBox={showUploadBox}
-        uploadStatuses={uploadStatuses}
-        showReceiveBox={showReceiveBox}
-        receiveStatuses={receiveStatuses}
-        showMapBox={showMapBox}
-        mapStatuses={mapStatuses}
-        mappedResults={mappedResults}
-        compressionResults={compressionResults}
-        isReadOnlyReplay={isReadOnlyReplay}
-        serviceCredentials={activeServiceCredentials}
-        organizationName={orgProfile.name}
+        isFileUploadFlow={devPipelinePreviewProps ? true : isFileUploadFlow}
+        showCompressionBox={devPipelinePreviewProps ? true : showCompressionBox}
+        compressionStatuses={
+          devPipelinePreviewProps?.compStatuses ?? compressionStatuses
+        }
+        showUploadBox={devPipelinePreviewProps ? true : showUploadBox}
+        uploadStatuses={devPipelinePreviewProps?.upStatuses ?? uploadStatuses}
+        showReceiveBox={devPipelinePreviewProps ? true : showReceiveBox}
+        receiveStatuses={
+          devPipelinePreviewProps?.recStatuses ?? receiveStatuses
+        }
+        showMapBox={devPipelinePreviewProps ? true : showMapBox}
+        mapStatuses={devPipelinePreviewProps?.mStatuses ?? mapStatuses}
+        mappedResults={devPipelinePreviewProps?.mResults ?? mappedResults}
+        compressionResults={
+          devPipelinePreviewProps?.cResults ?? compressionResults
+        }
+        isReadOnlyReplay={devPipelinePreviewProps ? true : isReadOnlyReplay}
+        serviceCredentials={
+          devPipelinePreviewProps?.credentials ?? activeServiceCredentials
+        }
+        organizationName={
+          devPipelinePreviewProps ? 'FastBite Demo' : orgProfile.name
+        }
         jobStatus={activeJobStatus}
         planBRolledBack={jobPlanBRolledBack}
         policyBlocked={jobPolicyBlocked}
@@ -6396,25 +6474,49 @@ export default function App() {
             className="lg:hidden w-full"
           >
             <MobileCatalogCarousel
-              key={isReadOnlyReplay ? `mobile-replay-${catalogVersion}` : 'mobile-live'}
+              key={
+                devPipelinePreviewProps || isReadOnlyReplay
+                  ? `mobile-replay-${catalogVersion}-${devChannelsPreview || 'live'}`
+                  : 'mobile-live'
+              }
               images={catalogImages}
-              isUnified={hasSearched}
-              isExtracting={isExtracting}
+              isUnified={devPipelinePreviewProps ? true : hasSearched}
+              isExtracting={devPipelinePreviewProps ? false : isExtracting}
               extractError={extractError}
-              hasExtractedResults={catalogVersion > 0}
-              showCompressionBox={showCompressionBox}
-              compressionStatuses={compressionStatuses}
-              showUploadBox={showUploadBox}
-              uploadStatuses={uploadStatuses}
-              showReceiveBox={showReceiveBox}
-              receiveStatuses={receiveStatuses}
-              showMapBox={showMapBox}
-              mapStatuses={mapStatuses}
-              mappedResults={mappedResults}
-              compressionResults={compressionResults}
-              isReadOnlyReplay={isReadOnlyReplay}
-              serviceCredentials={activeServiceCredentials}
-              organizationName={orgProfile.name}
+              hasExtractedResults={
+                devPipelinePreviewProps ? true : catalogVersion > 0
+              }
+              showCompressionBox={
+                devPipelinePreviewProps ? true : showCompressionBox
+              }
+              compressionStatuses={
+                devPipelinePreviewProps?.compStatuses ?? compressionStatuses
+              }
+              showUploadBox={devPipelinePreviewProps ? true : showUploadBox}
+              uploadStatuses={
+                devPipelinePreviewProps?.upStatuses ?? uploadStatuses
+              }
+              showReceiveBox={devPipelinePreviewProps ? true : showReceiveBox}
+              receiveStatuses={
+                devPipelinePreviewProps?.recStatuses ?? receiveStatuses
+              }
+              showMapBox={devPipelinePreviewProps ? true : showMapBox}
+              mapStatuses={devPipelinePreviewProps?.mStatuses ?? mapStatuses}
+              mappedResults={
+                devPipelinePreviewProps?.mResults ?? mappedResults
+              }
+              compressionResults={
+                devPipelinePreviewProps?.cResults ?? compressionResults
+              }
+              isReadOnlyReplay={
+                devPipelinePreviewProps ? true : isReadOnlyReplay
+              }
+              serviceCredentials={
+                devPipelinePreviewProps?.credentials ?? activeServiceCredentials
+              }
+              organizationName={
+                devPipelinePreviewProps ? 'FastBite Demo' : orgProfile.name
+              }
               jobStatus={activeJobStatus}
               planBRolledBack={jobPlanBRolledBack}
               policyBlocked={jobPolicyBlocked}
@@ -6968,9 +7070,30 @@ export default function App() {
         service={
           activeChatServiceId
             ? orgServices.find((srv) => srv.id === activeChatServiceId) ?? null
-            : null
+            : devChannelsPreview === 'chat'
+              ? {
+                  id: 'dev-preview-fastbite',
+                  name: 'FastBite Menu',
+                  slug: 'fastbite-menu',
+                  apiKey: 'sl_core_preview',
+                  endpointUrl: 'https://botvexapi.com/api/v1/fastbite-menu',
+                  itemCount: CATALOG_SAMPLE_IMAGES.length,
+                  products: CATALOG_SAMPLE_IMAGES.map((img) => ({
+                    id: img.id,
+                    nombre: img.alt,
+                    categoria: 'Fast Food',
+                    subcategoria: 'Fast Food',
+                    descripcion: img.alt,
+                    url: img.cleanUrl,
+                    cleanUrl: img.cleanUrl,
+                  })),
+                  createdAt: new Date().toISOString(),
+                }
+              : null
         }
-        organizationName={orgProfile.name}
+        organizationName={
+          devChannelsPreview === 'chat' ? 'FastBite' : orgProfile.name
+        }
         userId={authUser?.id}
         planTier={accountPlanTier}
         onClose={handleCloseServiceChat}
