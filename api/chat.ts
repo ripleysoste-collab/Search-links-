@@ -72,7 +72,7 @@ export default async function handler(req: VercelLikeRequest, res: ServerRespons
   const locale: SupportedLocale =
     body.locale === 'en' || body.locale === 'pt' || body.locale === 'es'
       ? body.locale
-      : 'es';
+      : 'en';
   const history = Array.isArray(body.history)
     ? (body.history as SearchLinkChatTurn[])
     : undefined;

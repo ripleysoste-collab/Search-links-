@@ -7,7 +7,6 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { resolveApiUrl } from './apiConfig';
 
 export type SupportedLocale = 'es' | 'en' | 'pt';
 export type LocaleSource = 'geo' | 'header' | 'default' | 'manual';
@@ -20,14 +19,14 @@ export interface LanguageOption {
 
 export const LANGUAGE_OPTIONS: LanguageOption[] = [
   {
-    code: 'es',
-    nativeLabel: 'Español',
-    regionLabel: 'España y Latinoamérica',
-  },
-  {
     code: 'en',
     nativeLabel: 'English',
     regionLabel: 'United States, UK & Global',
+  },
+  {
+    code: 'es',
+    nativeLabel: 'Español',
+    regionLabel: 'España y Latinoamérica',
   },
   {
     code: 'pt',
@@ -1212,10 +1211,8 @@ const ES_DICTIONARY: TranslationDictionary = {
     googleAccountDetailsAria: 'Detalles de cuenta de Google',
     googleAccountLabel: 'Correo electrónico',
     language: 'Idioma',
-    languageAutoDetectedNote: (countryCode) =>
-      countryCode
-        ? `Detectado automáticamente según tu ubicación (${countryCode}).`
-        : 'Detectado automáticamente según tu navegador.',
+    languageAutoDetectedNote: () =>
+      'Idioma principal global predeterminado (English).',
     languageLocalStorageHint:
       'Tu elección manual se guarda localmente en este dispositivo.',
     languageManualSavedNote: 'Idioma seleccionado manualmente.',
@@ -2501,10 +2498,8 @@ const EN_DICTIONARY: TranslationDictionary = {
     googleAccountDetailsAria: 'Google Account details',
     googleAccountLabel: 'Email address',
     language: 'Language',
-    languageAutoDetectedNote: (countryCode) =>
-      countryCode
-        ? `Auto-detected from your location (${countryCode}).`
-        : 'Auto-detected from your browser settings.',
+    languageAutoDetectedNote: () =>
+      'Global default platform language (English).',
     languageLocalStorageHint:
       'Your manual selection is saved locally on this device.',
     languageManualSavedNote: 'Language manually selected.',
@@ -3791,10 +3786,8 @@ const PT_DICTIONARY: TranslationDictionary = {
     googleAccountDetailsAria: 'Detalhes da conta Google',
     googleAccountLabel: 'E-mail',
     language: 'Idioma',
-    languageAutoDetectedNote: (countryCode) =>
-      countryCode
-        ? `Detectado automaticamente pela sua localização (${countryCode}).`
-        : 'Detectado automaticamente pelo seu navegador.',
+    languageAutoDetectedNote: () =>
+      'Idioma principal global padrão (English).',
     languageLocalStorageHint:
       'Sua escolha manual fica salva localmente neste dispositivo.',
     languageManualSavedNote: 'Idioma selecionado manualmente.',
@@ -4822,6 +4815,18 @@ interface I18nContextValue {
 
 const I18nContext = createContext<I18nContextValue | null>(null);
 
+export const GLOBAL_DEFAULT_LOCALE: SupportedLocale = 'en';
+
+export function resolveInitialLocaleState(
+  savedManualRaw: string | null | undefined,
+): { locale: SupportedLocale; source: LocaleSource } {
+  const saved = normalizeLocale(savedManualRaw);
+  if (saved) {
+    return { locale: saved, source: 'manual' };
+  }
+  return { locale: GLOBAL_DEFAULT_LOCALE, source: 'default' };
+}
+
 function readSavedManualLocale(): SupportedLocale | null {
   if (typeof window === 'undefined') return null;
   try {
@@ -4831,86 +4836,18 @@ function readSavedManualLocale(): SupportedLocale | null {
   }
 }
 
-function getBrowserFallbackLocale(): SupportedLocale {
-  if (typeof navigator === 'undefined') return 'es';
-  const candidates = Array.isArray(navigator.languages) && navigator.languages.length > 0
-    ? navigator.languages
-    : [navigator.language];
-
-  for (const lang of candidates) {
-    const matched = normalizeLocale(lang);
-    if (matched) return matched;
-  }
-  return 'es';
-}
-
 export function I18nProvider({ children }: { children: ReactNode }) {
-  const initialManual = readSavedManualLocale();
+  const initialState = resolveInitialLocaleState(readSavedManualLocale());
 
-  const [locale, setLocale] = useState<SupportedLocale>(
-    () => initialManual ?? getBrowserFallbackLocale(),
-  );
-  const [source, setSource] = useState<LocaleSource>(() =>
-    initialManual ? 'manual' : 'default',
-  );
-  const [countryCode, setCountryCode] = useState<string | null>(null);
+  const [locale, setLocale] = useState<SupportedLocale>(initialState.locale);
+  const [source, setSource] = useState<LocaleSource>(initialState.source);
+  const countryCode: string | null = null;
 
   useEffect(() => {
     if (typeof document !== 'undefined') {
       document.documentElement.lang = locale;
     }
   }, [locale]);
-
-  useEffect(() => {
-    if (initialManual) return;
-
-    let active = true;
-    const controller = new AbortController();
-
-    void (async () => {
-      try {
-        const res = await fetch(resolveApiUrl('/api/locale'), {
-          method: 'GET',
-          signal: controller.signal,
-          cache: 'no-store',
-        });
-        if (!res.ok || !active) return;
-
-        const data = (await res.json()) as {
-          ok?: boolean;
-          locale?: string;
-          countryCode?: string | null;
-          source?: LocaleSource;
-        };
-
-        if (!active || readSavedManualLocale()) return;
-
-        const detected = normalizeLocale(data.locale);
-        if (detected) {
-          setLocale(detected);
-        }
-        if (typeof data.countryCode === 'string' && data.countryCode.trim()) {
-          setCountryCode(data.countryCode.trim().toUpperCase());
-        } else {
-          setCountryCode(null);
-        }
-        if (
-          data.source === 'geo' ||
-          data.source === 'header' ||
-          data.source === 'default'
-        ) {
-          setSource(data.source);
-        }
-      } catch {
-        // Silently keep navigator/default locale if request fails
-      }
-    })();
-
-    return () => {
-      active = false;
-      controller.abort();
-    };
-  }, [initialManual]);
 
   const setManualLocale = useCallback((next: SupportedLocale) => {
     try {
@@ -4928,9 +4865,9 @@ export function I18nProvider({ children }: { children: ReactNode }) {
       source,
       countryCode,
       setManualLocale,
-      t: DICTIONARIES[locale] ?? ES_DICTIONARY,
+      t: DICTIONARIES[locale] ?? EN_DICTIONARY,
     }),
-    [locale, source, countryCode, setManualLocale],
+    [locale, source, setManualLocale],
   );
 
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
@@ -4940,11 +4877,11 @@ export function useI18n(): I18nContextValue {
   const ctx = useContext(I18nContext);
   if (!ctx) {
     return {
-      locale: 'es',
+      locale: GLOBAL_DEFAULT_LOCALE,
       source: 'default',
       countryCode: null,
       setManualLocale: () => {},
-      t: ES_DICTIONARY,
+      t: EN_DICTIONARY,
     };
   }
   return ctx;

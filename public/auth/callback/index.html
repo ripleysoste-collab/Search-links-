@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="es">
+<html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Conectando con BotVex API…</title>
+    <title>Connecting with BotVex API…</title>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" sizes="any" />
     <link rel="icon" href="/favicon-48x48.png" type="image/png" sizes="48x48" />
     <link rel="shortcut icon" href="/favicon.ico" />
@@ -32,8 +32,8 @@
   </head>
   <body>
     <div class="card">
-      <strong>Autenticación completada</strong>
-      <p id="status">Volviendo a BotVex API…</p>
+      <strong>Authentication complete</strong>
+      <p id="status">Returning to BotVex API…</p>
     </div>
     <script>
       (function () {
@@ -60,7 +60,7 @@
           setTimeout(function () {
             var el = document.getElementById('status');
             if (el) {
-              el.textContent = 'Ya puedes cerrar esta ventana y volver a BotVex API.';
+              el.textContent = 'You can close this window and return to BotVex API.';
             }
           }, 400);
         } else {

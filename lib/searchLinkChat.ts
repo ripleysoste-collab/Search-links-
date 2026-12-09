@@ -713,7 +713,7 @@ export async function* streamSearchLinkChat(
   const locale: SupportedLocale =
     input.locale === 'en' || input.locale === 'pt' || input.locale === 'es'
       ? input.locale
-      : 'es';
+      : 'en';
   const cleanMessage = sanitizeSingleLineText(input.message, 600);
   if (!cleanMessage) {
     yield {

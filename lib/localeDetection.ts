@@ -132,57 +132,11 @@ async function lookupCountryByIp(ip: string): Promise<string | null> {
 }
 
 export async function detectLocaleFromRequest(
-  headers: IncomingHttpHeaders,
-  remoteAddress?: string,
+  _headers: IncomingHttpHeaders,
+  _remoteAddress?: string,
 ): Promise<DetectedLocaleResult> {
-  const geoHeaders = [
-    'x-vercel-ip-country',
-    'cf-ipcountry',
-    'x-country-code',
-    'cloudfront-viewer-country',
-    'x-appengine-country',
-    'x-geo-country',
-  ];
-
-  for (const headerName of geoHeaders) {
-    const code = normalizeCountryCode(readHeaderString(headers, headerName));
-    if (code) {
-      return {
-        locale: mapCountryToLocale(code),
-        countryCode: code,
-        source: 'geo',
-      };
-    }
-  }
-
-  const resolvedIp = getClientIp(headers, remoteAddress);
-  const clientIp =
-    resolvedIp !== 'local' && !isPrivateOrInternalIp(resolvedIp)
-      ? resolvedIp
-      : null;
-  if (clientIp) {
-    const ipCountry = await lookupCountryByIp(clientIp);
-    if (ipCountry) {
-      return {
-        locale: mapCountryToLocale(ipCountry),
-        countryCode: ipCountry,
-        source: 'geo',
-      };
-    }
-  }
-
-  const acceptLanguage = readHeaderString(headers, 'accept-language');
-  const headerLocale = parseAcceptLanguageLocale(acceptLanguage);
-  if (headerLocale) {
-    return {
-      locale: headerLocale,
-      countryCode: null,
-      source: 'header',
-    };
-  }
-
   return {
-    locale: 'es',
+    locale: 'en',
     countryCode: null,
     source: 'default',
   };

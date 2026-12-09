@@ -1970,7 +1970,7 @@ async function startServer() {
     } catch {
       return res.json({
         ok: true,
-        locale: 'es',
+        locale: 'en',
         countryCode: null,
         source: 'default',
       });
@@ -2606,12 +2606,12 @@ async function startServer() {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'no-referrer');
     return res.send(`<!doctype html>
-<html lang="es">
+<html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="referrer" content="no-referrer" />
-    <title>Conectando con BotVex API…</title>
+    <title>Connecting with BotVex API…</title>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" sizes="any" />
     <link rel="icon" href="/favicon-48x48.png" type="image/png" sizes="48x48" />
     <link rel="shortcut icon" href="/favicon.ico" />
@@ -2640,8 +2640,8 @@ async function startServer() {
   </head>
   <body>
     <div class="card">
-      <strong>Autenticación completada</strong>
-      <p id="status">Volviendo a BotVex API…</p>
+      <strong>Authentication complete</strong>
+      <p id="status">Returning to BotVex API…</p>
     </div>
     <script>
       (function () {
@@ -2672,7 +2672,7 @@ async function startServer() {
           window.close();
           setTimeout(function () {
             document.getElementById('status').textContent =
-              'Ya puedes cerrar esta ventana y volver a BotVex API.';
+              'You can close this window and return to BotVex API.';
           }, 400);
         } else {
           window.location.replace('/' + safeSearch + safeHash);

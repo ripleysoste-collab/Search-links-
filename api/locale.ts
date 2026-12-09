@@ -27,7 +27,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
   } catch {
     return sendJson(res, 200, {
       ok: true,
-      locale: 'es',
+      locale: 'en',
       countryCode: null,
       source: 'default',
     });
