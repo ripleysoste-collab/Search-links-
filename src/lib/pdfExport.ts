@@ -145,6 +145,7 @@ const PDF_COPY: Record<
     productFallback: string;
     categoryFallback: string;
     categoryLabel: string;
+    subcategoryLabel: string;
     imageFallback: string;
     noDescription: string;
     imageUnavailable: string;
@@ -171,6 +172,7 @@ const PDF_COPY: Record<
     productFallback: 'Producto',
     categoryFallback: 'General',
     categoryLabel: 'Categoría',
+    subcategoryLabel: 'Subcategoría',
     imageFallback: 'Imagen',
     noDescription: 'Sin descripción disponible.',
     imageUnavailable: 'Imagen no disponible',
@@ -196,6 +198,7 @@ const PDF_COPY: Record<
     productFallback: 'Product',
     categoryFallback: 'General',
     categoryLabel: 'Category',
+    subcategoryLabel: 'Subcategory',
     imageFallback: 'Image',
     noDescription: 'No description available.',
     imageUnavailable: 'Image unavailable',
@@ -221,6 +224,7 @@ const PDF_COPY: Record<
     productFallback: 'Produto',
     categoryFallback: 'Geral',
     categoryLabel: 'Categoria',
+    subcategoryLabel: 'Subcategoria',
     imageFallback: 'Imagem',
     noDescription: 'Nenhuma descrição disponível.',
     imageUnavailable: 'Imagem indisponível',
@@ -272,9 +276,11 @@ export async function generateAndDownloadCatalogPdf({
       const mapped = mappedResults[item.id];
       const compressed = compressionResults[item.id];
       const url = resolveBestItemUrl(item, mapped, compressed);
+      const categoria = mapped?.categoria || copy.categoryFallback;
       return {
         nombre: mapped?.nombre || item.alt || copy.productFallback,
-        categoria: mapped?.categoria || copy.categoryFallback,
+        categoria,
+        subcategoria: mapped?.subcategoria || categoria,
         descripcion: mapped?.descripcion || '',
         ...(mapped?.analisis_visual
           ? { analisis_visual: mapped.analisis_visual }
@@ -352,6 +358,7 @@ export async function generateAndDownloadCatalogPdf({
       const compressed = compressionResults[item.id];
       const nombre = mapped?.nombre || item.alt || `${copy.productFallback} ${index + 1}`;
       const categoria = mapped?.categoria || copy.categoryFallback;
+      const subcategoria = mapped?.subcategoria || categoria;
       const descripcion = mapped?.descripcion || copy.noDescription;
       const url = resolveBestItemUrl(item, mapped, compressed);
 
@@ -371,7 +378,11 @@ export async function generateAndDownloadCatalogPdf({
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(9.2);
       doc.setTextColor(71, 85, 105);
-      doc.text(`${copy.categoryLabel}: ${categoria}`, marginX, cursorY);
+      doc.text(
+        `${copy.categoryLabel}: ${categoria} · ${copy.subcategoryLabel}: ${subcategoria}`,
+        marginX,
+        cursorY,
+      );
       cursorY += 5;
 
       doc.setFontSize(9.2);
@@ -490,6 +501,7 @@ export async function generateAndDownloadCatalogPdf({
 
     const nombre = mapped?.nombre || item.alt || `${copy.productFallback} ${index + 1}`;
     const categoria = mapped?.categoria || copy.categoryFallback;
+    const subcategoria = mapped?.subcategoria || categoria;
     const descripcion = mapped?.descripcion || copy.noDescription;
     const finalUrl = resolveBestItemUrl(item, mapped, compressed);
 
@@ -536,7 +548,11 @@ export async function generateAndDownloadCatalogPdf({
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(8.8);
     doc.setTextColor(100, 116, 139);
-    doc.text(`${copy.categoryLabel}: ${categoria}`, textColX, textY);
+    doc.text(
+      `${copy.categoryLabel}: ${categoria} · ${copy.subcategoryLabel}: ${subcategoria}`,
+      textColX,
+      textY,
+    );
     textY += 4.8;
 
     doc.setFontSize(8.8);

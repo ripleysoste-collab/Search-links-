@@ -11,6 +11,7 @@ interface ChatProductCard {
   id: string;
   nombre: string;
   categoria: string;
+  subcategoria?: string;
   descripcion: string;
   imagen_url: string;
 }
@@ -182,6 +183,7 @@ export function SearchLinkChatDrawer({
             id: prod.id,
             nombre: prod.nombre,
             categoria: prod.categoria,
+            subcategoria: prod.subcategoria || prod.categoria,
             descripcion: prod.descripcion,
             imagen_url: prod.url,
             url: prod.url,
@@ -461,7 +463,10 @@ export function SearchLinkChatDrawer({
                                     {prod.nombre}
                                   </p>
                                   <p className="text-[10.5px] text-slate-500 line-clamp-1">
-                                    {prod.categoria}
+                                    {prod.subcategoria &&
+                                    prod.subcategoria !== prod.categoria
+                                      ? `${prod.categoria} · ${prod.subcategoria}`
+                                      : prod.categoria}
                                   </p>
                                 </div>
                               </div>

@@ -54,6 +54,11 @@ import {
   type ImageReceiveStatus,
   type ImageUploadStatus,
 } from './components/MobileCatalogCarousel';
+import {
+  appendImageRetryParam,
+  isCatalogImageUrlLoaded,
+  markCatalogImageUrlLoaded,
+} from './components/ResilientCatalogImage';
 import { SearchLinkChatDrawer } from './components/SearchLinkChatDrawer';
 import { SearchLinkLogo } from './components/SearchLinkLogo';
 import { CATALOG_SAMPLE_IMAGES, type CatalogImageItem } from './data/catalogSamples';
@@ -338,6 +343,10 @@ export default function App() {
     selectedTargetServiceId: string | null;
     selectedTargetServiceName: string | null;
   } | null>(null);
+  const [domainImageLoadStates, setDomainImageLoadStates] = useState<
+    Record<string, 'loading' | 'loaded' | 'error'>
+  >({});
+  const domainPreloadCleanupsRef = useRef<Map<string, () => void>>(new Map());
   const [authUser, setAuthUser] = useState<User | null>(null);
   const [orgProfile, setOrgProfile] = useState<OrganizationProfile>({
     name: 'Sin nombre',
@@ -706,6 +715,148 @@ export default function App() {
   }, [isPlanTierResolved]);
 
   useEffect(() => {
+    const cleanups = domainPreloadCleanupsRef.current;
+
+    if (!pendingDomainBatch || pendingDomainBatch.promptKind !== 'domain') {
+      cleanups.forEach((cleanup) => cleanup());
+      cleanups.clear();
+      setDomainImageLoadStates((prev) =>
+        Object.keys(prev).length > 0 ? {} : prev,
+      );
+      return;
+    }
+
+    const activeKeys = new Set(
+      pendingDomainBatch.items.map((item) => `${item.id}|${item.url}`),
+    );
+    cleanups.forEach((cleanup, key) => {
+      if (!activeKeys.has(key)) {
+        cleanup();
+        cleanups.delete(key);
+      }
+    });
+
+    const initialUpdates: Record<string, 'loading' | 'loaded' | 'error'> = {};
+    const retryDelays = [700, 1800, 3500];
+
+    for (const item of pendingDomainBatch.items) {
+      const trackKey = `${item.id}|${item.url}`;
+      if (!item.url) {
+        initialUpdates[item.id] = 'error';
+        continue;
+      }
+      if (isCatalogImageUrlLoaded(item.url)) {
+        initialUpdates[item.id] = 'loaded';
+        continue;
+      }
+      if (cleanups.has(trackKey)) {
+        continue;
+      }
+
+      initialUpdates[item.id] = 'loading';
+      let disposed = false;
+      let retryTimer: number | null = null;
+      let safetyTimer: number | null = null;
+      let activeImg: HTMLImageElement | null = null;
+
+      const finish = (status: 'loaded' | 'error') => {
+        if (disposed) return;
+        disposed = true;
+        if (retryTimer !== null) {
+          window.clearTimeout(retryTimer);
+          retryTimer = null;
+        }
+        if (safetyTimer !== null) {
+          window.clearTimeout(safetyTimer);
+          safetyTimer = null;
+        }
+        if (activeImg) {
+          activeImg.onload = null;
+          activeImg.onerror = null;
+          activeImg = null;
+        }
+        cleanups.delete(trackKey);
+        if (status === 'loaded') {
+          markCatalogImageUrlLoaded(item.url);
+        }
+        setDomainImageLoadStates((prev) =>
+          prev[item.id] === status ? prev : { ...prev, [item.id]: status },
+        );
+      };
+
+      const startAttempt = (attempt: number) => {
+        if (disposed) return;
+        const img = new Image();
+        activeImg = img;
+        img.referrerPolicy = 'no-referrer';
+        img.decoding = 'async';
+        img.onload = () => finish('loaded');
+        img.onerror = () => {
+          if (disposed) return;
+          if (attempt < retryDelays.length) {
+            const delay = retryDelays[attempt] ?? 1800;
+            retryTimer = window.setTimeout(() => {
+              retryTimer = null;
+              startAttempt(attempt + 1);
+            }, delay);
+          } else {
+            finish('error');
+          }
+        };
+        img.src = appendImageRetryParam(item.url, attempt);
+        if (img.complete && img.naturalWidth > 0) {
+          finish('loaded');
+        }
+      };
+
+      safetyTimer = window.setTimeout(() => {
+        finish('error');
+      }, 35_000);
+
+      cleanups.set(trackKey, () => {
+        disposed = true;
+        if (retryTimer !== null) {
+          window.clearTimeout(retryTimer);
+          retryTimer = null;
+        }
+        if (safetyTimer !== null) {
+          window.clearTimeout(safetyTimer);
+          safetyTimer = null;
+        }
+        if (activeImg) {
+          activeImg.onload = null;
+          activeImg.onerror = null;
+          activeImg = null;
+        }
+      });
+
+      startAttempt(0);
+    }
+
+    if (Object.keys(initialUpdates).length > 0) {
+      setDomainImageLoadStates((prev) => {
+        let changed = false;
+        const next = { ...prev };
+        for (const [id, status] of Object.entries(initialUpdates)) {
+          if (prev[id] !== status) {
+            next[id] = status;
+            changed = true;
+          }
+        }
+        return changed ? next : prev;
+      });
+    }
+  }, [pendingDomainBatch]);
+
+  useEffect(() => {
+    const cleanups = domainPreloadCleanupsRef.current;
+    return () => {
+      cleanups.forEach((cleanup) => cleanup());
+      cleanups.clear();
+    };
+  }, []);
+
+  useEffect(() => {
     let active = true;
     void (async () => {
       if (authUser) {
@@ -986,6 +1137,7 @@ export default function App() {
             id: prod.id,
             nombre: prod.nombre,
             categoria: prod.categoria,
+            subcategoria: prod.subcategoria?.trim() || prod.categoria,
             descripcion: prod.descripcion,
             url: prod.image_url,
           })),
@@ -1616,6 +1768,7 @@ export default function App() {
       id: `prod-${Date.now()}-${idx}`,
       nombre: item.nombre,
       categoria: item.categoria,
+      subcategoria: item.subcategoria?.trim() || item.categoria,
       descripcion: item.descripcion,
       url: item.url,
     }));
@@ -1967,6 +2120,11 @@ export default function App() {
           url: event.newImageUrl,
           nombre: event.mappedProduct?.nombre || prod.nombre,
           categoria: event.mappedProduct?.categoria || prod.categoria,
+          subcategoria:
+            event.mappedProduct?.subcategoria ||
+            event.mappedProduct?.categoria ||
+            prod.subcategoria ||
+            prod.categoria,
           descripcion: event.mappedProduct?.descripcion || prod.descripcion,
         };
       });
@@ -2187,6 +2345,7 @@ export default function App() {
       nextMappedResults[item.id] = {
         nombre: prod.nombre,
         categoria: prod.categoria,
+        subcategoria: prod.subcategoria || prod.categoria,
         descripcion: prod.descripcion,
         url: prod.url,
       };
@@ -4482,8 +4641,18 @@ export default function App() {
     );
   };
 
+  const pendingDomainItems =
+    pendingDomainBatch?.promptKind === 'domain' ? pendingDomainBatch.items : [];
+  const pendingDomainSettledCount = pendingDomainItems.filter((item) => {
+    const status = domainImageLoadStates[item.id];
+    return status === 'loaded' || status === 'error';
+  }).length;
+  const isWaitingPendingDomainImages =
+    pendingDomainItems.length > 0 &&
+    pendingDomainSettledCount < pendingDomainItems.length;
+
   const handleAcceptDomainRights = () => {
-    if (!pendingDomainBatch) return;
+    if (!pendingDomainBatch || isWaitingPendingDomainImages) return;
     if (pendingDomainBatch.promptKind === 'files') {
       if (orgServicesRef.current.length === 0) {
         launchConfirmedBatch(pendingDomainBatch, null);
@@ -4500,7 +4669,7 @@ export default function App() {
   };
 
   const handleConfirmDomainContinue = () => {
-    if (!pendingDomainBatch) return;
+    if (!pendingDomainBatch || isWaitingPendingDomainImages) return;
     if (pendingDomainBatch.step === 'rights') {
       handleAcceptDomainRights();
       return;
@@ -5847,7 +6016,26 @@ export default function App() {
                   {extractError}
                 </p>
               ) : pendingDomainBatch ? (
-                pendingDomainBatch.step === 'rights' ? (
+                isWaitingPendingDomainImages ? (
+                  <p
+                    role="status"
+                    className="mt-2 px-3 text-[11px] sm:text-xs font-normal leading-snug text-black lg:text-white lg:drop-shadow-[0_1px_5px_rgba(0,0,0,0.9)] text-center tabular-nums"
+                  >
+                    <span>
+                      {t.app.domainImagesLoadingStatus(
+                        pendingDomainSettledCount,
+                        pendingDomainItems.length,
+                      )}
+                    </span>{' '}
+                    <button
+                      type="button"
+                      onClick={handleCancelDomainBatch}
+                      className="bg-transparent border-0 p-0 ml-1.5 text-[11px] sm:text-xs font-semibold text-red-600 lg:text-red-400 hover:underline focus-visible:outline-none focus-visible:underline cursor-pointer"
+                    >
+                      {t.app.domainPromptCancel}
+                    </button>
+                  </p>
+                ) : pendingDomainBatch.step === 'rights' ? (
                   <p
                     role="status"
                     className="mt-2 px-3 text-[11px] sm:text-xs font-normal leading-snug text-black lg:text-white lg:drop-shadow-[0_1px_5px_rgba(0,0,0,0.9)] text-center"

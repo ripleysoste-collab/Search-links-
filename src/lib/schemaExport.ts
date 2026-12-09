@@ -7,6 +7,7 @@ interface SchemaExportInput {
   endpointUrl?: string;
   organizationName?: string;
   categories?: string[];
+  subcategories?: string[];
   totalProducts?: number;
   locale?: SupportedLocale;
 }
@@ -222,9 +223,14 @@ function buildServiceOpenApiSchemaObject(
   const serviceName = (input.serviceName || '').trim() || 'Catálogo BotVex API';
   const orgName = getSafeOrgName(input.organizationName);
   const categories = normalizeCategories(input.categories);
+  const subcategories = normalizeCategories(input.subcategories);
   const categoriesHint =
     categories.length > 0
       ? ` Categorías detectadas: ${categories.slice(0, 12).join(', ')}.`
+      : '';
+  const subcategoriesHint =
+    subcategories.length > 0
+      ? ` Subcategorías detectadas: ${subcategories.slice(0, 16).join(', ')}.`
       : '';
 
   return {
@@ -232,7 +238,7 @@ function buildServiceOpenApiSchemaObject(
     info: {
       title: `${serviceName} · BotVex API`,
       version: '1.0.0',
-      description: `Esquema oficial de conexión para bots y agentes IA de ${orgName} en BotVex API (operada por Search Link Core). Permite buscar productos en vivo y obtener URLs WebP optimizadas listas para WhatsApp, Telegram, web chat o automatizaciones.${categoriesHint}`,
+      description: `Esquema oficial de conexión para bots y agentes IA de ${orgName} en BotVex API (operada por Search Link Core). Permite buscar productos en vivo y obtener URLs WebP optimizadas listas para WhatsApp, Telegram, web chat o automatizaciones.${categoriesHint}${subcategoriesHint}`,
     },
     servers: [
       {
@@ -247,21 +253,28 @@ function buildServiceOpenApiSchemaObject(
           operationId: 'searchCatalogProducts',
           summary: `Consultar catálogo en vivo de ${serviceName}`,
           description:
-            'Busca y filtra productos publicados del catálogo. Devuelve nombres, categorías, descripciones e URLs de imagen limpias e inmutables.',
+            'Busca y filtra productos publicados del catálogo. Devuelve nombres, categorías generales unificadas, subcategorías específicas, descripciones e URLs de imagen limpias e inmutables.',
           parameters: [
             {
               name: 'q',
               in: 'query',
               required: false,
               description:
-                'Texto libre para buscar coincidencias por nombre, categoría o descripción.',
+                'Texto libre para buscar coincidencias por nombre, categoría, subcategoría o descripción.',
               schema: { type: 'string' },
             },
             {
               name: 'categoria',
               in: 'query',
               required: false,
-              description: `Filtro por categoría de producto.${categoriesHint}`,
+              description: `Filtro por categoría general de producto.${categoriesHint}`,
+              schema: { type: 'string' },
+            },
+            {
+              name: 'subcategoria',
+              in: 'query',
+              required: false,
+              description: `Filtro por subcategoría específica de producto.${subcategoriesHint}`,
               schema: { type: 'string' },
             },
             {
@@ -330,6 +343,7 @@ function buildServiceOpenApiSchemaObject(
             id: { type: 'string' },
             nombre: { type: 'string' },
             categoria: { type: 'string' },
+            subcategoria: { type: 'string' },
             descripcion: { type: 'string' },
             imagen_url: {
               type: 'string',
@@ -343,7 +357,7 @@ function buildServiceOpenApiSchemaObject(
             },
             ahorro_porcentaje: { type: 'number' },
           },
-          required: ['id', 'nombre', 'categoria', 'descripcion', 'imagen_url', 'url'],
+          required: ['id', 'nombre', 'categoria', 'subcategoria', 'descripcion', 'imagen_url', 'url'],
         },
         SearchLinkCoreResponse: {
           type: 'object',
@@ -374,7 +388,12 @@ function buildServiceOpenApiSchemaObject(
               properties: {
                 q: { type: ['string', 'null'] },
                 categoria: { type: ['string', 'null'] },
+                subcategoria: { type: ['string', 'null'] },
                 categorias_disponibles: {
+                  type: 'array',
+                  items: { type: 'string' },
+                },
+                subcategorias_disponibles: {
                   type: 'array',
                   items: { type: 'string' },
                 },
@@ -625,6 +644,7 @@ function buildBotSystemPrompt(input: SchemaExportInput): string {
   const serviceName = (input.serviceName || '').trim() || 'Catálogo';
   const orgName = getSafeOrgName(input.organizationName);
   const categories = normalizeCategories(input.categories);
+  const subcategories = normalizeCategories(input.subcategories);
   const locale = input.locale || 'es';
 
   if (locale === 'en') {
@@ -634,11 +654,14 @@ function buildBotSystemPrompt(input: SchemaExportInput): string {
       'CORE RULES:',
       '1. Always call the `searchCatalogProducts` tool/HTTP GET endpoint before answering product questions.',
       `2. Live endpoint: ${endpointUrl}`,
-      '3. Pass query parameter `q` for user search terms or `categoria` when filtering a category.',
+      '3. Pass query parameter `q` for user search terms, `categoria` for broad category filtering, or `subcategoria` for specific subtype filtering.',
       '4. Never invent product names, prices, or image URLs. Always return the exact `imagen_url` returned by the API.',
       '5. Keep replies concise, helpful, and include only verified products from `productos[]`.',
       ...(categories.length > 0
         ? ['', `Available categories: ${categories.join(', ')}`]
+        : []),
+      ...(subcategories.length > 0
+        ? [`Available subcategories: ${subcategories.join(', ')}`]
         : []),
       '',
     ].join('\n');
@@ -651,11 +674,14 @@ function buildBotSystemPrompt(input: SchemaExportInput): string {
       'REGRAS PRINCIPAIS:',
       '1. Sempre consulte a ferramenta/endpoint `searchCatalogProducts` antes de responder sobre produtos.',
       `2. Endpoint ao vivo: ${endpointUrl}`,
-      '3. Use o parâmetro `q` para buscas por palavra-chave ou `categoria` para filtrar por categoria.',
+      '3. Use o parâmetro `q` para buscas por palavra-chave, `categoria` para filtrar por categoria geral ou `subcategoria` para filtrar por subcategoria específica.',
       '4. Nunca invente nomes nem URLs de imagens. Envie exatamente o campo `imagen_url` retornado pela API.',
       '5. Responda de forma clara e objetiva usando apenas os itens reais de `productos[]`.',
       ...(categories.length > 0
         ? ['', `Categorias disponíveis: ${categories.join(', ')}`]
+        : []),
+      ...(subcategories.length > 0
+        ? [`Subcategorias disponíveis: ${subcategories.join(', ')}`]
         : []),
       '',
     ].join('\n');
@@ -667,11 +693,14 @@ function buildBotSystemPrompt(input: SchemaExportInput): string {
     'REGLAS PRINCIPALES:',
     '1. Consulta siempre la herramienta o endpoint `searchCatalogProducts` antes de responder sobre productos.',
     `2. Endpoint en vivo: ${endpointUrl}`,
-    '3. Envía el parámetro `q` para búsquedas por texto o `categoria` cuando el cliente pida una categoría específica.',
+    '3. Envía el parámetro `q` para búsquedas por texto, `categoria` para filtrar por categoría general o `subcategoria` cuando el cliente pida una variante específica.',
     '4. Nunca inventes productos ni enlaces de imagen. Usa siempre el campo exacto `imagen_url` devuelto por la API.',
     '5. Responde de forma amable y directa mostrando únicamente resultados reales de `productos[]`.',
     ...(categories.length > 0
       ? ['', `Categorías disponibles: ${categories.join(', ')}`]
+      : []),
+    ...(subcategories.length > 0
+      ? [`Subcategorías disponibles: ${subcategories.join(', ')}`]
       : []),
     '',
   ].join('\n');
@@ -755,6 +784,7 @@ function buildServiceSchemaBundleFiles(
   const serviceName = (input.serviceName || '').trim() || 'Catálogo BotVex API';
   const orgName = getSafeOrgName(input.organizationName);
   const categories = normalizeCategories(input.categories);
+  const subcategories = normalizeCategories(input.subcategories);
 
   const openApiJson = buildServiceOpenApiSchemaJson(input);
   const integrationConfig = JSON.stringify(
@@ -768,6 +798,7 @@ function buildServiceSchemaBundleFiles(
         slug,
         total_products: input.totalProducts ?? 0,
         categories,
+        subcategories,
       },
       http: {
         method: 'GET',
@@ -778,6 +809,7 @@ function buildServiceSchemaBundleFiles(
         query_params: {
           q: '',
           categoria: '',
+          subcategoria: '',
           limit: 20,
           offset: 0,
         },
@@ -787,6 +819,7 @@ function buildServiceSchemaBundleFiles(
         items_array: 'productos',
         name_field: 'nombre',
         category_field: 'categoria',
+        subcategory_field: 'subcategoria',
         description_field: 'descripcion',
         image_url_field: 'imagen_url',
       },
@@ -842,9 +875,9 @@ interface ServiceLikeForSchema {
   slug?: string;
   endpointUrl: string;
   itemCount: number;
-  products?: Array<{ categoria?: string }>;
+  products?: Array<{ categoria?: string; subcategoria?: string }>;
   snapshot?: {
-    mappedResults?: Record<string, { categoria?: string }>;
+    mappedResults?: Record<string, { categoria?: string; subcategoria?: string }>;
   };
 }
 
@@ -854,14 +887,17 @@ export function buildSchemaInputFromService(
   locale?: SupportedLocale,
 ): SchemaExportInput {
   const categories: string[] = [];
+  const subcategories: string[] = [];
   if (Array.isArray(service.products)) {
     for (const prod of service.products) {
       if (prod?.categoria) categories.push(prod.categoria);
+      if (prod?.subcategoria) subcategories.push(prod.subcategoria);
     }
   }
   if (service.snapshot?.mappedResults) {
     for (const entry of Object.values(service.snapshot.mappedResults)) {
       if (entry?.categoria) categories.push(entry.categoria);
+      if (entry?.subcategoria) subcategories.push(entry.subcategoria);
     }
   }
 
@@ -871,6 +907,7 @@ export function buildSchemaInputFromService(
     endpointUrl: service.endpointUrl,
     organizationName,
     categories,
+    subcategories,
     totalProducts: service.products?.length || service.itemCount,
     locale,
   };

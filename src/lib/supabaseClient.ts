@@ -97,6 +97,7 @@ export interface CoreServiceProductRow {
   position: number;
   nombre: string;
   categoria: string;
+  subcategoria?: string | null;
   descripcion: string;
   image_url: string;
   r2_key: string | null;
@@ -276,7 +277,7 @@ export async function fetchUserCoreServicesSafe(): Promise<{
   const { data, error } = await supabase
     .from('servicios')
     .select(
-      'id, user_id, organizacion_id, public_slug, nombre, source_type, source_url, item_count, is_active, snapshot_json, created_at, updated_at, servicio_productos(id, servicio_id, position, nombre, categoria, descripcion, image_url, r2_key, saved_percent, created_at), servicio_api_keys(id, servicio_id, label, key_prefix, is_active, requests_count, last_used_at, created_at)',
+      'id, user_id, organizacion_id, public_slug, nombre, source_type, source_url, item_count, is_active, snapshot_json, created_at, updated_at, servicio_productos(id, servicio_id, position, nombre, categoria, subcategoria, descripcion, image_url, r2_key, saved_percent, created_at), servicio_api_keys(id, servicio_id, label, key_prefix, is_active, requests_count, last_used_at, created_at)',
     )
     .eq('user_id', user.id)
     .order('created_at', { ascending: false })
@@ -366,6 +367,7 @@ export async function createCoreServiceInSupabase(
     position: idx,
     nombre: item.nombre,
     categoria: item.categoria,
+    subcategoria: item.subcategoria?.trim() || item.categoria || 'General',
     descripcion: item.descripcion,
     image_url: item.url,
     r2_key: item.r2Key || null,

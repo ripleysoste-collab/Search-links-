@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
-import { Check, Image as ImageIcon, X } from 'lucide-react';
+import { Check, X } from 'lucide-react';
 import type { CatalogImageItem } from '../data/catalogSamples';
 import type {
   CompressedImageMeta,
@@ -8,6 +8,7 @@ import type {
   ImageReceiveStatus,
   ImageUploadStatus,
 } from './MobileCatalogCarousel';
+import { ResilientCatalogImage } from './ResilientCatalogImage';
 import { useI18n } from '../lib/i18n';
 
 interface DesktopUploadSequenceProps {
@@ -72,7 +73,6 @@ export function DesktopUploadSequence({
   const [phase, setPhase] = useState<SequencePhase>(
     shouldReduceMotion ? 'active' : 'merging',
   );
-  const [failedIds, setFailedIds] = useState<Record<string, boolean>>({});
   const [hiddenCompTiles, setHiddenCompTiles] = useState<Record<number, boolean>>({});
   const [hiddenUploadTiles, setHiddenUploadTiles] = useState<Record<number, boolean>>({});
   const hasTriggeredSplitRef = useRef(false);
@@ -308,9 +308,10 @@ export function DesktopUploadSequence({
                     key={`merge-thumb-${item.id}`}
                     className="relative w-full h-full overflow-hidden rounded-2xl bg-slate-50"
                   >
-                    <img
+                    <ResilientCatalogImage
                       src={item.url}
-                      alt=""
+                      alt={item.alt}
+                      iconClassName="w-5 h-5"
                       className="w-full h-full object-cover select-none"
                       draggable={false}
                     />
@@ -454,18 +455,37 @@ export function DesktopUploadSequence({
                       transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
                       className="relative w-full h-full rounded-2xl bg-slate-50/75 border border-slate-200/60 flex items-center justify-center overflow-hidden"
                     >
+                      <div className="absolute inset-0 pointer-events-none">
+                        <ResilientCatalogImage
+                          src={item.url}
+                          alt={item.alt}
+                          iconClassName="w-5 h-5"
+                          className="w-full h-full object-cover select-none opacity-45"
+                          draggable={false}
+                        />
+                        <div className="absolute inset-0 bg-slate-950/15" />
+                      </div>
+
                       {status === 'pending' && (
                         <span
                           aria-label={t.app.imageUploadAria('pending', item.alt)}
-                          className={`${uploadSpinnerClass} rounded-full border-slate-200`}
-                        />
+                          className="relative z-10 p-1.5 rounded-full bg-white/85 shadow-sm flex items-center justify-center"
+                        >
+                          <span
+                            className={`${uploadSpinnerClass} rounded-full border-slate-200 block`}
+                          />
+                        </span>
                       )}
 
                       {status === 'uploading' && (
                         <span
                           aria-label={t.app.imageUploadAria('uploading', item.alt)}
-                          className={`${uploadSpinnerClass} rounded-full border-emerald-200 border-t-emerald-500 animate-spin`}
-                        />
+                          className="relative z-10 p-1.5 rounded-full bg-white/95 shadow-sm flex items-center justify-center"
+                        >
+                          <span
+                            className={`${uploadSpinnerClass} rounded-full border-emerald-200 border-t-emerald-500 animate-spin block`}
+                          />
+                        </span>
                       )}
 
                       {status === 'done' && (
@@ -474,7 +494,7 @@ export function DesktopUploadSequence({
                           animate={{ scale: 1, opacity: 1 }}
                           transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
                           aria-label={t.app.imageUploadAria('done', item.alt)}
-                          className={`${uploadBadgeClass} rounded-full bg-emerald-500 text-white shadow-[0_4px_14px_rgba(16,185,129,0.38)] flex items-center justify-center`}
+                          className={`relative z-10 ${uploadBadgeClass} rounded-full bg-emerald-500 text-white ring-2 ring-white shadow-[0_4px_14px_rgba(16,185,129,0.38)] flex items-center justify-center`}
                         >
                           <Check className={`${uploadIconClass} stroke-[2.75]`} aria-hidden="true" />
                         </motion.span>
@@ -483,7 +503,7 @@ export function DesktopUploadSequence({
                       {status === 'error' && (
                         <span
                           aria-label={t.app.imageUploadAria('error', item.alt)}
-                          className={`${uploadBadgeClass} rounded-full bg-rose-100 text-rose-600 flex items-center justify-center`}
+                          className={`relative z-10 ${uploadBadgeClass} rounded-full bg-rose-100 text-rose-600 ring-2 ring-white flex items-center justify-center`}
                         >
                           <X className={`${uploadIconClass} stroke-[2.5]`} aria-hidden="true" />
                         </span>
@@ -505,7 +525,6 @@ export function DesktopUploadSequence({
                 {displayImages.map((item, idx) => {
                   const compStatus = compressionStatuses[item.id] ?? 'pending';
                   const isHidden = Boolean(hiddenCompTiles[idx]);
-                  const hasError = Boolean(failedIds[item.id]);
 
                   return (
                     <motion.div
@@ -518,23 +537,14 @@ export function DesktopUploadSequence({
                       transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
                       className="relative w-full h-full overflow-hidden rounded-2xl bg-slate-50 ring-1 ring-inset ring-black/[0.04] flex items-center justify-center"
                     >
-                      {hasError ? (
-                        <div className="w-full h-full flex items-center justify-center bg-slate-100 text-slate-400">
-                          <ImageIcon className="w-6 h-6" aria-hidden="true" />
-                        </div>
-                      ) : (
-                        <img
-                          src={item.url}
-                          alt={item.alt}
-                          referrerPolicy="no-referrer"
-                          decoding="sync"
-                          onError={() =>
-                            setFailedIds((prev) => ({ ...prev, [item.id]: true }))
-                          }
-                          className="w-full h-full object-cover select-none"
-                          draggable={false}
-                        />
-                      )}
+                      <ResilientCatalogImage
+                        src={item.url}
+                        alt={item.alt}
+                        iconClassName="w-6 h-6"
+                        decoding="sync"
+                        className="w-full h-full object-cover select-none"
+                        draggable={false}
+                      />
 
                       {showCompressionBox && compStatus === 'rendering' && (
                         <motion.div

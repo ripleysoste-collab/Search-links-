@@ -1784,8 +1784,9 @@ export function buildAntiBurstQuerySignature(input: {
   slug?: string;
   query?: string;
   categoria?: string;
+  subcategoria?: string;
 }): string {
-  return `${(input.slug || '').trim().toLowerCase()}|${(input.query || '').trim().toLowerCase()}|${(input.categoria || '').trim().toLowerCase()}`;
+  return `${(input.slug || '').trim().toLowerCase()}|${(input.query || '').trim().toLowerCase()}|${(input.categoria || '').trim().toLowerCase()}|${(input.subcategoria || '').trim().toLowerCase()}`;
 }
 
 export function invalidateServiceTrafficLimitRuleMemory(
@@ -1933,6 +1934,7 @@ export function checkAndRecordAntiBurstProtection(input: {
   slug?: string;
   query?: string;
   categoria?: string;
+  subcategoria?: string;
   enforceTrafficRules?: boolean;
 }):
   | { allowed: true }

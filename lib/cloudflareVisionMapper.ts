@@ -27,6 +27,7 @@ export interface CloudflareVisionRawPayload {
   };
   nombre?: string;
   categoria?: string;
+  subcategoria?: string;
   descripcion?: string;
 }
 
@@ -152,6 +153,7 @@ const CLOUDFLARE_MAPPER_JSON_SCHEMA = {
     },
     nombre: { type: 'string' },
     categoria: { type: 'string' },
+    subcategoria: { type: 'string' },
     descripcion: { type: 'string' },
   },
   required: [
@@ -159,6 +161,7 @@ const CLOUDFLARE_MAPPER_JSON_SCHEMA = {
     'analisis_visual',
     'nombre',
     'categoria',
+    'subcategoria',
     'descripcion',
   ],
   additionalProperties: false,

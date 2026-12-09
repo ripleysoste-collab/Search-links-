@@ -27,6 +27,7 @@ export interface GroqVisionRawPayload {
   };
   nombre?: string;
   categoria?: string;
+  subcategoria?: string;
   descripcion?: string;
 }
 
@@ -131,6 +132,7 @@ const GROQ_MAPPER_JSON_SCHEMA = {
     },
     nombre: { type: 'string' },
     categoria: { type: 'string' },
+    subcategoria: { type: 'string' },
     descripcion: { type: 'string' },
   },
   required: [
@@ -138,6 +140,7 @@ const GROQ_MAPPER_JSON_SCHEMA = {
     'analisis_visual',
     'nombre',
     'categoria',
+    'subcategoria',
     'descripcion',
   ],
   additionalProperties: false,

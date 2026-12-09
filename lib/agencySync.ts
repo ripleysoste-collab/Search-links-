@@ -22,6 +22,7 @@ export interface AgencySyncFallbackProduct {
   id?: string;
   nombre: string;
   categoria: string;
+  subcategoria?: string;
   descripcion: string;
   url: string;
 }
@@ -77,6 +78,7 @@ export interface AgencyWebhookPayload {
       id: string;
       nombre: string;
       categoria: string;
+      subcategoria: string;
       descripcion: string;
       imagen_url: string;
       url: string;
@@ -115,6 +117,7 @@ interface NormalizedSyncService {
     id: string;
     nombre: string;
     categoria: string;
+    subcategoria: string;
     descripcion: string;
     imagen_url: string;
     url: string;
@@ -326,7 +329,7 @@ export async function executeAgencyServerSync(
           let query = userClient
             .from('servicios')
             .select(
-              'id, public_slug, nombre, is_active, created_at, servicio_productos(id, position, nombre, categoria, descripcion, image_url)',
+              'id, public_slug, nombre, is_active, created_at, servicio_productos(id, position, nombre, categoria, subcategoria, descripcion, image_url)',
             )
             .eq('user_id', authUser.userId)
             .order('created_at', { ascending: false });
@@ -354,14 +357,22 @@ export async function executeAgencyServerSync(
                 nombre: String(row.nombre || 'Servicio'),
                 activo: row.is_active !== false,
                 creado_en: String(row.created_at || new Date().toISOString()),
-                productos: rawProducts.map((p) => ({
-                  id: String(p.id),
-                  nombre: String(p.nombre || 'Producto'),
-                  categoria: String(p.categoria || 'General'),
-                  descripcion: String(p.descripcion || ''),
-                  imagen_url: String(p.image_url || ''),
-                  url: String(p.image_url || ''),
-                })),
+                productos: rawProducts.map((p) => {
+                  const cat = String(p.categoria || 'General');
+                  const rawSub = (p as Record<string, unknown>).subcategoria;
+                  return {
+                    id: String(p.id),
+                    nombre: String(p.nombre || 'Producto'),
+                    categoria: cat,
+                    subcategoria:
+                      typeof rawSub === 'string' && rawSub.trim()
+                        ? rawSub.trim()
+                        : cat,
+                    descripcion: String(p.descripcion || ''),
+                    imagen_url: String(p.image_url || ''),
+                    url: String(p.image_url || ''),
+                  };
+                }),
               };
             });
           }
@@ -395,14 +406,21 @@ export async function executeAgencyServerSync(
       activo: srv.isActive !== false,
       creado_en: String(srv.createdAt || new Date().toISOString()),
       productos: Array.isArray(srv.products)
-        ? srv.products.map((p, idx) => ({
-            id: String(p.id || `item_${idx + 1}`),
-            nombre: String(p.nombre || 'Producto'),
-            categoria: String(p.categoria || 'General'),
-            descripcion: String(p.descripcion || ''),
-            imagen_url: String(p.url || ''),
-            url: String(p.url || ''),
-          }))
+        ? srv.products.map((p, idx) => {
+            const cat = String(p.categoria || 'General');
+            return {
+              id: String(p.id || `item_${idx + 1}`),
+              nombre: String(p.nombre || 'Producto'),
+              categoria: cat,
+              subcategoria:
+                typeof p.subcategoria === 'string' && p.subcategoria.trim()
+                  ? p.subcategoria.trim()
+                  : cat,
+              descripcion: String(p.descripcion || ''),
+              imagen_url: String(p.url || ''),
+              url: String(p.url || ''),
+            };
+          })
         : [],
     }));
   }
@@ -867,6 +885,7 @@ export interface AgencyServerTestItem {
   id: string;
   nombre: string;
   categoria: string;
+  subcategoria?: string;
   imagen_url: string;
   servicio_nombre?: string;
   servicio_slug?: string;
@@ -987,6 +1006,12 @@ function extractItemsFromExternalCatalog(payload: unknown): {
           : typeof rec.category === 'string' && rec.category.trim()
             ? rec.category.trim()
             : 'General',
+      subcategoria:
+        typeof rec.subcategoria === 'string' && rec.subcategoria.trim()
+          ? rec.subcategoria.trim()
+          : typeof rec.subcategory === 'string' && rec.subcategory.trim()
+            ? rec.subcategory.trim()
+            : undefined,
       imagen_url: safeImg,
       servicio_nombre:
         typeof rec.servicio_nombre === 'string' && rec.servicio_nombre.trim()

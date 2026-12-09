@@ -352,6 +352,7 @@ export interface SearchLinkCoreProduct {
   id: string;
   nombre: string;
   categoria: string;
+  subcategoria: string;
   descripcion: string;
   imagen_url: string;
   url: string;
@@ -376,7 +377,9 @@ export interface SearchLinkCoreResponse {
   filtros: {
     q: string | null;
     categoria: string | null;
+    subcategoria: string | null;
     categorias_disponibles: string[];
+    subcategorias_disponibles: string[];
   };
   paginacion: {
     total: number;
@@ -393,6 +396,7 @@ export interface PublicCatalogResult {
   productos: Array<{
     nombre: string;
     categoria: string;
+    subcategoria?: string;
     descripcion: string;
     url: string;
   }>;
@@ -405,6 +409,7 @@ export interface PublicCatalogResult {
     items: Array<{
       nombre: string;
       categoria: string;
+      subcategoria?: string;
       descripcion: string;
       url: string;
     }>;
@@ -416,6 +421,7 @@ export interface SearchLinkCoreQueryInput {
   slug?: string;
   query?: string;
   categoria?: string;
+  subcategoria?: string;
   limit?: number;
   offset?: number;
   bypassExternalServerCheck?: boolean;
@@ -530,6 +536,13 @@ export function extractCoreRequestParams(
     ''
   ).trim();
 
+  const subcategoria = (
+    pickBodyString(bodyObj, ['subcategoria', 'subcategory']) ||
+    parsedUrl?.searchParams.get('subcategoria') ||
+    parsedUrl?.searchParams.get('subcategory') ||
+    ''
+  ).trim();
+
   const rawSlug = (
     slugOverride ||
     pickBodyString(bodyObj, ['slug', 'service']) ||
@@ -543,6 +556,7 @@ export function extractCoreRequestParams(
     slug: rawSlug || undefined,
     query: query || undefined,
     categoria: categoria || undefined,
+    subcategoria: subcategoria || undefined,
     limit: Number.isFinite(rawLimit)
       ? Math.min(Math.max(Math.trunc(rawLimit), 1), 100)
       : 50,
@@ -1290,6 +1304,7 @@ export async function resolveSearchLinkCoreEndpoint(
         slug: params.slug,
         query: params.query,
         categoria: params.categoria,
+        subcategoria: params.subcategoria,
       }),
     );
     if (dbTraffic.handled) {
@@ -1314,6 +1329,7 @@ export async function resolveSearchLinkCoreEndpoint(
         slug: params.slug,
         query: params.query,
         categoria: params.categoria,
+        subcategoria: params.subcategoria,
         enforceTrafficRules: true,
       });
       if (!antiBurst.allowed) {
@@ -1350,6 +1366,7 @@ export async function resolveSearchLinkCoreEndpoint(
   const safeSlug = params.slug?.trim() || '';
   const safeQuery = params.query?.trim() || '';
   const safeCategoria = params.categoria?.trim() || '';
+  const safeSubcategoria = params.subcategoria?.trim() || '';
   const safeLimit =
     typeof params.limit === 'number' && Number.isFinite(params.limit)
       ? Math.min(Math.max(Math.trunc(params.limit), 1), 100)
@@ -1359,7 +1376,7 @@ export async function resolveSearchLinkCoreEndpoint(
       ? Math.max(Math.trunc(params.offset), 0)
       : 0;
 
-  const cacheKey = `${keyHash}|${safeSlug.toLowerCase()}|${safeQuery.toLowerCase()}|${safeCategoria.toLowerCase()}|${safeLimit}|${safeOffset}`;
+  const cacheKey = `${keyHash}|${safeSlug.toLowerCase()}|${safeQuery.toLowerCase()}|${safeCategoria.toLowerCase()}|${safeSubcategoria.toLowerCase()}|${safeLimit}|${safeOffset}`;
   const now = Date.now();
   const cached = coreCatalogCache.get(cacheKey);
   if (cached && cached.expiresAt > now) {
@@ -1399,6 +1416,7 @@ export async function resolveSearchLinkCoreEndpoint(
     p_categoria: safeCategoria || null,
     p_limit: safeLimit,
     p_offset: safeOffset,
+    p_subcategoria: safeSubcategoria || null,
   });
 
   if (error) {
@@ -1639,12 +1657,29 @@ export function getSearchLinkCoreManifest(origin?: string) {
       core_manifest: `${base}/api/v1/core`,
     },
     query_parameters: {
-      q: 'Búsqueda por nombre, categoría o descripción',
-      categoria: 'Filtro exacto/parcial por categoría',
+      q: 'Búsqueda por nombre, categoría, subcategoría o descripción',
+      categoria: 'Filtro exacto/parcial por categoría general',
+      subcategoria: 'Filtro exacto/parcial por subcategoría específica',
       limit: 'Cantidad de resultados (1-100, defecto 50)',
       offset: 'Desplazamiento para paginación (defecto 0)',
     },
   };
+}
+
+function foldTaxonomyFilterValue(value: string): string {
+  return value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function getSpanishFilterStem(folded: string): string {
+  if (!folded) return '';
+  if (folded.length >= 5 && folded.endsWith('es')) return folded.slice(0, -2);
+  if (folded.length >= 4 && folded.endsWith('s')) return folded.slice(0, -1);
+  return folded;
 }
 
 export interface BrowserEndpointResolutionInput {
@@ -1653,6 +1688,7 @@ export interface BrowserEndpointResolutionInput {
   accessToken?: string;
   query?: string;
   categoria?: string;
+  subcategoria?: string;
   limit?: number;
   offset?: number;
 }
@@ -1686,6 +1722,7 @@ export async function resolveBrowserEndpointAccess(
 
   const safeQuery = (input.query || '').trim();
   const safeCategoria = (input.categoria || '').trim();
+  const safeSubcategoria = (input.subcategoria || '').trim();
   const safeLimit =
     typeof input.limit === 'number' && Number.isFinite(input.limit)
       ? Math.min(Math.max(Math.trunc(input.limit), 1), 100)
@@ -1701,6 +1738,7 @@ export async function resolveBrowserEndpointAccess(
       slug: cleanSlug,
       query: safeQuery || undefined,
       categoria: safeCategoria || undefined,
+      subcategoria: safeSubcategoria || undefined,
       limit: safeLimit,
       offset: safeOffset,
       enforceTrafficRules: true,
@@ -1798,7 +1836,7 @@ export async function resolveBrowserEndpointAccess(
       .maybeSingle(),
     client
       .from('servicio_productos')
-      .select('id, nombre, categoria, descripcion, image_url, saved_percent, position')
+      .select('id, nombre, categoria, subcategoria, descripcion, image_url, saved_percent, position')
       .eq('servicio_id', serviceId)
       .order('position', { ascending: true }),
   ]);
@@ -1813,35 +1851,75 @@ export async function resolveBrowserEndpointAccess(
     .eq('user_id', srvRow.user_id)
     .maybeSingle();
 
-  const allProducts: SearchLinkCoreProduct[] = (prodRows ?? []).map((p) => ({
-    id: String(p.id),
-    nombre: typeof p.nombre === 'string' ? p.nombre : '',
-    categoria: typeof p.categoria === 'string' ? p.categoria : '',
-    descripcion: typeof p.descripcion === 'string' ? p.descripcion : '',
-    imagen_url: typeof p.image_url === 'string' ? p.image_url : '',
-    url: typeof p.image_url === 'string' ? p.image_url : '',
-    ahorro_porcentaje:
-      typeof p.saved_percent === 'number' ? p.saved_percent : 0,
-  }));
+  const allProducts: SearchLinkCoreProduct[] = (prodRows ?? []).map((p) => {
+    const cat = typeof p.categoria === 'string' && p.categoria.trim() ? p.categoria.trim() : 'General';
+    const rawSub = (p as Record<string, unknown>).subcategoria;
+    const subcat =
+      typeof rawSub === 'string' && rawSub.trim() ? rawSub.trim() : cat;
+    return {
+      id: String(p.id),
+      nombre: typeof p.nombre === 'string' ? p.nombre : '',
+      categoria: cat,
+      subcategoria: subcat,
+      descripcion: typeof p.descripcion === 'string' ? p.descripcion : '',
+      imagen_url: typeof p.image_url === 'string' ? p.image_url : '',
+      url: typeof p.image_url === 'string' ? p.image_url : '',
+      ahorro_porcentaje:
+        typeof p.saved_percent === 'number' ? p.saved_percent : 0,
+    };
+  });
 
   const categoriesSet = new Set<string>();
+  const subcategoriesSet = new Set<string>();
+  const foldedCatFilter = foldTaxonomyFilterValue(safeCategoria);
+  const stemCatFilter = getSpanishFilterStem(foldedCatFilter);
+  const foldedSubFilter = foldTaxonomyFilterValue(safeSubcategoria);
+  const stemSubFilter = getSpanishFilterStem(foldedSubFilter);
+  const foldedQueryFilter = foldTaxonomyFilterValue(safeQuery);
+
   for (const prod of allProducts) {
     const c = prod.categoria.trim();
     if (c) categoriesSet.add(c);
+    const matchesCatForSubList =
+      !foldedCatFilter ||
+      foldTaxonomyFilterValue(prod.categoria).includes(foldedCatFilter) ||
+      (stemCatFilter && foldTaxonomyFilterValue(prod.categoria).includes(stemCatFilter));
+    const s = prod.subcategoria.trim();
+    if (s && matchesCatForSubList) {
+      subcategoriesSet.add(s);
+    }
   }
   const categoriasDisponibles = Array.from(categoriesSet).sort((a, b) =>
     a.localeCompare(b),
   );
+  const subcategoriasDisponibles = Array.from(subcategoriesSet).sort((a, b) =>
+    a.localeCompare(b),
+  );
 
-  const lowerQ = safeQuery.toLowerCase();
-  const lowerCat = safeCategoria.toLowerCase();
   const filteredProducts = allProducts.filter((prod) => {
-    if (lowerCat && !prod.categoria.toLowerCase().includes(lowerCat)) {
-      return false;
+    if (foldedCatFilter) {
+      const catFolded = foldTaxonomyFilterValue(prod.categoria);
+      if (
+        !catFolded.includes(foldedCatFilter) &&
+        !(stemCatFilter && catFolded.includes(stemCatFilter))
+      ) {
+        return false;
+      }
     }
-    if (lowerQ) {
-      const hay = `${prod.nombre} ${prod.categoria} ${prod.descripcion}`.toLowerCase();
-      if (!hay.includes(lowerQ)) return false;
+    if (foldedSubFilter) {
+      const subFolded = foldTaxonomyFilterValue(prod.subcategoria);
+      if (
+        !subFolded.includes(foldedSubFilter) &&
+        !(stemSubFilter && subFolded.includes(stemSubFilter))
+      ) {
+        return false;
+      }
+    }
+    if (foldedQueryFilter) {
+      const hay = foldTaxonomyFilterValue(
+        `${prod.nombre} ${prod.categoria} ${prod.subcategoria} ${prod.descripcion}`,
+      );
+      if (!hay.includes(foldedQueryFilter)) return false;
     }
     return true;
   });
@@ -1879,7 +1957,9 @@ export async function resolveBrowserEndpointAccess(
     filtros: {
       q: safeQuery || null,
       categoria: safeCategoria || null,
+      subcategoria: safeSubcategoria || null,
       categorias_disponibles: categoriasDisponibles,
+      subcategorias_disponibles: subcategoriasDisponibles,
     },
     paginacion: {
       total: filteredProducts.length,

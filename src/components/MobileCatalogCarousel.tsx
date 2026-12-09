@@ -619,9 +619,11 @@ export function MobileCatalogCarousel({
         (!item.url.startsWith('blob:') ? item.url : '') ||
         item.cleanUrl ||
         item.url;
+      const categoria = mapped?.categoria || t.common.generalCategory;
       return {
         nombre: mapped?.nombre || item.alt || t.common.productFallback,
-        categoria: mapped?.categoria || t.common.generalCategory,
+        categoria,
+        subcategoria: mapped?.subcategoria || categoria,
         descripcion: mapped?.descripcion || '',
         ...(mapped?.analisis_visual
           ? { analisis_visual: mapped.analisis_visual }
@@ -652,6 +654,9 @@ export function MobileCatalogCarousel({
     const categories = Object.values(mappedResults)
       .map((entry) => entry?.categoria)
       .filter((c): c is string => Boolean(c && c.trim()));
+    const subcategories = Object.values(mappedResults)
+      .map((entry) => entry?.subcategoria)
+      .filter((s): s is string => Boolean(s && s.trim()));
     downloadServiceSchemaZip({
       serviceName:
         serviceCredentials?.serviceName ||
@@ -661,6 +666,7 @@ export function MobileCatalogCarousel({
       endpointUrl: serviceCredentials?.endpointUrl,
       organizationName,
       categories,
+      subcategories,
       totalProducts: images.length,
       locale,
     });
@@ -1023,44 +1029,46 @@ export function MobileCatalogCarousel({
                                 isDenseMobileGrid ? 'aspect-square' : 'h-full'
                               } overflow-hidden rounded-xl ring-1 ring-inset transition-colors duration-200 flex items-center justify-center ${
                                 status === 'done'
-                                  ? 'bg-emerald-50/70 ring-emerald-200/70'
+                                  ? 'bg-slate-900/[0.04] ring-emerald-200/80'
                                   : status === 'error'
-                                    ? 'bg-rose-50/70 ring-rose-200/70'
-                                    : 'bg-slate-50 ring-black/[0.04]'
+                                    ? 'bg-slate-900/[0.04] ring-rose-200/80'
+                                    : 'bg-slate-900/[0.04] ring-black/[0.04]'
                               }`}
                             >
-                              {status === 'pending' && (
-                                <ResilientCatalogImage
-                                  src={item.url}
-                                  alt={item.alt}
-                                  placeholderClassName="w-full h-full flex items-center justify-center bg-slate-100 text-slate-400"
-                                  iconClassName="w-4 h-4"
-                                  className="w-full h-full object-cover select-none"
-                                  draggable={false}
-                                />
-                              )}
+                              <ResilientCatalogImage
+                                src={item.url}
+                                alt={item.alt}
+                                placeholderClassName="w-full h-full flex items-center justify-center bg-slate-100 text-slate-400"
+                                iconClassName="w-4 h-4"
+                                className="w-full h-full object-cover select-none"
+                                draggable={false}
+                              />
 
                               {status === 'rendering' && (
                                 <motion.div
-                                  initial={shouldReduceMotion ? false : { scale: 0.7, opacity: 0 }}
-                                  animate={{ scale: 1, opacity: 1 }}
-                                  transition={{ duration: 0.16 }}
+                                  initial={shouldReduceMotion ? false : { opacity: 0 }}
+                                  animate={{ opacity: 1 }}
+                                  transition={{ duration: 0.14 }}
                                   aria-label={`Renderizando ${item.alt}`}
-                                  className="flex items-center justify-center"
+                                  className="absolute inset-0 bg-slate-950/25 flex items-center justify-center"
                                 >
-                                  <span className="w-5 h-5 rounded-full border-[2.5px] border-blue-200 border-t-blue-600 animate-spin" />
+                                  <span className="w-6 h-6 rounded-full bg-white/95 shadow-sm flex items-center justify-center">
+                                    <span className="w-4 h-4 rounded-full border-2 border-blue-200 border-t-blue-600 animate-spin" />
+                                  </span>
                                 </motion.div>
                               )}
 
                               {status === 'compressing' && (
                                 <motion.div
-                                  initial={shouldReduceMotion ? false : { scale: 0.7, opacity: 0 }}
-                                  animate={{ scale: 1, opacity: 1 }}
-                                  transition={{ duration: 0.16 }}
+                                  initial={shouldReduceMotion ? false : { opacity: 0 }}
+                                  animate={{ opacity: 1 }}
+                                  transition={{ duration: 0.14 }}
                                   aria-label={`Comprimiendo ${item.alt}`}
-                                  className="flex items-center justify-center"
+                                  className="absolute inset-0 bg-slate-950/25 flex items-center justify-center"
                                 >
-                                  <span className="w-5 h-5 rounded-full border-[2.5px] border-emerald-200 border-t-emerald-500 animate-spin" />
+                                  <span className="w-6 h-6 rounded-full bg-white/95 shadow-sm flex items-center justify-center">
+                                    <span className="w-4 h-4 rounded-full border-2 border-emerald-200 border-t-emerald-500 animate-spin" />
+                                  </span>
                                 </motion.div>
                               )}
 
@@ -1070,18 +1078,22 @@ export function MobileCatalogCarousel({
                                   animate={{ scale: 1, opacity: 1 }}
                                   transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
                                   aria-label={`${item.alt} comprimida`}
-                                  className="w-6 h-6 rounded-full bg-emerald-500 text-white shadow-[0_2px_8px_rgba(16,185,129,0.35)] flex items-center justify-center"
+                                  className="absolute inset-0 bg-slate-950/10 flex items-center justify-center pointer-events-none"
                                 >
-                                  <Check className="w-3.5 h-3.5 stroke-[2.75]" aria-hidden="true" />
+                                  <span className="w-6 h-6 rounded-full bg-emerald-500 text-white ring-2 ring-white shadow-[0_2px_8px_rgba(16,185,129,0.45)] flex items-center justify-center">
+                                    <Check className="w-3.5 h-3.5 stroke-[2.75]" aria-hidden="true" />
+                                  </span>
                                 </motion.div>
                               )}
 
                               {status === 'error' && (
                                 <div
                                   aria-label={`Error al comprimir ${item.alt}`}
-                                  className="w-6 h-6 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center"
+                                  className="absolute inset-0 bg-slate-950/20 flex items-center justify-center pointer-events-none"
                                 >
-                                  <X className="w-3.5 h-3.5 stroke-[2.5]" aria-hidden="true" />
+                                  <span className="w-6 h-6 rounded-full bg-rose-500 text-white ring-2 ring-white flex items-center justify-center">
+                                    <X className="w-3.5 h-3.5 stroke-[2.5]" aria-hidden="true" />
+                                  </span>
                                 </div>
                               )}
                             </div>
@@ -1347,7 +1359,13 @@ export function MobileCatalogCarousel({
                                     <span className="font-medium text-slate-900">
                                       {mapped.nombre}
                                     </span>
-                                    <span className="text-slate-400"> · {mapped.categoria}</span>
+                                    <span className="text-slate-400">
+                                      {' '}
+                                      ·{' '}
+                                      {mapped.subcategoria && mapped.subcategoria !== mapped.categoria
+                                        ? `${mapped.categoria} · ${mapped.subcategoria}`
+                                        : mapped.categoria}
+                                    </span>
                                   </motion.span>
                                 ) : status === 'error' ? (
                                   <span className="flex-1 min-w-0 text-[10.5px] leading-none text-rose-500 truncate">
@@ -1784,6 +1802,7 @@ export function MobileCatalogCarousel({
                       {
                         nombre: mapped.nombre,
                         categoria: mapped.categoria,
+                        subcategoria: mapped.subcategoria || mapped.categoria,
                         descripcion: mapped.descripcion,
                         ...(mapped.analisis_visual
                           ? { analisis_visual: mapped.analisis_visual }

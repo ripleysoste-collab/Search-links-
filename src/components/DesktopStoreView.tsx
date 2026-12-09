@@ -224,7 +224,10 @@ export function DesktopStoreView({
                     </button>
 
                     <p className="text-[10.5px] font-medium text-slate-500 truncate">
-                      {product.categoria || t.common.generalCategory}
+                      {product.subcategoria &&
+                      product.subcategoria !== product.categoria
+                        ? `${product.categoria || t.common.generalCategory} · ${product.subcategoria}`
+                        : product.categoria || t.common.generalCategory}
                     </p>
                   </div>
                 </article>

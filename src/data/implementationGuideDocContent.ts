@@ -32,7 +32,7 @@ export const IMPLEMENTATION_GUIDE_DOC_CONTENT: Record<
         ],
         bullets: [
           'openapi-botvex-api.json: especificación OpenAPI 3.1.0 completa con servidores, esquemas de seguridad (ApiKeyAuth y BearerAuth), operación searchCatalogProducts, parámetros de consulta y modelos SearchLinkCoreResponse y SearchLinkCoreProduct.',
-          'bot-integration-config.json: ficha rápida en JSON con el método GET, la URL exacta del endpoint, cabeceras sugeridas, parámetros (q, categoria, limit, offset), un ejemplo listo en cURL y el mapa exacto de campos de respuesta.',
+          'bot-integration-config.json: ficha rápida en JSON con el método GET, la URL exacta del endpoint, cabeceras sugeridas, parámetros (q, categoria, subcategoria, limit, offset), un ejemplo listo en cURL y el mapa exacto de campos de respuesta.',
           'bot-system-prompt.txt: instrucciones de sistema listas para copiar en agentes de inteligencia artificial para que siempre consulten searchCatalogProducts y devuelvan enlaces reales de imagen_url sin inventar productos.',
           'README.txt: resumen operativo con el slug del servicio, URL en vivo, formatos de cabecera soportados y recordatorio de seguridad.',
         ],
@@ -46,10 +46,10 @@ export const IMPLEMENTATION_GUIDE_DOC_CONTENT: Record<
               retention: 'x-api-key: sl_core_...',
             },
             {
-              category: 'q y categoria',
+              category: 'q, categoria y subcategoria',
               collectedData: 'Parámetros Query (GET)',
-              processor: 'q busca por texto libre del cliente; categoria filtra por categoría exacta del catálogo',
-              retention: '?q=tenis&categoria=Calzado',
+              processor: 'q busca por texto libre del cliente; categoria filtra por categoría general unificada y subcategoria por variante específica',
+              retention: '?q=tenis&categoria=Zapatos&subcategoria=Zapatos%20blancos',
             },
             {
               category: 'limit y offset',
@@ -80,7 +80,7 @@ export const IMPLEMENTATION_GUIDE_DOC_CONTENT: Record<
           'Paso 3 (Cabeceras de autenticación): En Send Headers activa la opción y agrega Name: x-api-key con Value: tu llave sl_core_... (o usa Credential -> Header Auth en n8n para reutilizarla en varios flujos).',
           'Paso 4 (Parámetros dinámicos): En Send Query Parameters agrega Name: q con la expresión del mensaje del cliente (por ejemplo {{ $json.message.text }}) y Name: limit con valor 5.',
           'Paso 5 (Probar y mapear tarjetas): Pulsa "Execute step". n8n mostrará el arreglo productos. En tu siguiente nodo de WhatsApp o Telegram, usa {{ $json.productos[0].imagen_url }} como URL de imagen y combina {{ $json.productos[0].nombre }} con {{ $json.productos[0].descripcion }} en el pie de foto (o usa un nodo Split Out sobre productos para enviar varias fotos en secuencia).',
-          'Opción B — Conectar como herramienta en n8n AI Agent: añade una herramienta HTTP Request Tool conectada al AI Agent, define q y categoria con valores rellenados por el modelo ("Let the model define this parameter"), y pega el contenido de bot-system-prompt.txt en el System Message del agente.',
+          'Opción B — Conectar como herramienta en n8n AI Agent: añade una herramienta HTTP Request Tool conectada al AI Agent, define q, categoria y subcategoria con valores rellenados por el modelo ("Let the model define this parameter"), y pega el contenido de bot-system-prompt.txt en el System Message del agente.',
         ],
       },
       {
@@ -243,7 +243,7 @@ export const IMPLEMENTATION_GUIDE_DOC_CONTENT: Record<
         ],
         bullets: [
           'openapi-botvex-api.json: complete OpenAPI 3.1.0 specification containing servers, ApiKeyAuth / BearerAuth security schemes, the searchCatalogProducts operation, query parameters, and SearchLinkCoreResponse / SearchLinkCoreProduct models.',
-          'bot-integration-config.json: compact HTTP configuration file containing the GET method, exact endpoint URL, headers, query parameters (q, categoria, limit, offset), a ready-to-import cURL command, and exact JSON response field names.',
+          'bot-integration-config.json: compact HTTP configuration file containing the GET method, exact endpoint URL, headers, query parameters (q, categoria, subcategoria, limit, offset), a ready-to-import cURL command, and exact JSON response field names.',
           'bot-system-prompt.txt: ready-to-paste system prompt instructing AI agents to call searchCatalogProducts and only return real imagen_url links.',
           'README.txt: quick operational overview with your service slug, live URL, auth headers, and key-handling notes.',
         ],
@@ -257,10 +257,10 @@ export const IMPLEMENTATION_GUIDE_DOC_CONTENT: Record<
               retention: 'x-api-key: sl_core_...',
             },
             {
-              category: 'q and categoria',
+              category: 'q, categoria, and subcategoria',
               collectedData: 'Query Parameters (GET)',
-              processor: 'q searches free-text customer queries; categoria filters by an exact catalog category',
-              retention: '?q=sneakers&categoria=Footwear',
+              processor: 'q searches free-text customer queries; categoria filters by unified parent category and subcategoria by specific variant',
+              retention: '?q=sneakers&categoria=Shoes&subcategoria=White%20shoes',
             },
             {
               category: 'limit and offset',
@@ -291,7 +291,7 @@ export const IMPLEMENTATION_GUIDE_DOC_CONTENT: Record<
           'Step 3 (Authentication header): Enable Send Headers and add Name: x-api-key with your sl_core_... key (or store it once as an n8n Header Auth credential).',
           'Step 4 (Dynamic search query): Enable Send Query Parameters, add Name: q mapped to the incoming text expression (e.g. {{ $json.message.text }}), and Name: limit set to 5.',
           'Step 5 (Test & map product cards): Click "Execute step". n8n parses the productos array. In your next WhatsApp or Telegram node, map {{ $json.productos[0].imagen_url }} as the image URL and combine {{ $json.productos[0].nombre }} with {{ $json.productos[0].descripcion }} as the caption (or add a Split Out node on productos to send multiple cards).',
-          'Option B — n8n AI Agent Tool: connect an HTTP Request Tool node to your AI Agent, let the model fill q and categoria dynamically, and paste bot-system-prompt.txt into the Agent System Message.',
+          'Option B — n8n AI Agent Tool: connect an HTTP Request Tool node to your AI Agent, let the model fill q, categoria, and subcategoria dynamically, and paste bot-system-prompt.txt into the Agent System Message.',
         ],
       },
       {
@@ -454,7 +454,7 @@ export const IMPLEMENTATION_GUIDE_DOC_CONTENT: Record<
         ],
         bullets: [
           'openapi-botvex-api.json: especificação OpenAPI 3.1.0 completa com servidores, segurança (ApiKeyAuth e BearerAuth), operação searchCatalogProducts, parâmetros e modelos SearchLinkCoreResponse e SearchLinkCoreProduct.',
-          'bot-integration-config.json: configuração HTTP rápida em JSON com método GET, URL exata, cabeçalhos, parâmetros (q, categoria, limit, offset), comando cURL pronto e mapeamento exato dos campos.',
+          'bot-integration-config.json: configuração HTTP rápida em JSON com método GET, URL exata, cabeçalhos, parâmetros (q, categoria, subcategoria, limit, offset), comando cURL pronto e mapeamento exato dos campos.',
           'bot-system-prompt.txt: instruções de sistema prontas para agentes de IA consultarem searchCatalogProducts e enviarem apenas URLs reais de imagen_url.',
           'README.txt: resumo operacional com o slug do serviço, URL ao vivo, cabeçalhos aceitos e notas de segurança.',
         ],
@@ -468,10 +468,10 @@ export const IMPLEMENTATION_GUIDE_DOC_CONTENT: Record<
               retention: 'x-api-key: sl_core_...',
             },
             {
-              category: 'q e categoria',
+              category: 'q, categoria e subcategoria',
               collectedData: 'Parâmetros Query (GET)',
-              processor: 'q busca pelo texto do cliente; categoria filtra por uma categoria exata do catálogo',
-              retention: '?q=tenis&categoria=Calcados',
+              processor: 'q busca pelo texto do cliente; categoria filtra pela categoria geral unificada e subcategoria pela variante específica',
+              retention: '?q=tenis&categoria=Sapatos&subcategoria=Sapatos%20brancos',
             },
             {
               category: 'limit e offset',
@@ -502,7 +502,7 @@ export const IMPLEMENTATION_GUIDE_DOC_CONTENT: Record<
           'Passo 3 (Cabeçalho de autenticação): Ative Send Headers e adicione Name: x-api-key com sua chave sl_core_... (ou salve em Header Auth Credential no n8n).',
           'Passo 4 (Parâmetros dinâmicos): Ative Send Query Parameters, adicione Name: q com a expressão do texto do cliente (ex.: {{ $json.message.text }}) e Name: limit igual a 5.',
           'Passo 5 (Testar e mapear cartões): Clique em "Execute step". O n8n exibirá o array productos. No nó seguinte de WhatsApp ou Telegram, use {{ $json.productos[0].imagen_url }} como imagem e combine {{ $json.productos[0].nombre }} com {{ $json.productos[0].descripcion }} na legenda (ou use Split Out em productos para enviar vários cartões).',
-          'Opção B — Ferramenta no n8n AI Agent: conecte um HTTP Request Tool ao AI Agent permitindo que o modelo preencha q e categoria, e cole bot-system-prompt.txt no System Message.',
+          'Opção B — Ferramenta no n8n AI Agent: conecte um HTTP Request Tool ao AI Agent permitindo que o modelo preencha q, categoria e subcategoria, e cole bot-system-prompt.txt no System Message.',
         ],
       },
       {

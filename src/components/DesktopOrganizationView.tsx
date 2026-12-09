@@ -34,6 +34,7 @@ export interface OrganizationServiceProduct {
   id: string;
   nombre: string;
   categoria: string;
+  subcategoria?: string;
   descripcion: string;
   url: string;
 }

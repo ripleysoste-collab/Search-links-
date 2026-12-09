@@ -126,6 +126,7 @@ export interface VisualInspectionDetails {
 export interface MappedImageMetadata {
   nombre: string;
   categoria: string;
+  subcategoria: string;
   descripcion: string;
   clasificacion_comercial?: CommercialClassification;
   analisis_visual?: VisualInspectionDetails;
@@ -239,7 +240,8 @@ const MAPPER_PROMPT_TEXT =
   '- micro_detalles: costuras, perforaciones, patrón de suela, semillas o texto/logo solo si es 100% legible.\n\n' +
   'PASO 2 (Síntesis comercial basada en PASO 1):\n' +
   '- nombre: nombre comercial específico y claro.\n' +
-  '- categoria: "Categoría · Subcategoría" precisa.\n' +
+  '- categoria: categoría general ÚNICA y amplia en plural estándar (1 o 2 palabras, sin colores ni marcas, sin el símbolo "·"). Todos los productos del mismo tipo literal deben usar EXACTAMENTE la misma categoría (ej.: "Zapatos", "Hamburguesas", "Camisas", "Pantalones", "Bebidas", "Paredes").\n' +
+  '- subcategoria: subcategoría específica y limpia según el tipo visual, variante o ingrediente principal del producto (ej.: "Zapatos blancos", "Zapatos deportivos", "Hamburguesas con triple queso", "Hamburguesas con queso"). Debe ser un nombre consistente en español reutilizable para productos equivalentes.\n' +
   '- descripcion: 3 a 4 oraciones concisas en español integrando colores, estructura, conteo exacto, materiales y tamaño estimado.';
 
 function buildEffectiveMapperPrompt(serviceContextHint?: string): string {
@@ -248,6 +250,7 @@ function buildEffectiveMapperPrompt(serviceContextHint?: string): string {
   return (
     `${MAPPER_PROMPT_TEXT}\n\n` +
     `CONTEXTO DEL CATÁLOGO EXISTENTE:\n${hint}\n` +
+    '- UNIFICACIÓN OBLIGATORIA DE TAXONOMÍA: Si el producto pertenece a la misma familia que artículos ya existentes en el catálogo, REUTILIZA EXACTAMENTE la misma `categoria` (y `subcategoria` si corresponde al mismo tipo visual) en lugar de inventar sinónimos distintos.\n' +
     '- Si el catálogo existente es de acabados, pinturas o superficies (p. ej., paredes de colores, pisos, azulejos) y esta nueva imagen encaja como acabado/superficie de la misma familia, apruébala como "superficie_o_material".\n' +
     '- Si el catálogo existente vende otros productos (p. ej., comida, ropa, calzado, electrónica) y esta nueva imagen es una pared vacía, cielo, suelo vacío, imagen en blanco o puros números fuera de lugar, recházala ("aprobada": false, "severidad": "moderate") explicando que no corresponde a un producto válido para este catálogo.'
   );
@@ -260,6 +263,7 @@ const MAPPER_RESPONSE_SCHEMA = {
     'analisis_visual',
     'nombre',
     'categoria',
+    'subcategoria',
     'descripcion',
   ],
   properties: {
@@ -329,9 +333,17 @@ const MAPPER_RESPONSE_SCHEMA = {
     },
     nombre: { type: Type.STRING },
     categoria: { type: Type.STRING },
+    subcategoria: { type: Type.STRING },
     descripcion: { type: Type.STRING },
   },
-  required: ['moderacion', 'analisis_visual', 'nombre', 'categoria', 'descripcion'],
+  required: [
+    'moderacion',
+    'analisis_visual',
+    'nombre',
+    'categoria',
+    'subcategoria',
+    'descripcion',
+  ],
 };
 
 function isAuthErrorMessage(msg: string): boolean {
@@ -463,7 +475,10 @@ function normalizeRawMappedPayload(
   }
 
   const nombre = sanitizeString(parsed.nombre, 'Producto catalogado');
-  const categoria = sanitizeString(parsed.categoria, 'General');
+  const { categoria, subcategoria } = normalizeCategoryAndSubcategoryPair(
+    parsed.categoria,
+    parsed.subcategoria,
+  );
 
   const rawVisual = parsed.analisis_visual;
   let analisisVisual: VisualInspectionDetails | undefined;
@@ -514,6 +529,7 @@ function normalizeRawMappedPayload(
   return {
     nombre,
     categoria,
+    subcategoria,
     descripcion,
     clasificacion_comercial: clasificacion,
     ...(analisisVisual ? { analisis_visual: analisisVisual } : {}),
@@ -891,23 +907,149 @@ export async function mapStoredImageWithGemini(options: {
   throw new GeminiMapError('No se pudo completar el mapeo con los agentes de visión.', 'transient');
 }
 
+export function cleanTaxonomyLabel(raw: unknown, fallback: string): string {
+  const str = typeof raw === 'string' ? raw : '';
+  const collapsed = str
+    .replace(/[\r\n\t]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .replace(/^[\s.,;:/\-|·]+|[\s.,;:/\-|·]+$/g, '')
+    .trim();
+  if (!collapsed) return fallback;
+  return collapsed.charAt(0).toUpperCase() + collapsed.slice(1);
+}
+
+export function normalizeCategoryAndSubcategoryPair(
+  rawCategoria: unknown,
+  rawSubcategoria: unknown,
+): { categoria: string; subcategoria: string } {
+  const catStr = typeof rawCategoria === 'string' ? rawCategoria.trim() : '';
+  const subStr = typeof rawSubcategoria === 'string' ? rawSubcategoria.trim() : '';
+
+  if (catStr.includes('·')) {
+    const parts = catStr
+      .split('·')
+      .map((p) => p.trim())
+      .filter(Boolean);
+    const parentCat = cleanTaxonomyLabel(parts[0], 'General');
+    const derivedSub = cleanTaxonomyLabel(
+      subStr || parts.slice(1).join(' '),
+      parentCat,
+    );
+    return { categoria: parentCat, subcategoria: derivedSub };
+  }
+
+  const categoria = cleanTaxonomyLabel(catStr, 'General');
+  const subcategoria = cleanTaxonomyLabel(subStr, categoria);
+  return { categoria, subcategoria };
+}
+
+function foldTaxonomyKey(value: string): string {
+  return value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function stemSpanishTaxonomyToken(folded: string): string {
+  const tokens = folded.split(' ').filter(Boolean);
+  if (tokens.length === 0) return '';
+  return tokens
+    .map((tok) => {
+      if (tok.length >= 5 && tok.endsWith('es')) return tok.slice(0, -2);
+      if (tok.length >= 4 && tok.endsWith('s')) return tok.slice(0, -1);
+      return tok;
+    })
+    .join(' ');
+}
+
+function canonicalizeLabelGroups(
+  labels: string[],
+  existingPreferred: string[] = [],
+): Map<string, string> {
+  const stemStats = new Map<
+    string,
+    { bestLabel: string; bestScore: number; variants: Map<string, number> }
+  >();
+
+  for (const label of existingPreferred) {
+    const clean = cleanTaxonomyLabel(label, '');
+    if (!clean) continue;
+    const stem = stemSpanishTaxonomyToken(foldTaxonomyKey(clean));
+    if (!stem) continue;
+    const current = stemStats.get(stem) ?? {
+      bestLabel: clean,
+      bestScore: 1000,
+      variants: new Map<string, number>(),
+    };
+    current.variants.set(clean, (current.variants.get(clean) ?? 0) + 1000);
+    if (current.variants.get(clean)! >= current.bestScore) {
+      current.bestLabel = clean;
+      current.bestScore = current.variants.get(clean)!;
+    }
+    stemStats.set(stem, current);
+  }
+
+  for (const label of labels) {
+    const clean = cleanTaxonomyLabel(label, 'General');
+    const folded = foldTaxonomyKey(clean);
+    const stem = stemSpanishTaxonomyToken(folded);
+    if (!stem) continue;
+    const isPlural = clean.split(/\s+/)[0]?.toLowerCase().endsWith('s') ? 1 : 0;
+    const current = stemStats.get(stem) ?? {
+      bestLabel: clean,
+      bestScore: -1,
+      variants: new Map<string, number>(),
+    };
+    const nextCount = (current.variants.get(clean) ?? 0) + 2 + isPlural;
+    current.variants.set(clean, nextCount);
+    if (nextCount > current.bestScore) {
+      current.bestLabel = clean;
+      current.bestScore = nextCount;
+    }
+    stemStats.set(stem, current);
+  }
+
+  const out = new Map<string, string>();
+  for (const label of labels) {
+    const clean = cleanTaxonomyLabel(label, 'General');
+    const stem = stemSpanishTaxonomyToken(foldTaxonomyKey(clean));
+    out.set(label, (stem && stemStats.get(stem)?.bestLabel) || clean);
+  }
+  return out;
+}
+
 export interface CatalogCoherenceCandidate {
   clientItemId: string;
   nombre: string;
   categoria: string;
+  subcategoria?: string;
   descripcion: string;
   clasificacion_comercial?: CommercialClassification;
+}
+
+export interface NormalizedTaxonomyPair {
+  categoria: string;
+  subcategoria: string;
 }
 
 export interface CatalogCoherenceReviewResult {
   wholeBatchIrrelevant: boolean;
   rejectedClientItemIds: string[];
+  normalizedTaxonomyByClientId: Record<string, NormalizedTaxonomyPair>;
   reason?: string;
 }
 
 const COHERENCE_RESPONSE_SCHEMA = {
   type: Type.OBJECT,
-  propertyOrdering: ['whole_batch_irrelevant', 'rejected_ids', 'reason'],
+  propertyOrdering: [
+    'whole_batch_irrelevant',
+    'rejected_ids',
+    'reason',
+    'normalized_items',
+  ],
   properties: {
     whole_batch_irrelevant: { type: Type.BOOLEAN },
     rejected_ids: {
@@ -915,43 +1057,118 @@ const COHERENCE_RESPONSE_SCHEMA = {
       items: { type: Type.STRING },
     },
     reason: { type: Type.STRING },
+    normalized_items: {
+      type: Type.ARRAY,
+      items: {
+        type: Type.OBJECT,
+        propertyOrdering: ['id', 'categoria', 'subcategoria'],
+        properties: {
+          id: { type: Type.STRING },
+          categoria: { type: Type.STRING },
+          subcategoria: { type: Type.STRING },
+        },
+        required: ['id', 'categoria', 'subcategoria'],
+      },
+    },
   },
-  required: ['whole_batch_irrelevant', 'rejected_ids', 'reason'],
+  required: [
+    'whole_batch_irrelevant',
+    'rejected_ids',
+    'reason',
+    'normalized_items',
+  ],
 };
 
 const COHERENCE_SYSTEM_INSTRUCTION =
-  'Eres el auditor jefe de coherencia comercial de BotVex API. Evalúas un conjunto de elementos ya inspeccionados de un catálogo con REGLA ESTRICTA DE CERO FALSOS POSITIVOS. Nunca rechaces productos comerciales legítimos aunque pertenezcan a departamentos distintos de una tienda o menú (ropa + calzado + electrónica, hamburguesas + bebidas + postres). Solo filtra elementos sin sentido comercial o que contradigan claramente el catálogo.';
+  'Eres el auditor jefe de coherencia comercial y unificador de taxonomía de BotVex API. Evalúas un conjunto de productos ya mapeados aplicando CERO FALSOS POSITIVOS y garantizando que productos literalmente iguales compartan EXACTAMENTE la misma `categoria` y que variantes equivalentes compartan EXACTAMENTE la misma `subcategoria`. Respondes exclusivamente JSON válido en español.';
 
 function buildCoherencePrompt(options: {
   batchItems: CatalogCoherenceCandidate[];
-  existingItems?: Array<{ nombre: string; categoria: string }>;
+  existingItems?: Array<{
+    nombre: string;
+    categoria: string;
+    subcategoria?: string;
+  }>;
   serviceName?: string | null;
   sourceUrl?: string | null;
 }): string {
   const existingLines = (options.existingItems ?? [])
-    .slice(0, 12)
-    .map((p, idx) => `  E${idx + 1}. "${p.nombre}" (${p.categoria})`)
+    .slice(0, 18)
+    .map(
+      (p, idx) =>
+        `  E${idx + 1}. "${p.nombre}" | cat="${p.categoria}" | subcat="${p.subcategoria || p.categoria}"`,
+    )
     .join('\n');
 
   const batchLines = options.batchItems
     .map(
       (item) =>
-        `  - id="${item.clientItemId}" | tipo="${item.clasificacion_comercial || 'producto_vendible'}" | nombre="${item.nombre}" | cat="${item.categoria}" | desc="${item.descripcion.slice(0, 200)}"`,
+        `  - id="${item.clientItemId}" | tipo="${item.clasificacion_comercial || 'producto_vendible'}" | nombre="${item.nombre}" | cat="${item.categoria}" | subcat="${item.subcategoria || item.categoria}" | desc="${item.descripcion.slice(0, 160)}"`,
     )
     .join('\n');
 
   return (
-    'Evalúa la coherencia comercial del lote actual aplicando estas reglas exactas:\n' +
+    'Realiza DOS tareas conjuntas sobre el lote actual:\n\n' +
+    'TAREA A — COHERENCIA COMERCIAL (Cero Falsos Positivos):\n' +
     '1) CATÁLOGOS DE PAREDES, PINTURAS O ACABADOS: si el lote muestra 2 o más "superficie_o_material" compatibles entre sí (por ejemplo: pared blanca y pared negra, pisos de distintos tonos, azulejos o telas), o continúa un catálogo existente de acabados/pinturas -> DEDUCE que es un catálogo de acabados y APRUEBA TODO (rejected_ids=[], whole_batch_irrelevant=false).\n' +
-    '2) ELEMENTOS ATÍPICOS NO COMERCIALES MEZCLADOS: si hay productos reales vendibles (p. ej. hamburguesas, ropa, tecnología) y aparece una "superficie_o_material" suelta (como una pared vacía o suelo) o un gráfico/icono decorativo sin producto -> rechaza SOLO los ids de esos elementos atípicos en rejected_ids (whole_batch_irrelevant=false).\n' +
-    '3) NADA VENDIBLE NI COHERENTE: si hay 1 única "superficie_o_material" sin contexto previo que solo es una pared/suelo casual vacío (sin ser un producto envasado o ficha comercial), o si todos los elementos son tomas sueltas sin coherencia comercial que no forman ningún catálogo vendible -> whole_batch_irrelevant=true y rejected_ids con todos los ids.\n' +
+    '2) ELEMENTOS ATÍPICOS NO COMERCIALES MEZCLADOS: si hay productos reales vendibles (p. ej. hamburguesas, ropa, calzado) y aparece una "superficie_o_material" suelta (como una pared vacía o suelo) o un gráfico/icono decorativo sin producto -> rechaza SOLO los ids atípicos en rejected_ids (whole_batch_irrelevant=false).\n' +
+    '3) NADA VENDIBLE NI COHERENTE: si hay 1 única "superficie_o_material" sin contexto previo que solo es una pared/suelo casual vacío, o si todos los elementos son tomas sueltas sin valor comercial -> whole_batch_irrelevant=true y rejected_ids con todos los ids.\n' +
     '4) CERO FALSOS POSITIVOS: toda tienda multimarca o restaurante variado con "producto_vendible" reales debe aprobarse intacto (rejected_ids=[], whole_batch_irrelevant=false).\n\n' +
+    'TAREA B — UNIFICACIÓN ESTRICTA DE CATEGORÍAS Y SUBCATEGORÍAS ("normalized_items"):\n' +
+    'Devuelve una entrada `{id, categoria, subcategoria}` para CADA elemento aprobado (también puedes omitir los rechazados).\n' +
+    '1) MISMA CATEGORÍA PARA LITERALMENTE LO MISMO: Todos los productos del mismo tipo literal DEBEN compartir EXACTAMENTE el mismo string en `categoria` (en plural estándar y limpio, sin colores ni marcas, sin el carácter "·"). Ejemplo: si unos dicen "Zapato", "Tenis", "Calzado" o "Zapatillas" y todos son zapatos -> UNIFICA todos en `categoria: "Zapatos"`. Si hay hamburguesas variadas -> todas `categoria: "Hamburguesas"`.\n' +
+    '2) RESPETA EL CATÁLOGO EXISTENTE: Si existen productos previos con categorías consolidadas (por ejemplo `"Zapatos"`), adapta los nuevos productos equivalentes para usar exactamente la misma `categoria` (y la misma `subcategoria` si coincide el tipo visual).\n' +
+    '3) SUBCATEGORÍAS COHERENTES SEGÚN CONTEXTO VISUAL: Asigna en `subcategoria` un nombre limpio, consistente y en español que agrupe los productos equivalentes por su variante o rasgo visual común. Ejemplo: si hay varios zapatos blancos -> todos deben recibir EXACTAMENTE `"Zapatos blancos"`; si hay hamburguesas con triple queso -> `"Hamburguesas con triple queso"`; si hay hamburguesas sencillas con queso -> `"Hamburguesas con queso"`. Nunca crees dos subcategorías distintas con nombres sinónimos para la misma variante.\n\n' +
     (options.serviceName ? `Servicio: ${options.serviceName}\n` : '') +
     (options.sourceUrl ? `URL origen: ${options.sourceUrl}\n` : '') +
     (existingLines ? `Productos ya guardados en el servicio:\n${existingLines}\n` : '') +
-    `Elementos nuevos del lote:\n${batchLines}\n\n` +
-    'Responde JSON con {"whole_batch_irrelevant": boolean, "rejected_ids": string[], "reason": string}.'
+    `Elementos del lote (${options.batchItems.length}):\n${batchLines}\n\n` +
+    'Responde JSON con {"whole_batch_irrelevant": boolean, "rejected_ids": string[], "reason": string, "normalized_items": [{"id": string, "categoria": string, "subcategoria": string}]}.'
   );
+}
+
+export function buildDeterministicNormalizedTaxonomy(
+  batchItems: CatalogCoherenceCandidate[],
+  rawNormalizedMap: Map<string, NormalizedTaxonomyPair>,
+  existingItems?: Array<{
+    nombre: string;
+    categoria: string;
+    subcategoria?: string;
+  }>,
+): Record<string, NormalizedTaxonomyPair> {
+  const existingCats = (existingItems ?? [])
+    .map((e) => e.categoria)
+    .filter((c) => typeof c === 'string' && c.trim().length > 0);
+  const existingSubs = (existingItems ?? [])
+    .map((e) => e.subcategoria || '')
+    .filter((s) => typeof s === 'string' && s.trim().length > 0);
+
+  const mergedPairs = batchItems.map((item) => {
+    const aiOverride = rawNormalizedMap.get(item.clientItemId);
+    const pair = normalizeCategoryAndSubcategoryPair(
+      aiOverride?.categoria || item.categoria,
+      aiOverride?.subcategoria || item.subcategoria,
+    );
+    return { id: item.clientItemId, ...pair };
+  });
+
+  const catCanonMap = canonicalizeLabelGroups(
+    mergedPairs.map((p) => p.categoria),
+    existingCats,
+  );
+  const subCanonMap = canonicalizeLabelGroups(
+    mergedPairs.map((p) => p.subcategoria),
+    existingSubs,
+  );
+
+  const result: Record<string, NormalizedTaxonomyPair> = {};
+  for (const entry of mergedPairs) {
+    result[entry.id] = {
+      categoria: catCanonMap.get(entry.categoria) || entry.categoria,
+      subcategoria: subCanonMap.get(entry.subcategoria) || entry.subcategoria,
+    };
+  }
+  return result;
 }
 
 function normalizeCoherenceResult(
@@ -959,8 +1176,15 @@ function normalizeCoherenceResult(
     whole_batch_irrelevant?: unknown;
     rejected_ids?: unknown;
     reason?: unknown;
+    normalized_items?: unknown;
   },
   validIds: Set<string>,
+  batchItems: CatalogCoherenceCandidate[],
+  existingItems?: Array<{
+    nombre: string;
+    categoria: string;
+    subcategoria?: string;
+  }>,
 ): CatalogCoherenceReviewResult {
   const rejectedIds = Array.isArray(raw.rejected_ids)
     ? Array.from(
@@ -978,27 +1202,56 @@ function normalizeCoherenceResult(
       ? raw.reason.trim()
       : undefined;
 
+  const rawNormMap = new Map<string, NormalizedTaxonomyPair>();
+  if (Array.isArray(raw.normalized_items)) {
+    for (const entry of raw.normalized_items) {
+      if (!entry || typeof entry !== 'object') continue;
+      const rec = entry as Record<string, unknown>;
+      const id = typeof rec.id === 'string' ? rec.id.trim() : '';
+      if (!id || !validIds.has(id)) continue;
+      const pair = normalizeCategoryAndSubcategoryPair(
+        rec.categoria,
+        rec.subcategoria,
+      );
+      rawNormMap.set(id, pair);
+    }
+  }
+
   return {
     wholeBatchIrrelevant,
     rejectedClientItemIds: wholeBatchIrrelevant
       ? Array.from(validIds)
       : rejectedIds,
+    normalizedTaxonomyByClientId: buildDeterministicNormalizedTaxonomy(
+      batchItems,
+      rawNormMap,
+      existingItems,
+    ),
     reason,
   };
 }
 
 export async function evaluateCatalogCoherenceWithAgents(options: {
   batchItems: CatalogCoherenceCandidate[];
-  existingItems?: Array<{ nombre: string; categoria: string }>;
+  existingItems?: Array<{
+    nombre: string;
+    categoria: string;
+    subcategoria?: string;
+  }>;
   serviceName?: string | null;
   sourceUrl?: string | null;
 }): Promise<CatalogCoherenceReviewResult> {
   if (options.batchItems.length === 0) {
-    return { wholeBatchIrrelevant: false, rejectedClientItemIds: [] };
+    return {
+      wholeBatchIrrelevant: false,
+      rejectedClientItemIds: [],
+      normalizedTaxonomyByClientId: {},
+    };
   }
 
   const validIds = new Set(options.batchItems.map((i) => i.clientItemId));
   const promptText = buildCoherencePrompt(options);
+  const coherenceTimeoutMs = options.batchItems.length > 30 ? 35_000 : 22_000;
 
   // Primary: Chief Gemini agent
   const geminiApiKey = getGeminiApiKey();
@@ -1018,16 +1271,21 @@ export async function evaluateCatalogCoherenceWithAgents(options: {
             responseSchema: COHERENCE_RESPONSE_SCHEMA,
           },
         }),
-        20_000,
+        coherenceTimeoutMs,
         `coherence:${model}`,
       );
       const parsed = JSON.parse((response.text ?? '{}').trim()) as Record<
         string,
         unknown
       >;
-      return normalizeCoherenceResult(parsed, validIds);
+      return normalizeCoherenceResult(
+        parsed,
+        validIds,
+        options.batchItems,
+        options.existingItems,
+      );
     } catch {
-      // Fall through cleanly to Groq text fallback or fail-open
+      // Fall through cleanly to Groq text fallback or deterministic fallback
     }
   }
 
@@ -1037,7 +1295,7 @@ export async function evaluateCatalogCoherenceWithAgents(options: {
     try {
       const model = resolveGroqVisionModel();
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 20_000);
+      const timeoutId = setTimeout(() => controller.abort(), coherenceTimeoutMs);
       try {
         const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
           method: 'POST',
@@ -1049,7 +1307,7 @@ export async function evaluateCatalogCoherenceWithAgents(options: {
           body: JSON.stringify({
             model,
             temperature: 0.1,
-            max_completion_tokens: 400,
+            max_completion_tokens: Math.min(4096, Math.max(600, options.batchItems.length * 48)),
             messages: [
               { role: 'system', content: COHERENCE_SYSTEM_INSTRUCTION },
               { role: 'user', content: promptText },
@@ -1065,8 +1323,26 @@ export async function evaluateCatalogCoherenceWithAgents(options: {
                     whole_batch_irrelevant: { type: 'boolean' },
                     rejected_ids: { type: 'array', items: { type: 'string' } },
                     reason: { type: 'string' },
+                    normalized_items: {
+                      type: 'array',
+                      items: {
+                        type: 'object',
+                        properties: {
+                          id: { type: 'string' },
+                          categoria: { type: 'string' },
+                          subcategoria: { type: 'string' },
+                        },
+                        required: ['id', 'categoria', 'subcategoria'],
+                        additionalProperties: false,
+                      },
+                    },
                   },
-                  required: ['whole_batch_irrelevant', 'rejected_ids', 'reason'],
+                  required: [
+                    'whole_batch_irrelevant',
+                    'rejected_ids',
+                    'reason',
+                    'normalized_items',
+                  ],
                   additionalProperties: false,
                 },
               },
@@ -1079,15 +1355,26 @@ export async function evaluateCatalogCoherenceWithAgents(options: {
           };
           const content = data.choices?.[0]?.message?.content?.trim() || '{}';
           const parsed = JSON.parse(content) as Record<string, unknown>;
-          return normalizeCoherenceResult(parsed, validIds);
+          return normalizeCoherenceResult(
+            parsed,
+            validIds,
+            options.batchItems,
+            options.existingItems,
+          );
         }
       } finally {
         clearTimeout(timeoutId);
       }
     } catch {
-      // Fail-open below
+      // Deterministic fallback below
     }
   }
+
+  const deterministicNormalized = buildDeterministicNormalizedTaxonomy(
+    options.batchItems,
+    new Map(),
+    options.existingItems,
+  );
 
   // Deterministic fail-open safety net: only reject a lone isolated surface if no AI coherence agent responded
   if (
@@ -1098,10 +1385,15 @@ export async function evaluateCatalogCoherenceWithAgents(options: {
     return {
       wholeBatchIrrelevant: true,
       rejectedClientItemIds: [options.batchItems[0].clientItemId],
+      normalizedTaxonomyByClientId: deterministicNormalized,
       reason:
         'La imagen muestra únicamente una superficie o pared aislada sin conformar un catálogo de acabados ni exhibir un producto vendible.',
     };
   }
 
-  return { wholeBatchIrrelevant: false, rejectedClientItemIds: [] };
+  return {
+    wholeBatchIrrelevant: false,
+    rejectedClientItemIds: [],
+    normalizedTaxonomyByClientId: deterministicNormalized,
+  };
 }

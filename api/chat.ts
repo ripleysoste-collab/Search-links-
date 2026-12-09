@@ -81,6 +81,7 @@ export default async function handler(req: VercelLikeRequest, res: ServerRespons
         id?: string;
         nombre: string;
         categoria: string;
+        subcategoria?: string;
         descripcion: string;
         imagen_url?: string;
         url?: string;

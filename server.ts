@@ -1379,7 +1379,7 @@ async function startServer() {
             await userClient
               .from('servicios')
               .select(
-                'id, public_slug, nombre, item_count, servicio_productos(id, position, nombre, categoria, descripcion, image_url, r2_key, saved_percent), servicio_api_keys(key_prefix, key_hash, is_active)',
+                'id, public_slug, nombre, item_count, servicio_productos(id, position, nombre, categoria, subcategoria, descripcion, image_url, r2_key, saved_percent), servicio_api_keys(key_prefix, key_hash, is_active)',
               )
               .eq('id', targetServiceId)
               .eq('user_id', authUser.userId)
@@ -1400,22 +1400,30 @@ async function startServer() {
           const rawProds = Array.isArray(existingService.servicio_productos)
             ? (existingService.servicio_productos as Array<Record<string, unknown>>)
             : [];
-          existingProducts = rawProds.map((p, idx) => ({
-            id: String(p.id || `existing-${idx}`),
-            position:
-              typeof p.position === 'number' && Number.isFinite(p.position)
-                ? Math.trunc(p.position)
-                : idx,
-            nombre: String(p.nombre || ''),
-            categoria: String(p.categoria || ''),
-            descripcion: String(p.descripcion || ''),
-            imageUrl: String(p.image_url || ''),
-            r2Key: typeof p.r2_key === 'string' && p.r2_key ? p.r2_key : null,
-            savedPercent:
-              typeof p.saved_percent === 'number' && Number.isFinite(p.saved_percent)
-                ? Math.trunc(p.saved_percent)
-                : 0,
-          }));
+          existingProducts = rawProds.map((p, idx) => {
+            const cat = String(p.categoria || 'General');
+            const subcat =
+              typeof p.subcategoria === 'string' && p.subcategoria.trim()
+                ? p.subcategoria.trim()
+                : cat;
+            return {
+              id: String(p.id || `existing-${idx}`),
+              position:
+                typeof p.position === 'number' && Number.isFinite(p.position)
+                  ? Math.trunc(p.position)
+                  : idx,
+              nombre: String(p.nombre || ''),
+              categoria: cat,
+              subcategoria: subcat,
+              descripcion: String(p.descripcion || ''),
+              imageUrl: String(p.image_url || ''),
+              r2Key: typeof p.r2_key === 'string' && p.r2_key ? p.r2_key : null,
+              savedPercent:
+                typeof p.saved_percent === 'number' && Number.isFinite(p.saved_percent)
+                  ? Math.trunc(p.saved_percent)
+                  : 0,
+            };
+          });
 
           const maxExistingPos = existingProducts.reduce(
             (maxPos, p) => Math.max(maxPos, p.position),
@@ -1826,6 +1834,7 @@ async function startServer() {
             id?: string;
             nombre: string;
             categoria: string;
+            subcategoria?: string;
             descripcion: string;
             imagen_url?: string;
             url?: string;
@@ -2083,6 +2092,12 @@ async function startServer() {
         : typeof req.query?.category === 'string'
           ? req.query.category
           : '';
+    const subcategoria =
+      typeof req.query?.subcategoria === 'string'
+        ? req.query.subcategoria
+        : typeof req.query?.subcategory === 'string'
+          ? req.query.subcategory
+          : '';
     const limitNum = Number(req.query?.limit);
     const offsetNum = Number(req.query?.offset);
 
@@ -2092,6 +2107,7 @@ async function startServer() {
       accessToken: authUser?.accessToken,
       query,
       categoria,
+      subcategoria,
       limit: Number.isFinite(limitNum) ? limitNum : undefined,
       offset: Number.isFinite(offsetNum) ? offsetNum : undefined,
     });

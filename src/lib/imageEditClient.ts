@@ -27,6 +27,7 @@ export interface ClientServiceImageEditJob {
   mappedProduct: {
     nombre: string;
     categoria: string;
+    subcategoria?: string;
     descripcion: string;
     url: string;
   } | null;

@@ -136,6 +136,7 @@ export interface ExistingServiceProductSnapshot {
   position: number;
   nombre: string;
   categoria: string;
+  subcategoria: string;
   descripcion: string;
   imageUrl: string;
   r2Key: string | null;
@@ -371,6 +372,7 @@ function buildExistingOnlySnapshot(
     mappedResults[prod.id] = {
       nombre: prod.nombre,
       categoria: prod.categoria,
+      subcategoria: prod.subcategoria || prod.categoria,
       descripcion: prod.descripcion,
       url: prod.imageUrl,
     };
@@ -628,6 +630,7 @@ async function persistSingleMappedProductToSupabase(
         position: item.position,
         nombre: item.mapped.nombre,
         categoria: item.mapped.categoria,
+        subcategoria: item.mapped.subcategoria,
         descripcion: item.mapped.descripcion,
         image_url: item.imageUrl,
         r2_key: item.r2Key || null,
@@ -639,6 +642,33 @@ async function persistSingleMappedProductToSupabase(
     }
   } catch {
     // Retry sync cleanly on next item or completion
+  }
+}
+
+async function updatePersistedProductTaxonomyInSupabase(
+  job: MappingQueueJob,
+  item: MappingQueueItem,
+  ctx: JobRuntimeContext,
+): Promise<void> {
+  if (!job.serviceId || !item.persistedInService || !item.mapped) return;
+  const supabase = getBackgroundDbClient(ctx.authUser.accessToken);
+  if (!supabase) return;
+
+  try {
+    await enqueueServiceDbWrite(ctx, async () => {
+      if (!job.serviceId || !item.persistedInService || !item.mapped) return;
+      await supabase
+        .from('servicio_productos')
+        .update({
+          categoria: item.mapped.categoria,
+          subcategoria: item.mapped.subcategoria,
+        })
+        .eq('servicio_id', job.serviceId)
+        .eq('user_id', job.userId)
+        .eq('position', item.position);
+    });
+  } catch {
+    // Non-fatal update error; final snapshot still carries unified taxonomy
   }
 }
 
@@ -1058,8 +1088,8 @@ async function runQueueWorker(jobId: string): Promise<void> {
         ? [
             job.serviceName ? `Servicio: ${job.serviceName}` : '',
             `Productos ya publicados: ${ctx.existingProductsSnapshot
-              .slice(0, 8)
-              .map((p) => `${p.nombre} (${p.categoria})`)
+              .slice(0, 12)
+              .map((p) => `${p.nombre} [${p.categoria} / ${p.subcategoria || p.categoria}]`)
               .join(', ')}`,
           ]
             .filter(Boolean)
@@ -1353,7 +1383,7 @@ async function runQueueWorker(jobId: string): Promise<void> {
 
     recomputeCounters(job);
 
-    // Phase 2.5: Multi-Agent Catalog Coherence Review (wall/surface catalogs vs random non-sellable outliers)
+    // Phase 2.5: Multi-Agent Catalog Coherence & Cross-Agent Taxonomy Unification
     const mappedForCoherence = job.items.filter(
       (i) => i.status === 'mapped' && Boolean(i.mapped),
     );
@@ -1373,6 +1403,7 @@ async function runQueueWorker(jobId: string): Promise<void> {
           clientItemId: i.clientItemId,
           nombre: i.mapped!.nombre,
           categoria: i.mapped!.categoria,
+          subcategoria: i.mapped!.subcategoria,
           descripcion: i.mapped!.descripcion,
           clasificacion_comercial: i.mapped!.clasificacion_comercial,
         })),
@@ -1380,6 +1411,7 @@ async function runQueueWorker(jobId: string): Promise<void> {
           ? ctx.existingProductsSnapshot.map((p) => ({
               nombre: p.nombre,
               categoria: p.categoria,
+              subcategoria: p.subcategoria || p.categoria,
             }))
           : undefined,
         serviceName: job.serviceName,
@@ -1409,6 +1441,25 @@ async function runQueueWorker(jobId: string): Promise<void> {
           coherenceBatchReason = coherenceReview.reason;
         }
         recomputeCounters(job);
+      }
+
+      // Apply unified category & subcategory across surviving batch items & persist changes to servicio_productos
+      for (const item of job.items) {
+        if (item.status !== 'mapped' || !item.mapped) continue;
+        const normalizedTax =
+          coherenceReview.normalizedTaxonomyByClientId[item.clientItemId];
+        if (!normalizedTax) continue;
+        const changed =
+          normalizedTax.categoria !== item.mapped.categoria ||
+          normalizedTax.subcategoria !== item.mapped.subcategoria;
+        if (changed) {
+          item.mapped = {
+            ...item.mapped,
+            categoria: normalizedTax.categoria,
+            subcategoria: normalizedTax.subcategoria,
+          };
+          await updatePersistedProductTaxonomyInSupabase(job, item, ctx);
+        }
       }
     }
 
@@ -1511,6 +1562,7 @@ async function runQueueWorker(jobId: string): Promise<void> {
                 id: it.clientItemId,
                 nombre: it.mapped!.nombre,
                 categoria: it.mapped!.categoria,
+                subcategoria: it.mapped!.subcategoria,
                 descripcion: it.mapped!.descripcion,
                 url: it.imageUrl,
               })),
@@ -1835,7 +1887,7 @@ async function loadExistingServiceAppendContext(
     const { data: srv } = await supabase
       .from('servicios')
       .select(
-        'id, item_count, servicio_productos(id, position, nombre, categoria, descripcion, image_url, r2_key, saved_percent), servicio_api_keys(key_hash)',
+        'id, item_count, servicio_productos(id, position, nombre, categoria, subcategoria, descripcion, image_url, r2_key, saved_percent), servicio_api_keys(key_hash)',
       )
       .eq('id', hydrated.serviceId)
       .eq('user_id', hydrated.userId)
@@ -1865,22 +1917,30 @@ async function loadExistingServiceAppendContext(
         const pid = String(p.id || '');
         return pos < minBatchPos && !batchItemIds.has(pid);
       })
-      .map((p, idx) => ({
-        id: String(p.id || `existing-${idx}`),
-        position:
-          typeof p.position === 'number' && Number.isFinite(p.position)
-            ? Math.trunc(p.position)
-            : idx,
-        nombre: String(p.nombre || ''),
-        categoria: String(p.categoria || ''),
-        descripcion: String(p.descripcion || ''),
-        imageUrl: String(p.image_url || ''),
-        r2Key: typeof p.r2_key === 'string' && p.r2_key ? p.r2_key : null,
-        savedPercent:
-          typeof p.saved_percent === 'number' && Number.isFinite(p.saved_percent)
-            ? Math.trunc(p.saved_percent)
-            : 0,
-      }));
+      .map((p, idx) => {
+        const cat = String(p.categoria || 'General');
+        const subcat =
+          typeof p.subcategoria === 'string' && p.subcategoria.trim()
+            ? p.subcategoria.trim()
+            : cat;
+        return {
+          id: String(p.id || `existing-${idx}`),
+          position:
+            typeof p.position === 'number' && Number.isFinite(p.position)
+              ? Math.trunc(p.position)
+              : idx,
+          nombre: String(p.nombre || ''),
+          categoria: cat,
+          subcategoria: subcat,
+          descripcion: String(p.descripcion || ''),
+          imageUrl: String(p.image_url || ''),
+          r2Key: typeof p.r2_key === 'string' && p.r2_key ? p.r2_key : null,
+          savedPercent:
+            typeof p.saved_percent === 'number' && Number.isFinite(p.saved_percent)
+              ? Math.trunc(p.saved_percent)
+              : 0,
+        };
+      });
 
     // Mark items that already finished persisting before restart
     for (const item of hydrated.items) {

@@ -56,6 +56,7 @@ export interface ServiceImageEditJob {
   mappedProduct: {
     nombre: string;
     categoria: string;
+    subcategoria: string;
     descripcion: string;
     url: string;
   } | null;
@@ -242,6 +243,7 @@ async function persistEditJobToSupabase(
         new_r2_key: job.newR2Key,
         mapped_nombre: job.mappedProduct?.nombre ?? null,
         mapped_categoria: job.mappedProduct?.categoria ?? null,
+        mapped_subcategoria: job.mappedProduct?.subcategoria ?? null,
         mapped_descripcion: job.mappedProduct?.descripcion ?? null,
         error_message: job.errorMessage,
         policy_blocked: job.policyBlocked,
@@ -348,18 +350,28 @@ function mapSupabaseRowToJob(
         : null,
     mappedProduct:
       mappedNombre && newImageUrl
-        ? {
-            nombre: mappedNombre,
-            categoria:
+        ? (() => {
+            const cat =
               typeof row.mapped_categoria === 'string' && row.mapped_categoria.trim()
                 ? row.mapped_categoria.trim()
-                : 'General',
-            descripcion:
-              typeof row.mapped_descripcion === 'string' && row.mapped_descripcion.trim()
-                ? row.mapped_descripcion.trim()
-                : '',
-            url: newImageUrl,
-          }
+                : 'General';
+            const subcat =
+              typeof row.mapped_subcategoria === 'string' &&
+              row.mapped_subcategoria.trim()
+                ? row.mapped_subcategoria.trim()
+                : cat;
+            return {
+              nombre: mappedNombre,
+              categoria: cat,
+              subcategoria: subcat,
+              descripcion:
+                typeof row.mapped_descripcion === 'string' &&
+                row.mapped_descripcion.trim()
+                  ? row.mapped_descripcion.trim()
+                  : '',
+              url: newImageUrl,
+            };
+          })()
         : null,
     errorMessage:
       typeof row.error_message === 'string' && row.error_message.trim()
@@ -389,6 +401,7 @@ async function resolveServiceAndTargetProduct(
     position: number;
     nombre: string;
     categoria: string;
+    subcategoria: string;
     descripcion: string;
     image_url: string;
     r2_key: string | null;
@@ -396,6 +409,7 @@ async function resolveServiceAndTargetProduct(
   siblingProducts: Array<{
     nombre: string;
     categoria: string;
+    subcategoria: string;
   }>;
 } | null> {
   const { data: srv, error: srvErr } = await supabase
@@ -411,7 +425,7 @@ async function resolveServiceAndTargetProduct(
 
   const { data: productRows } = await supabase
     .from('servicio_productos')
-    .select('id, position, nombre, categoria, descripcion, image_url, r2_key')
+    .select('id, position, nombre, categoria, subcategoria, descripcion, image_url, r2_key')
     .eq('servicio_id', job.serviceId)
     .eq('user_id', job.userId)
     .order('position', { ascending: true });
@@ -431,11 +445,19 @@ async function resolveServiceAndTargetProduct(
 
   const siblingProducts = list
     .filter((p) => !matched || String(p.id) !== String(matched.id))
-    .slice(0, 10)
-    .map((p) => ({
-      nombre: String(p.nombre || ''),
-      categoria: String(p.categoria || 'General'),
-    }))
+    .slice(0, 12)
+    .map((p) => {
+      const cat = String(p.categoria || 'General');
+      const subcat =
+        typeof p.subcategoria === 'string' && p.subcategoria.trim()
+          ? p.subcategoria.trim()
+          : cat;
+      return {
+        nombre: String(p.nombre || ''),
+        categoria: cat,
+        subcategoria: subcat,
+      };
+    })
     .filter((p) => Boolean(p.nombre));
 
   return {
@@ -449,21 +471,29 @@ async function resolveServiceAndTargetProduct(
           : null,
     },
     productRow: matched
-      ? {
-          id: String(matched.id),
-          position:
-            typeof matched.position === 'number'
-              ? Math.trunc(matched.position)
-              : 0,
-          nombre: String(matched.nombre || ''),
-          categoria: String(matched.categoria || 'General'),
-          descripcion: String(matched.descripcion || ''),
-          image_url: String(matched.image_url || ''),
-          r2_key:
-            typeof matched.r2_key === 'string' && matched.r2_key.trim()
-              ? matched.r2_key.trim()
-              : null,
-        }
+      ? (() => {
+          const cat = String(matched.categoria || 'General');
+          const subcat =
+            typeof matched.subcategoria === 'string' && matched.subcategoria.trim()
+              ? matched.subcategoria.trim()
+              : cat;
+          return {
+            id: String(matched.id),
+            position:
+              typeof matched.position === 'number'
+                ? Math.trunc(matched.position)
+                : 0,
+            nombre: String(matched.nombre || ''),
+            categoria: cat,
+            subcategoria: subcat,
+            descripcion: String(matched.descripcion || ''),
+            image_url: String(matched.image_url || ''),
+            r2_key:
+              typeof matched.r2_key === 'string' && matched.r2_key.trim()
+                ? matched.r2_key.trim()
+                : null,
+          };
+        })()
       : null,
     siblingProducts,
   };
@@ -481,6 +511,7 @@ function buildUpdatedServiceSnapshot(
     mapped: {
       nombre: string;
       categoria: string;
+      subcategoria: string;
       descripcion: string;
       palabras_clave?: string[];
       especificaciones?: string[];
@@ -704,10 +735,10 @@ async function runEditImageWorker(options: {
       resolvedServiceName ? `Servicio: ${resolvedServiceName}` : '',
       resolved.siblingProducts.length > 0
         ? `Otros artículos en este catálogo: ${resolved.siblingProducts
-            .map((p) => `${p.nombre} (${p.categoria})`)
+            .map((p) => `${p.nombre} [${p.categoria} / ${p.subcategoria}]`)
             .join(', ')}`
         : resolvedProductName
-          ? `Producto que se está reemplazando: ${resolvedProductName} (${resolved.productRow?.categoria || 'General'})`
+          ? `Producto que se está reemplazando: ${resolvedProductName} [${resolved.productRow?.categoria || 'General'} / ${resolved.productRow?.subcategoria || resolved.productRow?.categoria || 'General'}]`
           : '',
     ].filter(Boolean);
     const editContextHint =
@@ -734,6 +765,7 @@ async function runEditImageWorker(options: {
           r2_key: stored.key,
           nombre: mapped.nombre,
           categoria: mapped.categoria,
+          subcategoria: mapped.subcategoria,
           descripcion: mapped.descripcion,
           saved_percent: savedPercent,
         })
@@ -792,6 +824,7 @@ async function runEditImageWorker(options: {
     job.mappedProduct = {
       nombre: mapped.nombre,
       categoria: mapped.categoria,
+      subcategoria: mapped.subcategoria,
       descripcion: mapped.descripcion,
       url: stored.url,
     };

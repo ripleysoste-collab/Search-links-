@@ -64,6 +64,7 @@ export interface SearchLinkChatInput {
     id?: string;
     nombre: string;
     categoria: string;
+    subcategoria?: string;
     descripcion: string;
     imagen_url?: string;
     url?: string;
@@ -462,11 +463,14 @@ async function resolveCatalogForChat(input: SearchLinkChatInput): Promise<
       .map((item, idx) => {
         const cleanImageUrl = sanitizeCatalogImageUrl(item.imagen_url);
         const cleanUrl = sanitizeCatalogImageUrl(item.url);
+        const categoria = sanitizeSingleLineText(item.categoria, 50) || 'General';
         return {
           id: sanitizeSingleLineText(item.id, 64) || `item-${idx}`,
           nombre:
             sanitizeSingleLineText(item.nombre, 100) || `Producto ${idx + 1}`,
-          categoria: sanitizeSingleLineText(item.categoria, 50) || 'General',
+          categoria,
+          subcategoria:
+            sanitizeSingleLineText(item.subcategoria, 60) || categoria,
           descripcion: sanitizeSingleLineText(item.descripcion, 240),
           imagen_url: cleanImageUrl || cleanUrl,
           url: cleanUrl || cleanImageUrl,
@@ -504,12 +508,16 @@ async function resolveWithGroqReasoning(options: {
   }
 
   // Use short numeric keys ("1", "2", ...) so the model never drops or mistypes a UUID
-  const indexedCatalog = options.products.slice(0, 100).map((p, idx) => ({
-    id: String(idx + 1),
-    nombre: sanitizeSingleLineText(p.nombre, 100),
-    categoria: sanitizeSingleLineText(p.categoria, 50),
-    descripcion: sanitizeSingleLineText(p.descripcion, 240),
-  }));
+  const indexedCatalog = options.products.slice(0, 100).map((p, idx) => {
+    const categoria = sanitizeSingleLineText(p.categoria, 50) || 'General';
+    return {
+      id: String(idx + 1),
+      nombre: sanitizeSingleLineText(p.nombre, 100),
+      categoria,
+      subcategoria: sanitizeSingleLineText(p.subcategoria, 60) || categoria,
+      descripcion: sanitizeSingleLineText(p.descripcion, 240),
+    };
+  });
   const productByShortId = new Map(
     options.products.slice(0, 100).map((p, idx) => [String(idx + 1), p]),
   );

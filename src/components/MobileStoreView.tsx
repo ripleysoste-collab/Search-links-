@@ -180,7 +180,10 @@ export function MobileStoreView({
                     </button>
 
                     <p className="w-full text-[10.5px] font-medium text-slate-600/85 truncate">
-                      {product.categoria || t.common.generalCategory}
+                      {product.subcategoria &&
+                      product.subcategoria !== product.categoria
+                        ? `${product.categoria || t.common.generalCategory} · ${product.subcategoria}`
+                        : product.categoria || t.common.generalCategory}
                     </p>
                   </div>
                 </article>

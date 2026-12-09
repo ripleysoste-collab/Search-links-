@@ -219,14 +219,15 @@ export function DualCatalogShowcase({
   const [uploadSequenceCompleted, setUploadSequenceCompleted] = useState(
     Boolean(isReadOnlyReplay),
   );
+  const hasRemovalPreview = Boolean(onRemoveImage);
   const [phase, setPhase] = useState<AnimationPhase>(
-    isFileUploadFlow ? 'COMPLETED' : 'FILL_IMAGES',
+    isFileUploadFlow || hasRemovalPreview ? 'COMPLETED' : 'FILL_IMAGES',
   );
   const [visibleImages, setVisibleImages] = useState<boolean[]>(() =>
-    images.map(() => Boolean(shouldReduceMotion || isFileUploadFlow)),
+    images.map(() => Boolean(shouldReduceMotion || isFileUploadFlow || hasRemovalPreview)),
   );
   const [visibleUrls, setVisibleUrls] = useState<boolean[]>(() =>
-    images.map(() => Boolean(shouldReduceMotion || isFileUploadFlow)),
+    images.map(() => Boolean(shouldReduceMotion || isFileUploadFlow || hasRemovalPreview)),
   );
   const [flights, setFlights] = useState<ActiveFlight[]>([]);
 
@@ -308,9 +309,11 @@ export function DualCatalogShowcase({
         (!item.url.startsWith('blob:') ? item.url : '') ||
         item.cleanUrl ||
         item.url;
+      const categoria = mapped?.categoria || t.common.generalCategory;
       return {
         nombre: mapped?.nombre || item.alt || t.common.productFallback,
-        categoria: mapped?.categoria || t.common.generalCategory,
+        categoria,
+        subcategoria: mapped?.subcategoria || categoria,
         descripcion: mapped?.descripcion || '',
         ...(mapped?.analisis_visual
           ? { analisis_visual: mapped.analisis_visual }
@@ -346,6 +349,9 @@ export function DualCatalogShowcase({
     const categories = Object.values(mappedResults)
       .map((entry) => entry?.categoria)
       .filter((c): c is string => Boolean(c && c.trim()));
+    const subcategories = Object.values(mappedResults)
+      .map((entry) => entry?.subcategoria)
+      .filter((s): s is string => Boolean(s && s.trim()));
     downloadServiceSchemaZip({
       serviceName:
         serviceCredentials?.serviceName ||
@@ -355,6 +361,7 @@ export function DualCatalogShowcase({
       endpointUrl: serviceCredentials?.endpointUrl,
       organizationName,
       categories,
+      subcategories,
       totalProducts: images.length,
       locale,
     });
@@ -469,7 +476,7 @@ export function DualCatalogShowcase({
   const hasMeasured = rects.left.width > 0 && rects.right.width > 0;
 
   useEffect(() => {
-    if (isFileUploadFlow) {
+    if (isFileUploadFlow || hasRemovalPreview) {
       setVisibleImages(images.map(() => true));
       setVisibleUrls(images.map(() => true));
       setFlights([]);
@@ -566,7 +573,15 @@ export function DualCatalogShowcase({
     return () => {
       timers.forEach((id) => window.clearTimeout(id));
     };
-  }, [phase, images, shouldReduceMotion, hasMeasured, rightMiddleExitOrder, isFileUploadFlow]);
+  }, [
+    phase,
+    images,
+    shouldReduceMotion,
+    hasMeasured,
+    rightMiddleExitOrder,
+    isFileUploadFlow,
+    hasRemovalPreview,
+  ]);
 
   const computeExpandGeometry = useCallback((mode: ExpandedMode): ExpandGeometry | null => {
     const leftCard = leftCardRef.current;
@@ -1489,6 +1504,7 @@ export function DualCatalogShowcase({
                             {
                               nombre: mapped.nombre,
                               categoria: mapped.categoria,
+                              subcategoria: mapped.subcategoria || mapped.categoria,
                               descripcion: mapped.descripcion,
                               ...(mapped.analisis_visual
                                 ? { analisis_visual: mapped.analisis_visual }
@@ -1613,7 +1629,10 @@ export function DualCatalogShowcase({
                             </span>
                             <span className="text-slate-400">
                               {' '}
-                              · {mapped.categoria}
+                              ·{' '}
+                              {mapped.subcategoria && mapped.subcategoria !== mapped.categoria
+                                ? `${mapped.categoria} · ${mapped.subcategoria}`
+                                : mapped.categoria}
                             </span>
                           </motion.span>
                         ) : status === 'error' ? (

@@ -138,6 +138,10 @@ const server = http.createServer(async (req, res) => {
         url.searchParams.get('categoria') ||
         url.searchParams.get('category') ||
         '',
+      subcategoria:
+        url.searchParams.get('subcategoria') ||
+        url.searchParams.get('subcategory') ||
+        '',
       limit: Number(url.searchParams.get('limit') || 25),
       offset: Number(url.searchParams.get('offset') || 0),
     });
@@ -264,7 +268,14 @@ export async function applyWebhookSync(payload) {
   };
 }
 
-export function searchCatalog({ slug, query, categoria, limit, offset }) {
+function getSpanishStem(token) {
+  if (!token) return '';
+  if (token.length >= 5 && token.endsWith('es')) return token.slice(0, -2);
+  if (token.length >= 4 && token.endsWith('s')) return token.slice(0, -1);
+  return token;
+}
+
+export function searchCatalog({ slug, query, categoria, subcategoria, limit, offset }) {
   const cleanSlug = String(slug || '').trim().toLowerCase();
   const matchedBySlug = cleanSlug
     ? state.servicios.filter(
@@ -289,6 +300,7 @@ export function searchCatalog({ slug, query, categoria, limit, offset }) {
   const allProducts = selected.flatMap((srv) =>
     (Array.isArray(srv.productos) ? srv.productos : []).map((prod) => ({
       ...prod,
+      subcategoria: prod.subcategoria || prod.categoria || 'General',
       servicio_slug: srv.slug,
       servicio_nombre: srv.nombre,
     })),
@@ -297,12 +309,29 @@ export function searchCatalog({ slug, query, categoria, limit, offset }) {
   const normQuery = normalizeText(query);
   const queryTokens = tokenizeQuery(query);
   const normCategory = normalizeText(categoria);
+  const stemCategory = getSpanishStem(normCategory);
+  const normSubcategory = normalizeText(subcategoria);
+  const stemSubcategory = getSpanishStem(normSubcategory);
 
   const scored = [];
   for (let idx = 0; idx < allProducts.length; idx += 1) {
     const item = allProducts[idx];
     const normItemCategory = normalizeText(item.categoria);
-    if (normCategory && !normItemCategory.includes(normCategory)) {
+    const normItemSubcategory = normalizeText(item.subcategoria);
+
+    if (
+      normCategory &&
+      !normItemCategory.includes(normCategory) &&
+      (!stemCategory || !normItemCategory.includes(stemCategory))
+    ) {
+      continue;
+    }
+
+    if (
+      normSubcategory &&
+      !normItemSubcategory.includes(normSubcategory) &&
+      (!stemSubcategory || !normItemSubcategory.includes(stemSubcategory))
+    ) {
       continue;
     }
 
@@ -314,7 +343,7 @@ export function searchCatalog({ slug, query, categoria, limit, offset }) {
     const normName = normalizeText(item.nombre);
     const normDesc = normalizeText(item.descripcion);
     const normService = normalizeText(item.servicio_nombre);
-    const combined = \`\${normName} \${normItemCategory} \${normDesc} \${normService}\`.trim();
+    const combined = \`\${normName} \${normItemCategory} \${normItemSubcategory} \${normDesc} \${normService}\`.trim();
 
     let allMatched = true;
     let score = 0;
@@ -332,6 +361,8 @@ export function searchCatalog({ slug, query, categoria, limit, offset }) {
       }
       if (tokenMatchesText(normName, token)) {
         score += 20;
+      } else if (tokenMatchesText(normItemSubcategory, token)) {
+        score += 14;
       } else if (tokenMatchesText(normItemCategory, token)) {
         score += 10;
       } else {
@@ -356,6 +387,9 @@ export function searchCatalog({ slug, query, categoria, limit, offset }) {
   const categories = Array.from(
     new Set(allProducts.map((item) => item.categoria).filter(Boolean)),
   );
+  const subcategories = Array.from(
+    new Set(allProducts.map((item) => item.subcategoria).filter(Boolean)),
+  );
 
   return {
     ok: true,
@@ -365,7 +399,9 @@ export function searchCatalog({ slug, query, categoria, limit, offset }) {
       slug: cleanSlug || null,
       q: query || null,
       categoria: categoria || null,
+      subcategoria: subcategoria || null,
       categorias_disponibles: categories,
+      subcategorias_disponibles: subcategories,
     },
     paginacion: {
       total: filtered.length,
@@ -385,7 +421,7 @@ export function buildCatalogSchema(baseUrl) {
       webhook: \`\${baseUrl}/webhook\`,
       catalog: \`\${baseUrl}/api/catalog\`,
     },
-    query_params: ['slug', 'q', 'categoria', 'limit', 'offset'],
+    query_params: ['slug', 'q', 'categoria', 'subcategoria', 'limit', 'offset'],
     servicios: state.servicios
       .filter((srv) => srv.activo !== false)
       .map((srv) => ({
@@ -395,6 +431,13 @@ export function buildCatalogSchema(baseUrl) {
         total_productos: Array.isArray(srv.productos) ? srv.productos.length : 0,
         categorias: Array.from(
           new Set((srv.productos || []).map((p) => p.categoria).filter(Boolean)),
+        ),
+        subcategorias: Array.from(
+          new Set(
+            (srv.productos || [])
+              .map((p) => p.subcategoria || p.categoria)
+              .filter(Boolean),
+          ),
         ),
       })),
   };
@@ -489,7 +532,7 @@ npm start
 ## Endpoints
 
 - \`POST /webhook\` — Verifies \`X-SearchLink-Signature\` and updates local storage.
-- \`GET /api/catalog\` — Query products (\`?slug=...&q=...&categoria=...&limit=25\`).
+- \`GET /api/catalog\` — Query products (\`?slug=...&q=...&categoria=...&subcategoria=...&limit=25\`).
 - \`GET /api/schema\` — Returns synced service slugs, categories, and schema info.
 - \`GET /health\` — Simple readiness check.
 `;

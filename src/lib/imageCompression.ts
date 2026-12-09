@@ -595,6 +595,7 @@ export interface VisualInspectionDetails {
 export interface MappedImageMetadata {
   nombre: string;
   categoria: string;
+  subcategoria?: string;
   descripcion: string;
   analisis_visual?: VisualInspectionDetails;
   url: string;

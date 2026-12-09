@@ -303,6 +303,7 @@ export async function dispatchAgencyServerSync(input: {
       id: p.id,
       nombre: p.nombre,
       categoria: p.categoria,
+      subcategoria: p.subcategoria?.trim() || p.categoria || 'General',
       descripcion: p.descripcion,
       url: p.url,
     })),
@@ -406,6 +407,7 @@ export async function dispatchAgencyServerSync(input: {
         id: p.id,
         nombre: p.nombre,
         categoria: p.categoria,
+        subcategoria: p.subcategoria || p.categoria || 'General',
         descripcion: p.descripcion,
         imagen_url: p.url,
         url: p.url,
@@ -597,6 +599,7 @@ export interface AgencyServerTestItem {
   id: string;
   nombre: string;
   categoria: string;
+  subcategoria?: string;
   imagen_url: string;
   servicio_nombre?: string;
   servicio_slug?: string;

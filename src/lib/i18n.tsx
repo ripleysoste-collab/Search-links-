@@ -99,6 +99,7 @@ export interface TranslationDictionary {
     guestExtractOnlyNotice: string;
     guestIpBlockedError: string;
     adminExtractOnlyNotice: (count: number) => string;
+    domainImagesLoadingStatus: (loaded: number, total: number) => string;
     domainRightsPromptQuestion: string;
     domainRightsPromptAccept: string;
     domainRightsPromptConfirm: string;
@@ -963,6 +964,8 @@ const ES_DICTIONARY: TranslationDictionary = {
     guestIpBlockedError: 'Su IP ha sido bloqueado. Inicia sesión.',
     adminExtractOnlyNotice: (count) =>
       `Modo prueba admin: ${count} imagen${count === 1 ? '' : 'es'} extraída${count === 1 ? '' : 's'} del dominio (detenido tras la extracción, sin compresión ni mapeo IA).`,
+    domainImagesLoadingStatus: (loaded, total) =>
+      `Cargando imágenes (${loaded}/${total})... Cuando terminen de cargar todas, podrás continuar.`,
     domainRightsPromptQuestion:
       'Al confirmar, aceptas que estas imágenes son de tu propiedad o cuentas con licencia y permiso de uso, siendo tu responsabilidad y no de BotVex API.',
     domainRightsPromptAccept: 'Aceptar',
@@ -2200,6 +2203,8 @@ const EN_DICTIONARY: TranslationDictionary = {
     guestIpBlockedError: 'Your IP has been blocked. Sign in.',
     adminExtractOnlyNotice: (count) =>
       `Admin test mode: ${count} image${count === 1 ? '' : 's'} extracted from domain (stopped after extraction, no compression or AI mapping).`,
+    domainImagesLoadingStatus: (loaded, total) =>
+      `Loading images (${loaded}/${total})... You can continue once all images finish loading.`,
     domainRightsPromptQuestion:
       'By confirming, you agree that you own these images or hold a valid license and permission to use them, under your sole responsibility and not BotVex API’s.',
     domainRightsPromptAccept: 'Accept',
@@ -3438,6 +3443,8 @@ const PT_DICTIONARY: TranslationDictionary = {
     guestIpBlockedError: 'Seu IP foi bloqueado. Inicie sessão.',
     adminExtractOnlyNotice: (count) =>
       `Modo teste admin: ${count} image${count === 1 ? 'm extraída' : 'ns extraídas'} do domínio (parado após a extração, sem compressão nem mapeamento IA).`,
+    domainImagesLoadingStatus: (loaded, total) =>
+      `Carregando imagens (${loaded}/${total})... Quando todas terminarem de carregar, você poderá continuar.`,
     domainRightsPromptQuestion:
       'Ao confirmar, você concorda que estas imagens são de sua propriedade ou possui licença e permissão de uso, sob sua exclusiva responsabilidade e não da BotVex API.',
     domainRightsPromptAccept: 'Aceitar',

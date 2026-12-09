@@ -77,7 +77,7 @@ export const AGENCY_GUIDE_DOC_CONTENT: Record<
         ],
         bullets: [
           'Cada evento firmado por POST incluye los campos event (searchlink.catalog.sync, searchlink.service.created o searchlink.service.updated), scope («all» o «single») y changed_service_id cuando un servicio puntual acaba de crearse o editarse.',
-          'Dentro del arreglo servicios, cada servicio incluye su identificador único e irrepetible (id UUID y slug público, por ejemplo srv_...) junto con su arreglo independiente de productos (id, nombre, categoria, descripcion, imagen_url).',
+          'Dentro del arreglo servicios, cada servicio incluye su identificador único e irrepetible (id UUID y slug público, por ejemplo srv_...) junto con su arreglo independiente de productos (id, nombre, categoria, subcategoria, descripcion, imagen_url).',
           'Tu servidor solo necesita guardar o actualizar cada catálogo indexándolo por su slug o id; de esa manera, aunque tengas veinte servicios distintos en una sola cuenta, nunca se mezclarán los productos de un servicio con los de otro.',
           'Adicionalmente, cada envío incluye los encabezados X-SearchLink-Timestamp y X-SearchLink-Signature (HMAC-SHA256) para que valides con tu Clave secreta que la actualización proviene legítimamente de BotVex API.',
         ],
@@ -168,7 +168,7 @@ export const AGENCY_GUIDE_DOC_CONTENT: Record<
         ],
         bullets: [
           'Each signed POST event includes event (searchlink.catalog.sync, searchlink.service.created, or searchlink.service.updated), scope ("all" or "single"), and changed_service_id whenever a specific service was created or modified.',
-          'Inside the servicios array, every service carries unique, immutable identifiers (UUID id and public slug such as srv_...) together with its own isolated list of productos (id, nombre, categoria, descripcion, imagen_url).',
+          'Inside the servicios array, every service carries unique, immutable identifiers (UUID id and public slug such as srv_...) together with its own isolated list of productos (id, nombre, categoria, subcategoria, descripcion, imagen_url).',
           'Your server simply stores or updates each catalog keyed by slug or id, guaranteeing products from different clients or services never collide.',
           'Every delivery also includes X-SearchLink-Timestamp and X-SearchLink-Signature (HMAC-SHA256) headers so your backend can verify authenticity using your Secret Key.',
         ],
@@ -259,7 +259,7 @@ export const AGENCY_GUIDE_DOC_CONTENT: Record<
         ],
         bullets: [
           'Cada evento POST assinado traz event (searchlink.catalog.sync, searchlink.service.created ou searchlink.service.updated), scope ("all" ou "single") e changed_service_id quando um serviço foi criado ou editado.',
-          'Dentro do array servicios, cada serviço possui identificadores únicos (id UUID e slug público como srv_...) junto com sua lista isolada de productos (id, nombre, categoria, descripcion, imagen_url).',
+          'Dentro do array servicios, cada serviço possui identificadores únicos (id UUID e slug público como srv_...) junto com sua lista isolada de productos (id, nombre, categoria, subcategoria, descripcion, imagen_url).',
           'Basta que seu servidor salve e atualize cada catálogo usando slug ou id como chave para nunca misturar produtos de serviços diferentes.',
           'Cada envio inclui ainda os cabeçalhos X-SearchLink-Timestamp e X-SearchLink-Signature (HMAC-SHA256) para validação com sua Chave secreta.',
         ],
