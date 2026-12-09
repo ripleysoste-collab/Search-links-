@@ -32,8 +32,10 @@ import { PlanesPage } from './components/PlanesPage';
 import { PageCloudLoader } from './components/PageCloudLoader';
 import { HttpStatusView } from './components/HttpStatusView';
 import { BrowserEndpointJsonView } from './components/BrowserEndpointJsonView';
+import { DashboardPresentationPage } from './components/DashboardPresentationPage';
 import { WelcomeSurveyOverlay } from './components/WelcomeSurveyOverlay';
 import {
+  DASHBOARD_PATH,
   IMAGE_BANK_PATH,
   PLANS_PATH,
   type AppRoute,
@@ -204,6 +206,9 @@ export default function App() {
     initialRoute.kind === 'doc' ? initialRoute.docId : null,
   );
   const [isPlansRoute, setIsPlansRoute] = useState(initialRoute.kind === 'plans');
+  const [isDashboardRoute, setIsDashboardRoute] = useState(
+    initialRoute.kind === 'dashboard',
+  );
   const [httpStatusPage, setHttpStatusPage] = useState<{
     status: 403 | 404 | 503;
     suspendMessage?: string;
@@ -512,6 +517,9 @@ export default function App() {
   const objectUrlsRef = useRef<string[]>([]);
   const docReturnToAuthRef = useRef(false);
   const docReturnToPlansRef = useRef(false);
+  const docReturnToDashboardRef = useRef(false);
+  const plansReturnToDashboardRef = useRef(false);
+  const authReturnToDashboardRef = useRef(false);
   const shouldReduceMotion = useReducedMotion();
   const { t, locale } = useI18n();
   const tRef = useRef(t);
@@ -2596,6 +2604,7 @@ export default function App() {
       setIsImageBankSavedView(false);
       setActiveChatServiceId(null);
       setIsPlansRoute(false);
+      setIsDashboardRoute(false);
       setActiveDocRoute(null);
       setBrowserEndpointPayload(null);
       setHttpStatusPage({ status: 404 });
@@ -2616,6 +2625,7 @@ export default function App() {
       setIsImageBankSavedView(false);
       setActiveChatServiceId(null);
       setIsPlansRoute(false);
+      setIsDashboardRoute(false);
       setActiveDocRoute(route.docId);
       return;
     }
@@ -2637,11 +2647,31 @@ export default function App() {
       setIsImageBankOpen(false);
       setIsImageBankSavedView(false);
       setActiveChatServiceId(null);
+      setIsDashboardRoute(false);
       setIsPlansRoute(true);
       return;
     }
 
     setIsPlansRoute(false);
+
+    if (route.kind === 'dashboard') {
+      setIsAuthOpen(false);
+      setActiveChatServiceId(null);
+      setIsDesktopMenuOpen(false);
+      setDesktopMenuView('menu');
+      setIsMobileMenuOpen(false);
+      setIsMobileNotificationsOpen(false);
+      setIsMobileQuotaOpen(false);
+      setIsMobileAccountModalOpen(false);
+      setIsMobileLanguageModalOpen(false);
+      setIsMobileConnectServerOpen(false);
+      setIsMobileAdvancedSettingsOpen(false);
+      setIsMobilePanelOpen(false);
+      setIsImageBankOpen(false);
+      setIsImageBankSavedView(false);
+      setIsDashboardRoute(true);
+      return;
+    }
 
     if (route.kind === 'image-bank') {
       setIsAuthOpen(false);
@@ -2656,6 +2686,7 @@ export default function App() {
       setIsMobileConnectServerOpen(false);
       setIsMobileAdvancedSettingsOpen(false);
       setIsMobilePanelOpen(false);
+      setIsDashboardRoute(false);
       setIsImageBankOpen(true);
       return;
     }
@@ -2672,6 +2703,8 @@ export default function App() {
       }
       return;
     }
+
+    setIsDashboardRoute(false);
 
     if (route.kind === 'home') {
       setIsAuthOpen(false);
@@ -3358,6 +3391,7 @@ export default function App() {
 
   const openAuthFlow = () => {
     if (authUserRef.current) return;
+    authReturnToDashboardRef.current = isDashboardRoute;
     setIsImageBankOpen(false);
     setIsImageBankSavedView(false);
     if (typeof window !== 'undefined') {
@@ -3682,23 +3716,32 @@ export default function App() {
 
   const closeAuthFlow = () => {
     setIsAuthOpen(false);
+    const returnDashboard = authReturnToDashboardRef.current;
+    authReturnToDashboardRef.current = false;
     if (typeof window !== 'undefined' && normalizePathname(window.location.pathname) === '/login') {
-      window.history.replaceState(null, '', '/');
+      window.history.replaceState(null, '', returnDashboard ? DASHBOARD_PATH : '/');
     }
   };
 
   const openDocumentationRoute = (
     docId: LegalDocId,
-    options?: boolean | { fromAuth?: boolean; fromPlans?: boolean },
+    options?:
+      | boolean
+      | { fromAuth?: boolean; fromPlans?: boolean; fromDashboard?: boolean },
   ) => {
     const fromAuth = typeof options === 'boolean' ? options : Boolean(options?.fromAuth);
     const fromPlans = typeof options === 'object' ? Boolean(options?.fromPlans) : false;
+    const fromDashboard =
+      typeof options === 'object' && typeof options?.fromDashboard === 'boolean'
+        ? options.fromDashboard
+        : isDashboardRoute;
     triggerBriefInterfaceLoader(() => {
       setIsDesktopMenuOpen(false);
       setDesktopMenuView('menu');
       setIsMobileMenuOpen(false);
       docReturnToAuthRef.current = fromAuth;
       docReturnToPlansRef.current = fromPlans;
+      docReturnToDashboardRef.current = fromDashboard;
       if (!fromAuth) {
         setIsAuthOpen(false);
       }
@@ -3708,7 +3751,11 @@ export default function App() {
         typeof window !== 'undefined' &&
         resolveLegalDocRouteFromPathname(window.location.pathname) !== docId
       ) {
-        window.history.pushState({ docRoute: docId, fromAuth, fromPlans }, '', targetPath);
+        window.history.pushState(
+          { docRoute: docId, fromAuth, fromPlans, fromDashboard },
+          '',
+          targetPath,
+        );
       }
       setActiveDocRoute(docId);
     });
@@ -3717,8 +3764,10 @@ export default function App() {
   const closeDocumentationRoute = () => {
     const returnToAuth = docReturnToAuthRef.current && !authUserRef.current;
     const returnToPlans = docReturnToPlansRef.current;
+    const returnToDashboard = docReturnToDashboardRef.current;
     docReturnToAuthRef.current = false;
     docReturnToPlansRef.current = false;
+    docReturnToDashboardRef.current = false;
     setActiveDocRoute(null);
     if (returnToPlans) {
       if (
@@ -3734,15 +3783,22 @@ export default function App() {
       if (returnToAuth && window.innerWidth < 1024) {
         window.history.pushState({ authRoute: true }, '', '/login');
       } else {
-        window.history.pushState(null, '', '/');
+        window.history.pushState(null, '', returnToDashboard ? DASHBOARD_PATH : '/');
       }
+    }
+    if (returnToDashboard) {
+      setIsDashboardRoute(true);
     }
     if (returnToAuth) {
       setIsAuthOpen(true);
     }
   };
 
-  const openPlansRoute = () => {
+  const openPlansRoute = (fromDashboardOverride?: boolean) => {
+    const fromDashboard =
+      typeof fromDashboardOverride === 'boolean'
+        ? fromDashboardOverride
+        : isDashboardRoute;
     triggerBriefInterfaceLoader(() => {
       setIsDesktopMenuOpen(false);
       setDesktopMenuView('menu');
@@ -3750,24 +3806,31 @@ export default function App() {
       setIsAuthOpen(false);
       docReturnToAuthRef.current = false;
       docReturnToPlansRef.current = false;
+      docReturnToDashboardRef.current = false;
+      plansReturnToDashboardRef.current = fromDashboard;
       setActiveDocRoute(null);
       if (
         typeof window !== 'undefined' &&
         !resolvePlansRouteFromPathname(window.location.pathname)
       ) {
-        window.history.pushState({ plansRoute: true }, '', PLANS_PATH);
+        window.history.pushState({ plansRoute: true, fromDashboard }, '', PLANS_PATH);
       }
       setIsPlansRoute(true);
     });
   };
 
   const closePlansRoute = () => {
+    const returnToDashboard = plansReturnToDashboardRef.current;
+    plansReturnToDashboardRef.current = false;
     setIsPlansRoute(false);
     if (
       typeof window !== 'undefined' &&
       resolvePlansRouteFromPathname(window.location.pathname)
     ) {
-      window.history.pushState(null, '', '/');
+      window.history.pushState(null, '', returnToDashboard ? DASHBOARD_PATH : '/');
+    }
+    if (returnToDashboard) {
+      setIsDashboardRoute(true);
     }
   };
 
@@ -4019,6 +4082,13 @@ export default function App() {
       if (nextRoute.kind === 'plans') {
         triggerBriefInterfaceLoader(() => {
           docReturnToPlansRef.current = false;
+          applyRouteToState(nextRoute);
+        });
+        return;
+      }
+
+      if (nextRoute.kind === 'dashboard') {
+        triggerBriefInterfaceLoader(() => {
           applyRouteToState(nextRoute);
         });
         return;
@@ -5611,7 +5681,10 @@ export default function App() {
         <PlanesPage
           onClose={closePlansRoute}
           onOpenDocumentation={(docId) =>
-            openDocumentationRoute(docId, { fromPlans: true })
+            openDocumentationRoute(docId, {
+              fromPlans: true,
+              fromDashboard: plansReturnToDashboardRef.current,
+            })
           }
         />
       ) : showWelcomeSurvey ? (
@@ -5619,6 +5692,16 @@ export default function App() {
           open={showWelcomeSurvey}
           onSubmitAnswers={handleSubmitWelcomeSurvey}
           onFinishTransition={handleFinishWelcomeSurveyTransition}
+        />
+      ) : isDashboardRoute ? (
+        <DashboardPresentationPage
+          isAuthenticated={Boolean(authUser)}
+          onOpenAuth={openAuthFlow}
+          onOpenWorkspace={() => navigateToAppRoute({ kind: 'home' })}
+          onOpenPlans={() => openPlansRoute(true)}
+          onOpenDocumentation={(docId) =>
+            openDocumentationRoute(docId, { fromDashboard: true })
+          }
         />
       ) : (
         <main
@@ -7099,13 +7182,6 @@ export default function App() {
         onClose={handleCloseServiceChat}
       />
 
-      {/* Auth view: independent /login full-screen on mobile, right half drawer on desktop */}
-      <AuthDrawer
-        open={isAuthOpen && !authUser}
-        onClose={closeAuthFlow}
-        onOpenLegalDoc={(docId) => openDocumentationRoute(docId, true)}
-      />
-
       {/* Mobile-only full-screen white Guardado interface opened from the saved icon */}
       <AnimatePresence>
         {isMobileImageBankActive && isImageBankSavedView && (
@@ -7145,6 +7221,17 @@ export default function App() {
       </AnimatePresence>
     </main>
       )}
+      {/* Auth view: shared across Home and /dashboard presentation */}
+      <AuthDrawer
+        open={isAuthOpen && !authUser}
+        onClose={closeAuthFlow}
+        onOpenLegalDoc={(docId) =>
+          openDocumentationRoute(docId, {
+            fromAuth: true,
+            fromDashboard: isDashboardRoute,
+          })
+        }
+      />
     </>
   );
 }

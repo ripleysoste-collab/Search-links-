@@ -21,6 +21,7 @@ export const PLAN_PRO_DOC_PATH = '/documentacion-plan-pro';
 export const PLAN_PRO_MAX_DOC_PATH = '/documentacion-plan-pro-max';
 export const IMAGE_BANK_PATH = '/banco-publico';
 export const PLANS_PATH = '/planes';
+export const DASHBOARD_PATH = '/dashboard';
 
 export const LOGIN_PATH = '/login';
 export const NOTIFICATIONS_PATH = '/notificaciones';
@@ -47,6 +48,7 @@ export type TrafficFilterPeriod = 'minute' | 'hour' | 'day' | 'total';
 
 export type AppRoute =
   | { kind: 'home' }
+  | { kind: 'dashboard' }
   | { kind: 'not-found' }
   | { kind: 'api-endpoint'; slug: string }
   | { kind: 'login' }
@@ -425,6 +427,7 @@ export function parseAppRoute(pathname: string): AppRoute {
   if (docId) return { kind: 'doc', docId };
 
   if (PLANS_ALIASES.has(normalized)) return { kind: 'plans' };
+  if (normalized === DASHBOARD_PATH) return { kind: 'dashboard' };
   if (normalized === LOGIN_PATH) return { kind: 'login' };
   if (normalized === IMAGE_BANK_PATH) return { kind: 'image-bank' };
   if (normalized === NOTIFICATIONS_PATH) return { kind: 'notifications' };
@@ -528,6 +531,8 @@ export function buildAppRoutePath(route: AppRoute): string {
     case 'home':
     case 'not-found':
       return '/';
+    case 'dashboard':
+      return DASHBOARD_PATH;
     case 'api-endpoint':
       return `/api/v1/services/${encodeURIComponent(route.slug)}`;
     case 'login':
