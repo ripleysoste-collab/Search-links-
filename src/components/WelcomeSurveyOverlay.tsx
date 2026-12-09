@@ -23,7 +23,6 @@ import desktopDesertBg from '../assets/images/bg_desert_desktop_1794853953945.jp
 import { useI18n } from '../lib/i18n';
 import {
   WELCOME_SURVEY_QUESTIONS,
-  getWelcomeSurveyStepProgress,
   validateWelcomeSurveyAnswers,
   type WelcomeSurveyCodes,
   type WelcomeSurveyIconKey,
@@ -131,7 +130,6 @@ export function WelcomeSurveyOverlay({
   const activeSpec =
     WELCOME_SURVEY_QUESTIONS[Math.min(stepIndex, totalSteps - 1)];
   const questionCopy = t.welcomeSurvey.questions[activeSpec.key];
-  const progressPercent = getWelcomeSurveyStepProgress(stepIndex);
   const isWideSlim = activeSpec.desktopLayout === 'wide_slim';
 
   const currentSelectionForStep =
@@ -238,8 +236,31 @@ export function WelcomeSurveyOverlay({
         <div className="absolute inset-0 bg-gradient-to-b from-black/60 via-black/25 to-black/50" />
       </div>
 
-      {/* Main full-viewport content layer */}
-      <div className="relative z-10 flex flex-1 flex-col items-center justify-center w-full">
+      {/* Subtle back control only on steps 2–4 without pushing question down */}
+      {phase === 'questions' && stepIndex > 0 && (
+        <div className="relative z-20 w-full max-w-[1220px] mx-auto">
+          <button
+            type="button"
+            onClick={handleBack}
+            disabled={isSubmitting}
+            className="inline-flex items-center gap-1.5 min-h-[40px] px-3 rounded-xl text-xs font-medium text-emerald-950/75 hover:text-emerald-950 hover:bg-emerald-950/[0.06] lg:text-white/85 lg:hover:text-white lg:hover:bg-white/10 transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-800 lg:focus-visible:ring-white"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>{t.welcomeSurvey.backLabel}</span>
+          </button>
+        </div>
+      )}
+
+      {/* Main full-viewport content layer positioned cleanly higher when showing questions */}
+      <div
+        className={`relative z-10 flex flex-1 flex-col items-center w-full ${
+          phase === 'thanks'
+            ? 'justify-center'
+            : stepIndex > 0
+              ? 'justify-start pt-6 sm:pt-12 lg:pt-14'
+              : 'justify-start pt-14 sm:pt-20 lg:pt-24'
+        }`}
+      >
         <AnimatePresence mode="wait">
           {phase === 'thanks' ? (
             <motion.div
@@ -264,58 +285,23 @@ export function WelcomeSurveyOverlay({
               exit={shouldReduceMotion ? undefined : { opacity: 0, y: -8 }}
               transition={{ duration: shouldReduceMotion ? 0.05 : 0.2, ease: [0.16, 1, 0.3, 1] }}
               className={`w-full mx-auto flex flex-col items-center ${
-                isWideSlim ? 'max-w-[1120px]' : 'max-w-[1000px]'
+                isWideSlim ? 'max-w-[1220px]' : 'max-w-[1160px]'
               }`}
             >
-              {/* Slim top progress row (unboxed tabular counter + hairline bar) */}
-              <div className="w-full max-w-md mb-8 sm:mb-10 flex flex-col gap-2.5">
-                <div className="flex items-center justify-between text-xs font-medium text-slate-600 lg:text-white/80">
-                  <div className="min-w-[68px]">
-                    {stepIndex > 0 && (
-                      <button
-                        type="button"
-                        onClick={handleBack}
-                        disabled={isSubmitting}
-                        className="inline-flex items-center gap-1.5 min-h-[36px] -ml-1 px-1.5 rounded-lg text-slate-700 hover:text-slate-950 lg:text-white/85 lg:hover:text-white transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 lg:focus-visible:ring-white"
-                      >
-                        <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
-                        <span>{t.welcomeSurvey.backLabel}</span>
-                      </button>
-                    )}
-                  </div>
-                  <span className="tabular-nums tracking-tight lg:drop-shadow-[0_1px_6px_rgba(0,0,0,0.35)]">
-                    {t.welcomeSurvey.stepProgress(activeSpec.stepNumber, totalSteps)}
-                  </span>
-                </div>
-                <div
-                  aria-hidden="true"
-                  className="h-1 w-full rounded-full bg-slate-900/10 lg:bg-white/25 overflow-hidden"
-                >
-                  <div
-                    className="h-full rounded-full bg-slate-900 lg:bg-white transition-all duration-200 ease-out"
-                    style={{ width: `${progressPercent}%` }}
-                  />
-                </div>
-              </div>
-
               {/* Question header */}
-              <div className="w-full max-w-2xl text-center mb-7 sm:mb-9 lg:mb-10 px-1">
+              <div className="w-full max-w-2xl text-center mb-7 sm:mb-8 lg:mb-9 px-1">
                 <h1 className="text-2xl sm:text-3xl lg:text-[2.35rem] lg:leading-[1.15] font-semibold tracking-tight text-slate-900 lg:text-white [text-wrap:balance] lg:drop-shadow-[0_2px_14px_rgba(0,0,0,0.45)]">
                   {questionCopy.title}
                 </h1>
-                <p className="mt-2.5 text-sm sm:text-base text-slate-600 lg:text-white/85 [text-wrap:balance] lg:drop-shadow-[0_1px_10px_rgba(0,0,0,0.4)]">
+                <p className="mt-2.5 text-sm sm:text-base text-emerald-950/70 lg:text-white/85 [text-wrap:balance] lg:drop-shadow-[0_1px_10px_rgba(0,0,0,0.4)]">
                   {questionCopy.subtitle}
                 </p>
               </div>
 
-              {/* Options: horizontal side-by-side grid on desktop; Q3 uses wider & slimmer proportions */}
+              {/* Options: sleek rounded horizontal rectangles harmonized with each viewport background */}
               <div
                 data-layout={activeSpec.desktopLayout}
-                className={
-                  isWideSlim
-                    ? 'w-full grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-3.5 lg:gap-4'
-                    : 'w-full grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 lg:gap-4'
-                }
+                className="w-full grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-3.5 lg:gap-4"
               >
                 {activeSpec.options.map((opt) => {
                   const copy = questionCopy.options[opt.optionKey] ?? {
@@ -332,14 +318,14 @@ export function WelcomeSurveyOverlay({
                       disabled={isSubmitting}
                       data-testid={`welcome-survey-option-${opt.code}`}
                       onClick={() => void handleSelectOption(opt.code)}
-                      className={`group relative w-full text-left rounded-2xl transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 lg:focus-visible:ring-white disabled:opacity-65 disabled:cursor-wait ${
+                      className={`group relative w-full text-left rounded-2xl backdrop-blur-md transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-900 lg:focus-visible:ring-white disabled:opacity-65 disabled:cursor-wait flex flex-row items-center gap-3.5 ${
                         isWideSlim
-                          ? 'min-h-[58px] lg:min-h-[64px] px-4 py-3.5 lg:px-5 lg:py-3.5 flex flex-row items-center gap-3.5'
-                          : 'min-h-[72px] lg:min-h-[168px] px-4 py-4 lg:p-6 flex flex-row lg:flex-col items-center lg:items-start justify-start lg:justify-between gap-3.5 lg:gap-4'
+                          ? 'min-h-[58px] lg:min-h-[60px] px-4 py-3 lg:px-5 lg:py-3'
+                          : 'min-h-[72px] lg:min-h-[96px] px-4 py-3.5 lg:px-5 lg:py-4'
                       } ${
                         isSelected
-                          ? 'bg-slate-900 text-white shadow-[0_14px_30px_rgba(15,23,42,0.22)] lg:bg-white lg:text-slate-950 lg:ring-2 lg:ring-white lg:scale-[1.01]'
-                          : 'bg-white text-slate-900 border border-slate-200/80 shadow-[0_8px_22px_rgba(15,23,42,0.06)] hover:border-slate-300 hover:shadow-[0_12px_28px_rgba(15,23,42,0.1)] lg:border-white/70 lg:bg-white/95 lg:hover:bg-white lg:shadow-[0_14px_32px_rgba(15,23,42,0.24)] active:scale-[0.99]'
+                          ? 'bg-emerald-950 text-white border border-emerald-950 shadow-[0_12px_28px_rgba(6,78,59,0.22)] lg:bg-white/22 lg:text-white lg:border-white/80 lg:shadow-[0_14px_34px_rgba(0,0,0,0.36)] lg:scale-[1.01]'
+                          : 'bg-emerald-950/[0.06] hover:bg-emerald-950/[0.1] text-slate-900 border border-emerald-900/15 shadow-[0_6px_18px_rgba(6,78,59,0.06)] lg:bg-slate-950/48 lg:hover:bg-slate-950/64 lg:text-white lg:border-white/22 lg:hover:border-white/45 lg:shadow-[0_14px_34px_rgba(0,0,0,0.32)] active:scale-[0.99]'
                       }`}
                     >
                       <span
@@ -347,8 +333,8 @@ export function WelcomeSurveyOverlay({
                           isWideSlim ? 'w-9 h-9' : 'w-10 h-10'
                         } ${
                           isSelected
-                            ? 'bg-white/15 text-white lg:bg-slate-900 lg:text-white'
-                            : 'bg-slate-100 text-slate-800 group-hover:bg-slate-900 group-hover:text-white'
+                            ? 'bg-white/15 text-white lg:bg-white lg:text-slate-950'
+                            : 'bg-emerald-900/10 text-emerald-950 group-hover:bg-emerald-950 group-hover:text-white lg:bg-white/12 lg:text-white lg:group-hover:bg-white lg:group-hover:text-slate-950'
                         }`}
                       >
                         {isSubmitting && pendingCode === opt.code ? (
@@ -363,17 +349,17 @@ export function WelcomeSurveyOverlay({
                           className={`font-semibold tracking-tight leading-snug ${
                             isWideSlim
                               ? 'text-[14.5px] sm:text-[15px] whitespace-nowrap truncate'
-                              : 'text-[15px] sm:text-base'
+                              : 'text-[15px] sm:text-[15.5px]'
                           }`}
                         >
                           {copy.label}
                         </div>
                         {copy.hint ? (
                           <div
-                            className={`mt-1 text-xs leading-relaxed ${
+                            className={`mt-0.5 text-xs leading-snug ${
                               isSelected
-                                ? 'text-white/75 lg:text-slate-600'
-                                : 'text-slate-500'
+                                ? 'text-white/80 lg:text-white/85'
+                                : 'text-emerald-950/65 lg:text-white/75'
                             }`}
                           >
                             {copy.hint}
