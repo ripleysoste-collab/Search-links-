@@ -12,7 +12,6 @@ import {
   Plus,
   Search,
   Send,
-  SlidersHorizontal,
 } from 'lucide-react';
 import carElectricSedan from '../assets/images/car_electric_sedan_1795004872845.jpg';
 import carLuxurySuv from '../assets/images/car_luxury_suv_1795004873558.jpg';
@@ -1394,7 +1393,7 @@ function MultiAgentMappingSection({
         setImgFailed(false);
         return 0;
       });
-    }, 1350);
+    }, 1500);
     return () => window.clearInterval(stepTimer);
   }, [hasEntered, reduceMotion]);
 
@@ -1414,7 +1413,7 @@ function MultiAgentMappingSection({
       }}
       className="relative w-full max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-20"
     >
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
         {/* Left Column: Editorial Explanation & 3-Stage Agent Flow */}
         <div className="lg:col-span-5 space-y-6">
           <div className="space-y-3">
@@ -1475,139 +1474,183 @@ function MultiAgentMappingSection({
           </div>
         </div>
 
-        {/* Right Column: Luminous Light-Mode Vision + Structured JSON Card */}
+        {/* Right Column: Unboxed Floating Image + Live Schema Text Directly on Mint Canvas */}
         <div className="lg:col-span-7">
-          <div className="rounded-[28px] bg-white/95 backdrop-blur-md border border-slate-200/85 shadow-[0_24px_60px_-20px_rgba(15,23,42,0.12)] p-4 sm:p-6 lg:p-7">
-            <div className="grid grid-cols-1 sm:grid-cols-12 gap-5 items-stretch">
-              {/* Visual Optical Inspection Frame */}
-              <div className="sm:col-span-5 flex flex-col justify-between gap-3">
-                <div className="relative aspect-square rounded-2xl bg-[#f4fbf7] border border-emerald-900/[0.06] overflow-hidden">
-                  <AnimatePresence mode="wait">
-                    <motion.div
-                      key={currentSample.id}
-                      initial={reduceMotion ? { opacity: 1 } : { opacity: 0, scale: 0.97 }}
-                      animate={{ opacity: 1, scale: 1 }}
-                      exit={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.98 }}
-                      transition={{ duration: reduceMotion ? 0 : 0.3 }}
-                      className="w-full h-full"
-                    >
-                      {imgFailed ? (
-                        <div className="w-full h-full flex items-center justify-center bg-emerald-50 text-emerald-600">
-                          <Layers className="w-6 h-6" aria-hidden="true" />
-                        </div>
-                      ) : (
-                        <img
-                          src={currentSample.src}
-                          alt={currentSample.alt}
-                          loading="eager"
-                          decoding="sync"
-                          referrerPolicy="no-referrer"
-                          onError={() => setImgFailed(true)}
-                          className="w-full h-full object-cover"
-                        />
-                      )}
-                    </motion.div>
-                  </AnimatePresence>
-
-                  {/* Subtle Luminous Optical Scan Beam */}
-                  {!reduceMotion && (
-                    <motion.div
-                      aria-hidden="true"
-                      animate={{ y: ['-15%', '115%'] }}
-                      transition={{
-                        duration: 2.8,
-                        repeat: Infinity,
-                        ease: 'easeInOut',
-                      }}
-                      className="pointer-events-none absolute inset-x-0 top-0 h-14 bg-gradient-to-b from-transparent via-emerald-400/30 to-transparent"
-                    />
-                  )}
-                </div>
-
-                <div className="px-1 flex items-center justify-between gap-2 text-[11.5px] text-slate-500 tabular-nums">
-                  <span>1024 × 1024 px</span>
-                  <span>WebP · {currentSample.sizeKb} KB</span>
-                </div>
-              </div>
-
-              {/* Luminous Light Mint Structured Endpoint Response */}
-              <div className="sm:col-span-7 rounded-2xl bg-[#f4fbf7] border border-emerald-900/[0.07] p-4 sm:p-5 flex flex-col justify-between gap-4">
-                <div className="flex items-center justify-between gap-2 pb-3 border-b border-emerald-900/[0.08] text-[11.5px] font-mono">
-                  <span className="inline-flex items-center gap-1.5 text-slate-700 truncate">
-                    <FileCode2
-                      className="w-3.5 h-3.5 text-emerald-700 shrink-0"
-                      aria-hidden="true"
-                    />
-                    <span className="truncate">
-                      GET /api/v1/{currentSample.slug}
-                    </span>
-                  </span>
-                  <span className="font-semibold text-emerald-700 tabular-nums shrink-0">
-                    200 OK
-                  </span>
-                </div>
-
-                <AnimatePresence mode="wait">
+          <div className="grid grid-cols-1 sm:grid-cols-12 gap-7 sm:gap-8 items-center">
+            {/* Pure Floating Product Frame (Zero White Card Behind or Over Image) */}
+            <div className="sm:col-span-5 flex flex-col items-center sm:items-stretch gap-3">
+              <motion.div
+                animate={
+                  reduceMotion
+                    ? undefined
+                    : { y: [0, -8, 0] }
+                }
+                transition={{
+                  duration: 4.6,
+                  repeat: Infinity,
+                  ease: 'easeInOut',
+                }}
+                className="relative w-full max-w-[300px] sm:max-w-none aspect-square rounded-[26px] overflow-hidden shadow-[0_28px_56px_-16px_rgba(6,78,59,0.22)] ring-1 ring-emerald-950/[0.08] bg-slate-100"
+              >
+                <AnimatePresence initial={false}>
                   <motion.div
                     key={currentSample.id}
-                    initial={reduceMotion ? { opacity: 1 } : { opacity: 0, y: 6 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -6 }}
-                    transition={{ duration: reduceMotion ? 0 : 0.25 }}
-                    className="font-mono text-[12px] leading-[1.65] text-slate-800 space-y-1.5 overflow-x-auto"
+                    initial={reduceMotion ? { opacity: 1 } : { opacity: 0, scale: 1.03 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={reduceMotion ? { opacity: 0 } : { opacity: 0 }}
+                    transition={{ duration: reduceMotion ? 0 : 0.45, ease: 'easeOut' }}
+                    className="absolute inset-0 w-full h-full"
                   >
-                    <p className="text-slate-400">{'{'}</p>
-                    <div className="pl-3 space-y-1.5">
-                      <p>
-                        <span className="text-emerald-700">"title"</span>
-                        <span className="text-slate-400">: </span>
-                        <span className="text-slate-950 font-medium">
-                          "{currentSample.title}"
-                        </span>
-                        <span className="text-slate-400">,</span>
-                      </p>
-                      <p>
-                        <span className="text-emerald-700">"category"</span>
-                        <span className="text-slate-400">: </span>
-                        <span className="text-slate-900">
-                          "{currentSample.category}"
-                        </span>
-                        <span className="text-slate-400">,</span>
-                      </p>
-                      <p>
-                        <span className="text-emerald-700">"subcategory"</span>
-                        <span className="text-slate-400">: </span>
-                        <span className="text-slate-900">
-                          "{currentSample.subcategory}"
-                        </span>
-                        <span className="text-slate-400">,</span>
-                      </p>
-                      <p>
-                        <span className="text-emerald-700">"description"</span>
-                        <span className="text-slate-400">: </span>
-                        <span className="text-slate-700">
-                          "{currentSample.description}"
-                        </span>
-                        <span className="text-slate-400">,</span>
-                      </p>
-                      <p className="truncate">
-                        <span className="text-emerald-700">"image_url"</span>
-                        <span className="text-slate-400">: </span>
-                        <span className="text-emerald-800">
-                          "https://cdn.botvexapi.com/{currentSample.webpSlug}"
-                        </span>
-                      </p>
-                    </div>
-                    <p className="text-slate-400">{'}'}</p>
+                    {imgFailed ? (
+                      <div className="w-full h-full flex items-center justify-center bg-emerald-50 text-emerald-600">
+                        <Layers className="w-6 h-6" aria-hidden="true" />
+                      </div>
+                    ) : (
+                      <img
+                        src={currentSample.src}
+                        alt={currentSample.alt}
+                        loading="eager"
+                        decoding="sync"
+                        referrerPolicy="no-referrer"
+                        onError={() => setImgFailed(true)}
+                        className="w-full h-full object-cover"
+                      />
+                    )}
                   </motion.div>
                 </AnimatePresence>
 
-                <div className="pt-2 border-t border-emerald-900/[0.08] flex items-center justify-between gap-2 text-[11.5px] text-slate-500">
-                  <span>Structured by 3 AI Agents</span>
-                  <span className="text-emerald-700 font-medium">
-                    Schema Validated
+                {/* Full-Height Luminous Optical Sweep Reaching 100% Top-to-Bottom */}
+                {!reduceMotion && (
+                  <motion.div
+                    aria-hidden="true"
+                    initial={{ top: '-2%', y: '-50%' }}
+                    animate={{ top: ['-2%', '102%', '-2%'], y: '-50%' }}
+                    transition={{
+                      duration: 3.4,
+                      repeat: Infinity,
+                      ease: 'easeInOut',
+                    }}
+                    className="pointer-events-none absolute inset-x-0 h-24 bg-gradient-to-b from-transparent via-emerald-400/28 to-transparent"
+                  >
+                    <div className="absolute inset-x-0 top-1/2 -translate-y-1/2 h-[2px] bg-emerald-400/95 shadow-[0_0_18px_rgba(16,185,129,0.85)]" />
+                  </motion.div>
+                )}
+              </motion.div>
+
+              <div className="w-full max-w-[300px] sm:max-w-none px-1 flex items-center justify-between gap-2 text-[11.5px] text-slate-500 tabular-nums">
+                <span>1024 × 1024 px</span>
+                <span>WebP · {currentSample.sizeKb} KB</span>
+              </div>
+            </div>
+
+            {/* Structured Endpoint Output Floating Cleanly Beside Image (No White Card) */}
+            <div className="sm:col-span-7 border-l-2 border-emerald-500/35 pl-4 sm:pl-6 py-1 flex flex-col justify-between gap-4">
+              <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-emerald-900/[0.1] text-[11.5px] font-mono">
+                <span className="inline-flex items-center gap-1.5 text-slate-700 truncate">
+                  <FileCode2
+                    className="w-3.5 h-3.5 text-emerald-700 shrink-0"
+                    aria-hidden="true"
+                  />
+                  <span className="truncate">
+                    GET /api/v1/{currentSample.slug}
                   </span>
-                </div>
+                </span>
+                <span className="font-semibold text-emerald-700 tabular-nums shrink-0">
+                  200 OK
+                </span>
+              </div>
+
+              <AnimatePresence mode="wait">
+                <motion.div
+                  key={currentSample.id}
+                  initial={reduceMotion ? { opacity: 1 } : { opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -6 }}
+                  transition={{ duration: reduceMotion ? 0 : 0.28 }}
+                  className="font-mono text-[12px] sm:text-[12.5px] leading-[1.7] text-slate-800 space-y-1.5"
+                >
+                  <p className="text-slate-400">{'{'}</p>
+                  <div className="pl-3 space-y-1.5">
+                    <motion.p
+                      animate={{
+                        opacity: agentStep >= 0 ? 1 : 0.45,
+                        x: agentStep === 0 && !reduceMotion ? 3 : 0,
+                      }}
+                      transition={{ duration: 0.25 }}
+                    >
+                      <span className="text-emerald-700">"title"</span>
+                      <span className="text-slate-400">: </span>
+                      <span className="text-slate-950 font-medium">
+                        "{currentSample.title}"
+                      </span>
+                      <span className="text-slate-400">,</span>
+                    </motion.p>
+                    <motion.p
+                      animate={{
+                        opacity: agentStep >= 1 ? 1 : 0.45,
+                        x: agentStep === 1 && !reduceMotion ? 3 : 0,
+                      }}
+                      transition={{ duration: 0.25 }}
+                    >
+                      <span className="text-emerald-700">"category"</span>
+                      <span className="text-slate-400">: </span>
+                      <span className="text-slate-900">
+                        "{currentSample.category}"
+                      </span>
+                      <span className="text-slate-400">,</span>
+                    </motion.p>
+                    <motion.p
+                      animate={{
+                        opacity: agentStep >= 1 ? 1 : 0.45,
+                        x: agentStep === 1 && !reduceMotion ? 3 : 0,
+                      }}
+                      transition={{ duration: 0.25 }}
+                    >
+                      <span className="text-emerald-700">"subcategory"</span>
+                      <span className="text-slate-400">: </span>
+                      <span className="text-slate-900">
+                        "{currentSample.subcategory}"
+                      </span>
+                      <span className="text-slate-400">,</span>
+                    </motion.p>
+                    <motion.p
+                      animate={{
+                        opacity: agentStep >= 2 ? 1 : 0.45,
+                        x: agentStep === 2 && !reduceMotion ? 3 : 0,
+                      }}
+                      transition={{ duration: 0.25 }}
+                    >
+                      <span className="text-emerald-700">"description"</span>
+                      <span className="text-slate-400">: </span>
+                      <span className="text-slate-700">
+                        "{currentSample.description}"
+                      </span>
+                      <span className="text-slate-400">,</span>
+                    </motion.p>
+                    <motion.p
+                      animate={{
+                        opacity: agentStep >= 2 ? 1 : 0.45,
+                        x: agentStep === 2 && !reduceMotion ? 3 : 0,
+                      }}
+                      transition={{ duration: 0.25 }}
+                      className="break-all sm:truncate"
+                    >
+                      <span className="text-emerald-700">"image_url"</span>
+                      <span className="text-slate-400">: </span>
+                      <span className="text-emerald-800">
+                        "https://cdn.botvexapi.com/{currentSample.webpSlug}"
+                      </span>
+                    </motion.p>
+                  </div>
+                  <p className="text-slate-400">{'}'}</p>
+                </motion.div>
+              </AnimatePresence>
+
+              <div className="pt-2.5 border-t border-emerald-900/[0.1] flex items-center justify-between gap-2 text-[11.5px] text-slate-500">
+                <span>Structured by 3 AI Agents</span>
+                <span className="text-emerald-700 font-medium">
+                  Schema Validated
+                </span>
               </div>
             </div>
           </div>
@@ -1692,18 +1735,30 @@ function StudioImageEditingSection({
   const sectionRef = useRef<HTMLElement | null>(null);
   const hasEntered = useInView(sectionRef, { once: true, amount: 0.14 });
   const [editIndex, setEditIndex] = useState(0);
-  const [imgFailed, setImgFailed] = useState(false);
+  const [failedIds, setFailedIds] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     if (reduceMotion || !hasEntered) return;
     const timer = window.setInterval(() => {
       setEditIndex((prev) => (prev + 1) % STUDIO_EDIT_SAMPLES.length);
-      setImgFailed(false);
-    }, 4400);
+    }, 3400);
     return () => window.clearInterval(timer);
   }, [hasEntered, reduceMotion]);
 
+  const totalSamples = STUDIO_EDIT_SAMPLES.length;
   const currentEdit = STUDIO_EDIT_SAMPLES[editIndex];
+
+  const markFailed = (id: string) => {
+    setFailedIds((prev) => (prev[id] ? prev : { ...prev, [id]: true }));
+  };
+
+  const getOrbitalSlot = (idx: number) => {
+    const offset = (idx - editIndex + totalSamples) % totalSamples;
+    if (offset === 0) return 'front-center' as const;
+    if (offset === 1) return 'back-right' as const;
+    if (offset === totalSamples - 1) return 'back-left' as const;
+    return 'back-hidden' as const;
+  };
 
   return (
     <motion.section
@@ -1719,120 +1774,153 @@ function StudioImageEditingSection({
       }}
       className="relative w-full max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 pt-10 pb-20 sm:pt-14 sm:pb-28"
     >
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
-        {/* Left Column on Desktop: Animated Light-Sweep Studio Transformation */}
-        <div className="lg:col-span-7 order-2 lg:order-1">
-          <div className="rounded-[28px] bg-white/95 backdrop-blur-md border border-slate-200/85 shadow-[0_24px_60px_-20px_rgba(15,23,42,0.12)] p-4 sm:p-6 lg:p-7 space-y-4">
-            {/* Before / After Animated Studio Sweep Viewport */}
-            <div className="relative aspect-[16/10] sm:aspect-[16/9] rounded-2xl bg-[#f4fbf7] overflow-hidden border border-slate-200/75">
-              <AnimatePresence mode="wait">
-                <motion.div
-                  key={currentEdit.id}
-                  initial={reduceMotion ? { opacity: 1 } : { opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  exit={reduceMotion ? { opacity: 0 } : { opacity: 0 }}
-                  transition={{ duration: reduceMotion ? 0 : 0.35 }}
-                  className="relative w-full h-full"
-                >
-                  {imgFailed ? (
-                    <div className="w-full h-full flex items-center justify-center bg-emerald-50 text-emerald-600">
-                      <Layers className="w-8 h-8" aria-hidden="true" />
-                    </div>
-                  ) : (
-                    <>
-                      {/* Base Raw Upload State */}
-                      <img
-                        src={currentEdit.src}
-                        alt=""
-                        aria-hidden="true"
-                        loading="eager"
-                        decoding="sync"
-                        referrerPolicy="no-referrer"
-                        onError={() => setImgFailed(true)}
-                        className="absolute inset-0 w-full h-full object-cover grayscale-[45%] contrast-[0.9] brightness-[0.94] scale-[1.03]"
-                      />
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+        {/* Left Column on Desktop: Floating 3D Studio Deck Directly on Mint Canvas */}
+        <div className="lg:col-span-7 order-2 lg:order-1 space-y-6">
+          {/* Spatial 3D Cascading Studio Gallery (No White Card, No Image Overlays) */}
+          <div className="relative h-[250px] sm:h-[320px] lg:h-[345px] flex items-center justify-center">
+            {STUDIO_EDIT_SAMPLES.map((item, idx) => {
+              const slot = getOrbitalSlot(idx);
+              const isFront = slot === 'front-center';
+              const isBackLeft = slot === 'back-left';
+              const isBackRight = slot === 'back-right';
 
-                      {/* Studio Enhanced Layer Sweeping Smoothly Across */}
-                      <motion.div
-                        animate={
-                          reduceMotion
-                            ? { clipPath: 'inset(0 38% 0 0)' }
-                            : {
-                                clipPath: [
-                                  'inset(0 78% 0 0)',
-                                  'inset(0 16% 0 0)',
-                                  'inset(0 78% 0 0)',
-                                ],
-                              }
+              const targetAnimate = reduceMotion
+                ? isFront
+                  ? { x: 0, y: 0, scale: 1, rotate: 0, opacity: 1 }
+                  : isBackLeft
+                    ? { x: '-22%', y: 12, scale: 0.8, rotate: -6.5, opacity: 0.72 }
+                    : isBackRight
+                      ? { x: '22%', y: -10, scale: 0.8, rotate: 6.5, opacity: 0.72 }
+                      : { x: 0, y: 18, scale: 0.65, rotate: 0, opacity: 0 }
+                : isFront
+                  ? {
+                      x: 0,
+                      y: [0, -7, 0],
+                      scale: 1,
+                      rotate: 0,
+                      opacity: 1,
+                    }
+                  : isBackLeft
+                    ? {
+                        x: '-24%',
+                        y: [10, 16, 10],
+                        scale: 0.8,
+                        rotate: -6.5,
+                        opacity: 0.8,
+                      }
+                    : isBackRight
+                      ? {
+                          x: '24%',
+                          y: [-10, -4, -10],
+                          scale: 0.8,
+                          rotate: 6.5,
+                          opacity: 0.8,
                         }
-                        transition={{
-                          duration: 3.8,
+                      : {
+                          x: 0,
+                          y: 16,
+                          scale: 0.66,
+                          rotate: 0,
+                          opacity: 0,
+                        };
+
+              return (
+                <motion.div
+                  key={item.id}
+                  animate={targetAnimate}
+                  transition={{
+                    x: { type: 'spring', stiffness: 155, damping: 23 },
+                    scale: { type: 'spring', stiffness: 155, damping: 23 },
+                    rotate: { type: 'spring', stiffness: 155, damping: 23 },
+                    opacity: { duration: 0.45 },
+                    y: !reduceMotion && slot !== 'back-hidden'
+                      ? {
+                          duration: isFront ? 4.2 : 5.0,
                           repeat: Infinity,
                           ease: 'easeInOut',
-                        }}
-                        className="absolute inset-0"
-                      >
-                        <img
-                          src={currentEdit.src}
-                          alt={currentEdit.alt}
-                          loading="eager"
-                          decoding="sync"
-                          referrerPolicy="no-referrer"
-                          className="w-full h-full object-cover"
-                        />
-                      </motion.div>
-                    </>
+                        }
+                      : { duration: 0.4 },
+                  }}
+                  style={{
+                    zIndex: isFront
+                      ? 30
+                      : isBackRight
+                        ? 20
+                        : isBackLeft
+                          ? 15
+                          : 5,
+                    pointerEvents: isFront ? 'auto' : 'none',
+                  }}
+                  className={`absolute w-[66%] sm:w-[62%] max-w-[390px] aspect-[4/3] rounded-[26px] overflow-hidden bg-slate-100 ring-1 ring-emerald-950/[0.08] ${
+                    isFront
+                      ? 'shadow-[0_32px_68px_-18px_rgba(6,78,59,0.28)]'
+                      : 'shadow-[0_20px_44px_-16px_rgba(6,78,59,0.18)]'
+                  }`}
+                >
+                  {failedIds[item.id] ? (
+                    <div className="w-full h-full flex items-center justify-center bg-emerald-50 text-emerald-600">
+                      <Layers className="w-7 h-7" aria-hidden="true" />
+                    </div>
+                  ) : (
+                    <img
+                      src={item.src}
+                      alt={isFront ? item.alt : ''}
+                      aria-hidden={!isFront}
+                      loading="eager"
+                      decoding="sync"
+                      referrerPolicy="no-referrer"
+                      onError={() => markFailed(item.id)}
+                      className={`w-full h-full object-cover transition-[filter] duration-500 ${
+                        isFront
+                          ? 'saturate-[1.03] brightness-[1.01]'
+                          : 'grayscale-[30%] brightness-[0.94]'
+                      }`}
+                    />
                   )}
                 </motion.div>
-              </AnimatePresence>
+              );
+            })}
+          </div>
 
-              {/* Luminous Vertical Wipe Divider Line */}
-              <motion.div
-                aria-hidden="true"
-                animate={
-                  reduceMotion
-                    ? { left: '62%' }
-                    : { left: ['22%', '84%', '22%'] }
-                }
-                transition={{
-                  duration: 3.8,
-                  repeat: Infinity,
-                  ease: 'easeInOut',
-                }}
-                className="pointer-events-none absolute top-0 bottom-0 -ml-[1px] w-[2px] bg-emerald-500 shadow-[0_0_16px_rgba(16,185,129,0.7)] z-20"
-              >
-                <div className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-7 h-7 rounded-full bg-white shadow-md ring-1 ring-emerald-500/40 flex items-center justify-center">
-                  <SlidersHorizontal
-                    className="w-3.5 h-3.5 text-emerald-700"
-                    aria-hidden="true"
-                  />
-                </div>
-              </motion.div>
-
-              {/* Clean Light Frame State Labels */}
-              <span className="pointer-events-none absolute top-3 left-3 z-20 rounded-lg bg-white/88 backdrop-blur-sm px-2.5 py-1 text-[11px] font-medium text-emerald-800 border border-emerald-900/[0.08]">
-                Studio Render
-              </span>
-              <span className="pointer-events-none absolute top-3 right-3 z-20 rounded-lg bg-white/85 backdrop-blur-sm px-2.5 py-1 text-[11px] font-medium text-slate-600 border border-slate-900/[0.08]">
-                Original Upload
-              </span>
-            </div>
-
-            {/* Active Studio Instruction & Compression Readout */}
-            <div className="rounded-xl bg-[#f4fbf7] border border-emerald-900/[0.07] px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          {/* Open Studio Prompt & WebP Optimization Strip Directly on Mint Canvas */}
+          <div className="max-w-[540px] mx-auto border-t border-emerald-900/[0.1] pt-3.5 space-y-2.5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 sm:gap-4">
               <div className="flex items-start sm:items-center gap-2.5 min-w-0">
                 <Aperture
                   className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5 sm:mt-0"
                   aria-hidden="true"
                 />
-                <p className="text-[12.5px] font-medium text-slate-800 leading-snug">
-                  {currentEdit.prompt}
-                </p>
+                <AnimatePresence mode="wait">
+                  <motion.p
+                    key={currentEdit.id}
+                    initial={reduceMotion ? { opacity: 1 } : { opacity: 0, y: 4 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -4 }}
+                    transition={{ duration: reduceMotion ? 0 : 0.25 }}
+                    className="text-[12.5px] sm:text-[13px] font-medium text-slate-800 leading-snug"
+                  >
+                    {currentEdit.prompt}
+                  </motion.p>
+                </AnimatePresence>
               </div>
               <p className="text-[12px] font-mono tabular-nums text-emerald-700 shrink-0 pl-6.5 sm:pl-0">
                 {currentEdit.rawSize} → {currentEdit.finalSize}
               </p>
             </div>
+
+            {!reduceMotion && (
+              <div className="h-[2px] w-full rounded-full bg-emerald-950/[0.07] overflow-hidden">
+                <motion.div
+                  key={currentEdit.id}
+                  initial={{ scaleX: 0 }}
+                  animate={{ scaleX: 1 }}
+                  transition={{ duration: 3.3, ease: 'linear' }}
+                  style={{ transformOrigin: '0% 50%' }}
+                  className="h-full w-full bg-emerald-500/80"
+                />
+              </div>
+            )}
           </div>
         </div>
 
