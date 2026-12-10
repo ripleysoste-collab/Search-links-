@@ -33,16 +33,12 @@ export function ImageBankTurnstileBox({
   const { t, locale } = useI18n();
   const shouldReduceMotion = useReducedMotion();
 
-  const isDesktop = variant === 'desktop';
-  const captionClass = isDesktop
-    ? 'text-[11px] font-medium leading-snug text-white/90 drop-shadow-[0_1px_5px_rgba(0,0,0,0.95)] text-center'
-    : 'text-[11px] sm:text-xs font-medium leading-snug text-slate-600 text-center';
-  const errorClass = isDesktop
-    ? 'text-[11px] font-medium leading-snug text-red-300 drop-shadow-[0_1px_5px_rgba(0,0,0,0.95)] text-center'
-    : 'text-[11px] sm:text-xs font-medium leading-snug text-red-600 text-center';
-  const linkClass = isDesktop
-    ? 'text-[11px] font-medium text-white/85 hover:text-white underline underline-offset-2 drop-shadow-[0_1px_4px_rgba(0,0,0,0.95)] cursor-pointer'
-    : 'text-[11px] font-medium text-slate-600 hover:text-slate-950 underline underline-offset-2 cursor-pointer';
+  const captionClass =
+    'text-[11px] sm:text-xs font-medium leading-snug text-slate-600 text-center';
+  const errorClass =
+    'text-[11px] sm:text-xs font-medium leading-snug text-red-600 text-center';
+  const linkClass =
+    'text-[11px] font-medium text-slate-600 hover:text-slate-950 underline underline-offset-2 cursor-pointer';
 
   return (
     <AnimatePresence initial={false}>

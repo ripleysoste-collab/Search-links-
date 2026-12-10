@@ -1,0 +1,67 @@
+import type { AppRoute } from './appRoutes';
+
+export const ACCOUNT_CREATED_STORAGE_KEY = 'botvex_account_created_v1';
+
+type StorageReader = Pick<Storage, 'getItem'> | null | undefined;
+type StorageWriter = Pick<Storage, 'setItem'> | null | undefined;
+type StorageRemover = Pick<Storage, 'removeItem'> | null | undefined;
+
+function getBrowserLocalStorage(): Storage | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+}
+
+export function hasCreatedAccountInBrowser(storage?: StorageReader): boolean {
+  const target = storage === undefined ? getBrowserLocalStorage() : storage;
+  if (!target) return false;
+  try {
+    return target.getItem(ACCOUNT_CREATED_STORAGE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function markAccountCreatedInBrowser(storage?: StorageWriter): void {
+  const target = storage === undefined ? getBrowserLocalStorage() : storage;
+  if (!target) return;
+  try {
+    target.setItem(ACCOUNT_CREATED_STORAGE_KEY, '1');
+  } catch {
+    // Ignore storage write errors (e.g. private mode quota)
+  }
+}
+
+export function clearAccountCreatedInBrowser(storage?: StorageRemover): void {
+  const target = storage === undefined ? getBrowserLocalStorage() : storage;
+  if (!target) return;
+  try {
+    target.removeItem(ACCOUNT_CREATED_STORAGE_KEY);
+  } catch {
+    // Ignore storage remove errors
+  }
+}
+
+export function shouldShowLandingDashboard({
+  routeKind,
+  isAuthenticated,
+  hasBrowserAccountFlag,
+}: {
+  routeKind: AppRoute['kind'];
+  isAuthenticated: boolean;
+  hasBrowserAccountFlag: boolean;
+}): boolean {
+  if (isAuthenticated) {
+    return false;
+  }
+  if (routeKind === 'dashboard') {
+    return true;
+  }
+  if (routeKind === 'home') {
+    return !hasBrowserAccountFlag;
+  }
+  return false;
+}

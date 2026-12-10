@@ -777,6 +777,7 @@ export function wipeAccountLocalStorageEntries(userId: string): void {
     window.localStorage.removeItem(`searchlink_agency_conn_${userId}`);
     window.localStorage.removeItem(`searchlink_active_job_${userId}`);
     window.localStorage.removeItem('sl_image_bank_saved_v1');
+    window.localStorage.removeItem('botvex_account_created_v1');
 
     const keysToRemove: string[] = [];
     for (let i = 0; i < window.localStorage.length; i++) {

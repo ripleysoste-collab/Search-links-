@@ -152,23 +152,10 @@ export function DesktopImageBankPanel({
               ? { duration: 0 }
               : { duration: 0.42, ease: [0.22, 1, 0.36, 1] }
           }
-          className="hidden lg:flex shrink-0 h-dvh sticky top-0 overflow-hidden z-20 bg-[#0e1013] border-r border-white/25 shadow-[18px_0_48px_-18px_rgba(15,23,42,0.45)] flex-col"
+          className="hidden lg:flex shrink-0 h-dvh sticky top-0 overflow-hidden z-20 bg-white border-r border-slate-200/85 shadow-[18px_0_48px_-18px_rgba(15,23,42,0.18)] flex-col"
         >
-          {/* Same background as the desktop home canvas */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none select-none absolute inset-0 overflow-hidden"
-          >
-            <img
-              src={backgroundUrl}
-              alt=""
-              referrerPolicy="no-referrer"
-              decoding="sync"
-              className="w-full h-full object-cover object-center"
-            />
-            <div className="absolute inset-0 bg-black/20" />
-            <div className="absolute inset-0 bg-gradient-to-b from-black/55 via-transparent to-black/40" />
-          </div>
+          {/* Avoid unused prop lint while panel stays clean white */}
+          {void backgroundUrl}
 
           <div className="relative z-10 w-full min-w-[360px] h-full flex flex-col">
             {/* Top search input + Saved icon beside input + X close button */}
@@ -182,7 +169,7 @@ export function DesktopImageBankPanel({
                 aria-label={t.imageBank.panelAria}
                 className="flex-1 min-w-0"
               >
-                <div className="group flex items-center gap-2.5 h-11 w-full rounded-full px-4 bg-white/95 backdrop-blur-md border border-white/85 shadow-[0_12px_36px_-6px_rgba(0,0,0,0.4)] transition-all duration-150 focus-within:bg-white focus-within:shadow-[0_14px_42px_-6px_rgba(0,0,0,0.48)]">
+                <div className="group flex items-center gap-2.5 h-11 w-full rounded-full px-4 bg-slate-50/90 border border-slate-200/90 shadow-[0_4px_16px_-6px_rgba(15,23,42,0.1)] transition-all duration-150 focus-within:bg-white focus-within:border-slate-300 focus-within:shadow-[0_6px_22px_-6px_rgba(15,23,42,0.14)]">
                   <PenLine
                     className="w-4 h-4 text-slate-400 shrink-0 transition-colors duration-150 group-focus-within:text-slate-700"
                     aria-hidden="true"
@@ -224,10 +211,10 @@ export function DesktopImageBankPanel({
                 aria-pressed={showSaved}
                 aria-label={t.imageBank.savedAria}
                 title={t.imageBank.savedTitle}
-                className={`relative w-11 h-11 rounded-full flex items-center justify-center backdrop-blur-md border shadow-[0_12px_36px_-6px_rgba(0,0,0,0.38)] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white cursor-pointer shrink-0 ${
+                className={`relative w-11 h-11 rounded-full flex items-center justify-center border shadow-2xs transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 cursor-pointer shrink-0 ${
                   showSaved
-                    ? 'bg-slate-950 text-white border-white/60'
-                    : 'bg-white/95 hover:bg-white border-white/85 text-slate-600 hover:text-slate-950'
+                    ? 'bg-slate-950 text-white border-slate-950'
+                    : 'bg-slate-50/90 hover:bg-slate-100 border-slate-200/90 text-slate-600 hover:text-slate-950'
                 }`}
               >
                 <Bookmark
@@ -248,7 +235,7 @@ export function DesktopImageBankPanel({
                 type="button"
                 onClick={onClose}
                 aria-label={t.imageBank.closeAria}
-                className="w-11 h-11 rounded-full flex items-center justify-center bg-white/15 hover:bg-white/25 backdrop-blur-md border border-white/25 text-white shadow-[0_8px_24px_-6px_rgba(0,0,0,0.35)] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/85 cursor-pointer shrink-0"
+                className="w-11 h-11 rounded-full flex items-center justify-center bg-slate-100/85 hover:bg-slate-200/85 border border-slate-200/90 text-slate-500 hover:text-slate-950 shadow-2xs transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 cursor-pointer shrink-0"
               >
                 <X className="w-4.5 h-4.5" aria-hidden="true" />
               </button>
@@ -259,21 +246,21 @@ export function DesktopImageBankPanel({
               {guestIpBlockedNotice ? (
                 <p
                   role="alert"
-                  className="px-2 text-[11px] font-medium leading-snug text-red-300 drop-shadow-[0_1px_5px_rgba(0,0,0,0.95)] text-center"
+                  className="px-2 text-[11px] font-medium leading-snug text-red-600 text-center"
                 >
                   {guestIpBlockedNotice}
                 </p>
               ) : plusNotice ? (
                 <p
                   role="status"
-                  className="px-2 text-[11px] font-medium leading-snug text-red-300 drop-shadow-[0_1px_5px_rgba(0,0,0,0.95)] text-center"
+                  className="px-2 text-[11px] font-medium leading-snug text-red-600 text-center"
                 >
                   {plusNotice}
                 </p>
               ) : aiGenerateError ? (
                 <p
                   role="alert"
-                  className="px-2 text-[11px] font-medium leading-snug text-red-300 drop-shadow-[0_1px_5px_rgba(0,0,0,0.95)] text-center"
+                  className="px-2 text-[11px] font-medium leading-snug text-red-600 text-center"
                 >
                   {aiGenerateError}
                 </p>
@@ -281,17 +268,17 @@ export function DesktopImageBankPanel({
                 cooldownMessage && (
                   <p
                     role="status"
-                    className="px-2 text-[11px] font-medium leading-snug text-red-300 drop-shadow-[0_1px_5px_rgba(0,0,0,0.95)] text-center tabular-nums"
+                    className="px-2 text-[11px] font-medium leading-snug text-red-600 text-center tabular-nums"
                   >
                     {cooldownMessage}
                   </p>
                 )
               )}
-              <div className="rounded-2xl bg-white/88 backdrop-blur-md border border-white/80 px-4 py-2.5 shadow-[0_8px_24px_-8px_rgba(0,0,0,0.28)]">
+              <div className="rounded-2xl bg-slate-50/90 border border-slate-200/85 px-4 py-2.5 shadow-2xs">
                 <p className="text-xs font-semibold tracking-tight text-black">
                   {t.imageBank.brandTitle}
                 </p>
-                <p className="mt-0.5 text-[11px] leading-snug font-normal text-black">
+                <p className="mt-0.5 text-[11px] leading-snug font-normal text-slate-700">
                   {t.imageBank.publicBankNotice}{' '}
                   <a
                     href="https://www.pexels.com"
@@ -328,7 +315,7 @@ export function DesktopImageBankPanel({
               />
             </div>
 
-            {/* Open gallery area over the matching background */}
+            {/* Clean gallery area on the white canvas */}
             <div className="flex-1 min-h-0 overflow-y-auto px-6 pb-6">
               <ImageBankResultsGrid
                 items={results}

@@ -116,6 +116,12 @@ import {
   wipeAllClientBrowsingStorage,
 } from './lib/accountActionsClient';
 import {
+  clearAccountCreatedInBrowser,
+  hasCreatedAccountInBrowser,
+  markAccountCreatedInBrowser,
+  shouldShowLandingDashboard,
+} from './lib/dashboardEntryState';
+import {
   buildCoreServiceEndpointUrl,
   generateCoreApiKey,
   generateCoreServiceSlug,
@@ -206,8 +212,12 @@ export default function App() {
     initialRoute.kind === 'doc' ? initialRoute.docId : null,
   );
   const [isPlansRoute, setIsPlansRoute] = useState(initialRoute.kind === 'plans');
-  const [isDashboardRoute, setIsDashboardRoute] = useState(
-    initialRoute.kind === 'dashboard',
+  const [isDashboardRoute, setIsDashboardRoute] = useState<boolean>(() =>
+    shouldShowLandingDashboard({
+      routeKind: initialRoute.kind,
+      isAuthenticated: false,
+      hasBrowserAccountFlag: hasCreatedAccountInBrowser(),
+    }),
   );
   const [httpStatusPage, setHttpStatusPage] = useState<{
     status: 403 | 404 | 503;
@@ -1494,7 +1504,8 @@ export default function App() {
           typeof window !== 'undefined' ? window.location.pathname : '/';
         if (
           isAuthCallbackPathname(currentPath) ||
-          normalizePathname(currentPath) === '/login'
+          normalizePathname(currentPath) === '/login' ||
+          normalizePathname(currentPath) === DASHBOARD_PATH
         ) {
           window.history.replaceState(null, '', '/');
           applyRouteToState({ kind: 'home' }, { services: latestServices });
@@ -2655,6 +2666,30 @@ export default function App() {
     setIsPlansRoute(false);
 
     if (route.kind === 'dashboard') {
+      if (authUserRef.current) {
+        if (
+          typeof window !== 'undefined' &&
+          normalizePathname(window.location.pathname) === DASHBOARD_PATH
+        ) {
+          window.history.replaceState(null, '', '/');
+        }
+        setIsAuthOpen(false);
+        setActiveChatServiceId(null);
+        setIsDesktopMenuOpen(false);
+        setDesktopMenuView('menu');
+        setIsMobileMenuOpen(false);
+        setIsMobileNotificationsOpen(false);
+        setIsMobileQuotaOpen(false);
+        setIsMobileAccountModalOpen(false);
+        setIsMobileLanguageModalOpen(false);
+        setIsMobileConnectServerOpen(false);
+        setIsMobileAdvancedSettingsOpen(false);
+        setIsMobilePanelOpen(false);
+        setIsImageBankOpen(false);
+        setIsImageBankSavedView(false);
+        setIsDashboardRoute(false);
+        return;
+      }
       setIsAuthOpen(false);
       setActiveChatServiceId(null);
       setIsDesktopMenuOpen(false);
@@ -2704,8 +2739,6 @@ export default function App() {
       return;
     }
 
-    setIsDashboardRoute(false);
-
     if (route.kind === 'home') {
       setIsAuthOpen(false);
       setActiveChatServiceId(null);
@@ -2726,8 +2759,17 @@ export default function App() {
       setSelectedEndpointTestServiceId(null);
       setSelectedImagesServiceId(null);
       setSelectedEditServiceId(null);
+      setIsDashboardRoute(
+        shouldShowLandingDashboard({
+          routeKind: 'home',
+          isAuthenticated: Boolean(authUserRef.current),
+          hasBrowserAccountFlag: hasCreatedAccountInBrowser(),
+        }),
+      );
       return;
     }
+
+    setIsDashboardRoute(false);
 
     // Protected application routes
     setIsAuthOpen(false);
@@ -3391,7 +3433,9 @@ export default function App() {
 
   const openAuthFlow = () => {
     if (authUserRef.current) return;
-    authReturnToDashboardRef.current = isDashboardRoute;
+    authReturnToDashboardRef.current =
+      typeof window !== 'undefined' &&
+      normalizePathname(window.location.pathname) === DASHBOARD_PATH;
     setIsImageBankOpen(false);
     setIsImageBankSavedView(false);
     if (typeof window !== 'undefined') {
@@ -3721,6 +3765,13 @@ export default function App() {
     if (typeof window !== 'undefined' && normalizePathname(window.location.pathname) === '/login') {
       window.history.replaceState(null, '', returnDashboard ? DASHBOARD_PATH : '/');
     }
+    setIsDashboardRoute(
+      shouldShowLandingDashboard({
+        routeKind: returnDashboard ? 'dashboard' : 'home',
+        isAuthenticated: Boolean(authUserRef.current),
+        hasBrowserAccountFlag: hasCreatedAccountInBrowser(),
+      }),
+    );
   };
 
   const openDocumentationRoute = (
@@ -3731,10 +3782,13 @@ export default function App() {
   ) => {
     const fromAuth = typeof options === 'boolean' ? options : Boolean(options?.fromAuth);
     const fromPlans = typeof options === 'object' ? Boolean(options?.fromPlans) : false;
+    const isExplicitDashboardPath =
+      typeof window !== 'undefined' &&
+      normalizePathname(window.location.pathname) === DASHBOARD_PATH;
     const fromDashboard =
       typeof options === 'object' && typeof options?.fromDashboard === 'boolean'
-        ? options.fromDashboard
-        : isDashboardRoute;
+        ? options.fromDashboard && isExplicitDashboardPath
+        : isExplicitDashboardPath;
     triggerBriefInterfaceLoader(() => {
       setIsDesktopMenuOpen(false);
       setDesktopMenuView('menu');
@@ -3786,19 +3840,26 @@ export default function App() {
         window.history.pushState(null, '', returnToDashboard ? DASHBOARD_PATH : '/');
       }
     }
-    if (returnToDashboard) {
-      setIsDashboardRoute(true);
-    }
+    setIsDashboardRoute(
+      shouldShowLandingDashboard({
+        routeKind: returnToDashboard ? 'dashboard' : 'home',
+        isAuthenticated: Boolean(authUserRef.current),
+        hasBrowserAccountFlag: hasCreatedAccountInBrowser(),
+      }),
+    );
     if (returnToAuth) {
       setIsAuthOpen(true);
     }
   };
 
   const openPlansRoute = (fromDashboardOverride?: boolean) => {
+    const isExplicitDashboardPath =
+      typeof window !== 'undefined' &&
+      normalizePathname(window.location.pathname) === DASHBOARD_PATH;
     const fromDashboard =
       typeof fromDashboardOverride === 'boolean'
-        ? fromDashboardOverride
-        : isDashboardRoute;
+        ? fromDashboardOverride && isExplicitDashboardPath
+        : isExplicitDashboardPath;
     triggerBriefInterfaceLoader(() => {
       setIsDesktopMenuOpen(false);
       setDesktopMenuView('menu');
@@ -3829,9 +3890,13 @@ export default function App() {
     ) {
       window.history.pushState(null, '', returnToDashboard ? DASHBOARD_PATH : '/');
     }
-    if (returnToDashboard) {
-      setIsDashboardRoute(true);
-    }
+    setIsDashboardRoute(
+      shouldShowLandingDashboard({
+        routeKind: returnToDashboard ? 'dashboard' : 'home',
+        isAuthenticated: Boolean(authUserRef.current),
+        hasBrowserAccountFlag: hasCreatedAccountInBrowser(),
+      }),
+    );
   };
 
   useEffect(() => {
@@ -3944,6 +4009,8 @@ export default function App() {
       authUserRef.current = sessionUser;
       setAuthUser(sessionUser);
       if (sessionUser) {
+        markAccountCreatedInBrowser();
+        setIsDashboardRoute(false);
         setIsAuthOpen(false);
         const pendingRoute = pendingProtectedRouteRef.current;
         if (pendingRoute) {
@@ -3953,6 +4020,7 @@ export default function App() {
           }
         } else if (
           normalizePathname(window.location.pathname) === '/login' ||
+          normalizePathname(window.location.pathname) === DASHBOARD_PATH ||
           isAuthCallbackPathname(window.location.pathname)
         ) {
           if (!pendingInitialHydrationRef.current) {
@@ -3960,6 +4028,17 @@ export default function App() {
           }
         }
       } else {
+        const currentRoute =
+          typeof window !== 'undefined'
+            ? parseAppRoute(window.location.pathname)
+            : { kind: 'home' as const };
+        setIsDashboardRoute(
+          shouldShowLandingDashboard({
+            routeKind: currentRoute.kind,
+            isAuthenticated: false,
+            hasBrowserAccountFlag: hasCreatedAccountInBrowser(),
+          }),
+        );
         void handleUnauthenticatedBoot();
       }
     });
@@ -3972,6 +4051,8 @@ export default function App() {
       authUserRef.current = nextUser;
       setAuthUser(nextUser);
       if (nextUser) {
+        markAccountCreatedInBrowser();
+        setIsDashboardRoute(false);
         const nextEmailKey = nextUser.email?.trim().toLowerCase() || nextUser.id;
         const currentRouteCheck = parseAppRoute(window.location.pathname);
         if (
@@ -3996,6 +4077,7 @@ export default function App() {
             }
           } else if (
             normalizePathname(window.location.pathname) === '/login' ||
+            normalizePathname(window.location.pathname) === DASHBOARD_PATH ||
             isAuthCallbackPathname(window.location.pathname)
           ) {
             if (!pendingInitialHydrationRef.current) {
@@ -4009,6 +4091,10 @@ export default function App() {
         if (event !== 'INITIAL_SESSION' && !pendingInitialHydrationRef.current) {
           setIsRouteBootLoading(false);
           setIsInterfaceTransitionLoading(false);
+        }
+        if (event === 'SIGNED_OUT') {
+          clearAccountCreatedInBrowser();
+          setIsDashboardRoute(true);
         }
         setIsDesktopMenuOpen(false);
         setDesktopMenuView('menu');
@@ -4088,6 +4174,11 @@ export default function App() {
       }
 
       if (nextRoute.kind === 'dashboard') {
+        if (authUserRef.current) {
+          window.history.replaceState(null, '', '/');
+          applyRouteToState({ kind: 'home' });
+          return;
+        }
         triggerBriefInterfaceLoader(() => {
           applyRouteToState(nextRoute);
         });
@@ -4200,6 +4291,8 @@ export default function App() {
   }, []);
 
   const resetSignedOutWorkspace = () => {
+    clearAccountCreatedInBrowser();
+    authUserRef.current = null;
     setAuthUser(null);
     setCarriedFreeImagesUsed(0);
     setActiveChatServiceId(null);
@@ -4218,6 +4311,7 @@ export default function App() {
     setSelectedSchemaServiceId(null);
     setSelectedImagesServiceId(null);
     setSelectedEditServiceId(null);
+    setIsDashboardRoute(true);
     pushRouteUrl({ kind: 'home' }, 'replace');
   };
 

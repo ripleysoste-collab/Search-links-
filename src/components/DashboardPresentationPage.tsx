@@ -2051,22 +2051,10 @@ function FaqSpotlightSection({
   onPrimaryStart: () => void;
   onOpenDocumentation: (docId: LegalDocId) => void;
 }) {
-  const sectionRef = useRef<HTMLElement | null>(null);
-  const hasEntered = useInView(sectionRef, { once: true, amount: 0.1 });
-  const [activeIndex, setActiveIndex] = useState(0);
-  const [isPaused, setIsPaused] = useState(false);
-
-  useEffect(() => {
-    if (reduceMotion || !hasEntered || isPaused) return;
-    const timer = window.setInterval(() => {
-      setActiveIndex((prev) => (prev + 1) % FAQ_ENTRIES.length);
-    }, 3800);
-    return () => window.clearInterval(timer);
-  }, [hasEntered, isPaused, reduceMotion]);
+  const [activeIndex, setActiveIndex] = useState<number | null>(null);
 
   return (
     <motion.section
-      ref={sectionRef}
       id="faq"
       aria-labelledby="faq-section-heading"
       initial={reduceMotion ? { opacity: 1 } : { opacity: 0, y: 32 }}
@@ -2118,18 +2106,8 @@ function FaqSpotlightSection({
           </div>
         </div>
 
-        {/* Right Column: Vertical Spotlight List (One Below Another, Active Enlarges Smoothly) */}
-        <div
-          className="lg:col-span-8 space-y-2"
-          onMouseEnter={() => setIsPaused(true)}
-          onMouseLeave={() => setIsPaused(false)}
-          onFocus={() => setIsPaused(true)}
-          onBlur={(e) => {
-            if (!e.currentTarget.contains(e.relatedTarget)) {
-              setIsPaused(false);
-            }
-          }}
-        >
+        {/* Right Column: Interactive Vertical List (Opens & Enlarges Only on Tap/Click, Black Answer Directly on Mint Canvas) */}
+        <div className="lg:col-span-8 divide-y divide-emerald-900/[0.09]">
           {FAQ_ENTRIES.map((entry, idx) => {
             const isActive = idx === activeIndex;
             const numLabel = String(idx + 1).padStart(2, '0');
@@ -2149,28 +2127,27 @@ function FaqSpotlightSection({
                   layout: { duration: 0.34, ease: [0.22, 1, 0.36, 1] },
                   scale: { type: 'spring', stiffness: 260, damping: 25 },
                 }}
-                className={`relative overflow-hidden rounded-2xl transition-colors duration-300 ${
-                  isActive
-                    ? 'bg-white/65 backdrop-blur-sm border border-emerald-500/25 shadow-[0_22px_48px_-20px_rgba(6,78,59,0.18)] z-10'
-                    : 'bg-transparent border border-transparent border-b-emerald-900/[0.08] rounded-none hover:bg-emerald-950/[0.02]'
-                }`}
+                style={{ transformOrigin: 'center left' }}
+                className="relative bg-transparent"
               >
                 <button
                   type="button"
                   aria-expanded={isActive}
                   aria-controls={`faq-panel-${entry.id}`}
-                  onClick={() => setActiveIndex(idx)}
-                  className={`w-full text-left flex items-start justify-between gap-4 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 rounded-2xl transition-[padding] duration-300 ${
+                  onClick={() =>
+                    setActiveIndex((prev) => (prev === idx ? null : idx))
+                  }
+                  className={`w-full text-left flex items-start justify-between gap-4 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 rounded-lg transition-[padding] duration-300 ${
                     isActive
-                      ? 'px-5 pt-5 pb-3 sm:px-6 sm:pt-6 sm:pb-3.5'
-                      : 'px-3 py-3.5 sm:px-4 sm:py-4'
+                      ? 'px-1 sm:px-2 pt-5 pb-3 sm:pt-6 sm:pb-3.5'
+                      : 'px-1 sm:px-2 py-4 sm:py-4.5'
                   }`}
                 >
                   <div className="flex items-start gap-3.5 min-w-0">
                     <span
                       className={`tabular-nums font-mono shrink-0 transition-all duration-300 ${
                         isActive
-                          ? 'text-[13px] font-semibold text-emerald-700 pt-1'
+                          ? 'text-[13.5px] font-semibold text-emerald-700 pt-1'
                           : 'text-[12px] font-medium text-slate-400 pt-0.5'
                       }`}
                     >
@@ -2179,8 +2156,8 @@ function FaqSpotlightSection({
                     <span
                       className={`leading-snug tracking-[-0.015em] transition-all duration-300 ${
                         isActive
-                          ? 'text-[16.5px] sm:text-[18.5px] font-semibold text-slate-950'
-                          : 'text-[14px] sm:text-[15px] font-medium text-slate-600'
+                          ? 'text-[17px] sm:text-[19.5px] font-semibold text-black'
+                          : 'text-[14.5px] sm:text-[15.5px] font-medium text-slate-700 hover:text-black'
                       }`}
                     >
                       {entry.question}
@@ -2218,27 +2195,14 @@ function FaqSpotlightSection({
                       }}
                       className="overflow-hidden"
                     >
-                      <div className="px-5 pb-5 pl-12 sm:px-6 sm:pb-6 sm:pl-14 pr-6 sm:pr-10">
-                        <p className="text-[13.5px] sm:text-[14.5px] leading-[1.7] text-slate-700">
+                      <div className="pb-5 pl-9 sm:pb-6 sm:pl-11 pr-4 sm:pr-8">
+                        <p className="text-[14px] sm:text-[15px] leading-[1.7] text-black font-normal">
                           {entry.answer}
                         </p>
                       </div>
                     </motion.div>
                   )}
                 </AnimatePresence>
-
-                {isActive && !reduceMotion && !isPaused && (
-                  <div className="mx-5 sm:mx-6 mb-0.5 h-[2px] rounded-full bg-emerald-950/[0.06] overflow-hidden">
-                    <motion.div
-                      key={`${entry.id}-progress`}
-                      initial={{ scaleX: 0 }}
-                      animate={{ scaleX: 1 }}
-                      transition={{ duration: 3.7, ease: 'linear' }}
-                      style={{ transformOrigin: '0% 50%' }}
-                      className="h-full w-full bg-emerald-500/75"
-                    />
-                  </div>
-                )}
               </motion.div>
             );
           })}
@@ -2453,6 +2417,14 @@ export function DashboardPresentationPage({
     }
   };
 
+  const handleBrandClick = () => {
+    if (isAuthenticated) {
+      onOpenWorkspace();
+    } else if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: shouldReduceMotion ? 'auto' : 'smooth' });
+    }
+  };
+
   return (
     <div
       className="relative min-h-dvh w-full overflow-x-hidden bg-[#f4fbf7] text-slate-900 flex flex-col"
@@ -2464,11 +2436,11 @@ export function DashboardPresentationPage({
     >
       {/* Transparent Top Bar Floating Directly on the Mint Interface (No White Box) */}
       <header className="relative z-40 w-full bg-transparent">
-        <div className="max-w-[1360px] mx-auto px-3.5 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2.5 sm:gap-8">
+        <div className="max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4 sm:gap-8">
           <button
             type="button"
-            onClick={onOpenWorkspace}
-            aria-label="Open BotVex API workspace"
+            onClick={handleBrandClick}
+            aria-label="BotVex API home"
             className="whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 rounded-md py-1"
           >
             <SearchLinkLogo onDarkBackground={false} size="sm" />
@@ -2476,7 +2448,7 @@ export function DashboardPresentationPage({
 
           <nav
             aria-label="Documentation and legal navigation"
-            className="flex items-center gap-3 sm:gap-6 lg:gap-7 text-[12px] sm:text-[13.5px] font-medium text-slate-600"
+            className="hidden md:flex items-center gap-6 lg:gap-7 text-[13.5px] font-medium text-slate-600"
           >
             <button
               type="button"
@@ -2488,7 +2460,7 @@ export function DashboardPresentationPage({
             <button
               type="button"
               onClick={() => onOpenDocumentation('subscriptions')}
-              className="hidden sm:inline-block py-2 hover:text-slate-950 hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:underline"
+              className="py-2 hover:text-slate-950 hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:underline"
             >
               Quotas
             </button>
@@ -2508,11 +2480,11 @@ export function DashboardPresentationPage({
             </button>
           </nav>
 
-          <div className="shrink-0">
+          <div className="shrink-0 ml-auto md:ml-0">
             <button
               type="button"
               onClick={handlePrimaryStart}
-              className="px-3.5 py-1.5 min-h-[34px] rounded-full bg-slate-950 hover:bg-slate-800 text-white text-[12px] sm:text-[12.5px] font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-950 focus-visible:ring-offset-2"
+              className="px-3.5 sm:px-4 py-1.5 min-h-[34px] rounded-full bg-slate-950 hover:bg-slate-800 text-white text-[12px] sm:text-[12.5px] font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-950 focus-visible:ring-offset-2"
             >
               Get Started
             </button>
@@ -2569,10 +2541,10 @@ export function DashboardPresentationPage({
 
                 <button
                   type="button"
-                  onClick={onOpenWorkspace}
+                  onClick={handlePrimaryStart}
                   className="inline-flex items-center gap-1.5 py-2 text-[13.5px] font-medium text-slate-700 hover:text-slate-950 hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
-                  <span>Try URL extractor</span>
+                  <span>{isAuthenticated ? 'Open workspace' : 'Sign in'}</span>
                   <ArrowUpRight className="w-4 h-4 shrink-0" aria-hidden="true" />
                 </button>
               </div>
@@ -2629,7 +2601,7 @@ export function DashboardPresentationPage({
 
       {/* Final Credits, Logo & Complete Documentation / Legal Directory Footer */}
       <DashboardFooter
-        onOpenWorkspace={onOpenWorkspace}
+        onOpenWorkspace={handleBrandClick}
         onOpenPlans={onOpenPlans}
         onOpenDocumentation={onOpenDocumentation}
       />

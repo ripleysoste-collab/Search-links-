@@ -39,7 +39,7 @@ export function ImageBankResultsGrid({
         <div
           className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-medium ${
             variant === 'desktop'
-              ? 'bg-white/90 text-slate-900 shadow-sm'
+              ? 'bg-slate-100 text-slate-900 border border-slate-200/80 shadow-2xs'
               : 'bg-white/80 text-slate-900 border border-slate-200/80 shadow-sm'
           }`}
         >
@@ -56,7 +56,7 @@ export function ImageBankResultsGrid({
         role="alert"
         className={`mt-4 px-3 py-2 rounded-xl text-xs font-medium text-center ${
           variant === 'desktop'
-            ? 'bg-white/90 text-rose-600 shadow-sm'
+            ? 'bg-red-50 text-red-600 border border-red-200/75'
             : 'text-rose-600'
         }`}
       >
@@ -88,7 +88,7 @@ export function ImageBankResultsGrid({
               duration: shouldReduceMotion ? 0 : 0.34,
               ease: [0.22, 1, 0.36, 1],
             }}
-            className="col-span-2 group relative rounded-2xl overflow-hidden bg-slate-100 border border-white/75 shadow-[0_10px_28px_-8px_rgba(15,23,42,0.28)]"
+            className="col-span-2 group relative rounded-2xl overflow-hidden bg-slate-100 border border-slate-200/85 shadow-[0_6px_20px_-8px_rgba(15,23,42,0.16)]"
           >
             <button
               type="button"
@@ -141,7 +141,7 @@ export function ImageBankResultsGrid({
             onClick={onGenerateAi}
             disabled={isGeneratingAi}
             aria-busy={isGeneratingAi}
-            className="group relative flex flex-col rounded-2xl overflow-hidden bg-white/92 hover:bg-white backdrop-blur-md border border-white/80 shadow-[0_6px_20px_-8px_rgba(15,23,42,0.24)] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 cursor-pointer disabled:cursor-wait text-center"
+            className="group relative flex flex-col rounded-2xl overflow-hidden bg-slate-50/90 hover:bg-slate-100/90 border border-slate-200/90 shadow-[0_4px_14px_-6px_rgba(15,23,42,0.1)] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 cursor-pointer disabled:cursor-wait text-center"
           >
             <div className="w-full aspect-[4/3] flex flex-col items-center justify-center px-3">
               {isGeneratingAi ? (
@@ -182,7 +182,7 @@ export function ImageBankResultsGrid({
           return (
             <div
               key={item.id}
-              className="group relative rounded-2xl overflow-hidden bg-slate-100 border border-white/60 shadow-[0_6px_20px_-8px_rgba(15,23,42,0.24)]"
+              className="group relative rounded-2xl overflow-hidden bg-slate-100 border border-slate-200/85 shadow-[0_4px_14px_-6px_rgba(15,23,42,0.12)]"
             >
               <button
                 type="button"
@@ -247,7 +247,7 @@ export function ImageBankResultsGrid({
           role="status"
           className={`px-4 py-2 rounded-2xl text-xs font-medium text-center ${
             variant === 'desktop'
-              ? 'bg-white/88 text-slate-900 shadow-sm'
+              ? 'bg-slate-50 border border-slate-200/80 text-slate-700'
               : 'text-slate-700'
           }`}
         >
