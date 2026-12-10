@@ -1,14 +1,18 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
-import { motion, useInView, useReducedMotion } from 'motion/react';
+import { AnimatePresence, motion, useInView, useReducedMotion } from 'motion/react';
 import {
+  Aperture,
   ArrowRight,
   ArrowUpRight,
+  Check,
+  FileCode2,
   Globe,
   Layers,
   Paperclip,
   Plus,
   Search,
   Send,
+  SlidersHorizontal,
 } from 'lucide-react';
 import carElectricSedan from '../assets/images/car_electric_sedan_1795004872845.jpg';
 import carLuxurySuv from '../assets/images/car_luxury_suv_1795004873558.jpg';
@@ -1178,7 +1182,7 @@ function UrlSearchExtractionSection({
         duration: reduceMotion ? 0 : 0.65,
         ease: [0.22, 1, 0.36, 1],
       }}
-      className="relative w-full max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-20 sm:pt-10 sm:pb-24 lg:pt-12 lg:pb-28"
+      className="relative w-full max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-14 sm:pt-10 sm:pb-16 lg:pt-12 lg:pb-20"
     >
       {/* Editorial Heading */}
       <div className="max-w-2xl mx-auto text-center space-y-3 mb-8 sm:mb-10">
@@ -1279,6 +1283,598 @@ function UrlSearchExtractionSection({
             reduceMotion={reduceMotion}
           />
         ))}
+      </div>
+    </motion.section>
+  );
+}
+
+interface VisionMappingSample {
+  id: string;
+  src: string;
+  alt: string;
+  slug: string;
+  title: string;
+  category: string;
+  subcategory: string;
+  description: string;
+  webpSlug: string;
+  sizeKb: number;
+}
+
+const VISION_MAPPING_SAMPLES: VisionMappingSample[] = [
+  {
+    id: 'camera',
+    src: prodVintageCamera,
+    alt: 'Brushed silver and black 35mm rangefinder camera on stone',
+    slug: 'kino-carry-catalog',
+    title: 'Rangefinder M3 Camera',
+    category: 'Optics & Audio',
+    subcategory: '35mm Film Cameras',
+    description:
+      'Brushed silver top plate with textured black grip and 35mm prime lens.',
+    webpSlug: 'rangefinder-m3.webp',
+    sizeKb: 38,
+  },
+  {
+    id: 'lamp',
+    src: prodCeramicLamp,
+    alt: 'Matte cream ceramic mushroom table lamp on travertine',
+    slug: 'forma-living-studio',
+    title: 'Sculptural Ceramic Lamp',
+    category: 'Home & Lighting',
+    subcategory: 'Table Lamps',
+    description:
+      'Matte warm cream ceramic dome shade diffusing soft ambient architectural glow.',
+    webpSlug: 'ceramic-lamp.webp',
+    sizeKb: 41,
+  },
+  {
+    id: 'matcha',
+    src: prodMatchaTin,
+    alt: 'Sage ceramic matcha tea bowl with bamboo whisk and steel canister',
+    slug: 'botanica-pantry-api',
+    title: 'Ceremonial Matcha Set',
+    category: 'Food & Beverage',
+    subcategory: 'Tea & Infusions',
+    description:
+      'Hand-glazed sage stoneware bowl paired with bamboo chasen and airtight tin.',
+    webpSlug: 'matcha-set.webp',
+    sizeKb: 36,
+  },
+  {
+    id: 'watch',
+    src: prodGoldChronograph,
+    alt: 'Champagne gold mechanical wristwatch with brown leather strap',
+    slug: 'maison-atelier-time',
+    title: 'Australis Automatic Watch',
+    category: 'Accessories',
+    subcategory: 'Mechanical Timepieces',
+    description:
+      'Brushed gold 40mm case with Roman numerals, date aperture, and leather strap.',
+    webpSlug: 'australis-watch.webp',
+    sizeKb: 34,
+  },
+];
+
+const AGENT_PIPELINE_STAGES = [
+  {
+    index: '01.',
+    title: 'Primary Visual Lead',
+    body: 'Inspects product silhouette, material texture, finish, and commercial context from clean pixels.',
+  },
+  {
+    index: '02.',
+    title: 'Cross-Agent Verification',
+    body: 'Validates category hierarchy, normalizes multilingual labels, and strips noisy descriptions.',
+  },
+  {
+    index: '03.',
+    title: 'Strict Schema & Endpoint Sync',
+    body: 'Locks validated JSON records and updates your live REST endpoints immediately.',
+  },
+] as const;
+
+function MultiAgentMappingSection({
+  reduceMotion,
+}: {
+  reduceMotion: boolean | null;
+}) {
+  const sectionRef = useRef<HTMLElement | null>(null);
+  const hasEntered = useInView(sectionRef, { once: true, amount: 0.14 });
+  const [sampleIndex, setSampleIndex] = useState(0);
+  const [agentStep, setAgentStep] = useState(0);
+  const [imgFailed, setImgFailed] = useState(false);
+
+  useEffect(() => {
+    if (reduceMotion || !hasEntered) return;
+    const stepTimer = window.setInterval(() => {
+      setAgentStep((prev) => {
+        if (prev < 2) return prev + 1;
+        setSampleIndex((idx) => (idx + 1) % VISION_MAPPING_SAMPLES.length);
+        setImgFailed(false);
+        return 0;
+      });
+    }, 1350);
+    return () => window.clearInterval(stepTimer);
+  }, [hasEntered, reduceMotion]);
+
+  const currentSample = VISION_MAPPING_SAMPLES[sampleIndex];
+
+  return (
+    <motion.section
+      ref={sectionRef}
+      id="multi-agent-mapping"
+      aria-labelledby="multi-agent-heading"
+      initial={reduceMotion ? { opacity: 1 } : { opacity: 0, y: 36 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, amount: 0.14 }}
+      transition={{
+        duration: reduceMotion ? 0 : 0.65,
+        ease: [0.22, 1, 0.36, 1],
+      }}
+      className="relative w-full max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-20"
+    >
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
+        {/* Left Column: Editorial Explanation & 3-Stage Agent Flow */}
+        <div className="lg:col-span-5 space-y-6">
+          <div className="space-y-3">
+            <p className="text-[12.5px] font-medium text-emerald-700">
+              Three-Agent Vision Pipeline
+            </p>
+            <h2
+              id="multi-agent-heading"
+              className="text-[clamp(1.75rem,3vw,2.6rem)] font-semibold tracking-[-0.025em] leading-[1.12] text-slate-950 [text-wrap:balance]"
+            >
+              Raw product photos turned into clean catalog schemas.
+            </h2>
+            <p className="text-[14.5px] sm:text-[15.5px] leading-[1.65] text-slate-600 max-w-[48ch]">
+              Three coordinated AI vision agents analyze isolated imagery,
+              normalize titles, categories, and descriptions, and publish
+              production JSON with zero manual tagging.
+            </p>
+          </div>
+
+          <div className="divide-y divide-slate-900/[0.08]">
+            {AGENT_PIPELINE_STAGES.map((stage, idx) => {
+              const isActive = reduceMotion ? idx === 2 : agentStep === idx;
+              return (
+                <div
+                  key={stage.index}
+                  className="py-3.5 first:pt-0 last:pb-0 flex items-start gap-3.5 transition-opacity duration-300"
+                >
+                  <span
+                    className={`text-[12.5px] font-semibold tabular-nums pt-0.5 shrink-0 transition-colors duration-300 ${
+                      isActive ? 'text-emerald-700' : 'text-slate-400'
+                    }`}
+                  >
+                    {stage.index}
+                  </span>
+                  <div className="space-y-0.5 min-w-0">
+                    <div className="flex items-center gap-2">
+                      <h3
+                        className={`text-[14.5px] font-semibold tracking-tight transition-colors duration-300 ${
+                          isActive ? 'text-slate-950' : 'text-slate-700'
+                        }`}
+                      >
+                        {stage.title}
+                      </h3>
+                      {isActive && (
+                        <Check
+                          className="w-3.5 h-3.5 text-emerald-600 shrink-0"
+                          aria-hidden="true"
+                        />
+                      )}
+                    </div>
+                    <p className="text-[13.5px] text-slate-600 leading-relaxed">
+                      {stage.body}
+                    </p>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Right Column: Luminous Light-Mode Vision + Structured JSON Card */}
+        <div className="lg:col-span-7">
+          <div className="rounded-[28px] bg-white/95 backdrop-blur-md border border-slate-200/85 shadow-[0_24px_60px_-20px_rgba(15,23,42,0.12)] p-4 sm:p-6 lg:p-7">
+            <div className="grid grid-cols-1 sm:grid-cols-12 gap-5 items-stretch">
+              {/* Visual Optical Inspection Frame */}
+              <div className="sm:col-span-5 flex flex-col justify-between gap-3">
+                <div className="relative aspect-square rounded-2xl bg-[#f4fbf7] border border-emerald-900/[0.06] overflow-hidden">
+                  <AnimatePresence mode="wait">
+                    <motion.div
+                      key={currentSample.id}
+                      initial={reduceMotion ? { opacity: 1 } : { opacity: 0, scale: 0.97 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      exit={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.98 }}
+                      transition={{ duration: reduceMotion ? 0 : 0.3 }}
+                      className="w-full h-full"
+                    >
+                      {imgFailed ? (
+                        <div className="w-full h-full flex items-center justify-center bg-emerald-50 text-emerald-600">
+                          <Layers className="w-6 h-6" aria-hidden="true" />
+                        </div>
+                      ) : (
+                        <img
+                          src={currentSample.src}
+                          alt={currentSample.alt}
+                          loading="eager"
+                          decoding="sync"
+                          referrerPolicy="no-referrer"
+                          onError={() => setImgFailed(true)}
+                          className="w-full h-full object-cover"
+                        />
+                      )}
+                    </motion.div>
+                  </AnimatePresence>
+
+                  {/* Subtle Luminous Optical Scan Beam */}
+                  {!reduceMotion && (
+                    <motion.div
+                      aria-hidden="true"
+                      animate={{ y: ['-15%', '115%'] }}
+                      transition={{
+                        duration: 2.8,
+                        repeat: Infinity,
+                        ease: 'easeInOut',
+                      }}
+                      className="pointer-events-none absolute inset-x-0 top-0 h-14 bg-gradient-to-b from-transparent via-emerald-400/30 to-transparent"
+                    />
+                  )}
+                </div>
+
+                <div className="px-1 flex items-center justify-between gap-2 text-[11.5px] text-slate-500 tabular-nums">
+                  <span>1024 × 1024 px</span>
+                  <span>WebP · {currentSample.sizeKb} KB</span>
+                </div>
+              </div>
+
+              {/* Luminous Light Mint Structured Endpoint Response */}
+              <div className="sm:col-span-7 rounded-2xl bg-[#f4fbf7] border border-emerald-900/[0.07] p-4 sm:p-5 flex flex-col justify-between gap-4">
+                <div className="flex items-center justify-between gap-2 pb-3 border-b border-emerald-900/[0.08] text-[11.5px] font-mono">
+                  <span className="inline-flex items-center gap-1.5 text-slate-700 truncate">
+                    <FileCode2
+                      className="w-3.5 h-3.5 text-emerald-700 shrink-0"
+                      aria-hidden="true"
+                    />
+                    <span className="truncate">
+                      GET /api/v1/{currentSample.slug}
+                    </span>
+                  </span>
+                  <span className="font-semibold text-emerald-700 tabular-nums shrink-0">
+                    200 OK
+                  </span>
+                </div>
+
+                <AnimatePresence mode="wait">
+                  <motion.div
+                    key={currentSample.id}
+                    initial={reduceMotion ? { opacity: 1 } : { opacity: 0, y: 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -6 }}
+                    transition={{ duration: reduceMotion ? 0 : 0.25 }}
+                    className="font-mono text-[12px] leading-[1.65] text-slate-800 space-y-1.5 overflow-x-auto"
+                  >
+                    <p className="text-slate-400">{'{'}</p>
+                    <div className="pl-3 space-y-1.5">
+                      <p>
+                        <span className="text-emerald-700">"title"</span>
+                        <span className="text-slate-400">: </span>
+                        <span className="text-slate-950 font-medium">
+                          "{currentSample.title}"
+                        </span>
+                        <span className="text-slate-400">,</span>
+                      </p>
+                      <p>
+                        <span className="text-emerald-700">"category"</span>
+                        <span className="text-slate-400">: </span>
+                        <span className="text-slate-900">
+                          "{currentSample.category}"
+                        </span>
+                        <span className="text-slate-400">,</span>
+                      </p>
+                      <p>
+                        <span className="text-emerald-700">"subcategory"</span>
+                        <span className="text-slate-400">: </span>
+                        <span className="text-slate-900">
+                          "{currentSample.subcategory}"
+                        </span>
+                        <span className="text-slate-400">,</span>
+                      </p>
+                      <p>
+                        <span className="text-emerald-700">"description"</span>
+                        <span className="text-slate-400">: </span>
+                        <span className="text-slate-700">
+                          "{currentSample.description}"
+                        </span>
+                        <span className="text-slate-400">,</span>
+                      </p>
+                      <p className="truncate">
+                        <span className="text-emerald-700">"image_url"</span>
+                        <span className="text-slate-400">: </span>
+                        <span className="text-emerald-800">
+                          "https://cdn.botvexapi.com/{currentSample.webpSlug}"
+                        </span>
+                      </p>
+                    </div>
+                    <p className="text-slate-400">{'}'}</p>
+                  </motion.div>
+                </AnimatePresence>
+
+                <div className="pt-2 border-t border-emerald-900/[0.08] flex items-center justify-between gap-2 text-[11.5px] text-slate-500">
+                  <span>Structured by 3 AI Agents</span>
+                  <span className="text-emerald-700 font-medium">
+                    Schema Validated
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </motion.section>
+  );
+}
+
+interface StudioEditSample {
+  id: string;
+  src: string;
+  alt: string;
+  title: string;
+  prompt: string;
+  rawSize: string;
+  finalSize: string;
+}
+
+const STUDIO_EDIT_SAMPLES: StudioEditSample[] = [
+  {
+    id: 'vase',
+    src: prodSculpturalVase,
+    alt: 'Fluted terracotta ceramic vase on limestone pedestal in natural light',
+    title: 'Terracotta Fluted Vase',
+    prompt: 'Warm limestone pedestal, crisp morning shadows, studio tone',
+    rawSize: '1.8 MB',
+    finalSize: '39 KB WebP',
+  },
+  {
+    id: 'sneaker',
+    src: whiteCourtSneaker,
+    alt: 'Minimalist white court sneaker on clean studio surface',
+    title: 'Court Leather Sneaker',
+    prompt: 'Clean travertine floor, soft diffused daylight, crisp edge contrast',
+    rawSize: '2.1 MB',
+    finalSize: '42 KB WebP',
+  },
+  {
+    id: 'turntable',
+    src: prodVinylTurntable,
+    alt: 'Walnut and brushed aluminum turntable in sunlit room',
+    title: 'Walnut Vinyl Turntable',
+    prompt: 'Architectural room lighting, remove background clutter, warm balance',
+    rawSize: '2.4 MB',
+    finalSize: '46 KB WebP',
+  },
+  {
+    id: 'olive-oil',
+    src: prodOliveOilBottle,
+    alt: 'Dark glass extra virgin olive oil bottle on travertine block',
+    title: 'Single-Origin Olive Oil',
+    prompt: 'Editorial kitchen countertop, golden hour highlights, clean bottle reflection',
+    rawSize: '1.6 MB',
+    finalSize: '37 KB WebP',
+  },
+];
+
+const STUDIO_HIGHLIGHTS = [
+  {
+    index: '01.',
+    title: 'Express Priority Queue',
+    body: 'Single-image refinements run in an express lane so catalog updates never wait behind bulk imports.',
+  },
+  {
+    index: '02.',
+    title: 'Automatic WebP Re-Compression',
+    body: 'Upgraded visuals stay lightweight on Cloudflare R2 while preserving crisp product details.',
+  },
+  {
+    index: '03.',
+    title: 'Zero Broken Endpoint Links',
+    body: 'Existing REST endpoints and chat bots receive upgraded product photography automatically.',
+  },
+] as const;
+
+function StudioImageEditingSection({
+  reduceMotion,
+}: {
+  reduceMotion: boolean | null;
+}) {
+  const sectionRef = useRef<HTMLElement | null>(null);
+  const hasEntered = useInView(sectionRef, { once: true, amount: 0.14 });
+  const [editIndex, setEditIndex] = useState(0);
+  const [imgFailed, setImgFailed] = useState(false);
+
+  useEffect(() => {
+    if (reduceMotion || !hasEntered) return;
+    const timer = window.setInterval(() => {
+      setEditIndex((prev) => (prev + 1) % STUDIO_EDIT_SAMPLES.length);
+      setImgFailed(false);
+    }, 4400);
+    return () => window.clearInterval(timer);
+  }, [hasEntered, reduceMotion]);
+
+  const currentEdit = STUDIO_EDIT_SAMPLES[editIndex];
+
+  return (
+    <motion.section
+      ref={sectionRef}
+      id="studio-editing"
+      aria-labelledby="studio-editing-heading"
+      initial={reduceMotion ? { opacity: 1 } : { opacity: 0, y: 36 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, amount: 0.14 }}
+      transition={{
+        duration: reduceMotion ? 0 : 0.65,
+        ease: [0.22, 1, 0.36, 1],
+      }}
+      className="relative w-full max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 pt-10 pb-20 sm:pt-14 sm:pb-28"
+    >
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
+        {/* Left Column on Desktop: Animated Light-Sweep Studio Transformation */}
+        <div className="lg:col-span-7 order-2 lg:order-1">
+          <div className="rounded-[28px] bg-white/95 backdrop-blur-md border border-slate-200/85 shadow-[0_24px_60px_-20px_rgba(15,23,42,0.12)] p-4 sm:p-6 lg:p-7 space-y-4">
+            {/* Before / After Animated Studio Sweep Viewport */}
+            <div className="relative aspect-[16/10] sm:aspect-[16/9] rounded-2xl bg-[#f4fbf7] overflow-hidden border border-slate-200/75">
+              <AnimatePresence mode="wait">
+                <motion.div
+                  key={currentEdit.id}
+                  initial={reduceMotion ? { opacity: 1 } : { opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={reduceMotion ? { opacity: 0 } : { opacity: 0 }}
+                  transition={{ duration: reduceMotion ? 0 : 0.35 }}
+                  className="relative w-full h-full"
+                >
+                  {imgFailed ? (
+                    <div className="w-full h-full flex items-center justify-center bg-emerald-50 text-emerald-600">
+                      <Layers className="w-8 h-8" aria-hidden="true" />
+                    </div>
+                  ) : (
+                    <>
+                      {/* Base Raw Upload State */}
+                      <img
+                        src={currentEdit.src}
+                        alt=""
+                        aria-hidden="true"
+                        loading="eager"
+                        decoding="sync"
+                        referrerPolicy="no-referrer"
+                        onError={() => setImgFailed(true)}
+                        className="absolute inset-0 w-full h-full object-cover grayscale-[45%] contrast-[0.9] brightness-[0.94] scale-[1.03]"
+                      />
+
+                      {/* Studio Enhanced Layer Sweeping Smoothly Across */}
+                      <motion.div
+                        animate={
+                          reduceMotion
+                            ? { clipPath: 'inset(0 38% 0 0)' }
+                            : {
+                                clipPath: [
+                                  'inset(0 78% 0 0)',
+                                  'inset(0 16% 0 0)',
+                                  'inset(0 78% 0 0)',
+                                ],
+                              }
+                        }
+                        transition={{
+                          duration: 3.8,
+                          repeat: Infinity,
+                          ease: 'easeInOut',
+                        }}
+                        className="absolute inset-0"
+                      >
+                        <img
+                          src={currentEdit.src}
+                          alt={currentEdit.alt}
+                          loading="eager"
+                          decoding="sync"
+                          referrerPolicy="no-referrer"
+                          className="w-full h-full object-cover"
+                        />
+                      </motion.div>
+                    </>
+                  )}
+                </motion.div>
+              </AnimatePresence>
+
+              {/* Luminous Vertical Wipe Divider Line */}
+              <motion.div
+                aria-hidden="true"
+                animate={
+                  reduceMotion
+                    ? { left: '62%' }
+                    : { left: ['22%', '84%', '22%'] }
+                }
+                transition={{
+                  duration: 3.8,
+                  repeat: Infinity,
+                  ease: 'easeInOut',
+                }}
+                className="pointer-events-none absolute top-0 bottom-0 -ml-[1px] w-[2px] bg-emerald-500 shadow-[0_0_16px_rgba(16,185,129,0.7)] z-20"
+              >
+                <div className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-7 h-7 rounded-full bg-white shadow-md ring-1 ring-emerald-500/40 flex items-center justify-center">
+                  <SlidersHorizontal
+                    className="w-3.5 h-3.5 text-emerald-700"
+                    aria-hidden="true"
+                  />
+                </div>
+              </motion.div>
+
+              {/* Clean Light Frame State Labels */}
+              <span className="pointer-events-none absolute top-3 left-3 z-20 rounded-lg bg-white/88 backdrop-blur-sm px-2.5 py-1 text-[11px] font-medium text-emerald-800 border border-emerald-900/[0.08]">
+                Studio Render
+              </span>
+              <span className="pointer-events-none absolute top-3 right-3 z-20 rounded-lg bg-white/85 backdrop-blur-sm px-2.5 py-1 text-[11px] font-medium text-slate-600 border border-slate-900/[0.08]">
+                Original Upload
+              </span>
+            </div>
+
+            {/* Active Studio Instruction & Compression Readout */}
+            <div className="rounded-xl bg-[#f4fbf7] border border-emerald-900/[0.07] px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div className="flex items-start sm:items-center gap-2.5 min-w-0">
+                <Aperture
+                  className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5 sm:mt-0"
+                  aria-hidden="true"
+                />
+                <p className="text-[12.5px] font-medium text-slate-800 leading-snug">
+                  {currentEdit.prompt}
+                </p>
+              </div>
+              <p className="text-[12px] font-mono tabular-nums text-emerald-700 shrink-0 pl-6.5 sm:pl-0">
+                {currentEdit.rawSize} → {currentEdit.finalSize}
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* Right Column on Desktop: Editorial Copy & Highlights */}
+        <div className="lg:col-span-5 order-1 lg:order-2 space-y-6">
+          <div className="space-y-3">
+            <p className="text-[12.5px] font-medium text-emerald-700">
+              Express AI Image Studio
+            </p>
+            <h2
+              id="studio-editing-heading"
+              className="text-[clamp(1.75rem,3vw,2.6rem)] font-semibold tracking-[-0.025em] leading-[1.12] text-slate-950 [text-wrap:balance]"
+            >
+              Upgrade ordinary product photos into studio assets.
+            </h2>
+            <p className="text-[14.5px] sm:text-[15.5px] leading-[1.65] text-slate-600 max-w-[48ch]">
+              Harmonize natural studio lighting, replace cluttered backdrops, and
+              sync lighter WebP frames directly into your live API endpoints.
+            </p>
+          </div>
+
+          <div className="divide-y divide-slate-900/[0.08]">
+            {STUDIO_HIGHLIGHTS.map((item) => (
+              <div
+                key={item.index}
+                className="py-3.5 first:pt-0 last:pb-0 flex items-start gap-3.5"
+              >
+                <span className="text-[12.5px] font-semibold text-emerald-700 tabular-nums pt-0.5 shrink-0">
+                  {item.index}
+                </span>
+                <div className="space-y-0.5 min-w-0">
+                  <h3 className="text-[14.5px] font-semibold text-slate-950 tracking-tight">
+                    {item.title}
+                  </h3>
+                  <p className="text-[13.5px] text-slate-600 leading-relaxed">
+                    {item.body}
+                  </p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
       </div>
     </motion.section>
   );
@@ -1468,6 +2064,12 @@ export function DashboardPresentationPage({
 
         {/* 3. Scroll-Triggered Automated URL Search & Rounded Thumbnail Grid Showcase */}
         <UrlSearchExtractionSection reduceMotion={shouldReduceMotion} />
+
+        {/* 4. Scroll-Triggered Three-Agent Vision & Light Endpoint Mapping */}
+        <MultiAgentMappingSection reduceMotion={shouldReduceMotion} />
+
+        {/* 5. Scroll-Triggered Express AI Image Studio Sweep Transformation */}
+        <StudioImageEditingSection reduceMotion={shouldReduceMotion} />
       </main>
     </div>
   );
