@@ -37,6 +37,7 @@ import { WelcomeSurveyOverlay } from './components/WelcomeSurveyOverlay';
 import {
   DASHBOARD_PATH,
   IMAGE_BANK_PATH,
+  LOGIN_PATH,
   PLANS_PATH,
   type AppRoute,
   type TrafficFilterPeriod,
@@ -119,6 +120,7 @@ import {
   clearAccountCreatedInBrowser,
   hasCreatedAccountInBrowser,
   markAccountCreatedInBrowser,
+  shouldShowInitialBootLoader,
   shouldShowLandingDashboard,
 } from './lib/dashboardEntryState';
 import {
@@ -466,9 +468,17 @@ export default function App() {
   const [showWelcomeSurvey, setShowWelcomeSurvey] = useState<boolean>(false);
   const [isCheckingWelcomeSurvey, setIsCheckingWelcomeSurvey] =
     useState<boolean>(false);
-  const [isRouteBootLoading, setIsRouteBootLoading] = useState<boolean>(
-    typeof window !== 'undefined',
-  );
+  const [isRouteBootLoading, setIsRouteBootLoading] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    const hasOAuthHashOrCode =
+      window.location.hash.includes('access_token=') ||
+      window.location.search.includes('code=');
+    return shouldShowInitialBootLoader({
+      routeKind: initialRoute.kind,
+      hasBrowserAccountFlag: hasCreatedAccountInBrowser(),
+      hasOAuthCallbackInUrl: hasOAuthHashOrCode,
+    });
+  });
   const [isInterfaceTransitionLoading, setIsInterfaceTransitionLoading] =
     useState(false);
   const authUserRef = useRef<User | null>(null);
@@ -3433,17 +3443,19 @@ export default function App() {
 
   const openAuthFlow = () => {
     if (authUserRef.current) return;
-    authReturnToDashboardRef.current =
-      typeof window !== 'undefined' &&
-      normalizePathname(window.location.pathname) === DASHBOARD_PATH;
+    const currentPath =
+      typeof window !== 'undefined' ? normalizePathname(window.location.pathname) : '/';
+    if (currentPath !== LOGIN_PATH) {
+      authReturnToDashboardRef.current = currentPath === DASHBOARD_PATH;
+    }
     setIsImageBankOpen(false);
     setIsImageBankSavedView(false);
-    if (typeof window !== 'undefined') {
-      if (window.innerWidth < 1024 && normalizePathname(window.location.pathname) !== '/login') {
-        window.history.pushState({ authRoute: true }, '', '/login');
-      } else if (isImageBankPathname(window.location.pathname)) {
-        window.history.replaceState(null, '', '/');
-      }
+    if (typeof window !== 'undefined' && currentPath !== LOGIN_PATH) {
+      window.history.pushState(
+        { authRoute: true, fromDashboard: authReturnToDashboardRef.current },
+        '',
+        LOGIN_PATH,
+      );
     }
     setIsAuthOpen(true);
   };
@@ -3762,7 +3774,7 @@ export default function App() {
     setIsAuthOpen(false);
     const returnDashboard = authReturnToDashboardRef.current;
     authReturnToDashboardRef.current = false;
-    if (typeof window !== 'undefined' && normalizePathname(window.location.pathname) === '/login') {
+    if (typeof window !== 'undefined' && normalizePathname(window.location.pathname) === LOGIN_PATH) {
       window.history.replaceState(null, '', returnDashboard ? DASHBOARD_PATH : '/');
     }
     setIsDashboardRoute(
@@ -3834,8 +3846,8 @@ export default function App() {
       return;
     }
     if (typeof window !== 'undefined' && resolveLegalDocRouteFromPathname(window.location.pathname)) {
-      if (returnToAuth && window.innerWidth < 1024) {
-        window.history.pushState({ authRoute: true }, '', '/login');
+      if (returnToAuth) {
+        window.history.pushState({ authRoute: true, fromDashboard: returnToDashboard }, '', LOGIN_PATH);
       } else {
         window.history.pushState(null, '', returnToDashboard ? DASHBOARD_PATH : '/');
       }
@@ -3976,8 +3988,7 @@ export default function App() {
       if (pendingProtectedRouteRef.current) {
         pendingProtectedRouteRef.current = null;
         if (typeof window !== 'undefined') {
-          const isMobile = window.innerWidth < 1024;
-          window.history.replaceState(null, '', isMobile ? '/login' : '/');
+          window.history.replaceState(null, '', LOGIN_PATH);
         }
         setIsAuthOpen(true);
       } else if (
@@ -4194,9 +4205,7 @@ export default function App() {
 
       if (nextRoute.kind === 'login') {
         if (!authUserRef.current) {
-          triggerBriefInterfaceLoader(() => {
-            applyRouteToState(nextRoute);
-          });
+          applyRouteToState(nextRoute);
         } else {
           window.history.replaceState(null, '', '/');
           applyRouteToState({ kind: 'home' });
@@ -4251,11 +4260,7 @@ export default function App() {
             }
           }
         } else if (authResolvedRef.current) {
-          window.history.replaceState(
-            null,
-            '',
-            window.innerWidth < 1024 ? '/login' : '/',
-          );
+          window.history.replaceState(null, '', LOGIN_PATH);
           setActiveDocRoute(null);
           setIsImageBankOpen(false);
           setIsAuthOpen(true);

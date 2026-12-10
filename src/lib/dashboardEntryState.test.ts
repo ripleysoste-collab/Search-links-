@@ -5,6 +5,7 @@ import {
   clearAccountCreatedInBrowser,
   hasCreatedAccountInBrowser,
   markAccountCreatedInBrowser,
+  shouldShowInitialBootLoader,
   shouldShowLandingDashboard,
 } from './dashboardEntryState';
 
@@ -107,4 +108,47 @@ test('localStorage helpers persist and clear the created-account flag cleanly', 
   clearAccountCreatedInBrowser(storage);
   assert.equal(storage.getItem(ACCOUNT_CREATED_STORAGE_KEY), null);
   assert.equal(hasCreatedAccountInBrowser(storage), false);
+});
+
+test('initial boot loader is skipped for newcomer home, dashboard, and /login routes without OAuth tokens', () => {
+  assert.equal(
+    shouldShowInitialBootLoader({
+      routeKind: 'dashboard',
+      hasBrowserAccountFlag: false,
+      hasOAuthCallbackInUrl: false,
+    }),
+    false,
+  );
+  assert.equal(
+    shouldShowInitialBootLoader({
+      routeKind: 'login',
+      hasBrowserAccountFlag: false,
+      hasOAuthCallbackInUrl: false,
+    }),
+    false,
+  );
+  assert.equal(
+    shouldShowInitialBootLoader({
+      routeKind: 'home',
+      hasBrowserAccountFlag: false,
+      hasOAuthCallbackInUrl: false,
+    }),
+    false,
+  );
+  assert.equal(
+    shouldShowInitialBootLoader({
+      routeKind: 'home',
+      hasBrowserAccountFlag: true,
+      hasOAuthCallbackInUrl: false,
+    }),
+    true,
+  );
+  assert.equal(
+    shouldShowInitialBootLoader({
+      routeKind: 'login',
+      hasBrowserAccountFlag: false,
+      hasOAuthCallbackInUrl: true,
+    }),
+    true,
+  );
 });

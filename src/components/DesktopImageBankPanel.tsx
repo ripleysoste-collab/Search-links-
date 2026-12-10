@@ -274,7 +274,7 @@ export function DesktopImageBankPanel({
                   </p>
                 )
               )}
-              <div className="rounded-2xl bg-slate-50/90 border border-slate-200/85 px-4 py-2.5 shadow-2xs">
+              <div className="px-1.5 pt-0.5">
                 <p className="text-xs font-semibold tracking-tight text-black">
                   {t.imageBank.brandTitle}
                 </p>

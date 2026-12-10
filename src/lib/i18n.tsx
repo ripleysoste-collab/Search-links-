@@ -1058,7 +1058,7 @@ const ES_DICTIONARY: TranslationDictionary = {
     openTitle: 'Buscar imágenes',
     brandTitle: 'BotVex Pexels',
     publicBankNotice:
-      'Este servicio utiliza los bancos públicos de Pexels y Pixabay. Al usarlas, aceptas que pertenecen a dichos bancos públicos y no a ti ni a BotVex API, pero cuentas con permiso de uso. Si quieres ver:',
+      'Este servicio utiliza los bancos públicos de Pexels y Pixabay. Al buscar o usar estas imágenes, aceptan que no son de nosotros (BotVex API) ni de ustedes, sino de esos bancos públicos con permiso de uso:',
     publicBankLinkLabel: 'pexels.com',
     publicBankSecondLinkLabel: 'pixabay.com',
     savedAria: 'Ver imágenes guardadas',
@@ -2366,7 +2366,7 @@ const EN_DICTIONARY: TranslationDictionary = {
     openTitle: 'Search images',
     brandTitle: 'BotVex Pexels',
     publicBankNotice:
-      'This service uses the Pexels and Pixabay public image banks. By using them, you agree they belong to those public banks and neither to you nor BotVex API, with permission to use. See:',
+      'This service uses the Pexels and Pixabay public image banks. By using these images, you agree they belong neither to us (BotVex API) nor to you, and belong to those public banks with permission to use:',
     publicBankLinkLabel: 'pexels.com',
     publicBankSecondLinkLabel: 'pixabay.com',
     savedAria: 'View saved images',
@@ -3674,7 +3674,7 @@ const PT_DICTIONARY: TranslationDictionary = {
     openTitle: 'Buscar imagens',
     brandTitle: 'BotVex Pexels',
     publicBankNotice:
-      'Este serviço utiliza os bancos públicos do Pexels e Pixabay. Ao usá-las, você aceita que pertencem a esses bancos públicos e não a você nem à BotVex API, com permissão de uso. Veja:',
+      'Este serviço utiliza os bancos públicos do Pexels e Pixabay. Ao usar estas imagens, você aceita que elas não são nossas (BotVex API) nem suas, pertencendo a esses bancos públicos com permissão de uso:',
     publicBankLinkLabel: 'pexels.com',
     publicBankSecondLinkLabel: 'pixabay.com',
     savedAria: 'Ver imagens salvas',

@@ -65,3 +65,24 @@ export function shouldShowLandingDashboard({
   }
   return false;
 }
+
+export function shouldShowInitialBootLoader({
+  routeKind,
+  hasBrowserAccountFlag,
+  hasOAuthCallbackInUrl = false,
+}: {
+  routeKind: AppRoute['kind'];
+  hasBrowserAccountFlag: boolean;
+  hasOAuthCallbackInUrl?: boolean;
+}): boolean {
+  if (hasOAuthCallbackInUrl) {
+    return true;
+  }
+  if (routeKind === 'dashboard' || routeKind === 'login') {
+    return false;
+  }
+  if (routeKind === 'home' && !hasBrowserAccountFlag) {
+    return false;
+  }
+  return true;
+}

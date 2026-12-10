@@ -19,7 +19,7 @@ import {
 import { SearchLinkLogo } from './SearchLinkLogo';
 import { TurnstileWidget } from './TurnstileWidget';
 import type { LegalDocId } from './LegalDocumentPage';
-import authStudioProductsBackdrop from '../assets/images/auth_studio_products_backdrop_1796911633300.jpg';
+import authStudioProductsBackdrop from '../assets/images/auth_studio_backdrop_tall_1796912807788.jpg';
 
 interface AuthDrawerProps {
   open: boolean;
@@ -417,17 +417,17 @@ export function AuthDrawer({ open, onClose, onOpenLegalDoc }: AuthDrawerProps) {
               />
             </div>
 
-            {/* Desktop-only seamlessly connected studio product-to-white backdrop with gentle continuous animation */}
+            {/* Desktop-only full-height studio product background filling 100% of the registration canvas */}
             <div
               aria-hidden="true"
               className="pointer-events-none select-none absolute inset-0 hidden lg:block overflow-hidden bg-white"
             >
-              {/* Soft upper product studio backdrop feathered seamlessly into pure white with zero hard seam */}
+              {/* Full-bleed 3:4 studio product photography covering the entire background */}
               <motion.div
                 initial={
                   shouldReduceMotion
                     ? { opacity: 1 }
-                    : { opacity: 0, scale: 1.03, y: -8 }
+                    : { opacity: 0, scale: 1.025, y: -6 }
                 }
                 animate={
                   shouldReduceMotion
@@ -435,23 +435,17 @@ export function AuthDrawer({ open, onClose, onOpenLegalDoc }: AuthDrawerProps) {
                     : { opacity: 1, scale: 1, y: 0 }
                 }
                 transition={{
-                  duration: shouldReduceMotion ? 0 : 0.85,
+                  duration: shouldReduceMotion ? 0 : 0.75,
                   ease: [0.22, 1, 0.36, 1],
                 }}
-                className="absolute inset-x-0 top-0 [@media(max-height:800px)]:-top-12 h-[62%] [@media(max-height:800px)]:h-[56%] overflow-hidden"
-                style={{
-                  maskImage:
-                    'linear-gradient(180deg, rgba(0,0,0,1) 0%, rgba(0,0,0,0.96) 46%, rgba(0,0,0,0.5) 72%, rgba(0,0,0,0) 96%)',
-                  WebkitMaskImage:
-                    'linear-gradient(180deg, rgba(0,0,0,1) 0%, rgba(0,0,0,0.96) 46%, rgba(0,0,0,0.5) 72%, rgba(0,0,0,0) 96%)',
-                }}
+                className="absolute inset-x-0 -top-14 [@media(max-height:800px)]:-top-32 bottom-0 overflow-hidden"
               >
                 <motion.div
                   animate={
                     shouldReduceMotion
                       ? undefined
                       : {
-                          scale: [1, 1.03, 1],
+                          scale: [1, 1.024, 1],
                           y: [0, -5, 0],
                         }
                   }
@@ -471,21 +465,21 @@ export function AuthDrawer({ open, onClose, onOpenLegalDoc }: AuthDrawerProps) {
                     alt=""
                     referrerPolicy="no-referrer"
                     decoding="async"
-                    className="w-full h-full object-cover object-[50%_54%]"
+                    className="w-full h-full object-cover object-top"
                   />
                 </motion.div>
               </motion.div>
 
-              {/* Soft vertical white veil starting from pure transparent at top so zero horizontal edge appears across products */}
+              {/* Soft transparent-to-white whisper veil keeping form typography crisp over real studio paper */}
               <div
-                className="absolute inset-x-0 top-[34%] [@media(max-height:800px)]:top-[26%] bottom-0"
+                className="absolute inset-x-0 top-[42%] [@media(max-height:800px)]:top-[35%] bottom-0"
                 style={{
                   background:
-                    'linear-gradient(180deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.45) 26%, rgba(255,255,255,0.9) 52%, #ffffff 70%, #ffffff 100%)',
+                    'linear-gradient(180deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.34) 36%, rgba(255,255,255,0.68) 100%)',
                 }}
               />
 
-              {/* Flowing subtle sage-pearl aurora wave connecting upper product reflection gently into lower white canvas */}
+              {/* Flowing subtle sage-pearl aurora wave breathing softly across the studio floor */}
               <motion.div
                 animate={
                   shouldReduceMotion
@@ -493,7 +487,7 @@ export function AuthDrawer({ open, onClose, onOpenLegalDoc }: AuthDrawerProps) {
                     : {
                         x: ['-12%', '12%', '-12%'],
                         scale: [0.97, 1.06, 0.97],
-                        opacity: [0.42, 0.78, 0.42],
+                        opacity: [0.36, 0.72, 0.36],
                       }
                 }
                 transition={
@@ -505,21 +499,21 @@ export function AuthDrawer({ open, onClose, onOpenLegalDoc }: AuthDrawerProps) {
                         ease: 'easeInOut',
                       }
                 }
-                className="absolute left-1/2 top-[34%] -translate-x-1/2 w-[115%] h-[34%] will-change-transform"
+                className="absolute left-1/2 top-[38%] -translate-x-1/2 w-[115%] h-[34%] will-change-transform"
                 style={{
                   background:
-                    'radial-gradient(ellipse 46% 52% at 50% 50%, rgba(167, 243, 208, 0.24) 0%, rgba(209, 250, 229, 0.14) 42%, transparent 74%)',
+                    'radial-gradient(ellipse 46% 52% at 50% 50%, rgba(167, 243, 208, 0.22) 0%, rgba(209, 250, 229, 0.12) 42%, transparent 74%)',
                 }}
               />
 
-              {/* Secondary soft alabaster-blue breath drifting across the connection horizon */}
+              {/* Secondary soft alabaster-blue breath drifting across the lower background */}
               <motion.div
                 animate={
                   shouldReduceMotion
                     ? undefined
                     : {
                         x: ['10%', '-10%', '10%'],
-                        opacity: [0.3, 0.62, 0.3],
+                        opacity: [0.24, 0.54, 0.24],
                       }
                 }
                 transition={
@@ -531,10 +525,10 @@ export function AuthDrawer({ open, onClose, onOpenLegalDoc }: AuthDrawerProps) {
                         ease: 'easeInOut',
                       }
                 }
-                className="absolute left-1/2 top-[40%] -translate-x-1/2 w-[110%] h-[30%] will-change-transform"
+                className="absolute left-1/2 top-[48%] -translate-x-1/2 w-[110%] h-[34%] will-change-transform"
                 style={{
                   background:
-                    'radial-gradient(ellipse 44% 50% at 50% 50%, rgba(219, 234, 254, 0.28) 0%, rgba(236, 253, 245, 0.16) 44%, transparent 74%)',
+                    'radial-gradient(ellipse 44% 50% at 50% 50%, rgba(219, 234, 254, 0.24) 0%, rgba(236, 253, 245, 0.14) 44%, transparent 74%)',
                 }}
               />
             </div>
@@ -554,7 +548,7 @@ export function AuthDrawer({ open, onClose, onOpenLegalDoc }: AuthDrawerProps) {
             </div>
 
             {/* Google-only authentication floating directly on the connected canvas (no card container) */}
-            <div className="relative z-10 flex-1 overflow-y-auto flex items-center lg:items-end justify-center px-6 sm:px-10 lg:px-14 py-8 lg:pt-[220px] [@media(max-height:800px)]:lg:pt-[210px] xl:pt-[235px] lg:pb-12 [@media(max-height:800px)]:lg:pb-7 xl:pb-14">
+            <div className="relative z-10 flex-1 overflow-y-auto flex items-center lg:items-end justify-center px-6 sm:px-10 lg:px-14 py-8 lg:pt-[220px] [@media(max-height:800px)]:lg:pt-[235px] xl:pt-[245px] lg:pb-10 [@media(max-height:800px)]:lg:pb-5 xl:pb-12">
               <motion.div
                 initial={
                   shouldReduceMotion
@@ -569,18 +563,18 @@ export function AuthDrawer({ open, onClose, onOpenLegalDoc }: AuthDrawerProps) {
                 }}
                 className="w-full max-w-[420px] my-auto lg:my-0"
               >
-                <div className="mb-7">
+                <div className="mb-7 [@media(max-height:800px)]:mb-4">
                   <h2 className="text-[26px] sm:text-[30px] font-semibold tracking-tight text-slate-950 leading-[1.15] text-balance">
                     {t.auth.loginHeading}
                   </h2>
-                  <p className="mt-2.5 text-sm text-slate-600 leading-relaxed">
+                  <p className="mt-2.5 [@media(max-height:800px)]:mt-1.5 text-sm text-slate-600 leading-relaxed">
                     {t.auth.loginSubtitle}
                   </p>
                 </div>
 
                 <label
                   htmlFor="accept-legal-terms"
-                  className={`mb-4 flex items-start gap-2.5 cursor-pointer select-none rounded-xl transition-colors ${
+                  className={`mb-4 [@media(max-height:800px)]:mb-3 flex items-start gap-2.5 cursor-pointer select-none rounded-xl transition-colors ${
                     termsHighlight ? 'ring-2 ring-rose-400/70 bg-rose-50/40 p-2 -mx-2' : 'py-1'
                   }`}
                 >
@@ -687,9 +681,9 @@ export function AuthDrawer({ open, onClose, onOpenLegalDoc }: AuthDrawerProps) {
                   </p>
                 )}
 
-                <div className="my-6 border-t border-slate-200/80" />
+                <div className="my-6 [@media(max-height:800px)]:my-3.5 border-t border-slate-200/80" />
 
-                <div className="relative min-h-[108px]">
+                <div className="relative min-h-[108px] [@media(max-height:800px)]:min-h-[86px]">
                   <AnimatePresence mode="wait" initial={false}>
                     {turnstileStage === 'idle' ? (
                       <motion.ul
@@ -698,7 +692,7 @@ export function AuthDrawer({ open, onClose, onOpenLegalDoc }: AuthDrawerProps) {
                         animate={{ opacity: 1, y: 0 }}
                         exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 10 }}
                         transition={{ duration: shouldReduceMotion ? 0 : 0.22, ease: [0.22, 1, 0.36, 1] }}
-                        className="space-y-3 text-[13px] text-slate-600"
+                        className="space-y-3 [@media(max-height:800px)]:space-y-2 text-[13px] text-slate-600"
                       >
                         <li className="flex items-center gap-3">
                           <ShieldCheck className="w-4 h-4 text-slate-800 shrink-0" aria-hidden="true" />
