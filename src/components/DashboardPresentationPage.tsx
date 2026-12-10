@@ -5,6 +5,7 @@ import {
   ArrowRight,
   ArrowUpRight,
   Check,
+  ChevronDown,
   FileCode2,
   Globe,
   Layers,
@@ -60,6 +61,7 @@ import {
   TelegramLogoIcon,
   WhatsAppLogoIcon,
 } from './ChannelTestLogos';
+import { PLANS_PATH, getCanonicalLegalDocPath } from '../lib/appRoutes';
 import type { LegalDocId } from './LegalDocumentPage';
 import { SearchLinkLogo } from './SearchLinkLogo';
 
@@ -1968,10 +1970,467 @@ function StudioImageEditingSection({
   );
 }
 
+interface FaqEntry {
+  id: string;
+  question: string;
+  answer: string;
+}
+
+const FAQ_ENTRIES: FaqEntry[] = [
+  {
+    id: 'n8n-make-zapier',
+    question: 'Does BotVex API work with n8n, Make, and Zapier?',
+    answer:
+      'Yes. Drop your live GET /api/v1/services/{slug} endpoint URL directly into an n8n HTTP Request node, Make HTTP module, or Zapier Webhook with your Bearer key or query token. You immediately receive clean JSON arrays with compressed WebP image URLs ready for automated chat flows—no custom SDK required.',
+  },
+  {
+    id: 'messaging-channels',
+    question:
+      'Can bots send real product cards inside WhatsApp, Instagram, Telegram, Messenger, and Discord?',
+    answer:
+      'Yes. Every indexed catalog record outputs standardized titles, categories, descriptions, and global CDN WebP image links built for messaging bots across WhatsApp Business, Instagram DMs, Telegram, Facebook Messenger, and Discord embeds.',
+  },
+  {
+    id: 'url-extraction',
+    question: 'How does pasting a store URL build an API automatically?',
+    answer:
+      'Paste any public storefront, Shopify, WooCommerce, or custom catalog URL into BotVex API. Our automated crawler inspects product pages, discards broken or blank thumbnails, normalizes visuals to square WebP frames, and publishes structured JSON behind a single REST endpoint.',
+  },
+  {
+    id: 'multi-agent-ai',
+    question: 'What do the three AI vision agents actually handle?',
+    answer:
+      'The first agent analyzes pixel texture, product shape, and visual context; the second validates category hierarchies, strips noisy storefront clutter, and standardizes multilingual fields; the third locks the strict JSON schema and syncs updates straight to your live API endpoints.',
+  },
+  {
+    id: 'studio-editing',
+    question: 'Can I upgrade low-light or messy product photos right on the platform?',
+    answer:
+      'Yes. Express AI Image Studio processes single-product studio lighting, clean stone or minimal backdrops, and sharp shadow balance in a priority lane, re-compresses the result to lightweight WebP, and keeps every existing bot endpoint URL intact.',
+  },
+  {
+    id: 'webp-speed',
+    question: 'How fast do product photos load for customers chatting with my bot?',
+    answer:
+      'Every visual uploaded or extracted is converted to 1024 px WebP assets typically weighing 30–50 KB and served over edge CDN storage, so product carousels open near-instantly even on congested mobile data connections.',
+  },
+  {
+    id: 'rate-limits-security',
+    question: 'How do I protect my endpoint from bot spam or unexpected traffic spikes?',
+    answer:
+      'Each service includes configurable traffic rules by minute, hour, day, and total request volume, IP/token filtering, instant service suspension toggles, and database-backed key verification so runaway bots cannot drain your quota.',
+  },
+  {
+    id: 'multilingual-responses',
+    question: 'What happens with multiple customer languages inside AI search responses?',
+    answer:
+      'Your catalog endpoints and AI search engine support automatic IP/locale language detection alongside manual language switching, returning structured descriptions and answers naturally in English, Spanish, Portuguese, and international storefronts.',
+  },
+  {
+    id: 'quota-exceeded',
+    question: 'What happens if a service reaches its monthly request limit?',
+    answer:
+      'Requests above your plan ceiling return a clean HTTP 429 JSON response without unexpected overage charges. Your saved catalog data and endpoint URLs stay intact and resume serving immediately on window reset or plan upgrade.',
+  },
+  {
+    id: 'agency-mode',
+    question: 'Is there an Agency Mode for managing separate client stores?',
+    answer:
+      'Yes. Agency Mode gives developers and automation agencies isolated per-client endpoints, custom JSON field schemas, dedicated traffic monitoring, and published SLA & liability documentation for production client deployments.',
+  },
+];
+
+function FaqSpotlightSection({
+  reduceMotion,
+  isAuthenticated,
+  onPrimaryStart,
+  onOpenDocumentation,
+}: {
+  reduceMotion: boolean | null;
+  isAuthenticated: boolean;
+  onPrimaryStart: () => void;
+  onOpenDocumentation: (docId: LegalDocId) => void;
+}) {
+  const sectionRef = useRef<HTMLElement | null>(null);
+  const hasEntered = useInView(sectionRef, { once: true, amount: 0.1 });
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [isPaused, setIsPaused] = useState(false);
+
+  useEffect(() => {
+    if (reduceMotion || !hasEntered || isPaused) return;
+    const timer = window.setInterval(() => {
+      setActiveIndex((prev) => (prev + 1) % FAQ_ENTRIES.length);
+    }, 3800);
+    return () => window.clearInterval(timer);
+  }, [hasEntered, isPaused, reduceMotion]);
+
+  return (
+    <motion.section
+      ref={sectionRef}
+      id="faq"
+      aria-labelledby="faq-section-heading"
+      initial={reduceMotion ? { opacity: 1 } : { opacity: 0, y: 32 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, amount: 0.1 }}
+      transition={{
+        duration: reduceMotion ? 0 : 0.65,
+        ease: [0.22, 1, 0.36, 1],
+      }}
+      className="relative w-full max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-20 sm:pt-10 sm:pb-28"
+    >
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start">
+        {/* Left Sticky Column: Editorial Context & Action */}
+        <div className="lg:col-span-4 lg:sticky lg:top-20 space-y-5">
+          <div className="space-y-3">
+            <p className="text-[12.5px] font-medium text-emerald-700">
+              Questions & Answers
+            </p>
+            <h2
+              id="faq-section-heading"
+              className="text-[clamp(1.75rem,3vw,2.6rem)] font-semibold tracking-[-0.025em] leading-[1.12] text-slate-950 [text-wrap:balance]"
+            >
+              Clear answers before you ship.
+            </h2>
+            <p className="text-[14.5px] sm:text-[15.5px] leading-[1.65] text-slate-600 max-w-[40ch]">
+              Everything automation builders ask about n8n, Make, messaging
+              bots, WebP delivery speeds, traffic limits, and agency setups.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-4 pt-1">
+            <button
+              type="button"
+              onClick={onPrimaryStart}
+              className="inline-flex items-center gap-2 px-5 py-2.5 min-h-[40px] rounded-full bg-slate-950 hover:bg-slate-800 text-white text-[13px] font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer shadow-[0_12px_26px_-10px_rgba(15,23,42,0.3)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-950 focus-visible:ring-offset-2"
+            >
+              <span>{isAuthenticated ? 'Open Workspace' : 'Get Started'}</span>
+              <ArrowRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onOpenDocumentation('implementation-guide')}
+              className="inline-flex items-center gap-1.5 py-2 text-[13px] font-medium text-emerald-800 hover:text-emerald-950 hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <span>Read implementation guide</span>
+              <ArrowUpRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+
+        {/* Right Column: Vertical Spotlight List (One Below Another, Active Enlarges Smoothly) */}
+        <div
+          className="lg:col-span-8 space-y-2"
+          onMouseEnter={() => setIsPaused(true)}
+          onMouseLeave={() => setIsPaused(false)}
+          onFocus={() => setIsPaused(true)}
+          onBlur={(e) => {
+            if (!e.currentTarget.contains(e.relatedTarget)) {
+              setIsPaused(false);
+            }
+          }}
+        >
+          {FAQ_ENTRIES.map((entry, idx) => {
+            const isActive = idx === activeIndex;
+            const numLabel = String(idx + 1).padStart(2, '0');
+
+            return (
+              <motion.div
+                key={entry.id}
+                layout={!reduceMotion}
+                animate={
+                  reduceMotion
+                    ? undefined
+                    : {
+                        scale: isActive ? 1.015 : 1,
+                      }
+                }
+                transition={{
+                  layout: { duration: 0.34, ease: [0.22, 1, 0.36, 1] },
+                  scale: { type: 'spring', stiffness: 260, damping: 25 },
+                }}
+                className={`relative overflow-hidden rounded-2xl transition-colors duration-300 ${
+                  isActive
+                    ? 'bg-white/65 backdrop-blur-sm border border-emerald-500/25 shadow-[0_22px_48px_-20px_rgba(6,78,59,0.18)] z-10'
+                    : 'bg-transparent border border-transparent border-b-emerald-900/[0.08] rounded-none hover:bg-emerald-950/[0.02]'
+                }`}
+              >
+                <button
+                  type="button"
+                  aria-expanded={isActive}
+                  aria-controls={`faq-panel-${entry.id}`}
+                  onClick={() => setActiveIndex(idx)}
+                  className={`w-full text-left flex items-start justify-between gap-4 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 rounded-2xl transition-[padding] duration-300 ${
+                    isActive
+                      ? 'px-5 pt-5 pb-3 sm:px-6 sm:pt-6 sm:pb-3.5'
+                      : 'px-3 py-3.5 sm:px-4 sm:py-4'
+                  }`}
+                >
+                  <div className="flex items-start gap-3.5 min-w-0">
+                    <span
+                      className={`tabular-nums font-mono shrink-0 transition-all duration-300 ${
+                        isActive
+                          ? 'text-[13px] font-semibold text-emerald-700 pt-1'
+                          : 'text-[12px] font-medium text-slate-400 pt-0.5'
+                      }`}
+                    >
+                      {numLabel}
+                    </span>
+                    <span
+                      className={`leading-snug tracking-[-0.015em] transition-all duration-300 ${
+                        isActive
+                          ? 'text-[16.5px] sm:text-[18.5px] font-semibold text-slate-950'
+                          : 'text-[14px] sm:text-[15px] font-medium text-slate-600'
+                      }`}
+                    >
+                      {entry.question}
+                    </span>
+                  </div>
+
+                  <ChevronDown
+                    aria-hidden="true"
+                    className={`w-4 h-4 shrink-0 mt-1 transition-all duration-300 ${
+                      isActive
+                        ? 'rotate-180 text-emerald-700'
+                        : 'text-slate-400'
+                    }`}
+                  />
+                </button>
+
+                <AnimatePresence initial={false}>
+                  {isActive && (
+                    <motion.div
+                      id={`faq-panel-${entry.id}`}
+                      initial={
+                        reduceMotion
+                          ? { opacity: 1, height: 'auto' }
+                          : { opacity: 0, height: 0 }
+                      }
+                      animate={{ opacity: 1, height: 'auto' }}
+                      exit={
+                        reduceMotion
+                          ? { opacity: 0, height: 0 }
+                          : { opacity: 0, height: 0 }
+                      }
+                      transition={{
+                        duration: reduceMotion ? 0 : 0.3,
+                        ease: [0.22, 1, 0.36, 1],
+                      }}
+                      className="overflow-hidden"
+                    >
+                      <div className="px-5 pb-5 pl-12 sm:px-6 sm:pb-6 sm:pl-14 pr-6 sm:pr-10">
+                        <p className="text-[13.5px] sm:text-[14.5px] leading-[1.7] text-slate-700">
+                          {entry.answer}
+                        </p>
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+
+                {isActive && !reduceMotion && !isPaused && (
+                  <div className="mx-5 sm:mx-6 mb-0.5 h-[2px] rounded-full bg-emerald-950/[0.06] overflow-hidden">
+                    <motion.div
+                      key={`${entry.id}-progress`}
+                      initial={{ scaleX: 0 }}
+                      animate={{ scaleX: 1 }}
+                      transition={{ duration: 3.7, ease: 'linear' }}
+                      style={{ transformOrigin: '0% 50%' }}
+                      className="h-full w-full bg-emerald-500/75"
+                    />
+                  </div>
+                )}
+              </motion.div>
+            );
+          })}
+        </div>
+      </div>
+    </motion.section>
+  );
+}
+
+const FOOTER_LEGAL_LINKS: Array<{ id: LegalDocId; label: string }> = [
+  { id: 'privacy', label: 'Privacy & Usage Policy' },
+  { id: 'terms', label: 'Terms & Conditions' },
+  { id: 'content', label: 'Content Policy' },
+  { id: 'cookies', label: 'Cookie Policy' },
+  { id: 'liability', label: 'Intellectual Property & Liability' },
+  { id: 'agency-liability', label: 'Agency Mode Liability' },
+  { id: 'company', label: 'Search Link Core (Company)' },
+];
+
+const FOOTER_DOCUMENTATION_LINKS: Array<{ id: LegalDocId; label: string }> = [
+  { id: 'implementation-guide', label: 'Implementation Manual (No-Code & API)' },
+  { id: 'catalog-extraction', label: 'Catalog Extraction & URLs' },
+  { id: 'image-edit', label: 'AI Image Editing Docs' },
+  { id: 'traffic', label: 'Traffic & Security Controls' },
+  { id: 'agency', label: 'Agency & Developer Mode' },
+  { id: 'agency-guide', label: 'Agency Mode Practical Guide' },
+];
+
+const FOOTER_SUBSCRIPTION_LINKS: Array<{ id: LegalDocId; label: string }> = [
+  { id: 'subscriptions', label: 'Subscriptions Documentation' },
+  { id: 'plan-free', label: 'Free Plan Documentation' },
+  { id: 'plan-plus', label: 'Plus Plan Documentation' },
+  { id: 'plan-plus-max', label: 'Plus+ Plan Documentation' },
+  { id: 'plan-pro', label: 'Pro Plan Documentation' },
+  { id: 'plan-pro-max', label: 'Pro+ Plan Documentation' },
+];
+
+function DashboardFooter({
+  onOpenWorkspace,
+  onOpenPlans,
+  onOpenDocumentation,
+}: {
+  onOpenWorkspace: () => void;
+  onOpenPlans?: () => void;
+  onOpenDocumentation: (docId: LegalDocId) => void;
+}) {
+  return (
+    <footer
+      aria-label="BotVex API documentation, legal policies, and credits"
+      className="relative z-10 w-full border-t border-emerald-900/[0.09]"
+    >
+      <div className="max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-16">
+        <div className="flex flex-col lg:flex-row lg:items-start gap-12 lg:gap-20">
+          {/* Left Credits Block: Logo + Name + Company Credits */}
+          <div className="lg:w-[300px] shrink-0 space-y-4">
+            <button
+              type="button"
+              onClick={onOpenWorkspace}
+              aria-label="Go to BotVex API workspace"
+              className="inline-flex items-center cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 rounded-md py-0.5"
+            >
+              <SearchLinkLogo onDarkBackground={false} size="sm" />
+            </button>
+
+            <p className="text-[13px] leading-[1.65] text-slate-600 max-w-[34ch]">
+              Visual catalog REST APIs, multi-agent indexing, and edge WebP
+              delivery built for conversational commerce and workflow automation.
+            </p>
+
+            <div className="pt-2 space-y-1 text-[12px] text-slate-500">
+              <p className="font-medium text-slate-700">
+                © 2026 BotVex API · Built by{' '}
+                <a
+                  href={getCanonicalLegalDocPath('company')}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    onOpenDocumentation('company');
+                  }}
+                  className="text-emerald-800 hover:underline underline-offset-4"
+                >
+                  Search Link Core
+                </a>
+              </p>
+              <p>Structured visual endpoints for modern chat & workflow engines.</p>
+            </div>
+          </div>
+
+          {/* Right Directory (Separated by Generous Space): Legal, Content, Docs & Subscriptions */}
+          <div className="flex-1 grid grid-cols-2 sm:grid-cols-3 gap-x-8 gap-y-10">
+            <section aria-labelledby="footer-legal-heading" className="min-w-0">
+              <h2
+                id="footer-legal-heading"
+                className="text-[13px] font-semibold text-slate-950 mb-3.5"
+              >
+                Legal & Content
+              </h2>
+              <ul className="space-y-2.5">
+                {FOOTER_LEGAL_LINKS.map((item) => (
+                  <li key={item.id}>
+                    <a
+                      href={getCanonicalLegalDocPath(item.id)}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        onOpenDocumentation(item.id);
+                      }}
+                      className="block text-[13px] leading-snug text-slate-600 hover:text-slate-950 hover:underline underline-offset-4 transition-colors"
+                    >
+                      {item.label}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </section>
+
+            <section aria-labelledby="footer-docs-heading" className="min-w-0">
+              <h2
+                id="footer-docs-heading"
+                className="text-[13px] font-semibold text-slate-950 mb-3.5"
+              >
+                Documentation
+              </h2>
+              <ul className="space-y-2.5">
+                {FOOTER_DOCUMENTATION_LINKS.map((item) => (
+                  <li key={item.id}>
+                    <a
+                      href={getCanonicalLegalDocPath(item.id)}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        onOpenDocumentation(item.id);
+                      }}
+                      className="block text-[13px] leading-snug text-slate-600 hover:text-slate-950 hover:underline underline-offset-4 transition-colors"
+                    >
+                      {item.label}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </section>
+
+            <section
+              aria-labelledby="footer-subscriptions-heading"
+              className="col-span-2 sm:col-span-1 min-w-0"
+            >
+              <h2
+                id="footer-subscriptions-heading"
+                className="text-[13px] font-semibold text-slate-950 mb-3.5"
+              >
+                Subscriptions & Plans
+              </h2>
+              <ul className="space-y-2.5">
+                {onOpenPlans && (
+                  <li>
+                    <a
+                      href={PLANS_PATH}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        onOpenPlans();
+                      }}
+                      className="block text-[13px] font-medium leading-snug text-emerald-800 hover:text-emerald-950 hover:underline underline-offset-4 transition-colors"
+                    >
+                      Compare Plans & Quotas
+                    </a>
+                  </li>
+                )}
+                {FOOTER_SUBSCRIPTION_LINKS.map((item) => (
+                  <li key={item.id}>
+                    <a
+                      href={getCanonicalLegalDocPath(item.id)}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        onOpenDocumentation(item.id);
+                      }}
+                      className="block text-[13px] leading-snug text-slate-600 hover:text-slate-950 hover:underline underline-offset-4 transition-colors"
+                    >
+                      {item.label}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          </div>
+        </div>
+      </div>
+    </footer>
+  );
+}
+
 export function DashboardPresentationPage({
   isAuthenticated,
   onOpenAuth,
   onOpenWorkspace,
+  onOpenPlans,
   onOpenDocumentation,
 }: DashboardPresentationPageProps) {
   const shouldReduceMotion = useReducedMotion();
@@ -2158,7 +2617,22 @@ export function DashboardPresentationPage({
 
         {/* 5. Scroll-Triggered Express AI Image Studio Sweep Transformation */}
         <StudioImageEditingSection reduceMotion={shouldReduceMotion} />
+
+        {/* 6. Auto-Spotlighting Interactive Q&A List */}
+        <FaqSpotlightSection
+          reduceMotion={shouldReduceMotion}
+          isAuthenticated={isAuthenticated}
+          onPrimaryStart={handlePrimaryStart}
+          onOpenDocumentation={onOpenDocumentation}
+        />
       </main>
+
+      {/* Final Credits, Logo & Complete Documentation / Legal Directory Footer */}
+      <DashboardFooter
+        onOpenWorkspace={onOpenWorkspace}
+        onOpenPlans={onOpenPlans}
+        onOpenDocumentation={onOpenDocumentation}
+      />
     </div>
   );
 }
