@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { X } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
+import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { useI18n, type SupportedLocale } from '../lib/i18n';
 import { PlanCard, usePlanCatalog, type PlanCardId } from './PlanCard';
 import type { LegalDocId } from './LegalDocumentPage';
@@ -20,10 +20,28 @@ export function PlanesPage({ onClose, onOpenDocumentation }: PlanesPageProps) {
   const { locale, setManualLocale, t } = useI18n();
   const plans = usePlanCatalog();
   const [selectedPlanId, setSelectedPlanId] = useState<PlanCardId | null>(null);
+  const trackRef = useRef<HTMLElement | null>(null);
+  const [canScrollPrev, setCanScrollPrev] = useState(false);
+  const [canScrollNext, setCanScrollNext] = useState(true);
+  const [isDragging, setIsDragging] = useState(false);
+
+  const syncScrollBounds = useCallback(() => {
+    const el = trackRef.current;
+    if (!el) return;
+    const maxScroll = Math.max(0, el.scrollWidth - el.clientWidth);
+    setCanScrollPrev(el.scrollLeft > 4);
+    setCanScrollNext(maxScroll > 4 && el.scrollLeft < maxScroll - 4);
+  }, []);
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'auto' });
   }, []);
+
+  useEffect(() => {
+    syncScrollBounds();
+    window.addEventListener('resize', syncScrollBounds);
+    return () => window.removeEventListener('resize', syncScrollBounds);
+  }, [plans.length, syncScrollBounds]);
 
   useEffect(() => {
     const previousTitle = document.title;
@@ -48,6 +66,51 @@ export function PlanesPage({ onClose, onOpenDocumentation }: PlanesPageProps) {
     setSelectedPlanId((prev) => (prev === planId ? null : planId));
   };
 
+  const scrollCarouselBy = (direction: -1 | 1) => {
+    const el = trackRef.current;
+    if (!el) return;
+    el.scrollBy({
+      left: direction * 368,
+      behavior: 'smooth',
+    });
+  };
+
+  const handleTrackMouseDown = (event: ReactMouseEvent<HTMLElement>) => {
+    if (event.button !== 0) return;
+    if (typeof window !== 'undefined' && window.innerWidth < 1024) return;
+    const target = event.target as HTMLElement | null;
+    if (target?.closest('button, a, input, label')) return;
+
+    const el = trackRef.current;
+    if (!el) return;
+
+    const startX = event.clientX;
+    const startScrollLeft = el.scrollLeft;
+    let dragged = false;
+
+    const onMouseMove = (moveEvent: MouseEvent) => {
+      const deltaX = moveEvent.clientX - startX;
+      if (!dragged && Math.abs(deltaX) > 4) {
+        dragged = true;
+        setIsDragging(true);
+      }
+      if (dragged) {
+        el.scrollLeft = startScrollLeft - deltaX;
+      }
+    };
+
+    const onMouseUp = () => {
+      window.removeEventListener('mousemove', onMouseMove);
+      window.removeEventListener('mouseup', onMouseUp);
+      if (dragged) {
+        setIsDragging(false);
+      }
+    };
+
+    window.addEventListener('mousemove', onMouseMove);
+    window.addEventListener('mouseup', onMouseUp);
+  };
+
   return (
     <div className="relative min-h-dvh w-full bg-[#f4fbf7] lg:bg-white text-slate-900 antialiased selection:bg-slate-900 selection:text-white">
       {/* Mobile-only unified canvas matching the main home backdrop */}
@@ -62,7 +125,7 @@ export function PlanesPage({ onClose, onOpenDocumentation }: PlanesPageProps) {
 
       {/* Desktop Top Header: Clean White Bar (lg+) */}
       <header className="hidden lg:block sticky top-0 z-30 bg-white/92 backdrop-blur-md border-b border-neutral-200/55">
-        <div className="max-w-[1100px] mx-auto px-10 h-15 flex items-center justify-between gap-6">
+        <div className="max-w-[1360px] mx-auto px-10 h-15 flex items-center justify-between gap-6">
           <SearchLinkLogo size="sm" />
 
           <div className="flex items-center gap-5 shrink-0">
@@ -138,48 +201,89 @@ export function PlanesPage({ onClose, onOpenDocumentation }: PlanesPageProps) {
         </div>
       </header>
 
-      {/* Main Content: Vertical top-to-bottom stack (never carousel) */}
-      <main className="relative z-10 max-w-[780px] mx-auto px-5 pt-7 pb-16 lg:px-10 lg:pt-12 lg:pb-24">
-        <header className="pb-6 border-b border-slate-900/[0.07] lg:border-neutral-200/75">
-          <h1 className="lg:hidden text-[1.5rem] sm:text-[1.7rem] font-semibold tracking-[-0.025em] leading-[1.18] text-slate-950">
-            {t.plans.pageTitleMobile}
-          </h1>
-          <h1 className="hidden lg:block text-[1.95rem] font-semibold tracking-[-0.025em] leading-[1.18] text-slate-950">
-            {t.plans.pageTitleDesktop}
-          </h1>
-          <p className="mt-2.5 text-[13.5px] lg:text-[14.5px] leading-[1.65] text-slate-600 max-w-[54ch]">
-            {t.plans.pageSubtitle}
-          </p>
+      {/* Main Content: Vertical on mobile, wide side-by-side horizontal carousel on desktop */}
+      <main className="relative z-10 max-w-[780px] lg:max-w-[1360px] mx-auto px-5 pt-7 pb-16 lg:px-10 lg:pt-5 lg:pb-6">
+        <header className="pb-6 lg:pb-3.5 border-b border-slate-900/[0.07] lg:border-neutral-200/75 lg:flex lg:items-end lg:justify-between lg:gap-8">
+          <div>
+            <h1 className="lg:hidden text-[1.5rem] sm:text-[1.7rem] font-semibold tracking-[-0.025em] leading-[1.18] text-slate-950">
+              {t.plans.pageTitleMobile}
+            </h1>
+            <h1 className="hidden lg:block text-[1.95rem] font-semibold tracking-[-0.025em] leading-[1.18] text-slate-950">
+              {t.plans.pageTitleDesktop}
+            </h1>
+            <p className="mt-2.5 lg:mt-1 text-[13.5px] lg:text-[14px] leading-[1.6] text-slate-600 max-w-[56ch]">
+              {t.plans.pageSubtitle}
+            </p>
+          </div>
+
+          {plans.length > 3 && (
+            <div className="hidden lg:flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => scrollCarouselBy(-1)}
+                disabled={!canScrollPrev}
+                aria-label={t.plans.scrollPrevAria}
+                className="w-9 h-9 rounded-full border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 hover:border-slate-300 disabled:opacity-35 disabled:cursor-not-allowed flex items-center justify-center shadow-[0_2px_8px_-3px_rgba(15,23,42,0.08)] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900"
+              >
+                <ChevronLeft className="w-4 h-4" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                onClick={() => scrollCarouselBy(1)}
+                disabled={!canScrollNext}
+                aria-label={t.plans.scrollNextAria}
+                className="w-9 h-9 rounded-full border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 hover:border-slate-300 disabled:opacity-35 disabled:cursor-not-allowed flex items-center justify-center shadow-[0_2px_8px_-3px_rgba(15,23,42,0.08)] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900"
+              >
+                <ChevronRight className="w-4 h-4" aria-hidden="true" />
+              </button>
+            </div>
+          )}
         </header>
 
-        <section
-          aria-label={t.plans.sectionAria}
-          className="mt-7 flex flex-col gap-5"
-        >
-          {plans.map((plan) => (
-            <PlanCard
-              key={plan.id}
-              plan={plan}
-              selected={selectedPlanId === plan.id}
-              onSelect={handleTogglePlan}
-              className="w-full"
+        <div className="relative mt-7 lg:mt-4">
+          <section
+            ref={trackRef}
+            aria-label={t.plans.sectionAria}
+            onScroll={syncScrollBounds}
+            onMouseDown={handleTrackMouseDown}
+            className={`flex flex-col gap-5 lg:flex-row lg:items-stretch lg:gap-5 lg:overflow-x-auto lg:pb-2 lg:[scrollbar-width:none] lg:[&::-webkit-scrollbar]:hidden ${
+              isDragging
+                ? 'lg:cursor-grabbing lg:select-none'
+                : 'lg:snap-x lg:snap-proximity lg:cursor-grab'
+            }`}
+          >
+            {plans.map((plan) => (
+              <PlanCard
+                key={plan.id}
+                plan={plan}
+                selected={selectedPlanId === plan.id}
+                onSelect={handleTogglePlan}
+                className="w-full lg:w-[328px] xl:w-[348px] lg:shrink-0 lg:snap-start"
+              />
+            ))}
+          </section>
+
+          {canScrollNext && (
+            <div
+              aria-hidden="true"
+              className="hidden lg:block pointer-events-none absolute inset-y-0 right-0 w-12 bg-gradient-to-l from-white via-white/60 to-transparent"
             />
-          ))}
-        </section>
+          )}
+        </div>
 
         <nav
           aria-label={t.plans.docsSectionAria}
-          className="mt-9 pt-6 border-t border-slate-900/[0.08] lg:border-neutral-200/80 flex flex-col items-start"
+          className="mt-9 lg:mt-2.5 pt-6 lg:pt-3.5 border-t border-slate-900/[0.08] lg:border-neutral-200/80 flex flex-col items-start lg:flex-row lg:flex-wrap lg:items-center lg:gap-x-6 lg:gap-y-2"
         >
           <button
             type="button"
             onClick={() => onOpenDocumentation('subscriptions')}
-            className="text-left text-[13.5px] font-medium text-blue-600 hover:text-blue-700 hover:underline decoration-blue-600/35 underline-offset-2 transition-colors cursor-pointer focus-visible:outline-none focus-visible:underline"
+            className="text-left text-[13.5px] font-medium text-blue-600 hover:text-blue-700 hover:underline decoration-blue-600/35 underline-offset-2 transition-colors cursor-pointer focus-visible:outline-none focus-visible:underline shrink-0"
           >
             {t.plans.subscriptionsDocLabel}
           </button>
 
-          <ul className="mt-3 flex flex-col items-start gap-2">
+          <ul className="mt-3 lg:mt-0 flex flex-col items-start gap-2 lg:flex-row lg:flex-wrap lg:items-center lg:gap-x-5 lg:gap-y-2">
             {(
               [
                 { id: 'plan-free', label: t.plans.planDocLabels.free },

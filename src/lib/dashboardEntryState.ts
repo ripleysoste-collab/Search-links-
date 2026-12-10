@@ -49,16 +49,21 @@ export function shouldShowLandingDashboard({
   routeKind,
   isAuthenticated,
   hasBrowserAccountFlag,
+  fromDashboard = false,
 }: {
   routeKind: AppRoute['kind'];
   isAuthenticated: boolean;
   hasBrowserAccountFlag: boolean;
+  fromDashboard?: boolean;
 }): boolean {
   if (isAuthenticated) {
     return false;
   }
   if (routeKind === 'dashboard') {
     return true;
+  }
+  if (routeKind === 'login') {
+    return !hasBrowserAccountFlag || fromDashboard;
   }
   if (routeKind === 'home') {
     return !hasBrowserAccountFlag;

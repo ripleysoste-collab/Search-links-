@@ -84,8 +84,8 @@ test('signed-out visitor on /dashboard always sees landing dashboard', () => {
   );
 });
 
-test('dedicated routes like doc, plans, login, and image-bank do not get hijacked by dashboard flag', () => {
-  for (const routeKind of ['doc', 'plans', 'login', 'image-bank', 'not-found'] as const) {
+test('dedicated full-page routes like doc, plans, image-bank, and not-found do not get hijacked by dashboard flag', () => {
+  for (const routeKind of ['doc', 'plans', 'image-bank', 'not-found'] as const) {
     assert.equal(
       shouldShowLandingDashboard({
         routeKind,
@@ -95,6 +95,44 @@ test('dedicated routes like doc, plans, login, and image-bank do not get hijacke
       false,
     );
   }
+});
+
+test('unregistered visitor on /login keeps landing dashboard behind login even after page reload', () => {
+  assert.equal(
+    shouldShowLandingDashboard({
+      routeKind: 'login',
+      isAuthenticated: false,
+      hasBrowserAccountFlag: false,
+    }),
+    true,
+  );
+  assert.equal(
+    shouldShowLandingDashboard({
+      routeKind: 'login',
+      isAuthenticated: false,
+      hasBrowserAccountFlag: true,
+      fromDashboard: true,
+    }),
+    true,
+  );
+  assert.equal(
+    shouldShowLandingDashboard({
+      routeKind: 'login',
+      isAuthenticated: false,
+      hasBrowserAccountFlag: true,
+      fromDashboard: false,
+    }),
+    false,
+  );
+  assert.equal(
+    shouldShowLandingDashboard({
+      routeKind: 'login',
+      isAuthenticated: true,
+      hasBrowserAccountFlag: false,
+      fromDashboard: true,
+    }),
+    false,
+  );
 });
 
 test('localStorage helpers persist and clear the created-account flag cleanly', () => {

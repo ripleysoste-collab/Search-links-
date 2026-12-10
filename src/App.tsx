@@ -219,6 +219,10 @@ export default function App() {
       routeKind: initialRoute.kind,
       isAuthenticated: false,
       hasBrowserAccountFlag: hasCreatedAccountInBrowser(),
+      fromDashboard:
+        initialRoute.kind === 'login' &&
+        typeof window !== 'undefined' &&
+        Boolean((window.history.state as { fromDashboard?: boolean } | null)?.fromDashboard),
     }),
   );
   const [httpStatusPage, setHttpStatusPage] = useState<{
@@ -539,7 +543,11 @@ export default function App() {
   const docReturnToPlansRef = useRef(false);
   const docReturnToDashboardRef = useRef(false);
   const plansReturnToDashboardRef = useRef(false);
-  const authReturnToDashboardRef = useRef(false);
+  const authReturnToDashboardRef = useRef(
+    initialRoute.kind === 'login' &&
+      typeof window !== 'undefined' &&
+      Boolean((window.history.state as { fromDashboard?: boolean } | null)?.fromDashboard),
+  );
   const shouldReduceMotion = useReducedMotion();
   const { t, locale } = useI18n();
   const tRef = useRef(t);
@@ -2742,8 +2750,21 @@ export default function App() {
     if (route.kind === 'login') {
       setActiveChatServiceId(null);
       if (!authUserRef.current) {
+        const fromDashboardState =
+          authReturnToDashboardRef.current ||
+          (typeof window !== 'undefined' &&
+            Boolean((window.history.state as { fromDashboard?: boolean } | null)?.fromDashboard));
+        setIsDashboardRoute(
+          shouldShowLandingDashboard({
+            routeKind: 'login',
+            isAuthenticated: false,
+            hasBrowserAccountFlag: hasCreatedAccountInBrowser(),
+            fromDashboard: fromDashboardState,
+          }),
+        );
         setIsAuthOpen(true);
       } else {
+        setIsDashboardRoute(false);
         setIsAuthOpen(false);
       }
       return;
@@ -3990,6 +4011,13 @@ export default function App() {
         if (typeof window !== 'undefined') {
           window.history.replaceState(null, '', LOGIN_PATH);
         }
+        setIsDashboardRoute(
+          shouldShowLandingDashboard({
+            routeKind: 'login',
+            isAuthenticated: false,
+            hasBrowserAccountFlag: hasCreatedAccountInBrowser(),
+          }),
+        );
         setIsAuthOpen(true);
       } else if (
         typeof window !== 'undefined' &&
@@ -4048,6 +4076,10 @@ export default function App() {
             routeKind: currentRoute.kind,
             isAuthenticated: false,
             hasBrowserAccountFlag: hasCreatedAccountInBrowser(),
+            fromDashboard:
+              currentRoute.kind === 'login' &&
+              typeof window !== 'undefined' &&
+              Boolean((window.history.state as { fromDashboard?: boolean } | null)?.fromDashboard),
           }),
         );
         void handleUnauthenticatedBoot();
@@ -4263,6 +4295,13 @@ export default function App() {
           window.history.replaceState(null, '', LOGIN_PATH);
           setActiveDocRoute(null);
           setIsImageBankOpen(false);
+          setIsDashboardRoute(
+            shouldShowLandingDashboard({
+              routeKind: 'login',
+              isAuthenticated: false,
+              hasBrowserAccountFlag: hasCreatedAccountInBrowser(),
+            }),
+          );
           setIsAuthOpen(true);
         } else {
           pendingProtectedRouteRef.current = nextRoute;
