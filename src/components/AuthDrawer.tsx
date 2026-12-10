@@ -19,6 +19,7 @@ import {
 import { SearchLinkLogo } from './SearchLinkLogo';
 import { TurnstileWidget } from './TurnstileWidget';
 import type { LegalDocId } from './LegalDocumentPage';
+import authStudioProductsBackdrop from '../assets/images/auth_studio_products_backdrop_1796911633300.jpg';
 
 interface AuthDrawerProps {
   open: boolean;
@@ -364,7 +365,7 @@ export function AuthDrawer({ open, onClose, onOpenLegalDoc }: AuthDrawerProps) {
     <AnimatePresence>
       {open && (
         <div className="fixed inset-0 z-50 flex items-stretch lg:justify-end">
-          {/* Desktop blurred backdrop covering left half; mobile uses full-screen /login */}
+          {/* Desktop dimmed scrim covering visible left half; mobile uses full-screen /login */}
           <motion.div
             aria-hidden="true"
             initial={{ opacity: 0 }}
@@ -372,7 +373,7 @@ export function AuthDrawer({ open, onClose, onOpenLegalDoc }: AuthDrawerProps) {
             exit={{ opacity: 0 }}
             transition={{ duration: shouldReduceMotion ? 0 : 0.25 }}
             onClick={onClose}
-            className="hidden lg:block fixed inset-0 bg-slate-950/40 backdrop-blur-md"
+            className="hidden lg:block fixed inset-y-0 left-0 w-1/2 bg-slate-950/55"
           />
 
           {/* Full-screen /login on mobile (same luminous phone background), right half-screen drawer on desktop */}
@@ -416,20 +417,127 @@ export function AuthDrawer({ open, onClose, onOpenLegalDoc }: AuthDrawerProps) {
               />
             </div>
 
-            {/* Desktop-only subtle architectural dot pattern */}
+            {/* Desktop-only seamlessly connected studio product-to-white backdrop with gentle continuous animation */}
             <div
               aria-hidden="true"
-              className="pointer-events-none select-none absolute inset-0 hidden lg:block"
-              style={{
-                backgroundImage:
-                  'radial-gradient(rgba(15, 23, 42, 0.11) 1px, transparent 1px)',
-                backgroundSize: '20px 20px',
-                maskImage:
-                  'radial-gradient(ellipse 85% 80% at 50% 45%, rgba(0,0,0,0.95) 35%, rgba(0,0,0,0.25) 100%)',
-                WebkitMaskImage:
-                  'radial-gradient(ellipse 85% 80% at 50% 45%, rgba(0,0,0,0.95) 35%, rgba(0,0,0,0.25) 100%)',
-              }}
-            />
+              className="pointer-events-none select-none absolute inset-0 hidden lg:block overflow-hidden bg-white"
+            >
+              {/* Soft upper product studio backdrop feathered seamlessly into pure white with zero hard seam */}
+              <motion.div
+                initial={
+                  shouldReduceMotion
+                    ? { opacity: 1 }
+                    : { opacity: 0, scale: 1.03, y: -8 }
+                }
+                animate={
+                  shouldReduceMotion
+                    ? { opacity: 1 }
+                    : { opacity: 1, scale: 1, y: 0 }
+                }
+                transition={{
+                  duration: shouldReduceMotion ? 0 : 0.85,
+                  ease: [0.22, 1, 0.36, 1],
+                }}
+                className="absolute inset-x-0 top-0 [@media(max-height:800px)]:-top-12 h-[62%] [@media(max-height:800px)]:h-[56%] overflow-hidden"
+                style={{
+                  maskImage:
+                    'linear-gradient(180deg, rgba(0,0,0,1) 0%, rgba(0,0,0,0.96) 46%, rgba(0,0,0,0.5) 72%, rgba(0,0,0,0) 96%)',
+                  WebkitMaskImage:
+                    'linear-gradient(180deg, rgba(0,0,0,1) 0%, rgba(0,0,0,0.96) 46%, rgba(0,0,0,0.5) 72%, rgba(0,0,0,0) 96%)',
+                }}
+              >
+                <motion.div
+                  animate={
+                    shouldReduceMotion
+                      ? undefined
+                      : {
+                          scale: [1, 1.03, 1],
+                          y: [0, -5, 0],
+                        }
+                  }
+                  transition={
+                    shouldReduceMotion
+                      ? undefined
+                      : {
+                          duration: 14,
+                          repeat: Infinity,
+                          ease: 'easeInOut',
+                        }
+                  }
+                  className="w-full h-full will-change-transform"
+                >
+                  <img
+                    src={authStudioProductsBackdrop}
+                    alt=""
+                    referrerPolicy="no-referrer"
+                    decoding="async"
+                    className="w-full h-full object-cover object-[50%_54%]"
+                  />
+                </motion.div>
+              </motion.div>
+
+              {/* Soft vertical white veil starting from pure transparent at top so zero horizontal edge appears across products */}
+              <div
+                className="absolute inset-x-0 top-[34%] [@media(max-height:800px)]:top-[26%] bottom-0"
+                style={{
+                  background:
+                    'linear-gradient(180deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.45) 26%, rgba(255,255,255,0.9) 52%, #ffffff 70%, #ffffff 100%)',
+                }}
+              />
+
+              {/* Flowing subtle sage-pearl aurora wave connecting upper product reflection gently into lower white canvas */}
+              <motion.div
+                animate={
+                  shouldReduceMotion
+                    ? undefined
+                    : {
+                        x: ['-12%', '12%', '-12%'],
+                        scale: [0.97, 1.06, 0.97],
+                        opacity: [0.42, 0.78, 0.42],
+                      }
+                }
+                transition={
+                  shouldReduceMotion
+                    ? undefined
+                    : {
+                        duration: 11,
+                        repeat: Infinity,
+                        ease: 'easeInOut',
+                      }
+                }
+                className="absolute left-1/2 top-[34%] -translate-x-1/2 w-[115%] h-[34%] will-change-transform"
+                style={{
+                  background:
+                    'radial-gradient(ellipse 46% 52% at 50% 50%, rgba(167, 243, 208, 0.24) 0%, rgba(209, 250, 229, 0.14) 42%, transparent 74%)',
+                }}
+              />
+
+              {/* Secondary soft alabaster-blue breath drifting across the connection horizon */}
+              <motion.div
+                animate={
+                  shouldReduceMotion
+                    ? undefined
+                    : {
+                        x: ['10%', '-10%', '10%'],
+                        opacity: [0.3, 0.62, 0.3],
+                      }
+                }
+                transition={
+                  shouldReduceMotion
+                    ? undefined
+                    : {
+                        duration: 14,
+                        repeat: Infinity,
+                        ease: 'easeInOut',
+                      }
+                }
+                className="absolute left-1/2 top-[40%] -translate-x-1/2 w-[110%] h-[30%] will-change-transform"
+                style={{
+                  background:
+                    'radial-gradient(ellipse 44% 50% at 50% 50%, rgba(219, 234, 254, 0.28) 0%, rgba(236, 253, 245, 0.16) 44%, transparent 74%)',
+                }}
+              />
+            </div>
 
             {/* Top bar */}
             <div className="relative z-10 flex items-center justify-between px-5 sm:px-8 lg:px-10 pt-4 lg:pt-6 pb-3 shrink-0">
@@ -439,20 +547,33 @@ export function AuthDrawer({ open, onClose, onOpenLegalDoc }: AuthDrawerProps) {
                 type="button"
                 onClick={onClose}
                 aria-label={t.auth.closePanelAria}
-                className="w-10 h-10 lg:w-9 lg:h-9 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-900 hover:bg-slate-100/80 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+                className="w-10 h-10 lg:w-9 lg:h-9 rounded-full flex items-center justify-center text-slate-500 hover:text-slate-950 hover:bg-slate-950/[0.06] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 cursor-pointer"
               >
                 <X className="w-4.5 h-4.5" aria-hidden="true" />
               </button>
             </div>
 
-            {/* Google-only authentication */}
-            <div className="relative z-10 flex-1 overflow-y-auto flex items-center justify-center px-6 sm:px-10 lg:px-12 py-8">
-              <div className="w-full max-w-[400px] lg:rounded-[28px] lg:border lg:border-slate-200/85 lg:bg-white/95 lg:backdrop-blur-sm lg:p-8 lg:shadow-[0_24px_60px_-24px_rgba(15,23,42,0.16)]">
+            {/* Google-only authentication floating directly on the connected canvas (no card container) */}
+            <div className="relative z-10 flex-1 overflow-y-auto flex items-center lg:items-end justify-center px-6 sm:px-10 lg:px-14 py-8 lg:pt-[220px] [@media(max-height:800px)]:lg:pt-[210px] xl:pt-[235px] lg:pb-12 [@media(max-height:800px)]:lg:pb-7 xl:pb-14">
+              <motion.div
+                initial={
+                  shouldReduceMotion
+                    ? { opacity: 1 }
+                    : { opacity: 0, y: isDesktop ? 16 : 0 }
+                }
+                animate={{ opacity: 1, y: 0 }}
+                transition={{
+                  duration: shouldReduceMotion ? 0 : 0.45,
+                  delay: shouldReduceMotion || !isDesktop ? 0 : 0.08,
+                  ease: [0.22, 1, 0.36, 1],
+                }}
+                className="w-full max-w-[420px] my-auto lg:my-0"
+              >
                 <div className="mb-7">
-                  <h2 className="text-[26px] sm:text-[28px] font-semibold tracking-tight text-slate-950 leading-[1.15] text-balance">
+                  <h2 className="text-[26px] sm:text-[30px] font-semibold tracking-tight text-slate-950 leading-[1.15] text-balance">
                     {t.auth.loginHeading}
                   </h2>
-                  <p className="mt-2.5 text-sm text-slate-600 lg:text-slate-500 leading-relaxed">
+                  <p className="mt-2.5 text-sm text-slate-600 leading-relaxed">
                     {t.auth.loginSubtitle}
                   </p>
                 </div>
@@ -674,7 +795,7 @@ export function AuthDrawer({ open, onClose, onOpenLegalDoc }: AuthDrawerProps) {
                     )}
                   </AnimatePresence>
                 </div>
-              </div>
+              </motion.div>
             </div>
           </motion.section>
         </div>
