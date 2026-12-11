@@ -62,6 +62,7 @@ import {
   WhatsAppLogoIcon,
 } from './ChannelTestLogos';
 import { PLANS_PATH, getCanonicalLegalDocPath } from '../lib/appRoutes';
+import { HOME_FAQ_ENTRIES as FAQ_ENTRIES } from '../../lib/homeFaq';
 import type { LegalDocId } from './LegalDocumentPage';
 import { SearchLinkLogo } from './SearchLinkLogo';
 
@@ -1969,76 +1970,6 @@ function StudioImageEditingSection({
     </motion.section>
   );
 }
-
-interface FaqEntry {
-  id: string;
-  question: string;
-  answer: string;
-}
-
-const FAQ_ENTRIES: FaqEntry[] = [
-  {
-    id: 'n8n-make-zapier',
-    question: 'Does BotVex API work with n8n, Make, and Zapier?',
-    answer:
-      'Yes. Drop your live GET /api/v1/services/{slug} endpoint URL directly into an n8n HTTP Request node, Make HTTP module, or Zapier Webhook with your Bearer key or query token. You immediately receive clean JSON arrays with compressed WebP image URLs ready for automated chat flows—no custom SDK required.',
-  },
-  {
-    id: 'messaging-channels',
-    question:
-      'Can bots send real product cards inside WhatsApp, Instagram, Telegram, Messenger, and Discord?',
-    answer:
-      'Yes. Every indexed catalog record outputs standardized titles, categories, descriptions, and global CDN WebP image links built for messaging bots across WhatsApp Business, Instagram DMs, Telegram, Facebook Messenger, and Discord embeds.',
-  },
-  {
-    id: 'url-extraction',
-    question: 'How does pasting a store URL build an API automatically?',
-    answer:
-      'Paste any public storefront, Shopify, WooCommerce, or custom catalog URL into BotVex API. Our automated crawler inspects product pages, discards broken or blank thumbnails, normalizes visuals to square WebP frames, and publishes structured JSON behind a single REST endpoint.',
-  },
-  {
-    id: 'multi-agent-ai',
-    question: 'What do the three AI vision agents actually handle?',
-    answer:
-      'The first agent analyzes pixel texture, product shape, and visual context; the second validates category hierarchies, strips noisy storefront clutter, and standardizes multilingual fields; the third locks the strict JSON schema and syncs updates straight to your live API endpoints.',
-  },
-  {
-    id: 'studio-editing',
-    question: 'Can I upgrade low-light or messy product photos right on the platform?',
-    answer:
-      'Yes. Express AI Image Studio processes single-product studio lighting, clean stone or minimal backdrops, and sharp shadow balance in a priority lane, re-compresses the result to lightweight WebP, and keeps every existing bot endpoint URL intact.',
-  },
-  {
-    id: 'webp-speed',
-    question: 'How fast do product photos load for customers chatting with my bot?',
-    answer:
-      'Every visual uploaded or extracted is converted to 1024 px WebP assets typically weighing 30–50 KB and served over edge CDN storage, so product carousels open near-instantly even on congested mobile data connections.',
-  },
-  {
-    id: 'rate-limits-security',
-    question: 'How do I protect my endpoint from bot spam or unexpected traffic spikes?',
-    answer:
-      'Each service includes configurable traffic rules by minute, hour, day, and total request volume, IP/token filtering, instant service suspension toggles, and database-backed key verification so runaway bots cannot drain your quota.',
-  },
-  {
-    id: 'multilingual-responses',
-    question: 'What happens with multiple customer languages inside AI search responses?',
-    answer:
-      'Your catalog endpoints and AI search engine support automatic IP/locale language detection alongside manual language switching, returning structured descriptions and answers naturally in English, Spanish, Portuguese, and international storefronts.',
-  },
-  {
-    id: 'quota-exceeded',
-    question: 'What happens if a service reaches its monthly request limit?',
-    answer:
-      'Requests above your plan ceiling return a clean HTTP 429 JSON response without unexpected overage charges. Your saved catalog data and endpoint URLs stay intact and resume serving immediately on window reset or plan upgrade.',
-  },
-  {
-    id: 'agency-mode',
-    question: 'Is there an Agency Mode for managing separate client stores?',
-    answer:
-      'Yes. Agency Mode gives developers and automation agencies isolated per-client endpoints, custom JSON field schemas, dedicated traffic monitoring, and published SLA & liability documentation for production client deployments.',
-  },
-];
 
 function FaqSpotlightSection({
   reduceMotion,

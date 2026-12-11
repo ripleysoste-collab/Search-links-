@@ -50,6 +50,7 @@ import {
   resolveLegalDocRouteFromPathname,
   resolvePlansRouteFromPathname,
 } from './lib/appRoutes';
+import { syncClientRouteSeo } from './lib/clientSeoSync';
 import {
   MobileCatalogCarousel,
   type CompressedImageMeta,
@@ -5789,6 +5790,38 @@ export default function App() {
       }
     }, 260);
   };
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || isRouteBootLoading) return;
+    let effectivePath = window.location.pathname;
+    if (httpStatusPage || browserEndpointPayload !== null) {
+      effectivePath = window.location.pathname;
+    } else if (activeDocRoute) {
+      effectivePath = buildAppRoutePath({ kind: 'doc', docId: activeDocRoute });
+    } else if (isPlansRoute) {
+      effectivePath = PLANS_PATH;
+    } else if (isImageBankOpen) {
+      effectivePath = IMAGE_BANK_PATH;
+    } else if (isAuthOpen && !authUser) {
+      effectivePath = LOGIN_PATH;
+    } else if (isDashboardRoute) {
+      effectivePath = '/';
+    }
+
+    syncClientRouteSeo(effectivePath, {
+      preserveTitle: Boolean(activeDocRoute || isPlansRoute),
+    });
+  }, [
+    activeDocRoute,
+    authUser,
+    browserEndpointPayload,
+    httpStatusPage,
+    isAuthOpen,
+    isDashboardRoute,
+    isImageBankOpen,
+    isPlansRoute,
+    isRouteBootLoading,
+  ]);
 
   return (
     <>

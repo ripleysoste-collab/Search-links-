@@ -1,3 +1,5 @@
+import { HOME_FAQ_ENTRIES } from './homeFaq.ts';
+
 export interface RouteSeoMeta {
   title: string;
   description: string;
@@ -371,7 +373,7 @@ const PLANS_ALIASES = new Set([
 const HOME_META: RouteSeoMeta = {
   title: 'BotVex API — Turn Web Catalogs into Clean JSON APIs',
   description:
-    'BotVex API by Search Link Core: extract and index visual catalogs with multi-agent AI and get clean WebP APIs ready for your bots.',
+    'Extract any store catalog into ultra-fast WebP JSON APIs with multi-agent AI. Built for WhatsApp, Instagram, n8n & Make. Start free at $0/mo.',
   canonicalPath: '/',
   ogImagePath: OG_IMAGES.home.path,
   ogImageAlt: OG_IMAGES.home.alt,
@@ -379,9 +381,9 @@ const HOME_META: RouteSeoMeta = {
 };
 
 const PLANS_META: RouteSeoMeta = {
-  title: 'Plans & Pricing — BotVex API',
+  title: 'Plans & Pricing ($0–$49/mo) — BotVex API',
   description:
-    'Explore Free, Plus, Plus+, Pro, and Pro+ plans for BotVex API: scale WebP image storage, API requests, and BotVex AI chats.',
+    'Compare BotVex API Free ($0), Plus ($9), Plus+ ($15), Pro ($29) & Pro+ ($49) plans: scale WebP storage, REST API requests, and AI tools.',
   canonicalPath: '/planes',
   ogImagePath: OG_IMAGES.plans.path,
   ogImageAlt: OG_IMAGES.plans.alt,
@@ -445,6 +447,430 @@ export function resolveRouteSeoMeta(pathname: string): RouteSeoMeta {
   };
 }
 
+const PLAN_DOC_OFFERS: Record<
+  string,
+  { name: string; price: string; description: string }
+> = {
+  '/documentacion-plan-gratuito': {
+    name: 'BotVex API Free Plan',
+    price: '0',
+    description:
+      '20 WebP catalog images, 3 active services, 1,000 monthly API requests, and 5 daily BotVex AI queries.',
+  },
+  '/documentacion-plan-plus': {
+    name: 'BotVex API Plus Plan',
+    price: '9',
+    description:
+      '80 WebP catalog images, 5 active services, 8,000 monthly API requests, 20 daily BotVex AI queries, and HMAC Quick Security.',
+  },
+  '/documentacion-plan-plus-max': {
+    name: 'BotVex API Plus+ Plan',
+    price: '15',
+    description:
+      '160 WebP catalog images, 10 active services, 25,000 monthly API requests, and 50 daily BotVex AI queries.',
+  },
+  '/documentacion-plan-pro': {
+    name: 'BotVex API Pro Plan',
+    price: '29',
+    description:
+      '350 WebP catalog images, 20 active services, 75,000 monthly API requests, and 120 daily BotVex AI queries.',
+  },
+  '/documentacion-plan-pro-max': {
+    name: 'BotVex API Pro+ Plan',
+    price: '49',
+    description:
+      '600 WebP catalog images, 50 active services, 150,000 monthly API requests, 250 daily BotVex AI queries, and full Agency Mode.',
+  },
+};
+
+const LEGAL_DOC_PATHS = new Set([
+  '/politicas-de-privacidad',
+  '/terminos-y-condiciones',
+  '/politicas-de-contenido',
+  '/politicas-de-cookies',
+  '/propiedad-intelectual-y-responsabilidad',
+  '/responsabilidad-modo-agencia',
+]);
+
+function buildPricingOffers(cleanOrigin: string): Record<string, unknown>[] {
+  return Object.entries(PLAN_DOC_OFFERS).map(([docPath, offer]) => ({
+    '@type': 'Offer',
+    name: offer.name,
+    price: offer.price,
+    priceCurrency: 'USD',
+    availability: 'https://schema.org/InStock',
+    url: `${cleanOrigin}${docPath}`,
+    description: offer.description,
+    priceSpecification: {
+      '@type': 'UnitPriceSpecification',
+      price: offer.price,
+      priceCurrency: 'USD',
+      billingDuration: 1,
+      unitCode: 'MON',
+    },
+  }));
+}
+
+function buildBreadcrumbList(
+  cleanOrigin: string,
+  meta: RouteSeoMeta,
+): Record<string, unknown> {
+  const items: Array<Record<string, unknown>> = [
+    {
+      '@type': 'ListItem',
+      position: 1,
+      name: 'BotVex API Home',
+      item: `${cleanOrigin}/`,
+    },
+  ];
+
+  if (meta.canonicalPath === '/planes') {
+    items.push({
+      '@type': 'ListItem',
+      position: 2,
+      name: 'Plans & Pricing',
+      item: `${cleanOrigin}/planes`,
+    });
+  } else if (meta.canonicalPath.startsWith('/documentacion-plan-')) {
+    items.push(
+      {
+        '@type': 'ListItem',
+        position: 2,
+        name: 'Plans & Pricing',
+        item: `${cleanOrigin}/planes`,
+      },
+      {
+        '@type': 'ListItem',
+        position: 3,
+        name: meta.title.replace(/\s+—\s+BotVex API$/, ''),
+        item: `${cleanOrigin}${meta.canonicalPath}`,
+      },
+    );
+  } else if (meta.canonicalPath === '/search-link-core') {
+    items.push({
+      '@type': 'ListItem',
+      position: 2,
+      name: 'Search Link Core',
+      item: `${cleanOrigin}/search-link-core`,
+    });
+  } else if (meta.canonicalPath !== '/') {
+    items.push(
+      {
+        '@type': 'ListItem',
+        position: 2,
+        name: 'Documentation',
+        item: `${cleanOrigin}/manual-de-implementacion`,
+      },
+      {
+        '@type': 'ListItem',
+        position: 3,
+        name: meta.title.replace(/\s+—\s+BotVex API$/, ''),
+        item: `${cleanOrigin}${meta.canonicalPath}`,
+      },
+    );
+  }
+
+  return {
+    '@type': 'BreadcrumbList',
+    '@id': `${cleanOrigin}${meta.canonicalPath}#breadcrumb`,
+    itemListElement: items,
+  };
+}
+
+export function buildRouteJsonLd(
+  pathname: string,
+  origin: string,
+): Record<string, unknown> | null {
+  const meta = resolveRouteSeoMeta(pathname);
+  if (meta.robots === 'noindex, nofollow') {
+    return null;
+  }
+
+  const cleanOrigin = origin.replace(/\/+$/, '');
+  const canonicalUrl = `${cleanOrigin}${meta.canonicalPath}`;
+  const fullImageUrl = `${cleanOrigin}${meta.ogImagePath}`;
+  const organizationId = `${cleanOrigin}/#organization`;
+  const logoId = `${cleanOrigin}/#logo`;
+  const websiteId = `${cleanOrigin}/#website`;
+  const softwareId = `${cleanOrigin}/#software`;
+  const breadcrumb = buildBreadcrumbList(cleanOrigin, meta);
+
+  const organizationNode: Record<string, unknown> = {
+    '@type': 'Organization',
+    '@id': organizationId,
+    name: 'Search Link Core',
+    alternateName: ['BotVex API', 'BotVex AI'],
+    url: `${cleanOrigin}/search-link-core`,
+    logo: {
+      '@type': 'ImageObject',
+      '@id': logoId,
+      url: `${cleanOrigin}/favicon-512x512.png`,
+      contentUrl: `${cleanOrigin}/favicon-512x512.png`,
+      width: 512,
+      height: 512,
+      caption: 'Search Link Core and BotVex API Official Logo',
+    },
+    image: { '@id': logoId },
+    description:
+      'Technology company powering BotVex API and BotVex AI: automated visual catalog extraction, multi-agent AI indexing, WebP optimization, and clean REST JSON APIs for messaging bots.',
+    brand: {
+      '@type': 'Brand',
+      name: 'BotVex API',
+      logo: { '@id': logoId },
+    },
+    knowsAbout: [
+      'Visual Catalog REST API',
+      'WebP Image Optimization',
+      'WhatsApp & Instagram Bot Automation',
+      'n8n and Make HTTP Integrations',
+      'OpenAPI 3.1.0 Schemas',
+      'Multi-Agent AI Vision Indexing',
+    ],
+    contactPoint: {
+      '@type': 'ContactPoint',
+      contactType: 'customer support',
+      availableLanguage: ['English', 'Spanish', 'Portuguese'],
+    },
+  };
+
+  const websiteNode: Record<string, unknown> = {
+    '@type': 'WebSite',
+    '@id': websiteId,
+    url: `${cleanOrigin}/`,
+    name: 'BotVex API',
+    alternateName: 'Search Link Core',
+    description: HOME_META.description,
+    publisher: { '@id': organizationId },
+    inLanguage: ['en', 'es', 'pt'],
+  };
+
+  const pricingOffers = buildPricingOffers(cleanOrigin);
+  const softwareNode: Record<string, unknown> = {
+    '@type': ['SoftwareApplication', 'WebApplication'],
+    '@id': softwareId,
+    name: 'BotVex API',
+    alternateName: 'Search Link Core — BotVex API',
+    applicationCategory: 'DeveloperApplication',
+    applicationSubCategory: 'Visual Catalog REST API & AI Indexing',
+    operatingSystem: 'All (Web, REST JSON API, n8n, Make, Zapier, WhatsApp, Instagram, Telegram)',
+    browserRequirements: 'Requires JavaScript for web studio; REST JSON API works with any HTTP client.',
+    softwareVersion: '1.0',
+    url: `${cleanOrigin}/`,
+    image: `${cleanOrigin}/og/home.jpg`,
+    screenshot: `${cleanOrigin}/og/home.jpg`,
+    description: HOME_META.description,
+    publisher: { '@id': organizationId },
+    creator: { '@id': organizationId },
+    featureList: [
+      'Automated store URL product extraction (Shopify, WooCommerce, custom catalogs)',
+      'Multi-agent AI vision classification, cleanup, and multilingual normalization',
+      '1024 px WebP asset optimization (~30-50 KB) delivered via global edge CDN',
+      'Instant REST JSON endpoints with OpenAPI 3.1.0 schema export',
+      'Direct No-Code integration with n8n, Make, Zapier, ManyChat, WhatsApp, Instagram, Telegram, Messenger & Discord',
+      'Express AI Image Studio background and studio lighting enhancement',
+      'Per-minute/hour/day rate limits, HMAC-SHA256 Quick Security, and Agency Mode webhooks',
+    ],
+    offers: {
+      '@type': 'AggregateOffer',
+      priceCurrency: 'USD',
+      lowPrice: '0',
+      highPrice: '49',
+      offerCount: pricingOffers.length,
+      offers: pricingOffers,
+    },
+  };
+
+  const graph: Array<Record<string, unknown>> = [organizationNode, websiteNode, breadcrumb];
+
+  if (meta.canonicalPath === '/') {
+    graph.push(
+      softwareNode,
+      {
+        '@type': 'WebPage',
+        '@id': `${canonicalUrl}#webpage`,
+        url: canonicalUrl,
+        name: meta.title,
+        description: meta.description,
+        isPartOf: { '@id': websiteId },
+        about: { '@id': softwareId },
+        mainEntity: { '@id': softwareId },
+        primaryImageOfPage: {
+          '@type': 'ImageObject',
+          url: fullImageUrl,
+          width: 1200,
+          height: 630,
+        },
+        breadcrumb: { '@id': `${canonicalUrl}#breadcrumb` },
+        inLanguage: 'en',
+      },
+      {
+        '@type': 'FAQPage',
+        '@id': `${canonicalUrl}#faq`,
+        url: canonicalUrl,
+        isPartOf: { '@id': `${canonicalUrl}#webpage` },
+        mainEntity: HOME_FAQ_ENTRIES.map((faq) => ({
+          '@type': 'Question',
+          name: faq.question,
+          acceptedAnswer: {
+            '@type': 'Answer',
+            text: faq.answer,
+          },
+        })),
+      },
+    );
+  } else if (meta.canonicalPath === '/planes') {
+    graph.push(softwareNode, {
+      '@type': 'WebPage',
+      '@id': `${canonicalUrl}#webpage`,
+      url: canonicalUrl,
+      name: meta.title,
+      description: meta.description,
+      isPartOf: { '@id': websiteId },
+      mainEntity: { '@id': softwareId },
+      primaryImageOfPage: {
+        '@type': 'ImageObject',
+        url: fullImageUrl,
+        width: 1200,
+        height: 630,
+      },
+      breadcrumb: { '@id': `${canonicalUrl}#breadcrumb` },
+    });
+  } else if (meta.canonicalPath === '/search-link-core') {
+    graph.push({
+      '@type': 'AboutPage',
+      '@id': `${canonicalUrl}#webpage`,
+      url: canonicalUrl,
+      name: meta.title,
+      description: meta.description,
+      isPartOf: { '@id': websiteId },
+      mainEntity: { '@id': organizationId },
+      primaryImageOfPage: {
+        '@type': 'ImageObject',
+        url: fullImageUrl,
+        width: 1200,
+        height: 630,
+      },
+      breadcrumb: { '@id': `${canonicalUrl}#breadcrumb` },
+    });
+  } else if (meta.canonicalPath === '/manual-de-implementacion') {
+    graph.push(
+      softwareNode,
+      {
+        '@type': 'TechArticle',
+        '@id': `${canonicalUrl}#article`,
+        headline: meta.title,
+        description: meta.description,
+        url: canonicalUrl,
+        image: fullImageUrl,
+        author: { '@id': organizationId },
+        publisher: { '@id': organizationId },
+        about: { '@id': softwareId },
+        proficiencyLevel: 'Beginner to Enterprise',
+        mainEntityOfPage: canonicalUrl,
+      },
+      {
+        '@type': 'HowTo',
+        '@id': `${canonicalUrl}#howto`,
+        name: 'How to connect BotVex API to n8n, Make, ManyChat, WhatsApp & AI Agents',
+        description:
+          'Connect a visual catalog REST endpoint and OpenAPI 3.1.0 schema to messaging bots and No-Code workflows in four steps.',
+        image: fullImageUrl,
+        totalTime: 'PT5M',
+        tool: [
+          { '@type': 'HowToTool', name: 'BotVex API OpenAPI 3.1.0 Schema' },
+          { '@type': 'HowToTool', name: 'n8n, Make, ManyChat or Custom AI Agent' },
+        ],
+        step: [
+          {
+            '@type': 'HowToStep',
+            position: 1,
+            name: 'Extract or upload your product catalog',
+            text: 'Paste your public storefront URL or upload JPG/PNG/WebP product photos to automatically convert and index them into 1024 px WebP assets.',
+          },
+          {
+            '@type': 'HowToStep',
+            position: 2,
+            name: 'Copy your REST endpoint and API key',
+            text: 'Retrieve your GET /api/v1/services/{slug} endpoint URL, private x-api-key header, or OpenAPI 3.1.0 JSON schema from Organization.',
+          },
+          {
+            '@type': 'HowToStep',
+            position: 3,
+            name: 'Connect to n8n, Make, ManyChat or GPT Actions',
+            text: 'Import the OpenAPI 3.1.0 schema or paste your GET endpoint into your HTTP Request node with x-api-key or Bearer authentication.',
+          },
+          {
+            '@type': 'HowToStep',
+            position: 4,
+            name: 'Send live WebP product cards across channels',
+            text: 'Return clean titles, categories, and fast CDN imagen_url links directly inside WhatsApp, Instagram, Telegram, Messenger, and Discord.',
+          },
+        ],
+      },
+    );
+  } else if (PLAN_DOC_OFFERS[meta.canonicalPath]) {
+    const planOffer = PLAN_DOC_OFFERS[meta.canonicalPath];
+    graph.push(
+      softwareNode,
+      {
+        '@type': 'TechArticle',
+        '@id': `${canonicalUrl}#article`,
+        headline: meta.title,
+        description: meta.description,
+        url: canonicalUrl,
+        image: fullImageUrl,
+        author: { '@id': organizationId },
+        publisher: { '@id': organizationId },
+        about: {
+          '@type': 'Offer',
+          name: planOffer.name,
+          price: planOffer.price,
+          priceCurrency: 'USD',
+          availability: 'https://schema.org/InStock',
+          url: canonicalUrl,
+          description: planOffer.description,
+        },
+        mainEntityOfPage: canonicalUrl,
+      },
+    );
+  } else if (LEGAL_DOC_PATHS.has(meta.canonicalPath)) {
+    graph.push({
+      '@type': 'WebPage',
+      '@id': `${canonicalUrl}#webpage`,
+      url: canonicalUrl,
+      name: meta.title,
+      description: meta.description,
+      isPartOf: { '@id': websiteId },
+      publisher: { '@id': organizationId },
+      primaryImageOfPage: {
+        '@type': 'ImageObject',
+        url: fullImageUrl,
+        width: 1200,
+        height: 630,
+      },
+      breadcrumb: { '@id': `${canonicalUrl}#breadcrumb` },
+    });
+  } else {
+    graph.push({
+      '@type': 'TechArticle',
+      '@id': `${canonicalUrl}#article`,
+      headline: meta.title,
+      description: meta.description,
+      url: canonicalUrl,
+      image: fullImageUrl,
+      author: { '@id': organizationId },
+      publisher: { '@id': organizationId },
+      about: { '@id': softwareId },
+      mainEntityOfPage: canonicalUrl,
+    });
+  }
+
+  return {
+    '@context': 'https://schema.org',
+    '@graph': graph,
+  };
+}
+
 function escapeHtmlAttr(value: string): string {
   return value
     .replace(/&/g, '&amp;')
@@ -470,6 +896,7 @@ export function injectRouteSeoMeta(
   const fullUrl = `${cleanOrigin}${meta.canonicalPath}`;
   const fullImageUrl = `${cleanOrigin}${meta.ogImagePath}`;
   const isHttps = cleanOrigin.toLowerCase().startsWith('https://');
+  const jsonLd = buildRouteJsonLd(pathname, cleanOrigin);
 
   const escapedTitle = escapeHtmlText(meta.title);
   const escapedTitleAttr = escapeHtmlAttr(meta.title);
@@ -504,7 +931,14 @@ export function injectRouteSeoMeta(
     .replace(/\s*<meta\s+property="og:site_name"\s+content="[^"]*"\s*\/?>/gi, '')
     .replace(/\s*<meta\s+property="og:url"\s+content="[^"]*"\s*\/?>/gi, '')
     .replace(/\s*<meta\s+property="og:image(?::[a-z_]+)?"\s+content="[^"]*"\s*\/?>/gi, '')
-    .replace(/\s*<meta\s+name="twitter:(?:title|description|image(?::alt)?)"\s+content="[^"]*"\s*\/?>/gi, '');
+    .replace(/\s*<meta\s+name="twitter:(?:title|description|image(?::alt)?)"\s+content="[^"]*"\s*\/?>/gi, '')
+    .replace(/\s*<script\s+id="botvex-jsonld"[^>]*>[\s\S]*?<\/script>/gi, '');
+
+  const jsonLdTag = jsonLd
+    ? [
+        `    <script id="botvex-jsonld" type="application/ld+json">${JSON.stringify(jsonLd).replace(/</g, '\\u003c')}</script>`,
+      ]
+    : [];
 
   const injectedTags = [
     `    <meta name="robots" content="${meta.robots}" />`,
@@ -523,6 +957,7 @@ export function injectRouteSeoMeta(
     `    <meta name="twitter:description" content="${escapedDescAttr}" />`,
     `    <meta name="twitter:image" content="${escapedImageAttr}" />`,
     `    <meta name="twitter:image:alt" content="${escapedImageAltAttr}" />`,
+    ...jsonLdTag,
   ].join('\n');
 
   if (updated.includes('</head>')) {
