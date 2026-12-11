@@ -174,6 +174,7 @@ import {
   verifyTelegramWebhookSecret,
   type TelegramWebhookUpdate,
 } from './lib/telegramBot.ts';
+import { injectRouteSeoMeta } from './lib/seoMeta.ts';
 
 const rootDir = fileURLToPath(new URL('.', import.meta.url));
 const PORT = Number(process.env.PORT) || 3000;
@@ -299,6 +300,18 @@ async function startServer() {
     res.setHeader('Content-Type', 'text/plain; charset=utf-8');
     res.setHeader('Cache-Control', 'public, max-age=3600');
     return res.sendFile(robotsPath);
+  });
+
+  app.get('/site.webmanifest', (_req, res) => {
+    const publicManifest = path.join(rootDir, 'public', 'site.webmanifest');
+    const distManifest = path.join(rootDir, 'dist', 'site.webmanifest');
+    const manifestPath = fs.existsSync(publicManifest) ? publicManifest : distManifest;
+    if (!fs.existsSync(manifestPath)) {
+      return res.status(404).type('text/plain').send('site.webmanifest not found');
+    }
+    res.setHeader('Content-Type', 'application/manifest+json; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=3600');
+    return res.sendFile(manifestPath);
   });
 
   app.get('/api/turnstile/config', (_req, res) => {
@@ -2875,20 +2888,152 @@ async function startServer() {
     },
   );
 
+  const resolveSeoOrigin = (req: express.Request): string => {
+    const trusted = getRequestOrigin(req.headers);
+    if (trusted) {
+      return trusted;
+    }
+    const rawForwardedHost =
+      typeof req.headers['x-forwarded-host'] === 'string'
+        ? req.headers['x-forwarded-host'].split(',')[0].trim()
+        : '';
+    const rawHost =
+      typeof req.headers.host === 'string'
+        ? req.headers.host.split(',')[0].trim()
+        : '';
+    const hostCandidate = rawForwardedHost || rawHost;
+    if (hostCandidate && /^[a-z0-9.-]+(?::\d{1,5})?$/i.test(hostCandidate)) {
+      const hostOnly = hostCandidate.split(':')[0].toLowerCase();
+      if (hostOnly === 'localhost' || hostOnly === '127.0.0.1') {
+        return `http://${hostCandidate}`;
+      }
+      if (
+        hostOnly === 'botvexapi.com' ||
+        hostOnly === 'www.botvexapi.com' ||
+        hostOnly.endsWith('.run.app') ||
+        hostOnly.endsWith('.onrender.com')
+      ) {
+        const forwardedProto =
+          typeof req.headers['x-forwarded-proto'] === 'string'
+            ? req.headers['x-forwarded-proto'].split(',')[0].trim().toLowerCase()
+            : '';
+        const proto = forwardedProto === 'http' || forwardedProto === 'https' ? forwardedProto : 'https';
+        return `${proto}://${hostCandidate}`;
+      }
+    }
+    return 'https://botvexapi.com';
+  };
+
+  const shouldInjectSpaSeoHtml = (req: express.Request): boolean => {
+    if (req.method !== 'GET' && req.method !== 'HEAD') {
+      return false;
+    }
+    const reqPath = req.path || '/';
+    if (
+      reqPath === '/api' ||
+      (reqPath.startsWith('/api/') &&
+        !(reqPath.startsWith('/api/v1/services/') && isBrowserDocumentNavigation(req)))
+    ) {
+      return false;
+    }
+    if (
+      reqPath.startsWith('/auth/callback') ||
+      reqPath.startsWith('/@') ||
+      reqPath.startsWith('/src/') ||
+      reqPath.startsWith('/node_modules/') ||
+      reqPath.startsWith('/assets/') ||
+      reqPath.startsWith('/og/') ||
+      reqPath === '/sitemap.xml' ||
+      reqPath === '/robots.txt' ||
+      reqPath === '/site.webmanifest'
+    ) {
+      return false;
+    }
+    const baseName = path.posix.basename(reqPath);
+    if (baseName && /\.[a-z0-9]{1,8}$/i.test(baseName)) {
+      return false;
+    }
+    const acceptHeader =
+      typeof req.headers.accept === 'string' ? req.headers.accept.toLowerCase() : '';
+    if (
+      acceptHeader &&
+      !acceptHeader.includes('text/html') &&
+      !acceptHeader.includes('*/*')
+    ) {
+      return false;
+    }
+    return true;
+  };
+
   if (process.env.NODE_ENV !== 'production') {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: { middlewareMode: true, allowedHosts: true },
       appType: 'spa',
     });
+    app.use(async (req, res, next) => {
+      if (!shouldInjectSpaSeoHtml(req)) {
+        return next();
+      }
+      try {
+        const templatePath = path.join(rootDir, 'index.html');
+        const rawTemplate = await fs.promises.readFile(templatePath, 'utf-8');
+        const transformedHtml = await vite.transformIndexHtml(
+          req.originalUrl,
+          rawTemplate,
+        );
+        const finalHtml = injectRouteSeoMeta(
+          transformedHtml,
+          req.path,
+          resolveSeoOrigin(req),
+        );
+        res.status(200);
+        res.setHeader('Content-Type', 'text/html; charset=utf-8');
+        res.setHeader('Cache-Control', 'no-cache');
+        if (req.method === 'HEAD') {
+          return res.end();
+        }
+        return res.send(finalHtml);
+      } catch (err) {
+        if (err instanceof Error) {
+          vite.ssrFixStacktrace(err);
+        }
+        return next(err);
+      }
+    });
     app.use(vite.middlewares);
   } else {
     const distDir = path.join(rootDir, 'dist');
     const distIndex = path.join(distDir, 'index.html');
     if (fs.existsSync(distIndex)) {
-      app.use(express.static(distDir));
-      app.get('*', (_req, res) => {
-        res.sendFile(distIndex);
+      const distIndexHtml = fs.readFileSync(distIndex, 'utf-8');
+      app.use((req, res, next) => {
+        if (!shouldInjectSpaSeoHtml(req)) {
+          return next();
+        }
+        const finalHtml = injectRouteSeoMeta(
+          distIndexHtml,
+          req.path,
+          resolveSeoOrigin(req),
+        );
+        res.status(200);
+        res.setHeader('Content-Type', 'text/html; charset=utf-8');
+        res.setHeader('Cache-Control', 'no-cache');
+        if (req.method === 'HEAD') {
+          return res.end();
+        }
+        return res.send(finalHtml);
+      });
+      app.use(express.static(distDir, { index: false }));
+      app.get('*', (req, res) => {
+        const finalHtml = injectRouteSeoMeta(
+          distIndexHtml,
+          req.path,
+          resolveSeoOrigin(req),
+        );
+        res.setHeader('Content-Type', 'text/html; charset=utf-8');
+        res.setHeader('Cache-Control', 'no-cache');
+        return res.send(finalHtml);
       });
     } else {
       app.get('/', (_req, res) => {
