@@ -289,6 +289,18 @@ async function startServer() {
     return res.sendFile(sitemapPath);
   });
 
+  app.get('/robots.txt', (_req, res) => {
+    const publicRobots = path.join(rootDir, 'public', 'robots.txt');
+    const distRobots = path.join(rootDir, 'dist', 'robots.txt');
+    const robotsPath = fs.existsSync(publicRobots) ? publicRobots : distRobots;
+    if (!fs.existsSync(robotsPath)) {
+      return res.status(404).type('text/plain').send('robots.txt not found');
+    }
+    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=3600');
+    return res.sendFile(robotsPath);
+  });
+
   app.get('/api/turnstile/config', (_req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     const config = getTurnstilePublicConfig();
