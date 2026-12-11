@@ -277,6 +277,18 @@ async function startServer() {
     });
   });
 
+  app.get('/sitemap.xml', (_req, res) => {
+    const publicSitemap = path.join(rootDir, 'public', 'sitemap.xml');
+    const distSitemap = path.join(rootDir, 'dist', 'sitemap.xml');
+    const sitemapPath = fs.existsSync(publicSitemap) ? publicSitemap : distSitemap;
+    if (!fs.existsSync(sitemapPath)) {
+      return res.status(404).type('text/plain').send('Sitemap not found');
+    }
+    res.setHeader('Content-Type', 'application/xml; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=3600');
+    return res.sendFile(sitemapPath);
+  });
+
   app.get('/api/turnstile/config', (_req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     const config = getTurnstilePublicConfig();
