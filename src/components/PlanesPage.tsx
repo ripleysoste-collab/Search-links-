@@ -1,13 +1,19 @@
 import { useCallback, useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
-import { ChevronLeft, ChevronRight, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ExternalLink, X } from 'lucide-react';
+import type { PlanTier } from '../lib/accountActionsClient';
 import { useI18n, type SupportedLocale } from '../lib/i18n';
-import { PlanCard, usePlanCatalog, type PlanCardId } from './PlanCard';
+import { usePaddlePlanCheckout } from '../lib/usePaddlePlanCheckout';
+import { PlanCard, usePlanCatalog } from './PlanCard';
 import type { LegalDocId } from './LegalDocumentPage';
 import { SearchLinkLogo } from './SearchLinkLogo';
 
 interface PlanesPageProps {
   onClose: () => void;
   onOpenDocumentation: (docId: LegalDocId) => void;
+  isAuthenticated?: boolean;
+  currentPlanTier?: PlanTier;
+  onRequireAuth?: () => void;
+  onBillingUpdated?: () => Promise<void> | void;
 }
 
 const LOCALE_SHORT_LABELS: Array<{ code: SupportedLocale; label: string }> = [
@@ -16,10 +22,33 @@ const LOCALE_SHORT_LABELS: Array<{ code: SupportedLocale; label: string }> = [
   { code: 'pt', label: 'PT' },
 ];
 
-export function PlanesPage({ onClose, onOpenDocumentation }: PlanesPageProps) {
+export function PlanesPage({
+  onClose,
+  onOpenDocumentation,
+  isAuthenticated = false,
+  currentPlanTier = 'free',
+  onRequireAuth,
+  onBillingUpdated,
+}: PlanesPageProps) {
   const { locale, setManualLocale, t } = useI18n();
   const plans = usePlanCatalog();
-  const [selectedPlanId, setSelectedPlanId] = useState<PlanCardId | null>(null);
+  const {
+    billingConfig,
+    billingStatus,
+    activePlanCardId,
+    loadingPlanId,
+    feedback,
+    portalLoading,
+    portalUrl,
+    portalError,
+    handleSelectPlan,
+    handleOpenPortal,
+  } = usePaddlePlanCheckout({
+    isAuthenticated,
+    currentPlanTier,
+    onRequireAuth,
+    onBillingUpdated,
+  });
   const trackRef = useRef<HTMLElement | null>(null);
   const [canScrollPrev, setCanScrollPrev] = useState(false);
   const [canScrollNext, setCanScrollNext] = useState(true);
@@ -61,10 +90,6 @@ export function PlanesPage({ onClose, onOpenDocumentation }: PlanesPageProps) {
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [onClose]);
-
-  const handleTogglePlan = (planId: PlanCardId) => {
-    setSelectedPlanId((prev) => (prev === planId ? null : planId));
-  };
 
   const scrollCarouselBy = (direction: -1 | 1) => {
     const el = trackRef.current;
@@ -205,15 +230,50 @@ export function PlanesPage({ onClose, onOpenDocumentation }: PlanesPageProps) {
       <main className="relative z-10 max-w-[780px] lg:max-w-[1360px] mx-auto px-5 pt-7 pb-16 lg:px-10 lg:pt-5 lg:pb-6">
         <header className="pb-6 lg:pb-3.5 border-b border-slate-900/[0.07] lg:border-neutral-200/75 lg:flex lg:items-end lg:justify-between lg:gap-8">
           <div>
-            <h1 className="lg:hidden text-[1.5rem] sm:text-[1.7rem] font-semibold tracking-[-0.025em] leading-[1.18] text-slate-950">
-              {t.plans.pageTitleMobile}
-            </h1>
-            <h1 className="hidden lg:block text-[1.95rem] font-semibold tracking-[-0.025em] leading-[1.18] text-slate-950">
-              {t.plans.pageTitleDesktop}
+            <h1 className="text-[1.5rem] sm:text-[1.7rem] lg:text-[1.95rem] font-semibold tracking-[-0.025em] leading-[1.18] text-slate-950">
+              <span className="lg:hidden">{t.plans.pageTitleMobile}</span>
+              <span className="hidden lg:inline">{t.plans.pageTitleDesktop}</span>
             </h1>
             <p className="mt-2.5 lg:mt-1 text-[13.5px] lg:text-[14px] leading-[1.6] text-slate-600 max-w-[56ch]">
               {t.plans.pageSubtitle}
             </p>
+            {(billingConfig?.configured || billingStatus?.hasCustomerPortal) && (
+              <div className="mt-2.5 flex flex-wrap items-center gap-3 text-[12px]">
+                {billingConfig?.environment === 'sandbox' &&
+                  billingConfig?.configured && (
+                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-md bg-amber-50 border border-amber-200/80 text-amber-800 font-medium">
+                      {t.plans.sandboxBadgeLabel}
+                    </span>
+                  )}
+                {billingStatus?.hasCustomerPortal && (
+                  <>
+                    {portalUrl ? (
+                      <a
+                        href={portalUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 font-medium text-blue-600 hover:text-blue-700 hover:underline underline-offset-2"
+                      >
+                        <span>{t.plans.openPortalLinkLabel}</span>
+                        <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+                      </a>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => void handleOpenPortal()}
+                        disabled={portalLoading}
+                        className="inline-flex items-center gap-1.5 font-medium text-blue-600 hover:text-blue-700 hover:underline underline-offset-2 cursor-pointer disabled:opacity-60"
+                      >
+                        {portalLoading ? t.plans.openingCheckoutLabel : t.plans.manageBillingLabel}
+                      </button>
+                    )}
+                    {portalError && (
+                      <span className="text-rose-700">{portalError}</span>
+                    )}
+                  </>
+                )}
+              </div>
+            )}
           </div>
 
           {plans.length > 3 && (
@@ -256,8 +316,17 @@ export function PlanesPage({ onClose, onOpenDocumentation }: PlanesPageProps) {
               <PlanCard
                 key={plan.id}
                 plan={plan}
-                selected={selectedPlanId === plan.id}
-                onSelect={handleTogglePlan}
+                isCurrentPlan={activePlanCardId === plan.id}
+                isLoading={loadingPlanId === plan.id}
+                feedbackMessage={
+                  feedback?.planId === plan.id ? feedback.message : null
+                }
+                feedbackTone={
+                  feedback?.planId === plan.id ? feedback.tone : 'info'
+                }
+                onSelect={(planId, planName) =>
+                  void handleSelectPlan(planId, planName)
+                }
                 className="w-full lg:w-[328px] xl:w-[348px] lg:shrink-0 lg:snap-start"
               />
             ))}
@@ -281,6 +350,14 @@ export function PlanesPage({ onClose, onOpenDocumentation }: PlanesPageProps) {
             className="text-left text-[13.5px] font-medium text-blue-600 hover:text-blue-700 hover:underline decoration-blue-600/35 underline-offset-2 transition-colors cursor-pointer focus-visible:outline-none focus-visible:underline shrink-0"
           >
             {t.plans.subscriptionsDocLabel}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onOpenDocumentation('refund')}
+            className="mt-2 lg:mt-0 text-left text-[13.5px] font-medium text-blue-600 hover:text-blue-700 hover:underline decoration-blue-600/35 underline-offset-2 transition-colors cursor-pointer focus-visible:outline-none focus-visible:underline shrink-0"
+          >
+            {t.menu.refundPolicies}
           </button>
 
           <ul className="mt-3 lg:mt-0 flex flex-col items-start gap-2 lg:flex-row lg:flex-wrap lg:items-center lg:gap-x-5 lg:gap-y-2">

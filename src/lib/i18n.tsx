@@ -237,6 +237,7 @@ export interface TranslationDictionary {
     termsAndConditions: string;
     contentPolicies: string;
     cookiePolicies: string;
+    refundPolicies: string;
     agencyMode: string;
     agencyModeGuide: string;
     agencyModeLiability: string;
@@ -854,6 +855,16 @@ export interface TranslationDictionary {
     closePageAria: string;
     perMonth: string;
     getPlanLabel: string;
+    currentPlanLabel: string;
+    openingCheckoutLabel: string;
+    manageBillingLabel: string;
+    openPortalLinkLabel: string;
+    sandboxBadgeLabel: string;
+    freeAlreadyNotice: string;
+    freeCancelViaPortalNotice: string;
+    checkoutActivatedNotice: (planName: string) => string;
+    checkoutVerifyingNotice: string;
+    sandboxNotConfiguredNotice: (missingKeys: string[]) => string;
     getPlanPendingNotice: (planName: string) => string;
     scrollPrevAria: string;
     scrollNextAria: string;
@@ -1249,6 +1260,7 @@ const ES_DICTIONARY: TranslationDictionary = {
     termsAndConditions: 'Términos y condiciones',
     contentPolicies: 'Políticas de contenido',
     cookiePolicies: 'Políticas de cookies',
+    refundPolicies: 'Políticas de reembolso',
     agencyMode: 'Modo Agencia',
     agencyModeGuide: 'Cosas a tener en cuenta en Modo Agencia',
     agencyModeLiability: 'Responsabilidad y propiedad en Modo Agencia',
@@ -1982,6 +1994,19 @@ const ES_DICTIONARY: TranslationDictionary = {
     closePageAria: 'Volver al inicio',
     perMonth: '/mes',
     getPlanLabel: 'Obtener',
+    currentPlanLabel: 'Plan actual',
+    openingCheckoutLabel: 'Abriendo pago...',
+    manageBillingLabel: 'Gestionar facturación / Cancelar',
+    openPortalLinkLabel: 'Abrir portal de Paddle',
+    sandboxBadgeLabel: 'Modo pruebas Sandbox',
+    freeAlreadyNotice: 'Tu cuenta ya utiliza el plan Gratuito.',
+    freeCancelViaPortalNotice:
+      'Para volver al plan Gratuito al final de tu ciclo, usa "Gestionar facturación / Cancelar".',
+    checkoutActivatedNotice: (planName) =>
+      `Pago confirmado. Tu plan ${planName} ya está activo.`,
+    checkoutVerifyingNotice: 'Confirmando pago y activando tu plan...',
+    sandboxNotConfiguredNotice: (missingKeys) =>
+      `Flujo de prueba listo. Agrega en tu entorno las variables de Paddle Sandbox (${missingKeys.join(', ')}) para abrir el checkout con tarjeta Visa de prueba.`,
     getPlanPendingNotice: (planName) =>
       `La activación de pagos para ${planName} estará disponible cuando finalicemos todos los planes.`,
     scrollPrevAria: 'Ver planes anteriores',
@@ -2558,6 +2583,7 @@ const EN_DICTIONARY: TranslationDictionary = {
     termsAndConditions: 'Terms and Conditions',
     contentPolicies: 'Content Policies',
     cookiePolicies: 'Cookie Policies',
+    refundPolicies: 'Refund Policy',
     agencyMode: 'Agency Mode',
     agencyModeGuide: 'Things to Keep in Mind in Agency Mode',
     agencyModeLiability: 'Agency Mode Liability and Intellectual Property',
@@ -3290,6 +3316,19 @@ const EN_DICTIONARY: TranslationDictionary = {
     closePageAria: 'Back to home',
     perMonth: '/mo',
     getPlanLabel: 'Get',
+    currentPlanLabel: 'Current plan',
+    openingCheckoutLabel: 'Opening checkout...',
+    manageBillingLabel: 'Manage billing / Cancel',
+    openPortalLinkLabel: 'Open Paddle billing portal',
+    sandboxBadgeLabel: 'Sandbox test mode',
+    freeAlreadyNotice: 'Your account is already on the Free plan.',
+    freeCancelViaPortalNotice:
+      'To return to Free at the end of your billing cycle, use "Manage billing / Cancel".',
+    checkoutActivatedNotice: (planName) =>
+      `Payment confirmed. Your ${planName} plan is now active.`,
+    checkoutVerifyingNotice: 'Confirming payment and activating your plan...',
+    sandboxNotConfiguredNotice: (missingKeys) =>
+      `Test checkout flow ready. Add your Paddle Sandbox environment variables (${missingKeys.join(', ')}) to open the test Visa card checkout.`,
     getPlanPendingNotice: (planName) =>
       `Checkout for ${planName} will be enabled once all plan tiers are finalized.`,
     scrollPrevAria: 'Previous plans',
@@ -3866,6 +3905,7 @@ const PT_DICTIONARY: TranslationDictionary = {
     termsAndConditions: 'Termos e condições',
     contentPolicies: 'Políticas de conteúdo',
     cookiePolicies: 'Políticas de cookies',
+    refundPolicies: 'Políticas de reembolso',
     agencyMode: 'Modo Agência',
     agencyModeGuide: 'O que considerar no Modo Agência',
     agencyModeLiability: 'Responsabilidade e propriedade no Modo Agência',
@@ -4600,6 +4640,19 @@ const PT_DICTIONARY: TranslationDictionary = {
     closePageAria: 'Voltar ao início',
     perMonth: '/mês',
     getPlanLabel: 'Obter',
+    currentPlanLabel: 'Plano atual',
+    openingCheckoutLabel: 'Abrindo pagamento...',
+    manageBillingLabel: 'Gerenciar faturamento / Cancelar',
+    openPortalLinkLabel: 'Abrir portal de cobrança Paddle',
+    sandboxBadgeLabel: 'Modo de teste Sandbox',
+    freeAlreadyNotice: 'Sua conta já está no plano Gratuito.',
+    freeCancelViaPortalNotice:
+      'Para voltar ao plano Gratuito ao fim do ciclo, use "Gerenciar faturamento / Cancelar".',
+    checkoutActivatedNotice: (planName) =>
+      `Pagamento confirmado. Seu plano ${planName} já está ativo.`,
+    checkoutVerifyingNotice: 'Confirmando pagamento e ativando seu plano...',
+    sandboxNotConfiguredNotice: (missingKeys) =>
+      `Fluxo de teste pronto. Adicione as variáveis do Paddle Sandbox (${missingKeys.join(', ')}) para abrir o checkout de teste com cartão Visa.`,
     getPlanPendingNotice: (planName) =>
       `A ativação de pagamento para o ${planName} será liberada quando finalizarmos todos os planos.`,
     scrollPrevAria: 'Ver planos anteriores',

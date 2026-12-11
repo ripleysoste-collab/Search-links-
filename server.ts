@@ -174,7 +174,16 @@ import {
   verifyTelegramWebhookSecret,
   type TelegramWebhookUpdate,
 } from './lib/telegramBot.ts';
-import { injectRouteSeoMeta } from './lib/seoMeta.ts';
+import { injectRouteSeoMeta, resolveRouteSeoMeta } from './lib/seoMeta.ts';
+import {
+  createPaddleCheckoutIntent,
+  createPaddleCustomerPortalSession,
+  getBillingSummaryFromUser,
+  getPublicBillingConfig,
+  isValidPaidPlanCardId,
+  processPaddleWebhookRequest,
+  verifyAndSyncPaddleTransaction,
+} from './lib/paddleBilling.ts';
 
 const rootDir = fileURLToPath(new URL('.', import.meta.url));
 const PORT = Number(process.env.PORT) || 3000;
@@ -191,7 +200,7 @@ async function startServer() {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader(
       'Permissions-Policy',
-      'camera=(), microphone=(), geolocation=(), payment=()',
+      'camera=(), microphone=(), geolocation=()',
     );
     res.setHeader(
       'Referrer-Policy',
@@ -211,6 +220,7 @@ async function startServer() {
 
   const allowedOrigins = parseAllowedOrigins();
   app.use('/api', (req, res, next) => {
+    res.setHeader('X-Robots-Tag', 'noindex, nofollow');
     if (req.path.startsWith('/v1/')) {
       return next();
     }
@@ -237,7 +247,8 @@ async function startServer() {
     if (
       req.path !== '/health' &&
       req.path !== '/image-proxy' &&
-      req.path !== '/telegram/webhook'
+      req.path !== '/telegram/webhook' &&
+      req.path !== '/paddle/webhook'
     ) {
       const clientIp = getClientIp(req.headers, req.socket?.remoteAddress);
       const generalLimit = consumeGeneralApiRateLimit(clientIp);
@@ -263,6 +274,7 @@ async function startServer() {
       req.path === '/api/chat' ||
       req.path === '/api/telegram/link' ||
       req.path === '/api/telegram/webhook' ||
+      req.path === '/api/paddle/webhook' ||
       req.path.startsWith('/api/v1/')
     ) {
       return next();
@@ -2781,9 +2793,94 @@ async function startServer() {
     return res.json(result);
   });
 
+  app.get('/api/billing/config', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    return res.json({
+      ok: true,
+      ...getPublicBillingConfig(),
+    });
+  });
+
+  app.get('/api/billing/status', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const authUser = await verifySupabaseBearerUser(req.headers);
+    if (!authUser) {
+      return res.status(401).json({ error: 'Inicia sesión para consultar tu suscripción.' });
+    }
+    return res.json({
+      ok: true,
+      ...getBillingSummaryFromUser(authUser),
+    });
+  });
+
+  app.post('/api/billing/checkout-intent', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const authUser = await verifySupabaseBearerUser(req.headers);
+    if (!authUser) {
+      return res.status(401).json({
+        error: 'Inicia sesión con tu cuenta antes de suscribirte a un plan.',
+      });
+    }
+    const body = (req.body ?? {}) as { planId?: unknown };
+    if (!isValidPaidPlanCardId(body.planId)) {
+      return res.status(400).json({ error: 'Plan seleccionado no válido.' });
+    }
+    const intent = await createPaddleCheckoutIntent(authUser, body.planId);
+    if (!intent.ok) {
+      return res.status(intent.status).json(intent);
+    }
+    return res.json(intent);
+  });
+
+  app.post('/api/billing/sync', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const authUser = await verifySupabaseBearerUser(req.headers);
+    if (!authUser) {
+      return res.status(401).json({ error: 'No autorizado.' });
+    }
+    const body = (req.body ?? {}) as { transactionId?: unknown };
+    const transactionId =
+      typeof body.transactionId === 'string' ? body.transactionId.trim() : '';
+    const result = await verifyAndSyncPaddleTransaction(authUser, transactionId);
+    if (!result.ok) {
+      return res.status(result.status).json({ error: result.error });
+    }
+    return res.json(result);
+  });
+
+  app.post('/api/billing/portal-session', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const authUser = await verifySupabaseBearerUser(req.headers);
+    if (!authUser) {
+      return res.status(401).json({ error: 'No autorizado.' });
+    }
+    const result = await createPaddleCustomerPortalSession(authUser);
+    if (!result.ok) {
+      return res.status(result.status).json({ error: result.error });
+    }
+    return res.json(result);
+  });
+
+  app.post(
+    '/api/paddle/webhook',
+    express.raw({ type: 'application/json', limit: '256kb' }),
+    async (req, res) => {
+      res.setHeader('Cache-Control', 'no-store');
+      const rawBody = Buffer.isBuffer(req.body)
+        ? req.body
+        : Buffer.from(typeof req.body === 'string' ? req.body : '', 'utf8');
+      const result = await processPaddleWebhookRequest(
+        rawBody,
+        req.headers['paddle-signature'],
+      );
+      return res.status(result.status).json(result.body);
+    },
+  );
+
   app.get(['/auth/callback', '/auth/callback/'], (_req, res) => {
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('X-Robots-Tag', 'noindex, nofollow');
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'no-referrer');
     return res.send(`<!doctype html>
@@ -2791,6 +2888,7 @@ async function startServer() {
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
     <meta name="referrer" content="no-referrer" />
     <title>Connecting with BotVex API…</title>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" sizes="any" />
@@ -2982,6 +3080,7 @@ async function startServer() {
           req.originalUrl,
           rawTemplate,
         );
+        const seoMeta = resolveRouteSeoMeta(req.path);
         const finalHtml = injectRouteSeoMeta(
           transformedHtml,
           req.path,
@@ -2990,6 +3089,7 @@ async function startServer() {
         res.status(200);
         res.setHeader('Content-Type', 'text/html; charset=utf-8');
         res.setHeader('Cache-Control', 'no-cache');
+        res.setHeader('X-Robots-Tag', seoMeta.robots);
         if (req.method === 'HEAD') {
           return res.end();
         }
@@ -3011,6 +3111,7 @@ async function startServer() {
         if (!shouldInjectSpaSeoHtml(req)) {
           return next();
         }
+        const seoMeta = resolveRouteSeoMeta(req.path);
         const finalHtml = injectRouteSeoMeta(
           distIndexHtml,
           req.path,
@@ -3019,6 +3120,7 @@ async function startServer() {
         res.status(200);
         res.setHeader('Content-Type', 'text/html; charset=utf-8');
         res.setHeader('Cache-Control', 'no-cache');
+        res.setHeader('X-Robots-Tag', seoMeta.robots);
         if (req.method === 'HEAD') {
           return res.end();
         }
@@ -3026,6 +3128,7 @@ async function startServer() {
       });
       app.use(express.static(distDir, { index: false }));
       app.get('*', (req, res) => {
+        const seoMeta = resolveRouteSeoMeta(req.path);
         const finalHtml = injectRouteSeoMeta(
           distIndexHtml,
           req.path,
@@ -3033,6 +3136,7 @@ async function startServer() {
         );
         res.setHeader('Content-Type', 'text/html; charset=utf-8');
         res.setHeader('Cache-Control', 'no-cache');
+        res.setHeader('X-Robots-Tag', seoMeta.robots);
         return res.send(finalHtml);
       });
     } else {

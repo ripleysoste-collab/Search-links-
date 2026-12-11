@@ -4,6 +4,7 @@ export const PRIVACY_POLICY_PATH = '/politicas-de-privacidad';
 export const TERMS_AND_CONDITIONS_PATH = '/terminos-y-condiciones';
 export const CONTENT_POLICY_PATH = '/politicas-de-contenido';
 export const COOKIE_POLICY_PATH = '/politicas-de-cookies';
+export const REFUND_POLICY_PATH = '/politicas-de-reembolso';
 export const AGENCY_MODE_PATH = '/modo-agencia';
 export const AGENCY_GUIDE_PATH = '/cosas-a-tener-en-cuenta-modo-agencia';
 export const AGENCY_LIABILITY_PATH = '/responsabilidad-modo-agencia';
@@ -108,6 +109,17 @@ const COOKIE_POLICY_ALIASES = new Set([
   '/cookie-policies',
   '/cookie-policy',
   '/cookies',
+]);
+
+const REFUND_POLICY_ALIASES = new Set([
+  '/politicas-de-reembolso',
+  '/politica-de-reembolso',
+  '/reembolsos',
+  '/reembolso',
+  '/refund-policy',
+  '/refund-policies',
+  '/refunds',
+  '/refund',
 ]);
 
 const AGENCY_MODE_ALIASES = new Set([
@@ -317,6 +329,7 @@ export function resolveLegalDocRouteFromPathname(pathname: string): LegalDocId |
   if (TERMS_ALIASES.has(normalized)) return 'terms';
   if (CONTENT_POLICY_ALIASES.has(normalized)) return 'content';
   if (COOKIE_POLICY_ALIASES.has(normalized)) return 'cookies';
+  if (REFUND_POLICY_ALIASES.has(normalized)) return 'refund';
   if (AGENCY_MODE_ALIASES.has(normalized)) return 'agency';
   if (AGENCY_GUIDE_ALIASES.has(normalized)) return 'agency-guide';
   if (AGENCY_LIABILITY_ALIASES.has(normalized)) return 'agency-liability';
@@ -339,6 +352,7 @@ export function getCanonicalLegalDocPath(docId: LegalDocId): string {
   if (docId === 'terms') return TERMS_AND_CONDITIONS_PATH;
   if (docId === 'content') return CONTENT_POLICY_PATH;
   if (docId === 'cookies') return COOKIE_POLICY_PATH;
+  if (docId === 'refund') return REFUND_POLICY_PATH;
   if (docId === 'agency') return AGENCY_MODE_PATH;
   if (docId === 'agency-guide') return AGENCY_GUIDE_PATH;
   if (docId === 'agency-liability') return AGENCY_LIABILITY_PATH;

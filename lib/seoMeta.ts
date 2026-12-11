@@ -3,6 +3,7 @@ import { HOME_FAQ_ENTRIES } from './homeFaq.ts';
 export interface RouteSeoMeta {
   title: string;
   description: string;
+  keywords?: string[];
   canonicalPath: string;
   ogImagePath: string;
   ogImageAlt: string;
@@ -34,45 +35,86 @@ const OG_IMAGES = {
 
 const ROUTE_DOC_META: Record<string, RouteSeoMeta> = {
   '/politicas-de-privacidad': {
-    title: 'Privacy Policy — BotVex API',
+    title: 'Privacy & Data Protection — BotVex API',
     description:
-      'Learn how BotVex API and Search Link Core handle account data, catalog assets, R2 storage, and privacy protections.',
+      'Learn how BotVex API and Search Link Core protect user credentials, R2 WebP catalog assets, API keys, and privacy rights across all integrations.',
+    keywords: [
+      'BotVex API privacy policy',
+      'Search Link Core data protection',
+      'Cloudflare R2 catalog privacy',
+    ],
     canonicalPath: '/politicas-de-privacidad',
     ogImagePath: OG_IMAGES.core.path,
     ogImageAlt: OG_IMAGES.core.alt,
     robots: 'index, follow',
   },
   '/terminos-y-condiciones': {
-    title: 'Terms & Conditions — BotVex API',
+    title: 'Terms & Conditions of Use — BotVex API',
     description:
-      'Review the official Terms and Conditions governing BotVex API services, API usage limits, subscriptions, and compliance.',
+      'Review the official BotVex API & Search Link Core Terms of Service covering REST API usage, subscriptions, fair quotas, and commercial compliance.',
+    keywords: [
+      'BotVex API terms and conditions',
+      'Search Link Core terms of service',
+      'API usage terms',
+    ],
     canonicalPath: '/terminos-y-condiciones',
     ogImagePath: OG_IMAGES.core.path,
     ogImageAlt: OG_IMAGES.core.alt,
     robots: 'index, follow',
   },
   '/politicas-de-contenido': {
-    title: 'Content Policies — BotVex API',
+    title: 'Content & Commercial Safety Rules — BotVex API',
     description:
-      'Read BotVex API content moderation rules, prohibited categories, and multi-agent commercial image verification.',
+      'Read BotVex API content moderation standards, prohibited catalog categories, and automated multi-agent commercial image verification policies.',
+    keywords: [
+      'BotVex API content policy',
+      'commercial catalog verification',
+      'AI image moderation rules',
+    ],
     canonicalPath: '/politicas-de-contenido',
     ogImagePath: OG_IMAGES.core.path,
     ogImageAlt: OG_IMAGES.core.alt,
     robots: 'index, follow',
   },
   '/politicas-de-cookies': {
-    title: 'Cookie Policy — BotVex API',
+    title: 'Cookie & Security Token Policy — BotVex API',
     description:
-      'Understand how BotVex API uses essential security, Turnstile, session, and quota cookies across the platform.',
+      'Understand how BotVex API uses essential security, Cloudflare Turnstile, session, and signed quota cookies to keep your API workspace fast and safe.',
+    keywords: [
+      'BotVex API cookie policy',
+      'Turnstile security cookies',
+      'API workspace session cookies',
+    ],
     canonicalPath: '/politicas-de-cookies',
     ogImagePath: OG_IMAGES.core.path,
     ogImageAlt: OG_IMAGES.core.alt,
     robots: 'index, follow',
   },
-  '/modo-agencia': {
-    title: 'Agency Mode & Server Sync — BotVex API',
+  '/politicas-de-reembolso': {
+    title: 'Refund & Cancellation Policy — BotVex API',
     description:
-      'Connect your own backend server to receive HMAC-signed catalog webhooks and real-time service updates in Agency Mode.',
+      'Read BotVex API & Search Link Core international Refund Policy covering 14-day statutory consumer rights, monthly cancellations, and billing support.',
+    keywords: [
+      'BotVex API refund policy',
+      'Search Link Core billing refunds',
+      '14-day consumer withdrawal SaaS',
+      'subscription cancellation policy',
+    ],
+    canonicalPath: '/politicas-de-reembolso',
+    ogImagePath: OG_IMAGES.core.path,
+    ogImageAlt: OG_IMAGES.core.alt,
+    robots: 'index, follow',
+  },
+  '/modo-agencia': {
+    title: 'Agency Mode & Client Webhook Sync — BotVex API',
+    description:
+      'Manage isolated multi-client store endpoints, custom JSON schemas, and HMAC-signed backend webhooks to scale automation agencies with BotVex API.',
+    keywords: [
+      'Agency Mode bot API',
+      'multi-client catalog API',
+      'HMAC signed catalog webhooks',
+      'automation agency backend',
+    ],
     canonicalPath: '/modo-agencia',
     ogImagePath: OG_IMAGES.channels.path,
     ogImageAlt: OG_IMAGES.channels.alt,
@@ -81,16 +123,26 @@ const ROUTE_DOC_META: Record<string, RouteSeoMeta> = {
   '/cosas-a-tener-en-cuenta-modo-agencia': {
     title: 'Agency Mode Technical Guide — BotVex API',
     description:
-      'Key operational considerations, webhook retries, and security verification details for BotVex API Agency Mode.',
+      'Operational best practices, webhook retries, payload verification, and schema tips for running production client stores in BotVex API Agency Mode.',
+    keywords: [
+      'BotVex API Agency Mode guide',
+      'webhook signature verification',
+      'client server sync guide',
+    ],
     canonicalPath: '/cosas-a-tener-en-cuenta-modo-agencia',
     ogImagePath: OG_IMAGES.channels.path,
     ogImageAlt: OG_IMAGES.channels.alt,
     robots: 'index, follow',
   },
   '/responsabilidad-modo-agencia': {
-    title: 'Agency Mode Liability — BotVex API',
+    title: 'Agency Mode Ownership & Liability — BotVex API',
     description:
-      'Ownership, external server responsibility, and data governance terms for BotVex API Agency Mode integrations.',
+      'Clear ownership, external server responsibility, SLA boundaries, and client data governance terms for BotVex API Agency Mode deployments.',
+    keywords: [
+      'Agency Mode liability terms',
+      'external webhook server ownership',
+      'BotVex API SLA terms',
+    ],
     canonicalPath: '/responsabilidad-modo-agencia',
     ogImagePath: OG_IMAGES.channels.path,
     ogImageAlt: OG_IMAGES.channels.alt,
@@ -99,106 +151,173 @@ const ROUTE_DOC_META: Record<string, RouteSeoMeta> = {
   '/propiedad-intelectual-y-responsabilidad': {
     title: 'Intellectual Property & Liability — BotVex API',
     description:
-      'Intellectual property guidelines, content rights confirmation, and platform liability limits for BotVex API.',
+      'Review copyright ownership rules, catalog rights confirmation, DMCA procedures, and service liability limits for BotVex API and Search Link Core.',
+    keywords: [
+      'BotVex API intellectual property',
+      'catalog copyright guidelines',
+      'Search Link Core DMCA policy',
+    ],
     canonicalPath: '/propiedad-intelectual-y-responsabilidad',
     ogImagePath: OG_IMAGES.core.path,
     ogImageAlt: OG_IMAGES.core.alt,
     robots: 'index, follow',
   },
   '/documentacion-trafico': {
-    title: 'Traffic Control & Anti-Burst Security — BotVex API',
+    title: 'API Rate Limits & Anti-Burst Security — BotVex API',
     description:
-      'Configure per-minute, hourly, and daily rate limits, 3-layer anti-burst defense, and HMAC-SHA256 Quick Security.',
+      'Protect your catalog endpoints with per-minute, hourly, and daily traffic caps, 3-layer anti-burst defense, IP filtering, and HMAC-SHA256 Quick Security.',
+    keywords: [
+      'API rate limiting ecommerce',
+      'anti-burst bot protection',
+      'HMAC-SHA256 endpoint security',
+      'API traffic control',
+    ],
     canonicalPath: '/documentacion-trafico',
     ogImagePath: OG_IMAGES.channels.path,
     ogImageAlt: OG_IMAGES.channels.alt,
     robots: 'index, follow',
   },
   '/documentacion-edicion-de-imagenes': {
-    title: 'Express AI Image Editing Docs — BotVex API',
+    title: 'Express AI Product Photo Studio Docs — BotVex API',
     description:
-      'Replace and re-index any catalog product image with browser WebP compression, R2 updates, and instant AI remapping.',
+      'Upgrade messy or dark product photos into clean studio WebP shots in one click. Re-index AI metadata automatically while keeping live bot URLs intact.',
+    keywords: [
+      'AI product photo studio API',
+      'clean product photo background WebP',
+      'catalog image re-indexing',
+    ],
     canonicalPath: '/documentacion-edicion-de-imagenes',
     ogImagePath: OG_IMAGES.catalog.path,
     ogImageAlt: OG_IMAGES.catalog.alt,
     robots: 'index, follow',
   },
   '/documentacion-extraccion-de-catalogo': {
-    title: 'Catalog Extraction & Storage Docs — BotVex API',
+    title: 'Extract Store URLs to WebP JSON APIs — BotVex Docs',
     description:
-      'Extract product images from websites or local folders, optimize to WebP, store on R2, and index with multi-agent AI.',
+      'Crawl Shopify, WooCommerce, and custom store URLs or upload local image batches. Compress automatically to 1024 px WebP on edge R2 CDN with AI indexing.',
+    keywords: [
+      'Shopify catalog scraper API',
+      'WooCommerce image extractor API',
+      'store URL to WebP JSON API',
+      'R2 product catalog storage',
+    ],
     canonicalPath: '/documentacion-extraccion-de-catalogo',
     ogImagePath: OG_IMAGES.catalog.path,
     ogImageAlt: OG_IMAGES.catalog.alt,
     robots: 'index, follow',
   },
   '/manual-de-implementacion': {
-    title: 'No-Code Implementation Manual — BotVex API',
+    title: 'Connect Store APIs to WhatsApp & n8n — BotVex Docs',
     description:
-      'Step-by-step guide to connect BotVex API JSON endpoints with n8n, Make, ManyChat, WhatsApp, Instagram, and Telegram.',
+      'Step-by-step OpenAPI 3.1.0 & REST guide to send WebP product cards in WhatsApp, Instagram, Telegram, n8n, Make, ManyChat & Custom GPT Actions in minutes.',
+    keywords: [
+      'n8n HTTP request product catalog',
+      'Make ecommerce bot API',
+      'ManyChat product cards JSON',
+      'WhatsApp catalog bot API',
+      'OpenAPI 3.1.0 catalog schema',
+      'ChatGPT Actions product API',
+    ],
     canonicalPath: '/manual-de-implementacion',
     ogImagePath: OG_IMAGES.channels.path,
     ogImageAlt: OG_IMAGES.channels.alt,
     robots: 'index, follow',
   },
   '/documentacion-suscripciones': {
-    title: 'Subscriptions & Billing Docs — BotVex API',
+    title: 'Billing, Monthly Quotas & Upgrades — BotVex API',
     description:
-      'Understand how BotVex API subscription tiers, monthly request quotas, AI queries, and plan upgrades operate.',
+      'Learn how BotVex API monthly billing cycles, WebP image quotas, 1k–150k API request limits, daily AI chat caps, and zero-overage 429 protections work.',
+    keywords: [
+      'BotVex API billing',
+      'monthly API request quotas',
+      'zero overage HTTP 429 protection',
+      'BotVex AI daily limits',
+    ],
     canonicalPath: '/documentacion-suscripciones',
     ogImagePath: OG_IMAGES.plans.path,
     ogImageAlt: OG_IMAGES.plans.alt,
     robots: 'index, follow',
   },
   '/search-link-core': {
-    title: 'Search Link Core — Official Company Profile',
+    title: 'Search Link Core — Visual Catalog AI Infrastructure',
     description:
-      'Meet Search Link Core, the technology company powering BotVex API and BotVex AI visual catalog infrastructure.',
+      'Meet Search Link Core, the engineering company behind BotVex API and BotVex AI powering multi-agent visual extraction and edge WebP delivery worldwide.',
+    keywords: [
+      'Search Link Core',
+      'BotVex API company',
+      'BotVex AI visual catalog infrastructure',
+      'conversational commerce API platform',
+    ],
     canonicalPath: '/search-link-core',
     ogImagePath: OG_IMAGES.core.path,
     ogImageAlt: OG_IMAGES.core.alt,
     robots: 'index, follow',
   },
   '/documentacion-plan-gratuito': {
-    title: 'Free Plan Documentation — BotVex API',
+    title: 'Free Plan ($0/mo): Quotas & Specs — BotVex API',
     description:
-      'Full technical specifications for the BotVex API Free Plan: 20 images, 3 services, 1,000 monthly API requests.',
+      'Start free with no card required: 20 WebP catalog images, 3 active REST services, 1,000 monthly API requests, and 5 daily BotVex AI catalog queries.',
+    keywords: [
+      'BotVex API Free plan',
+      'free visual catalog API $0',
+      'test WhatsApp product bot free',
+    ],
     canonicalPath: '/documentacion-plan-gratuito',
     ogImagePath: OG_IMAGES.plans.path,
     ogImageAlt: OG_IMAGES.plans.alt,
     robots: 'index, follow',
   },
   '/documentacion-plan-plus': {
-    title: 'Plus Plan Documentation — BotVex API',
+    title: 'Plus Plan ($9/mo): Quotas & Specs — BotVex API',
     description:
-      'Technical specs for BotVex API Plus: 80 images, 5 services, 8,000 monthly API requests, and Agency Mode sync.',
+      'Ideal starter tier for active stores: 80 WebP images, 5 services, 8,000 monthly API requests, 12 monthly AI image edits, and HMAC Quick Security.',
+    keywords: [
+      'BotVex API Plus plan',
+      '$9 ecommerce bot API',
+      'starter WebP catalog API',
+    ],
     canonicalPath: '/documentacion-plan-plus',
     ogImagePath: OG_IMAGES.plans.path,
     ogImageAlt: OG_IMAGES.plans.alt,
     robots: 'index, follow',
   },
   '/documentacion-plan-plus-max': {
-    title: 'Plus+ Plan Documentation — BotVex API',
+    title: 'Plus+ Plan ($15/mo): Quotas & Specs — BotVex API',
     description:
-      'Technical specs for BotVex API Plus+: 160 images, 10 services, 25,000 monthly API requests, and 50 daily AI chats.',
+      'Built for growing daily catalogs: 160 WebP images, 10 active services, 25,000 monthly API requests, 30 monthly AI edits, and 50 daily BotVex AI chats.',
+    keywords: [
+      'BotVex API Plus+ plan',
+      '$15 visual catalog API',
+      '25000 monthly requests bot API',
+    ],
     canonicalPath: '/documentacion-plan-plus-max',
     ogImagePath: OG_IMAGES.plans.path,
     ogImageAlt: OG_IMAGES.plans.alt,
     robots: 'index, follow',
   },
   '/documentacion-plan-pro': {
-    title: 'Pro Plan Documentation — BotVex API',
+    title: 'Pro Plan ($29/mo): Quotas & Specs — BotVex API',
     description:
-      'Technical specs for BotVex API Pro: 350 images, 20 services, 75,000 monthly API requests, and 120 daily AI chats.',
+      'High-volume bot performance: 350 WebP images, 20 services, 75,000 monthly API requests, 40 req/s anti-burst protection, and 120 daily AI queries.',
+    keywords: [
+      'BotVex API Pro plan',
+      '$29 high traffic bot API',
+      '75000 requests product catalog API',
+    ],
     canonicalPath: '/documentacion-plan-pro',
     ogImagePath: OG_IMAGES.plans.path,
     ogImageAlt: OG_IMAGES.plans.alt,
     robots: 'index, follow',
   },
   '/documentacion-plan-pro-max': {
-    title: 'Pro+ Plan Documentation — BotVex API',
+    title: 'Pro+ Plan ($49/mo): Quotas & Specs — BotVex API',
     description:
-      'Technical specs for BotVex API Pro+: 600 images, 50 services, 150,000 monthly API requests, and 250 daily AI chats.',
+      'Maximum capacity for agencies and high-load stores: 600 WebP images, 50 services, 150,000 monthly API requests, 60 req/s burst, and 250 daily AI chats.',
+    keywords: [
+      'BotVex API Pro+ plan',
+      '$49 agency catalog API',
+      '150000 requests REST JSON API',
+    ],
     canonicalPath: '/documentacion-plan-pro-max',
     ogImagePath: OG_IMAGES.plans.path,
     ogImageAlt: OG_IMAGES.plans.alt,
@@ -229,6 +348,14 @@ const ALIAS_TO_CANONICAL_PATH: Record<string, string> = {
   '/cookie-policies': '/politicas-de-cookies',
   '/cookie-policy': '/politicas-de-cookies',
   '/cookies': '/politicas-de-cookies',
+
+  '/politica-de-reembolso': '/politicas-de-reembolso',
+  '/reembolsos': '/politicas-de-reembolso',
+  '/reembolso': '/politicas-de-reembolso',
+  '/refund-policy': '/politicas-de-reembolso',
+  '/refund-policies': '/politicas-de-reembolso',
+  '/refunds': '/politicas-de-reembolso',
+  '/refund': '/politicas-de-reembolso',
 
   '/modo-desarrollador': '/modo-agencia',
   '/agency-mode': '/modo-agencia',
@@ -371,9 +498,19 @@ const PLANS_ALIASES = new Set([
 ]);
 
 const HOME_META: RouteSeoMeta = {
-  title: 'BotVex API — Turn Web Catalogs into Clean JSON APIs',
+  title: 'BotVex API — Turn Store Catalogs into AI Bot APIs',
   description:
-    'Extract any store catalog into ultra-fast WebP JSON APIs with multi-agent AI. Built for WhatsApp, Instagram, n8n & Make. Start free at $0/mo.',
+    'Convert any store URL or product batch into fast WebP JSON APIs with multi-agent AI. Connect WhatsApp, Instagram, Telegram, n8n & Make. Start free at $0/mo.',
+  keywords: [
+    'visual catalog API',
+    'store URL to JSON API',
+    'WebP product API',
+    'WhatsApp catalog bot API',
+    'n8n ecommerce API',
+    'Make product catalog integration',
+    'multi-agent AI catalog indexing',
+    'BotVex API',
+  ],
   canonicalPath: '/',
   ogImagePath: OG_IMAGES.home.path,
   ogImageAlt: OG_IMAGES.home.alt,
@@ -383,7 +520,14 @@ const HOME_META: RouteSeoMeta = {
 const PLANS_META: RouteSeoMeta = {
   title: 'Plans & Pricing ($0–$49/mo) — BotVex API',
   description:
-    'Compare BotVex API Free ($0), Plus ($9), Plus+ ($15), Pro ($29) & Pro+ ($49) plans: scale WebP storage, REST API requests, and AI tools.',
+    'Start free with no credit card ($0/mo) or scale up to 150,000 API requests, 600 WebP images, and 250 daily AI chats. Compare Free, Plus, Plus+, Pro & Pro+.',
+  keywords: [
+    'BotVex API pricing',
+    'visual catalog API plans',
+    'free product catalog API $0',
+    'WebP catalog storage pricing',
+    'bot API subscription tiers',
+  ],
   canonicalPath: '/planes',
   ogImagePath: OG_IMAGES.plans.path,
   ogImageAlt: OG_IMAGES.plans.alt,
@@ -391,9 +535,15 @@ const PLANS_META: RouteSeoMeta = {
 };
 
 const IMAGE_BANK_META: RouteSeoMeta = {
-  title: 'Public Image Bank — BotVex API',
+  title: 'Free Studio Product Image Bank & AI — BotVex API',
   description:
-    'Search royalty-free stock product photos and generate custom studio visuals powered by Cloudflare Flux inside BotVex API.',
+    'Search royalty-free stock product photos and generate custom WebP studio visuals powered by Cloudflare Flux inside BotVex API—ready for any bot endpoint.',
+  keywords: [
+    'free product image bank',
+    'AI studio product generator',
+    'royalty-free catalog photos',
+    'Cloudflare Flux product images',
+  ],
   canonicalPath: '/banco-publico',
   ogImagePath: OG_IMAGES.catalog.path,
   ogImageAlt: OG_IMAGES.catalog.alt,
@@ -488,6 +638,7 @@ const LEGAL_DOC_PATHS = new Set([
   '/terminos-y-condiciones',
   '/politicas-de-contenido',
   '/politicas-de-cookies',
+  '/politicas-de-reembolso',
   '/propiedad-intelectual-y-responsabilidad',
   '/responsabilidad-modo-agencia',
 ]);
@@ -682,15 +833,22 @@ export function buildRouteJsonLd(
 
   const graph: Array<Record<string, unknown>> = [organizationNode, websiteNode, breadcrumb];
 
+  const routeKeywords =
+    meta.keywords && meta.keywords.length > 0 ? meta.keywords.join(', ') : undefined;
+
   if (meta.canonicalPath === '/') {
     graph.push(
-      softwareNode,
+      {
+        ...softwareNode,
+        ...(routeKeywords ? { keywords: routeKeywords } : {}),
+      },
       {
         '@type': 'WebPage',
         '@id': `${canonicalUrl}#webpage`,
         url: canonicalUrl,
         name: meta.title,
         description: meta.description,
+        ...(routeKeywords ? { keywords: routeKeywords } : {}),
         isPartOf: { '@id': websiteId },
         about: { '@id': softwareId },
         mainEntity: { '@id': softwareId },
@@ -725,6 +883,7 @@ export function buildRouteJsonLd(
       url: canonicalUrl,
       name: meta.title,
       description: meta.description,
+      ...(routeKeywords ? { keywords: routeKeywords } : {}),
       isPartOf: { '@id': websiteId },
       mainEntity: { '@id': softwareId },
       primaryImageOfPage: {
@@ -742,6 +901,7 @@ export function buildRouteJsonLd(
       url: canonicalUrl,
       name: meta.title,
       description: meta.description,
+      ...(routeKeywords ? { keywords: routeKeywords } : {}),
       isPartOf: { '@id': websiteId },
       mainEntity: { '@id': organizationId },
       primaryImageOfPage: {
@@ -760,6 +920,7 @@ export function buildRouteJsonLd(
         '@id': `${canonicalUrl}#article`,
         headline: meta.title,
         description: meta.description,
+        ...(routeKeywords ? { keywords: routeKeywords } : {}),
         url: canonicalUrl,
         image: fullImageUrl,
         author: { '@id': organizationId },
@@ -817,6 +978,7 @@ export function buildRouteJsonLd(
         '@id': `${canonicalUrl}#article`,
         headline: meta.title,
         description: meta.description,
+        ...(routeKeywords ? { keywords: routeKeywords } : {}),
         url: canonicalUrl,
         image: fullImageUrl,
         author: { '@id': organizationId },
@@ -840,6 +1002,7 @@ export function buildRouteJsonLd(
       url: canonicalUrl,
       name: meta.title,
       description: meta.description,
+      ...(routeKeywords ? { keywords: routeKeywords } : {}),
       isPartOf: { '@id': websiteId },
       publisher: { '@id': organizationId },
       primaryImageOfPage: {
@@ -856,6 +1019,7 @@ export function buildRouteJsonLd(
       '@id': `${canonicalUrl}#article`,
       headline: meta.title,
       description: meta.description,
+      ...(routeKeywords ? { keywords: routeKeywords } : {}),
       url: canonicalUrl,
       image: fullImageUrl,
       author: { '@id': organizationId },
@@ -905,6 +1069,14 @@ export function injectRouteSeoMeta(
   const escapedImageAttr = escapeHtmlAttr(fullImageUrl);
   const escapedImageAltAttr = escapeHtmlAttr(meta.ogImageAlt);
 
+  const isArticleRoute =
+    meta.canonicalPath !== '/' &&
+    meta.canonicalPath !== '/planes' &&
+    meta.canonicalPath !== '/search-link-core' &&
+    meta.canonicalPath !== '/banco-publico' &&
+    meta.canonicalPath !== '/login' &&
+    !LEGAL_DOC_PATHS.has(meta.canonicalPath);
+
   let updated = html
     .replace(/<title>[\s\S]*?<\/title>/i, `<title>${escapedTitle}</title>`)
     .replace(
@@ -920,6 +1092,10 @@ export function injectRouteSeoMeta(
       `<meta property="og:description" content="${escapedDescAttr}" />`,
     )
     .replace(
+      /<meta\s+property="og:type"\s+content="[^"]*"\s*\/?>/i,
+      `<meta property="og:type" content="${isArticleRoute ? 'article' : 'website'}" />`,
+    )
+    .replace(
       /<meta\s+name="twitter:card"\s+content="[^"]*"\s*\/?>/i,
       `<meta name="twitter:card" content="summary_large_image" />`,
     );
@@ -929,6 +1105,7 @@ export function injectRouteSeoMeta(
     .replace(/\s*<meta\s+name="robots"\s+content="[^"]*"\s*\/?>/gi, '')
     .replace(/\s*<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>/gi, '')
     .replace(/\s*<meta\s+property="og:site_name"\s+content="[^"]*"\s*\/?>/gi, '')
+    .replace(/\s*<meta\s+property="og:locale(?::alternate)?"\s+content="[^"]*"\s*\/?>/gi, '')
     .replace(/\s*<meta\s+property="og:url"\s+content="[^"]*"\s*\/?>/gi, '')
     .replace(/\s*<meta\s+property="og:image(?::[a-z_]+)?"\s+content="[^"]*"\s*\/?>/gi, '')
     .replace(/\s*<meta\s+name="twitter:(?:title|description|image(?::alt)?)"\s+content="[^"]*"\s*\/?>/gi, '')
@@ -944,6 +1121,9 @@ export function injectRouteSeoMeta(
     `    <meta name="robots" content="${meta.robots}" />`,
     `    <link rel="canonical" href="${escapedUrlAttr}" />`,
     `    <meta property="og:site_name" content="BotVex API" />`,
+    `    <meta property="og:locale" content="en_US" />`,
+    `    <meta property="og:locale:alternate" content="es_ES" />`,
+    `    <meta property="og:locale:alternate" content="pt_BR" />`,
     `    <meta property="og:url" content="${escapedUrlAttr}" />`,
     `    <meta property="og:image" content="${escapedImageAttr}" />`,
     ...(isHttps

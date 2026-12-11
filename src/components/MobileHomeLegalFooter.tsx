@@ -47,6 +47,7 @@ export function MobileHomeLegalFooter({
     { id: 'privacy', label: t.menu.privacyAndUse },
     { id: 'terms', label: t.menu.termsAndConditions },
     { id: 'cookies', label: t.menu.cookiePolicies },
+    { id: 'refund', label: t.menu.refundPolicies },
     { id: 'liability', label: t.menu.intellectualPropertyAndLiability },
     { id: 'agency-liability', label: t.menu.agencyModeLiability },
   ];

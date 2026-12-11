@@ -5857,6 +5857,14 @@ export default function App() {
               fromDashboard: plansReturnToDashboardRef.current,
             })
           }
+          isAuthenticated={Boolean(authUser)}
+          currentPlanTier={accountPlanTier}
+          onRequireAuth={openAuthFlow}
+          onBillingUpdated={async () => {
+            if (authUserRef.current) {
+              await syncAccountWorkspaceFromServer(authUserRef.current);
+            }
+          }}
         />
       ) : showWelcomeSurvey ? (
         <WelcomeSurveyOverlay
@@ -6840,6 +6848,14 @@ export default function App() {
           !isMobileImageBankActive
         }
         onOpenDocumentation={(docId) => openDocumentationRoute(docId)}
+        isAuthenticated={Boolean(authUser)}
+        currentPlanTier={accountPlanTier}
+        onRequireAuth={openAuthFlow}
+        onBillingUpdated={async () => {
+          if (authUserRef.current) {
+            await syncAccountWorkspaceFromServer(authUserRef.current);
+          }
+        }}
       />
       </div>
 

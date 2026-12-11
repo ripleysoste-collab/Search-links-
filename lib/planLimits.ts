@@ -411,6 +411,16 @@ function readJwtExpMs(token: string): number | null {
   }
 }
 
+export function invalidateVerifiedTokenCacheForUser(userId: string): void {
+  const cleanUserId = (userId || '').trim();
+  if (!cleanUserId) return;
+  for (const [tokenHash, entry] of verifiedTokenCache.entries()) {
+    if (entry.userId === cleanUserId) {
+      verifiedTokenCache.delete(tokenHash);
+    }
+  }
+}
+
 export async function verifySupabaseBearerUser(
   headers: IncomingHttpHeaders,
 ): Promise<AuthenticatedRequestUser | null> {

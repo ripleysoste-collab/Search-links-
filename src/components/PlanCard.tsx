@@ -131,17 +131,28 @@ export function usePlanCatalog(): PlanCardVisualConfig[] {
 interface PlanCardProps {
   plan: PlanCardVisualConfig;
   selected?: boolean;
-  onSelect?: (planId: PlanCardId) => void;
+  isCurrentPlan?: boolean;
+  isLoading?: boolean;
+  feedbackMessage?: string | null;
+  feedbackTone?: 'info' | 'success' | 'error';
+  onSelect?: (planId: PlanCardId, planName: string) => void;
   className?: string;
 }
 
 export function PlanCard({
   plan,
   selected = false,
+  isCurrentPlan = false,
+  isLoading = false,
+  feedbackMessage = null,
+  feedbackTone = 'info',
   onSelect,
   className = '',
 }: PlanCardProps) {
   const { t } = useI18n();
+  const displayNotice =
+    feedbackMessage ??
+    (selected ? t.plans.getPlanPendingNotice(plan.name) : null);
 
   return (
     <article
@@ -200,19 +211,34 @@ export function PlanCard({
       <div className="relative z-10 mt-5 pt-4 border-t border-slate-900/[0.06]">
         <button
           type="button"
-          onClick={() => onSelect?.(plan.id)}
-          aria-pressed={selected}
-          className="inline-flex items-center justify-center rounded-full bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white text-[12px] font-medium leading-none px-4 py-2 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
+          onClick={() => onSelect?.(plan.id, plan.name)}
+          disabled={isLoading}
+          aria-pressed={selected || isCurrentPlan}
+          className={`inline-flex items-center justify-center rounded-full text-[12px] font-medium leading-none px-4 py-2 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:opacity-65 disabled:cursor-wait ${
+            isCurrentPlan
+              ? 'bg-slate-900 text-white hover:bg-slate-800 focus-visible:ring-slate-900'
+              : 'bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white focus-visible:ring-blue-600'
+          }`}
         >
-          {t.plans.getPlanLabel}
+          {isLoading
+            ? t.plans.openingCheckoutLabel
+            : isCurrentPlan
+              ? t.plans.currentPlanLabel
+              : t.plans.getPlanLabel}
         </button>
 
-        {selected && (
+        {displayNotice && (
           <p
             role="status"
-            className="mt-2.5 text-[12px] leading-relaxed text-slate-500"
+            className={`mt-2.5 text-[12px] leading-relaxed ${
+              feedbackTone === 'success'
+                ? 'text-emerald-700 font-medium'
+                : feedbackTone === 'error'
+                  ? 'text-rose-700'
+                  : 'text-slate-600'
+            }`}
           >
-            {t.plans.getPlanPendingNotice(plan.name)}
+            {displayNotice}
           </p>
         )}
       </div>

@@ -11,6 +11,7 @@ import { IMPLEMENTATION_GUIDE_DOC_CONTENT } from '../data/implementationGuideDoc
 import { INTELLECTUAL_PROPERTY_DOC_CONTENT } from '../data/intellectualPropertyDocContent';
 import { PLAN_DOCS_CONTENT, type PlanDocId } from '../data/planDocsContent';
 import { PRIVACY_POLICY_CONTENT } from '../data/privacyPolicyContent';
+import { REFUND_POLICY_CONTENT } from '../data/refundPolicyContent';
 import { SUBSCRIPTIONS_DOC_CONTENT } from '../data/subscriptionsDocContent';
 import { COMPANY_DOC_CONTENT } from '../data/companyDocContent';
 import { TERMS_AND_CONDITIONS_CONTENT } from '../data/termsContent';
@@ -23,6 +24,7 @@ export type LegalDocId =
   | 'terms'
   | 'content'
   | 'cookies'
+  | 'refund'
   | 'agency'
   | 'agency-guide'
   | 'agency-liability'
@@ -91,6 +93,10 @@ const DOC_LINK_PHRASES: Array<{ phrase: string; docId: LegalDocId }> = [
   { phrase: 'Política de cookies', docId: 'cookies' },
   { phrase: 'Cookie Policies', docId: 'cookies' },
   { phrase: 'Cookie Policy', docId: 'cookies' },
+  { phrase: 'Políticas de reembolso', docId: 'refund' },
+  { phrase: 'Política de reembolso', docId: 'refund' },
+  { phrase: 'Refund Policies', docId: 'refund' },
+  { phrase: 'Refund Policy', docId: 'refund' },
   { phrase: 'Modo Agencia', docId: 'agency' },
   { phrase: 'Agency Mode', docId: 'agency' },
   { phrase: 'Modo Agência', docId: 'agency' },
@@ -192,7 +198,9 @@ export function LegalDocumentPage({
             ? CONTENT_POLICY_CONTENT[locale]
             : docId === 'cookies'
               ? COOKIE_POLICY_CONTENT[locale]
-              : docId === 'agency'
+              : docId === 'refund'
+                ? REFUND_POLICY_CONTENT[locale]
+                : docId === 'agency'
                 ? AGENCY_MODE_DOC_CONTENT[locale]
                 : docId === 'agency-guide'
                   ? AGENCY_GUIDE_DOC_CONTENT[locale]
@@ -278,6 +286,7 @@ export function LegalDocumentPage({
     { id: 'privacy', label: t.menu.privacyAndUse },
     { id: 'terms', label: t.menu.termsAndConditions },
     { id: 'cookies', label: t.menu.cookiePolicies },
+    { id: 'refund', label: t.menu.refundPolicies },
     { id: 'liability', label: t.menu.intellectualPropertyAndLiability },
     { id: 'agency-liability', label: t.menu.agencyModeLiability },
   ];

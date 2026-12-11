@@ -1198,8 +1198,8 @@ function UrlSearchExtractionSection({
           Search any store link. Extract every product cleanly.
         </h2>
         <p className="text-[14.5px] sm:text-[15.5px] leading-[1.6] text-slate-600">
-          Paste a website address and watch Search Link locate, isolate, and
-          organize high-resolution storefront photography automatically.
+          Paste any Shopify, WooCommerce, or custom storefront URL and watch BotVex API locate, isolate, and
+          organize high-resolution product photography automatically.
         </p>
       </div>
 
@@ -2148,6 +2148,7 @@ const FOOTER_LEGAL_LINKS: Array<{ id: LegalDocId; label: string }> = [
   { id: 'terms', label: 'Terms & Conditions' },
   { id: 'content', label: 'Content Policy' },
   { id: 'cookies', label: 'Cookie Policy' },
+  { id: 'refund', label: 'Refund Policy' },
   { id: 'liability', label: 'Intellectual Property & Liability' },
   { id: 'agency-liability', label: 'Agency Mode Liability' },
   { id: 'company', label: 'Search Link Core (Company)' },
@@ -2381,34 +2382,58 @@ export function DashboardPresentationPage({
             aria-label="Documentation and legal navigation"
             className="hidden md:flex items-center gap-6 lg:gap-7 text-[13.5px] font-medium text-slate-600"
           >
-            <button
-              type="button"
-              onClick={() => onOpenDocumentation('implementation-guide')}
-              className="py-2 hover:text-slate-950 hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:underline"
+            <a
+              href={getCanonicalLegalDocPath('implementation-guide')}
+              onClick={(e) => {
+                e.preventDefault();
+                onOpenDocumentation('implementation-guide');
+              }}
+              className="py-2 hover:text-slate-950 hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:underline"
             >
               Guides
-            </button>
-            <button
-              type="button"
-              onClick={() => onOpenDocumentation('subscriptions')}
-              className="py-2 hover:text-slate-950 hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:underline"
+            </a>
+            {onOpenPlans && (
+              <a
+                href={PLANS_PATH}
+                onClick={(e) => {
+                  e.preventDefault();
+                  onOpenPlans();
+                }}
+                className="py-2 hover:text-slate-950 hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:underline"
+              >
+                Pricing
+              </a>
+            )}
+            <a
+              href={getCanonicalLegalDocPath('subscriptions')}
+              onClick={(e) => {
+                e.preventDefault();
+                onOpenDocumentation('subscriptions');
+              }}
+              className="py-2 hover:text-slate-950 hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:underline"
             >
               Quotas
-            </button>
-            <button
-              type="button"
-              onClick={() => onOpenDocumentation('privacy')}
-              className="py-2 hover:text-slate-950 hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:underline"
+            </a>
+            <a
+              href={getCanonicalLegalDocPath('privacy')}
+              onClick={(e) => {
+                e.preventDefault();
+                onOpenDocumentation('privacy');
+              }}
+              className="py-2 hover:text-slate-950 hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:underline"
             >
               Privacy
-            </button>
-            <button
-              type="button"
-              onClick={() => onOpenDocumentation('terms')}
-              className="py-2 hover:text-slate-950 hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:underline"
+            </a>
+            <a
+              href={getCanonicalLegalDocPath('terms')}
+              onClick={(e) => {
+                e.preventDefault();
+                onOpenDocumentation('terms');
+              }}
+              className="py-2 hover:text-slate-950 hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:underline"
             >
               Terms
-            </button>
+            </a>
           </nav>
 
           <div className="shrink-0 ml-auto md:ml-0">
@@ -2453,10 +2478,11 @@ export function DashboardPresentationPage({
                 </h1>
 
                 <p className="text-[15px] sm:text-[15.5px] leading-[1.65] text-slate-600 max-w-[44ch]">
-                  Turn any store link or product batch into structured, fast-loading
-                  catalogs stored in WebP. Connect one REST endpoint so automated
-                  bots deliver real product cards inside WhatsApp, Instagram,
-                  Telegram, Messenger, and Discord.
+                  Turn any Shopify, WooCommerce, or custom store link into a
+                  structured, fast-loading WebP JSON catalog API. Connect one REST
+                  endpoint to n8n, Make, or AI bots so customers receive real
+                  product cards on WhatsApp, Instagram, Telegram, Messenger, and
+                  Discord.
                 </p>
               </div>
 
@@ -2481,7 +2507,7 @@ export function DashboardPresentationPage({
               </div>
 
               <p className="text-[12px] text-slate-500">
-                REST JSON endpoints · WebP asset optimization · Multi-agent AI indexing
+                REST JSON & OpenAPI 3.1 · Edge WebP CDN · Free plan ($0/mo)
               </p>
             </motion.div>
 

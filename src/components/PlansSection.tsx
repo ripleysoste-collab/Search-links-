@@ -1,25 +1,44 @@
-import { useRef, useState } from 'react';
+import { useRef } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
+import type { PlanTier } from '../lib/accountActionsClient';
 import { useI18n } from '../lib/i18n';
-import { PlanCard, usePlanCatalog, type PlanCardId } from './PlanCard';
+import { usePaddlePlanCheckout } from '../lib/usePaddlePlanCheckout';
+import { PlanCard, usePlanCatalog } from './PlanCard';
 import type { LegalDocId } from './LegalDocumentPage';
 
 interface PlansSectionProps {
   visible: boolean;
   onOpenDocumentation: (docId: LegalDocId) => void;
+  isAuthenticated?: boolean;
+  currentPlanTier?: PlanTier;
+  onRequireAuth?: () => void;
+  onBillingUpdated?: () => Promise<void> | void;
 }
 
-export function PlansSection({ visible, onOpenDocumentation }: PlansSectionProps) {
+export function PlansSection({
+  visible,
+  onOpenDocumentation,
+  isAuthenticated = false,
+  currentPlanTier = 'free',
+  onRequireAuth,
+  onBillingUpdated,
+}: PlansSectionProps) {
   const { t } = useI18n();
   const shouldReduceMotion = useReducedMotion();
   const plans = usePlanCatalog();
-  const [selectedPlanId, setSelectedPlanId] = useState<PlanCardId | null>(null);
+  const {
+    activePlanCardId,
+    loadingPlanId,
+    feedback,
+    handleSelectPlan,
+  } = usePaddlePlanCheckout({
+    isAuthenticated,
+    currentPlanTier,
+    onRequireAuth,
+    onBillingUpdated,
+  });
   const trackRef = useRef<HTMLDivElement | null>(null);
-
-  const handleTogglePlan = (planId: PlanCardId) => {
-    setSelectedPlanId((prev) => (prev === planId ? null : planId));
-  };
 
   const scrollCarouselBy = (direction: -1 | 1) => {
     const el = trackRef.current;
@@ -77,8 +96,17 @@ export function PlansSection({ visible, onOpenDocumentation }: PlansSectionProps
               <PlanCard
                 key={plan.id}
                 plan={plan}
-                selected={selectedPlanId === plan.id}
-                onSelect={handleTogglePlan}
+                isCurrentPlan={activePlanCardId === plan.id}
+                isLoading={loadingPlanId === plan.id}
+                feedbackMessage={
+                  feedback?.planId === plan.id ? feedback.message : null
+                }
+                feedbackTone={
+                  feedback?.planId === plan.id ? feedback.tone : 'info'
+                }
+                onSelect={(planId, planName) =>
+                  void handleSelectPlan(planId, planName)
+                }
                 className="w-[330px] xl:w-[355px] shrink-0 snap-start lg:shadow-[0_22px_54px_-12px_rgba(0,0,0,0.45)]"
               />
             ))}
@@ -88,13 +116,22 @@ export function PlansSection({ visible, onOpenDocumentation }: PlansSectionProps
             aria-label={t.plans.docsSectionAria}
             className="mt-6 pt-5 border-t border-white/15 px-1 flex flex-col items-start"
           >
-            <button
-              type="button"
-              onClick={() => onOpenDocumentation('subscriptions')}
-              className="text-left text-[13.5px] font-medium text-sky-400 hover:text-sky-300 hover:underline decoration-sky-400/45 underline-offset-2 drop-shadow-[0_1px_6px_rgba(0,0,0,0.85)] transition-colors cursor-pointer focus-visible:outline-none focus-visible:underline"
-            >
-              {t.plans.subscriptionsDocLabel}
-            </button>
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+              <button
+                type="button"
+                onClick={() => onOpenDocumentation('subscriptions')}
+                className="text-left text-[13.5px] font-medium text-sky-400 hover:text-sky-300 hover:underline decoration-sky-400/45 underline-offset-2 drop-shadow-[0_1px_6px_rgba(0,0,0,0.85)] transition-colors cursor-pointer focus-visible:outline-none focus-visible:underline"
+              >
+                {t.plans.subscriptionsDocLabel}
+              </button>
+              <button
+                type="button"
+                onClick={() => onOpenDocumentation('refund')}
+                className="text-left text-[13.5px] font-medium text-sky-400 hover:text-sky-300 hover:underline decoration-sky-400/45 underline-offset-2 drop-shadow-[0_1px_6px_rgba(0,0,0,0.85)] transition-colors cursor-pointer focus-visible:outline-none focus-visible:underline"
+              >
+                {t.menu.refundPolicies}
+              </button>
+            </div>
 
             <ul className="mt-3 flex flex-col items-start gap-2">
               {(
