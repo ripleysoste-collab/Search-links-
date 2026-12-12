@@ -38,6 +38,7 @@ export type NotificationCategory =
   | 'billing_cancel_scheduled'
   | 'billing_payment_failed'
   | 'billing_plan_expired'
+  | 'billing_refund_requested'
   | 'billing_refund_processed'
   | 'platform_release';
 
@@ -606,6 +607,16 @@ function formatServerFeedItem(
         emoji: '🛡️',
         title: n.billingPlanExpiredTitle,
         body: n.billingPlanExpiredBody(previousPlanName),
+        createdAt: timestampMs,
+        actionRoute: CUSTOMER_PAYMENTS_DOC_PATH,
+      };
+    case 'billing_refund_requested':
+      return {
+        dedupeId: `srv:${item.id}`,
+        category: item.category,
+        emoji: '⏳',
+        title: n.billingRefundRequestedTitle,
+        body: n.billingRefundRequestedBody(previousPlanName),
         createdAt: timestampMs,
         actionRoute: CUSTOMER_PAYMENTS_DOC_PATH,
       };

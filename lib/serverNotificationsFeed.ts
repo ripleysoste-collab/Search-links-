@@ -19,6 +19,7 @@ export type ServerNotificationCategory =
   | 'billing_cancel_scheduled'
   | 'billing_payment_failed'
   | 'billing_plan_expired'
+  | 'billing_refund_requested'
   | 'billing_refund_processed';
 
 export interface ServerNotificationMeta {
@@ -359,6 +360,7 @@ export type BillingNotificationCategory = Extract<
   | 'billing_cancel_scheduled'
   | 'billing_payment_failed'
   | 'billing_plan_expired'
+  | 'billing_refund_requested'
   | 'billing_refund_processed'
 >;
 

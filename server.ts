@@ -2439,7 +2439,8 @@ async function startServer() {
     if (!authUser) {
       return res.status(401).json({ error: 'Inicia sesión para consultar tu cuota.' });
     }
-    const summary = await getUserQuotaSummary(authUser);
+    const freshUser = await reconcilePaddleSubscriptionIfNeeded(authUser);
+    const summary = await getUserQuotaSummary(freshUser);
     return res.json(summary);
   });
 

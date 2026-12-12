@@ -256,7 +256,8 @@ export function PlanesPage({
             </p>
             {(billingConfig?.configured ||
               billingStatus?.hasCustomerPortal ||
-              billingStatus?.hasActiveSubscription) && (
+              billingStatus?.hasActiveSubscription ||
+              billingStatus?.billingStatus === 'refund_pending') && (
               <div className="mt-2.5 space-y-2 text-[12px]">
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
                   {billingConfig?.environment === 'sandbox' &&
@@ -305,6 +306,12 @@ export function PlanesPage({
                       </button>
                     )}
 
+                  {billingStatus?.billingStatus === 'refund_pending' && (
+                    <span className="font-medium text-amber-700">
+                      {t.plans.refundPendingBanner}
+                    </span>
+                  )}
+
                   {billingStatus?.billingStatus === 'past_due' && (
                     <span className="font-medium text-rose-700">
                       {t.plans.pastDueBanner(
@@ -314,6 +321,7 @@ export function PlanesPage({
                   )}
 
                   {billingStatus?.billingStatus !== 'past_due' &&
+                    billingStatus?.billingStatus !== 'refund_pending' &&
                     billingStatus?.scheduledCancelAt && (
                       <span className="inline-flex flex-wrap items-center gap-x-3 gap-y-1 text-slate-600">
                         <span>

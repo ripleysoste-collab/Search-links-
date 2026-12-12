@@ -105,9 +105,9 @@ export const CUSTOMER_PAYMENTS_DOC_CONTENT: Record<
               retention: 'Bloqueadas si superan 20 imágenes o 3 servicios hasta liberar o re-suscribir',
             },
             {
-              category: 'Reembolso aprobado',
+              category: 'Reembolso solicitado o aprobado',
               collectedData: 'Se conservan en lectura salvo abuso/fraude grave',
-              processor: 'Suscripción desactivada al instante; cuenta vuelve a Plan Gratuito',
+              processor: 'Acceso pago suspendido al instante; cuenta vuelve a Plan Gratuito',
               retention: 'Bloqueadas si superan el tope gratuito hasta depurar o contratar plan',
             },
           ],
@@ -125,7 +125,7 @@ export const CUSTOMER_PAYMENTS_DOC_CONTENT: Record<
           'A quién se solicita: puedes pedir un reembolso directamente desde el enlace de gestión incluido en el correo de recibo de compra emitido por Paddle, o escribiendo al canal oficial de soporte de BotVex API indicando tu correo de cuenta y el identificador de la transacción.',
           'Quién procesa y devuelve el dinero: siempre es Paddle quien ejecuta el abono de vuelta hacia la misma tarjeta, cuenta PayPal o método de pago original. El reflejo bancario suele tardar entre 3 y 5 días hábiles (y excepcionalmente hasta 10 días hábiles según el banco emisor).',
           'Cuándo procede: aplica el derecho legal obligatorio de desistimiento de 14 días sobre la compra inicial para consumidores individuales (en la UE, EEE, Reino Unido y jurisdicciones equivalentes), cargos duplicados o errores técnicos verificables y fallas críticas no resueltas. Las renovaciones mensuales recurrentes ya cobradas no tienen devolución prorrateada por días no usados.',
-          'Efecto inmediato en la plataforma: en cuanto se aprueba un reembolso, Paddle revoca la suscripción de pago al instante y tu cuenta regresa de inmediato a los límites del Plan Gratuito.',
+          'Efecto inmediato en la plataforma: desde que se solicita o se aprueba un reembolso, el acceso del plan de pago se suspende de inmediato y tu cuenta regresa a los límites del Plan Gratuito (si el reembolso fuera rechazado manteniendo la suscripción activa, el plan se restablece automáticamente).',
         ],
       },
       {
@@ -247,9 +247,9 @@ export const CUSTOMER_PAYMENTS_DOC_CONTENT: Record<
               retention: 'Blocked while over 20 images or 3 services until trimmed or renewed',
             },
             {
-              category: 'Approved refund',
+              category: 'Requested or approved refund',
               collectedData: 'Kept readable absent severe abuse/fraud',
-              processor: 'Subscription deactivated immediately; account returns to Free tier',
+              processor: 'Paid access suspended immediately; account returns to Free tier',
               retention: 'Blocked while over Free limits until trimmed or upgraded',
             },
           ],
@@ -266,7 +266,7 @@ export const CUSTOMER_PAYMENTS_DOC_CONTENT: Record<
           'Where to request a refund: use the billing portal link inside your Paddle purchase receipt email, or write to official BotVex API support with your account email and transaction ID.',
           'Who issues the money: Paddle, as Merchant of Record, always processes approved refunds directly back to your original card, PayPal, or payment method. Bank posting typically takes 3 to 5 business days (up to 10 business days depending on your issuing bank).',
           'When refunds apply: eligible consumers receive the mandatory 14-day statutory withdrawal right on initial purchases (EU, EEA, UK, and equivalent jurisdictions), plus coverage for duplicate charges, verified billing errors, or unresolved critical failures. Recurring monthly charges already started are not refunded pro-rata for unused days.',
-          'Immediate account effect: once a refund is approved, Paddle immediately cancels the paid subscription and your account returns straight to Free tier limits.',
+          'Immediate account effect: as soon as a refund is requested or approved, paid plan access is suspended immediately and your account returns straight to Free tier limits (if a request is later rejected while the subscription remains active, paid access is restored).',
         ],
       },
       {
@@ -388,9 +388,9 @@ export const CUSTOMER_PAYMENTS_DOC_CONTENT: Record<
               retention: 'Bloqueados acima de 20 imagens ou 3 serviços até adequação ou renovação',
             },
             {
-              category: 'Reembolso aprovado',
+              category: 'Reembolso solicitado ou aprovado',
               collectedData: 'Mantidos em leitura salvo fraude ou abuso grave',
-              processor: 'Assinatura encerrada na hora; conta retorna ao Plano Gratuito',
+              processor: 'Acesso pago suspenso na hora; conta retorna ao Plano Gratuito',
               retention: 'Bloqueados acima do limite gratuito até adequação ou novo plano',
             },
           ],
@@ -407,7 +407,7 @@ export const CUSTOMER_PAYMENTS_DOC_CONTENT: Record<
           'Onde solicitar: pelo link do portal de cobrança no recibo da Paddle ou junto ao suporte oficial do BotVex API informando e-mail da conta e ID da transação.',
           'Quem realiza a devolução: sempre a Paddle, diretamente para o meio de pagamento original, com crédito bancário habitual em 3 a 5 dias úteis (até 10 dias úteis conforme o banco emissor).',
           'Quando se aplica: direito legal obrigatório na compra inicial de consumidor conforme sua jurisdição, cobranças duplicadas ou falhas técnicas críticas não solucionadas.',
-          'Efeito imediato na conta: aprovado o reembolso, a assinatura paga é desativada na hora e a conta volta aos limites do Plano Gratuito.',
+          'Efeito imediato na conta: assim que um reembolso é solicitado ou aprovado, os recursos pagos são suspensos na hora e a conta volta aos limites do Plano Gratuito (caso o pedido seja recusado com a assinatura ativa, o plano é restabelecido).',
         ],
       },
       {

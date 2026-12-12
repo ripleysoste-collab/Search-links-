@@ -53,7 +53,7 @@ export const REFUND_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocumen
         ],
         bullets: [
           'Cancelación de suscripción: detiene de inmediato las futuras renovaciones automáticas sin penalizaciones ni comisiones de salida. Conservas todas las capacidades y cuotas de tu plan pagado hasta el último día del ciclo vigente; al finalizar dicho ciclo, la cuenta vuelve automáticamente al Plan Gratuito.',
-          'Reembolso de un cargo realizado: implica la devolución monetaria de la transacción ya cobrada hacia tu medio de pago original. Al aprobarse un reembolso, la suscripción vinculada se desactiva de forma inmediata y la cuenta retorna a los límites del Plan Gratuito.',
+          'Reembolso de un cargo realizado: implica la devolución monetaria de la transacción ya cobrada hacia tu medio de pago original. Desde el momento en que se solicita o se aprueba un reembolso, los beneficios del plan pagado se suspenden de inmediato y la cuenta retorna a los límites del Plan Gratuito (restaurándose únicamente si la solicitud es rechazada y la suscripción continúa vigente).',
         ],
       },
       {
@@ -172,7 +172,7 @@ export const REFUND_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocumen
         ],
         bullets: [
           'Subscription cancellation: immediately stops future automatic monthly renewals with zero cancellation fees. You retain full access to your paid plan quotas and features until the end of your current already-paid billing cycle, after which your account automatically transitions back to the Free Plan.',
-          'Monetary refund: returns the charged transaction funds to your original payment method. When a refund is approved and processed, the linked paid subscription is deactivated immediately and account limits revert to the Free tier.',
+          'Monetary refund: returns the charged transaction funds to your original payment method. As soon as a refund is requested or approved, paid plan benefits are suspended immediately and account limits revert to the Free tier (paid access only resumes if the refund request is declined and the subscription remains active).',
         ],
       },
       {
@@ -291,7 +291,7 @@ export const REFUND_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocumen
         ],
         bullets: [
           'Cancelamento da assinatura: interrompe imediatamente futuras renovações automáticas sem multa nem taxas. Você mantém acesso integral ao plano pago até o término do ciclo já faturado, migrando automaticamente ao Plano Gratuito em seguida.',
-          'Reembolso de cobrança: devolve os valores de uma transação já efetuada ao método de pagamento original. Com a aprovação do reembolso, a assinatura paga vinculada é encerrada imediatamente e a conta retorna aos limites do Plano Gratuito.',
+          'Reembolso de cobrança: devolve os valores de uma transação já efetuada ao método de pagamento original. A partir do momento em que um reembolso é solicitado ou aprovado, os benefícios do plano pago são suspensos imediatamente e a conta retorna aos limites do Plano Gratuito (sendo restaurados apenas se o pedido for recusado e a assinatura seguir ativa).',
         ],
       },
       {

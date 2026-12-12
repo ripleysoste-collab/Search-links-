@@ -333,6 +333,8 @@ export interface TranslationDictionary {
     billingPaymentFailedBody: (planName: string, graceUntil?: string) => string;
     billingPlanExpiredTitle: string;
     billingPlanExpiredBody: (previousPlanName?: string) => string;
+    billingRefundRequestedTitle: string;
+    billingRefundRequestedBody: (previousPlanName?: string) => string;
     billingRefundProcessedTitle: string;
     billingRefundProcessedBody: (previousPlanName?: string) => string;
   };
@@ -889,6 +891,7 @@ export interface TranslationDictionary {
     scheduledDowngradeBanner: (targetPlanName: string, date: string | null) => string;
     scheduledCancelBanner: (date: string | null) => string;
     pastDueBanner: (date: string | null) => string;
+    refundPendingBanner: string;
     upgradePreviewPrompt: (targetName: string, amountLabel: string | null) => string;
     downgradePreviewPrompt: (currentName: string, targetName: string, date: string | null) => string;
     restorePreviewPrompt: (planName: string) => string;
@@ -2067,6 +2070,8 @@ const ES_DICTIONARY: TranslationDictionary = {
       date
         ? `Pago de renovación pendiente · actualiza tu tarjeta antes del ${date}.`
         : 'Pago de renovación pendiente · actualiza tu tarjeta en el portal.',
+    refundPendingBanner:
+      'Solicitud de reembolso en revisión · tu cuenta regresó al Plan Gratuito mientras se resuelve.',
     upgradePreviewPrompt: (targetName, amountLabel) =>
       amountLabel
         ? `Mejora inmediata a ${targetName}: cobro prorrateado hoy de ${amountLabel}.`
@@ -2327,6 +2332,11 @@ const ES_DICTIONARY: TranslationDictionary = {
       previousPlanName
         ? `Tu ciclo de ${previousPlanName} finalizó y tu cuenta volvió al plan Gratuito. Tus servicios e imágenes ya guardados siguen activos bajo las cuotas gratuitas.`
         : `Tu suscripción finalizó y tu cuenta volvió al plan Gratuito. Tus servicios e imágenes actuales siguen intactos bajo las cuotas gratuitas.`,
+    billingRefundRequestedTitle: 'Solicitud de reembolso recibida',
+    billingRefundRequestedBody: (previousPlanName) =>
+      previousPlanName
+        ? `Registramos tu solicitud de reembolso para ${previousPlanName}. Mientras se revisa, tu cuenta regresó de inmediato al plan Gratuito conservando tus servicios e imágenes.`
+        : `Registramos tu solicitud de reembolso. Mientras se revisa, tu cuenta regresó de inmediato al plan Gratuito conservando tus servicios e imágenes.`,
     billingRefundProcessedTitle: 'Reembolso aprobado',
     billingRefundProcessedBody: (previousPlanName) =>
       previousPlanName
@@ -3481,6 +3491,8 @@ const EN_DICTIONARY: TranslationDictionary = {
       date
         ? `Renewal payment failed · update card before ${date}.`
         : 'Renewal payment failed · update your payment method in the portal.',
+    refundPendingBanner:
+      'Refund request under review · your account returned to the Free plan while it settles.',
     upgradePreviewPrompt: (targetName, amountLabel) =>
       amountLabel
         ? `Immediate upgrade to ${targetName}: prorated charge today of ${amountLabel}.`
@@ -3741,6 +3753,11 @@ const EN_DICTIONARY: TranslationDictionary = {
       previousPlanName
         ? `Your ${previousPlanName} cycle ended and your account returned to Free. Your saved services and images remain active under Free limits.`
         : `Your subscription ended and your account returned to Free. Your existing services and images remain intact under Free limits.`,
+    billingRefundRequestedTitle: 'Refund request received',
+    billingRefundRequestedBody: (previousPlanName) =>
+      previousPlanName
+        ? `We received your refund request for ${previousPlanName}. While it is under review, your account returned immediately to Free while keeping your existing services and images.`
+        : `We received your refund request. While it is under review, your account returned immediately to Free while keeping your existing services and images.`,
     billingRefundProcessedTitle: 'Refund processed',
     billingRefundProcessedBody: (previousPlanName) =>
       previousPlanName
@@ -4897,6 +4914,8 @@ const PT_DICTIONARY: TranslationDictionary = {
       date
         ? `Falha na renovação · atualize seu cartão antes de ${date}.`
         : 'Falha na renovação · atualize seu método de pagamento no portal.',
+    refundPendingBanner:
+      'Solicitação de reembolso em análise · sua conta voltou ao Plano Gratuito enquanto é processada.',
     upgradePreviewPrompt: (targetName, amountLabel) =>
       amountLabel
         ? `Upgrade imediato para ${targetName}: cobrança proporcional hoje de ${amountLabel}.`
@@ -5157,6 +5176,11 @@ const PT_DICTIONARY: TranslationDictionary = {
       previousPlanName
         ? `Seu ciclo de ${previousPlanName} terminou e a conta voltou para o plano Gratuito. Seus serviços e imagens salvos seguem ativos sob as cotas gratuitas.`
         : `Sua assinatura terminou e a conta voltou para o plano Gratuito. Seus serviços e imagens atuais seguem intactos sob as cotas gratuitas.`,
+    billingRefundRequestedTitle: 'Solicitação de reembolso recebida',
+    billingRefundRequestedBody: (previousPlanName) =>
+      previousPlanName
+        ? `Recebemos sua solicitação de reembolso para ${previousPlanName}. Enquanto está em análise, sua conta voltou imediatamente ao plano Gratuito mantendo seus serviços e imagens.`
+        : `Recebemos sua solicitação de reembolso. Enquanto está em análise, sua conta voltou imediatamente ao plano Gratuito mantendo seus serviços e imagens.`,
     billingRefundProcessedTitle: 'Reembolso aprovado',
     billingRefundProcessedBody: (previousPlanName) =>
       previousPlanName
