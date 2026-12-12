@@ -1812,6 +1812,7 @@ interface PaddleWebhookEnvelope {
     id?: string;
     status?: string;
     action?: string;
+    type?: string;
     origin?: string;
     customer_id?: string | null;
     subscription_id?: string | null;
@@ -2356,13 +2357,52 @@ export async function processPaddleWebhookRequest(
     (data.action || '').trim().toLowerCase() === 'refund' &&
     (data.status || '').trim().toLowerCase() === 'approved'
   ) {
+    const refundSubId =
+      (typeof data.subscription_id === 'string' &&
+      PADDLE_SUB_REGEX.test(data.subscription_id.trim())
+        ? data.subscription_id.trim()
+        : null) ??
+      (typeof existingBilling.subscriptionId === 'string' &&
+      PADDLE_SUB_REGEX.test(existingBilling.subscriptionId.trim())
+        ? existingBilling.subscriptionId.trim()
+        : null);
+    const isPartialRefund =
+      (data.type || '').trim().toLowerCase() === 'partial';
+
+    if (refundSubId && !isPartialRefund && cleanEnv(process.env.PADDLE_API_KEY)) {
+      const subCheck = await paddleApiRequest<PaddleApiSubscription>({
+        method: 'GET',
+        path: `/subscriptions/${encodeURIComponent(refundSubId)}`,
+        timeoutMs: 8000,
+      });
+      if (
+        subCheck.ok &&
+        (subCheck.data.status || '').trim().toLowerCase() !== 'canceled'
+      ) {
+        if (subCheck.data.scheduled_change) {
+          await paddleApiRequest<PaddleApiSubscription>({
+            method: 'PATCH',
+            path: `/subscriptions/${encodeURIComponent(refundSubId)}`,
+            body: { scheduled_change: null },
+            timeoutMs: 8000,
+          }).catch(() => {});
+        }
+        await paddleApiRequest<PaddleApiSubscription>({
+          method: 'POST',
+          path: `/subscriptions/${encodeURIComponent(refundSubId)}/cancel`,
+          body: { effective_from: 'immediately' },
+          timeoutMs: 8000,
+        }).catch(() => {});
+      }
+    }
+
     await applyUserBillingUpdate({
       userId,
       nextPlanTier: 'free',
       billingPatch: {
         environment,
         customerId: data.customer_id ?? null,
-        subscriptionId: data.subscription_id ?? null,
+        subscriptionId: refundSubId,
         transactionId: data.transaction_id ?? null,
         status: 'refunded',
         scheduledCancelAt: null,
