@@ -13,6 +13,7 @@ interface AccountQuotaViewProps {
   userId: string;
   planTier: PlanTier;
   variant: 'desktop' | 'mobile';
+  onOpenPlans?: () => void;
 }
 
 interface QuotaMetricCardProps {
@@ -77,6 +78,7 @@ export function AccountQuotaView({
   userId,
   planTier,
   variant,
+  onOpenPlans,
 }: AccountQuotaViewProps) {
   const { t } = useI18n();
   const [activePlanTier, setActivePlanTier] = useState<PlanTier>(planTier);
@@ -365,6 +367,21 @@ export function AccountQuotaView({
           glowDelay="-4.8s"
         />
       </div>
+
+      {!isLoading && imagesConsumed > imagesPlanTotal && (
+        <p className="mt-4 text-[12px] text-slate-600 leading-relaxed">
+          {t.quota.overLimitImagesNotice(imagesConsumed, imagesPlanTotal)}
+          {onOpenPlans && (
+            <button
+              type="button"
+              onClick={onOpenPlans}
+              className="bg-transparent border-0 p-0 ml-1.5 font-semibold text-blue-600 hover:text-blue-700 hover:underline underline-offset-2 cursor-pointer"
+            >
+              {t.quota.viewPlansLink}
+            </button>
+          )}
+        </p>
+      )}
     </div>
   );
 }

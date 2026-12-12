@@ -270,6 +270,8 @@ export interface TranslationDictionary {
     imagesPlanTotalLabel: string;
     imagesEditedTotalLabel: string;
     editsPlanTotalLabel: string;
+    overLimitImagesNotice: (used: number, limit: number) => string;
+    viewPlansLink: string;
   };
   notifications: {
     title: string;
@@ -320,6 +322,19 @@ export interface TranslationDictionary {
     serverConnectedBody: (servicesCount: number, productsCount: number) => string;
     serverUpdatedTitle: string;
     serverUpdatedBody: (serviceName: string | undefined, servicesCount: number, productsCount: number) => string;
+    freePlanLabel: string;
+    billingPlanActivatedTitle: (planName: string) => string;
+    billingPlanActivatedBody: (planName: string, previousPlanName?: string) => string;
+    billingDowngradeScheduledTitle: (planName: string) => string;
+    billingDowngradeScheduledBody: (currentPlanName: string, nextPlanName: string, effectiveDate?: string) => string;
+    billingCancelScheduledTitle: string;
+    billingCancelScheduledBody: (currentPlanName: string, effectiveDate?: string) => string;
+    billingPaymentFailedTitle: string;
+    billingPaymentFailedBody: (planName: string, graceUntil?: string) => string;
+    billingPlanExpiredTitle: string;
+    billingPlanExpiredBody: (previousPlanName?: string) => string;
+    billingRefundProcessedTitle: string;
+    billingRefundProcessedBody: (previousPlanName?: string) => string;
   };
   auth: {
     acceptTermsLabel: string;
@@ -494,6 +509,8 @@ export interface TranslationDictionary {
     menuDeleteService: string;
     deleteServiceConfirmText: (name: string) => string;
     deleteServiceError: string;
+    servicesOverLimitNotice: (count: number, max: number) => string;
+    viewPlansLink: string;
     menuTraffic: string;
     menuEdit: string;
     editTitle: string;
@@ -861,6 +878,27 @@ export interface TranslationDictionary {
     manageBillingLabel: string;
     openPortalLinkLabel: string;
     sandboxBadgeLabel: string;
+    confirmTextAction: string;
+    applyingChangeLabel: string;
+    cancelSubscriptionLink: string;
+    resumePlanLink: string;
+    keepCurrentPlanLink: string;
+    viewPlansLink: string;
+    scheduledTargetBadge: (date: string | null) => string;
+    scheduledDowngradeBanner: (targetPlanName: string, date: string | null) => string;
+    scheduledCancelBanner: (date: string | null) => string;
+    pastDueBanner: (date: string | null) => string;
+    upgradePreviewPrompt: (targetName: string, amountLabel: string | null) => string;
+    downgradePreviewPrompt: (currentName: string, targetName: string, date: string | null) => string;
+    restorePreviewPrompt: (planName: string) => string;
+    cancelPromptText: (currentName: string, date: string | null) => string;
+    cancelAlreadyScheduledNotice: (date: string | null) => string;
+    changeUpgradedSuccess: (targetName: string) => string;
+    changeDowngradeScheduledSuccess: (targetName: string, date: string | null) => string;
+    changeRestoredSuccess: (planName: string) => string;
+    cancelScheduledSuccess: (date: string | null) => string;
+    resumedSuccess: (planName: string) => string;
+    customerPaymentsDocLabel: string;
     freeAlreadyNotice: string;
     freeCancelViaPortalNotice: string;
     checkoutActivatedNotice: (planName: string) => string;
@@ -1295,6 +1333,9 @@ const ES_DICTIONARY: TranslationDictionary = {
     imagesPlanTotalLabel: 'Total de imágenes del plan',
     imagesEditedTotalLabel: 'Imágenes editadas en total',
     editsPlanTotalLabel: 'Total de ediciones del plan',
+    overLimitImagesNotice: (used, limit) =>
+      `Conservas ${used.toLocaleString()} imágenes activas (límite del plan actual: ${limit.toLocaleString()}). Ninguna se borra ni se apaga; para subir nuevas libera espacio o amplía tu plan.`,
+    viewPlansLink: 'Ver planes',
   },
   auth: {
     acceptTermsLabel: 'Acepto los términos y políticas de privacidad de BotVex API.',
@@ -1643,6 +1684,9 @@ const ES_DICTIONARY: TranslationDictionary = {
     deleteServiceConfirmText: (name) =>
       `¿Eliminar "${name}"? Se borrarán su API Key y productos publicados de forma permanente.`,
     deleteServiceError: 'No se pudo eliminar el servicio. Intenta de nuevo.',
+    servicesOverLimitNotice: (count, max) =>
+      `Conservas ${count} servicios activos (límite actual: ${max}). Siguen funcionando; para crear uno nuevo libera espacio o amplía tu plan.`,
+    viewPlansLink: 'Ver planes',
     apiHelpLink: 'Ayuda',
     apiHelpTitle: 'Ayuda',
     apiHelpCloseAria: 'Cerrar ayuda de API',
@@ -1998,12 +2042,65 @@ const ES_DICTIONARY: TranslationDictionary = {
     getPlanLabel: 'Obtener',
     currentPlanLabel: 'Plan actual',
     openingCheckoutLabel: 'Abriendo pago...',
-    manageBillingLabel: 'Gestionar facturación / Cancelar',
+    manageBillingLabel: 'Gestionar facturación',
     openPortalLinkLabel: 'Abrir portal de Paddle',
     sandboxBadgeLabel: 'Modo pruebas Sandbox',
+    confirmTextAction: 'Confirmar',
+    applyingChangeLabel: 'Aplicando...',
+    cancelSubscriptionLink: 'Cancelar suscripción',
+    resumePlanLink: 'Reanudar plan',
+    keepCurrentPlanLink: 'Conservar plan actual',
+    viewPlansLink: 'Ver planes',
+    scheduledTargetBadge: (date) =>
+      date ? `Programado para el ${date}` : 'Programado para el próximo ciclo',
+    scheduledDowngradeBanner: (targetPlanName, date) =>
+      date
+        ? `Cambio a ${targetPlanName} programado para el ${date}.`
+        : `Cambio a ${targetPlanName} programado para el próximo ciclo.`,
+    scheduledCancelBanner: (date) =>
+      date
+        ? `Renovación pausada · conservas tu plan hasta el ${date}.`
+        : 'Renovación pausada · volverás a Gratuito al cierre del ciclo.',
+    pastDueBanner: (date) =>
+      date
+        ? `Pago de renovación pendiente · actualiza tu tarjeta antes del ${date}.`
+        : 'Pago de renovación pendiente · actualiza tu tarjeta en el portal.',
+    upgradePreviewPrompt: (targetName, amountLabel) =>
+      amountLabel
+        ? `Mejora inmediata a ${targetName}: cobro prorrateado hoy de ${amountLabel}.`
+        : `Mejora inmediata a ${targetName} con cobro prorrateado hoy.`,
+    downgradePreviewPrompt: (currentName, targetName, date) =>
+      date
+        ? `Conservas ${currentName} hasta el ${date} y luego pasas a ${targetName}, manteniendo intactos tus servicios e imágenes.`
+        : `Conservas ${currentName} hasta terminar tu ciclo actual y luego pasas a ${targetName} sin borrar servicios ni imágenes.`,
+    restorePreviewPrompt: (planName) =>
+      `Se anulará el cambio programado y conservarás tu plan ${planName} activo sin cobros adicionales hoy.`,
+    cancelPromptText: (currentName, date) =>
+      date
+        ? `¿Pausar la renovación de ${currentName}? Mantendrás el plan hasta el ${date} y luego volverás a Gratuito conservando tus servicios e imágenes.`
+        : `¿Pausar la renovación de ${currentName}? Al finalizar el ciclo volverás a Gratuito conservando tus servicios e imágenes.`,
+    cancelAlreadyScheduledNotice: (date) =>
+      date
+        ? `La cancelación ya está programada para el ${date}.`
+        : 'La cancelación al final del ciclo ya está programada.',
+    changeUpgradedSuccess: (targetName) =>
+      `Tu cuenta ya está activa en el plan ${targetName}.`,
+    changeDowngradeScheduledSuccess: (targetName, date) =>
+      date
+        ? `Cambio a ${targetName} programado para el ${date}. Conservas tu plan actual hasta entonces.`
+        : `Cambio a ${targetName} programado para tu próximo ciclo de cobro.`,
+    changeRestoredSuccess: (planName) =>
+      `Tu plan ${planName} vuelve a estar activo sin cambios pendientes.`,
+    cancelScheduledSuccess: (date) =>
+      date
+        ? `Renovación pausada. Tu plan seguirá activo hasta el ${date}.`
+        : 'Renovación pausada para el cierre de tu ciclo actual.',
+    resumedSuccess: (planName) =>
+      `Renovación reanudada. Tu plan ${planName} continúa activo.`,
+    customerPaymentsDocLabel: 'Documentación de pagos y clientes',
     freeAlreadyNotice: 'Tu cuenta ya utiliza el plan Gratuito.',
     freeCancelViaPortalNotice:
-      'Para volver al plan Gratuito al final de tu ciclo, usa "Gestionar facturación / Cancelar".',
+      'Para volver al plan Gratuito al final de tu ciclo, usa "Gestionar facturación".',
     checkoutActivatedNotice: (planName) =>
       `Pago confirmado. Tu plan ${planName} ya está activo.`,
     checkoutVerifyingNotice: 'Confirmando pago y activando tu plan...',
@@ -2202,6 +2299,37 @@ const ES_DICTIONARY: TranslationDictionary = {
       serviceName
         ? `Enviamos la actualización de «${serviceName}» a tu servidor (${servicesCount} servicio${servicesCount === 1 ? '' : 's'}, ${productsCount} producto${productsCount === 1 ? '' : 's'}).`
         : `Tu servidor recibió una actualización completa con ${servicesCount} servicio${servicesCount === 1 ? '' : 's'} y ${productsCount} producto${productsCount === 1 ? '' : 's'}.`,
+    freePlanLabel: 'Gratuito',
+    billingPlanActivatedTitle: (planName) => `Plan ${planName} activo`,
+    billingPlanActivatedBody: (planName, previousPlanName) =>
+      previousPlanName && previousPlanName !== planName
+        ? `Tu suscripción cambió de ${previousPlanName} a ${planName}. Todas tus cuotas y herramientas de este nivel ya están activas.`
+        : `Tu suscripción al plan ${planName} quedó confirmada y activa en tu cuenta.`,
+    billingDowngradeScheduledTitle: (planName) => `Cambio a ${planName} programado`,
+    billingDowngradeScheduledBody: (currentPlanName, nextPlanName, effectiveDate) =>
+      effectiveDate
+        ? `Conservas tu plan ${currentPlanName} completo hasta el ${effectiveDate}. Al iniciar el siguiente ciclo pasarás a ${nextPlanName} sin apagar ni eliminar tus servicios o imágenes existentes.`
+        : `Conservas tu plan ${currentPlanName} hasta el final del ciclo actual y luego pasarás a ${nextPlanName}, manteniendo intactos tus servicios e imágenes existentes.`,
+    billingCancelScheduledTitle: 'Renovación automática pausada',
+    billingCancelScheduledBody: (currentPlanName, effectiveDate) =>
+      effectiveDate
+        ? `Tu plan ${currentPlanName} seguirá activo hasta el ${effectiveDate}. Después volverás al plan Gratuito conservando tus servicios e imágenes actuales.`
+        : `Tu plan ${currentPlanName} seguirá activo hasta finalizar el periodo ya abonado y luego volverás al plan Gratuito sin perder tus servicios ni tus imágenes.`,
+    billingPaymentFailedTitle: 'No pudimos cobrar la renovación',
+    billingPaymentFailedBody: (planName, graceUntil) =>
+      graceUntil
+        ? `El cobro de renovación para ${planName} falló. Actualiza tu método de pago antes del ${graceUntil} para evitar que la cuenta vuelva al plan Gratuito.`
+        : `El cobro de renovación para ${planName} falló. Actualiza tu tarjeta desde facturación para mantener activo tu plan.`,
+    billingPlanExpiredTitle: 'Plan ajustado al nivel Gratuito',
+    billingPlanExpiredBody: (previousPlanName) =>
+      previousPlanName
+        ? `Tu ciclo de ${previousPlanName} finalizó y tu cuenta volvió al plan Gratuito. Tus servicios e imágenes ya guardados siguen activos bajo las cuotas gratuitas.`
+        : `Tu suscripción finalizó y tu cuenta volvió al plan Gratuito. Tus servicios e imágenes actuales siguen intactos bajo las cuotas gratuitas.`,
+    billingRefundProcessedTitle: 'Reembolso aprobado',
+    billingRefundProcessedBody: (previousPlanName) =>
+      previousPlanName
+        ? `Tu reembolso de ${previousPlanName} fue procesado. Tu cuenta regresó al plan Gratuito conservando tus servicios e imágenes existentes.`
+        : `Tu reembolso fue procesado y tu cuenta regresó al plan Gratuito conservando tus servicios e imágenes existentes.`,
   },
   welcomeSurvey: {
     dialogAria: 'Encuesta de bienvenida',
@@ -2619,6 +2747,9 @@ const EN_DICTIONARY: TranslationDictionary = {
     imagesPlanTotalLabel: 'Total plan images',
     imagesEditedTotalLabel: 'Total edited images',
     editsPlanTotalLabel: 'Total plan edits',
+    overLimitImagesNotice: (used, limit) =>
+      `You keep ${used.toLocaleString()} active images (current plan limit: ${limit.toLocaleString()}). Existing images remain live; free up space or upgrade to upload new ones.`,
+    viewPlansLink: 'View plans',
   },
   auth: {
     acceptTermsLabel: 'I accept the BotVex API terms of service and privacy policy.',
@@ -2967,6 +3098,9 @@ const EN_DICTIONARY: TranslationDictionary = {
     deleteServiceConfirmText: (name) =>
       `Delete "${name}"? Its API Key and published products will be permanently deleted.`,
     deleteServiceError: 'Could not delete the service. Please try again.',
+    servicesOverLimitNotice: (count, max) =>
+      `You keep ${count} active services (current plan limit: ${max}). All stay online; remove unused ones or upgrade to create a new service.`,
+    viewPlansLink: 'View plans',
     apiHelpLink: 'Help',
     apiHelpTitle: 'Help',
     apiHelpCloseAria: 'Close API help',
@@ -3321,12 +3455,65 @@ const EN_DICTIONARY: TranslationDictionary = {
     getPlanLabel: 'Get',
     currentPlanLabel: 'Current plan',
     openingCheckoutLabel: 'Opening checkout...',
-    manageBillingLabel: 'Manage billing / Cancel',
+    manageBillingLabel: 'Manage billing',
     openPortalLinkLabel: 'Open Paddle billing portal',
     sandboxBadgeLabel: 'Sandbox test mode',
+    confirmTextAction: 'Confirm',
+    applyingChangeLabel: 'Applying...',
+    cancelSubscriptionLink: 'Cancel subscription',
+    resumePlanLink: 'Resume plan',
+    keepCurrentPlanLink: 'Keep current plan',
+    viewPlansLink: 'View plans',
+    scheduledTargetBadge: (date) =>
+      date ? `Scheduled for ${date}` : 'Scheduled for next cycle',
+    scheduledDowngradeBanner: (targetPlanName, date) =>
+      date
+        ? `Switch to ${targetPlanName} scheduled for ${date}.`
+        : `Switch to ${targetPlanName} scheduled for your next cycle.`,
+    scheduledCancelBanner: (date) =>
+      date
+        ? `Auto-renewal paused · active until ${date}.`
+        : 'Auto-renewal paused · moves to Free at cycle end.',
+    pastDueBanner: (date) =>
+      date
+        ? `Renewal payment failed · update card before ${date}.`
+        : 'Renewal payment failed · update your payment method in the portal.',
+    upgradePreviewPrompt: (targetName, amountLabel) =>
+      amountLabel
+        ? `Immediate upgrade to ${targetName}: prorated charge today of ${amountLabel}.`
+        : `Immediate upgrade to ${targetName} with immediate prorated billing.`,
+    downgradePreviewPrompt: (currentName, targetName, date) =>
+      date
+        ? `You keep ${currentName} until ${date}, then switch to ${targetName} while keeping all existing services and images.`
+        : `You keep ${currentName} until your cycle ends, then switch to ${targetName} without deleting services or images.`,
+    restorePreviewPrompt: (planName) =>
+      `This cancels the scheduled change and keeps your ${planName} plan active with no extra charge today.`,
+    cancelPromptText: (currentName, date) =>
+      date
+        ? `Pause renewal for ${currentName}? You keep access until ${date}, then return to Free while keeping your services and images.`
+        : `Pause renewal for ${currentName}? At cycle end your account returns to Free without removing your services or images.`,
+    cancelAlreadyScheduledNotice: (date) =>
+      date
+        ? `Cancellation is already scheduled for ${date}.`
+        : 'End-of-cycle cancellation is already scheduled.',
+    changeUpgradedSuccess: (targetName) =>
+      `Your account is now active on the ${targetName} plan.`,
+    changeDowngradeScheduledSuccess: (targetName, date) =>
+      date
+        ? `Switch to ${targetName} scheduled for ${date}. You keep your current plan until then.`
+        : `Switch to ${targetName} scheduled for your next billing cycle.`,
+    changeRestoredSuccess: (planName) =>
+      `Your ${planName} plan is active again with no pending changes.`,
+    cancelScheduledSuccess: (date) =>
+      date
+        ? `Auto-renewal paused. Your plan stays active until ${date}.`
+        : 'Auto-renewal paused for the end of your current cycle.',
+    resumedSuccess: (planName) =>
+      `Auto-renewal resumed. Your ${planName} plan remains active.`,
+    customerPaymentsDocLabel: 'Customer & payments documentation',
     freeAlreadyNotice: 'Your account is already on the Free plan.',
     freeCancelViaPortalNotice:
-      'To return to Free at the end of your billing cycle, use "Manage billing / Cancel".',
+      'To return to Free at the end of your billing cycle, use "Manage billing".',
     checkoutActivatedNotice: (planName) =>
       `Payment confirmed. Your ${planName} plan is now active.`,
     checkoutVerifyingNotice: 'Confirming payment and activating your plan...',
@@ -3525,6 +3712,37 @@ const EN_DICTIONARY: TranslationDictionary = {
       serviceName
         ? `Sent update for “${serviceName}” to your server (${servicesCount} service${servicesCount === 1 ? '' : 's'}, ${productsCount} product${productsCount === 1 ? '' : 's'}).`
         : `Your server received a full sync with ${servicesCount} service${servicesCount === 1 ? '' : 's'} and ${productsCount} product${productsCount === 1 ? '' : 's'}.`,
+    freePlanLabel: 'Free',
+    billingPlanActivatedTitle: (planName) => `${planName} plan active`,
+    billingPlanActivatedBody: (planName, previousPlanName) =>
+      previousPlanName && previousPlanName !== planName
+        ? `Your subscription switched from ${previousPlanName} to ${planName}. All quotas and tools for this tier are now active.`
+        : `Your ${planName} subscription is confirmed and active on your account.`,
+    billingDowngradeScheduledTitle: (planName) => `Change to ${planName} scheduled`,
+    billingDowngradeScheduledBody: (currentPlanName, nextPlanName, effectiveDate) =>
+      effectiveDate
+        ? `You keep your full ${currentPlanName} plan until ${effectiveDate}. At renewal your account switches to ${nextPlanName} without turning off or deleting existing services or images.`
+        : `You keep your ${currentPlanName} plan until the end of your current cycle, then switch to ${nextPlanName} while keeping all existing services and images intact.`,
+    billingCancelScheduledTitle: 'Auto-renewal canceled',
+    billingCancelScheduledBody: (currentPlanName, effectiveDate) =>
+      effectiveDate
+        ? `Your ${currentPlanName} plan stays active until ${effectiveDate}. Afterward your account moves to Free while keeping your existing services and images.`
+        : `Your ${currentPlanName} plan stays active until your paid cycle ends, then moves to Free without removing existing services or images.`,
+    billingPaymentFailedTitle: 'Renewal payment failed',
+    billingPaymentFailedBody: (planName, graceUntil) =>
+      graceUntil
+        ? `We could not process the renewal payment for ${planName}. Update your payment method before ${graceUntil} so your account stays active.`
+        : `We could not process the renewal payment for ${planName}. Update your card in billing settings to keep your plan active.`,
+    billingPlanExpiredTitle: 'Plan moved to Free tier',
+    billingPlanExpiredBody: (previousPlanName) =>
+      previousPlanName
+        ? `Your ${previousPlanName} cycle ended and your account returned to Free. Your saved services and images remain active under Free limits.`
+        : `Your subscription ended and your account returned to Free. Your existing services and images remain intact under Free limits.`,
+    billingRefundProcessedTitle: 'Refund processed',
+    billingRefundProcessedBody: (previousPlanName) =>
+      previousPlanName
+        ? `Your refund for ${previousPlanName} was approved. Your account returned to Free while keeping your existing services and images.`
+        : `Your refund was approved and your account returned to Free while keeping your existing services and images.`,
   },
   welcomeSurvey: {
     dialogAria: 'Welcome survey',
@@ -3942,6 +4160,9 @@ const PT_DICTIONARY: TranslationDictionary = {
     imagesPlanTotalLabel: 'Total de imagens do plano',
     imagesEditedTotalLabel: 'Imagens editadas no total',
     editsPlanTotalLabel: 'Total de edições do plano',
+    overLimitImagesNotice: (used, limit) =>
+      `Você mantém ${used.toLocaleString()} imagens ativas (limite atual: ${limit.toLocaleString()}). Nada é apagado; para enviar novas, libere espaço ou atualize seu plano.`,
+    viewPlansLink: 'Ver planos',
   },
   auth: {
     acceptTermsLabel:
@@ -4291,6 +4512,9 @@ const PT_DICTIONARY: TranslationDictionary = {
     deleteServiceConfirmText: (name) =>
       `Excluir "${name}"? Sua API Key e produtos publicados serão excluídos permanentemente.`,
     deleteServiceError: 'Não foi possível excluir o serviço. Tente novamente.',
+    servicesOverLimitNotice: (count, max) =>
+      `Você mantém ${count} serviços ativos (limite atual: ${max}). Eles seguem no ar; para criar um novo, libere espaço ou atualize seu plano.`,
+    viewPlansLink: 'Ver planos',
     apiHelpLink: 'Ajuda',
     apiHelpTitle: 'Ajuda',
     apiHelpCloseAria: 'Fechar ajuda da API',
@@ -4646,12 +4870,65 @@ const PT_DICTIONARY: TranslationDictionary = {
     getPlanLabel: 'Obter',
     currentPlanLabel: 'Plano atual',
     openingCheckoutLabel: 'Abrindo pagamento...',
-    manageBillingLabel: 'Gerenciar faturamento / Cancelar',
+    manageBillingLabel: 'Gerenciar cobrança',
     openPortalLinkLabel: 'Abrir portal de cobrança Paddle',
     sandboxBadgeLabel: 'Modo de teste Sandbox',
+    confirmTextAction: 'Confirmar',
+    applyingChangeLabel: 'Aplicando...',
+    cancelSubscriptionLink: 'Cancelar assinatura',
+    resumePlanLink: 'Retomar plano',
+    keepCurrentPlanLink: 'Manter plano atual',
+    viewPlansLink: 'Ver planos',
+    scheduledTargetBadge: (date) =>
+      date ? `Agendado para ${date}` : 'Agendado para o próximo ciclo',
+    scheduledDowngradeBanner: (targetPlanName, date) =>
+      date
+        ? `Alteração para ${targetPlanName} agendada para ${date}.`
+        : `Alteração para ${targetPlanName} agendada para o próximo ciclo.`,
+    scheduledCancelBanner: (date) =>
+      date
+        ? `Renovação pausada · ativo até ${date}.`
+        : 'Renovação pausada · volta ao Gratuito no fim do ciclo.',
+    pastDueBanner: (date) =>
+      date
+        ? `Falha na renovação · atualize seu cartão antes de ${date}.`
+        : 'Falha na renovação · atualize seu método de pagamento no portal.',
+    upgradePreviewPrompt: (targetName, amountLabel) =>
+      amountLabel
+        ? `Upgrade imediato para ${targetName}: cobrança proporcional hoje de ${amountLabel}.`
+        : `Upgrade imediato para ${targetName} com cobrança proporcional hoje.`,
+    downgradePreviewPrompt: (currentName, targetName, date) =>
+      date
+        ? `Você mantém ${currentName} até ${date} e depois muda para ${targetName}, preservando todos os serviços e imagens.`
+        : `Você mantém ${currentName} até o fim do ciclo e depois muda para ${targetName} sem apagar serviços nem imagens.`,
+    restorePreviewPrompt: (planName) =>
+      `A alteração agendada será cancelada e seu plano ${planName} seguirá ativo sem cobrança extra hoje.`,
+    cancelPromptText: (currentName, date) =>
+      date
+        ? `Pausar a renovação do plano ${currentName}? Você segue com acesso até ${date} e depois volta ao Gratuito preservando seus serviços e imagens.`
+        : `Pausar a renovação do plano ${currentName}? No fim do ciclo a conta volta ao Gratuito mantendo seus serviços e imagens.`,
+    cancelAlreadyScheduledNotice: (date) =>
+      date
+        ? `O cancelamento já está agendado para ${date}.`
+        : 'O cancelamento no fim do ciclo já está agendado.',
+    changeUpgradedSuccess: (targetName) =>
+      `Sua conta já está ativa no plano ${targetName}.`,
+    changeDowngradeScheduledSuccess: (targetName, date) =>
+      date
+        ? `Mudança para ${targetName} agendada para ${date}. Você mantém o plano atual até lá.`
+        : `Mudança para ${targetName} agendada para o próximo ciclo.`,
+    changeRestoredSuccess: (planName) =>
+      `Seu plano ${planName} voltou a ficar ativo sem alterações pendentes.`,
+    cancelScheduledSuccess: (date) =>
+      date
+        ? `Renovação pausada. Seu plano continua ativo até ${date}.`
+        : 'Renovação pausada para o fim do ciclo atual.',
+    resumedSuccess: (planName) =>
+      `Renovação retomada. Seu plano ${planName} segue ativo.`,
+    customerPaymentsDocLabel: 'Documentação de pagamentos e clientes',
     freeAlreadyNotice: 'Sua conta já está no plano Gratuito.',
     freeCancelViaPortalNotice:
-      'Para voltar ao plano Gratuito ao fim do ciclo, use "Gerenciar faturamento / Cancelar".',
+      'Para voltar ao plano Gratuito ao fim do ciclo, use "Gerenciar cobrança".',
     checkoutActivatedNotice: (planName) =>
       `Pagamento confirmado. Seu plano ${planName} já está ativo.`,
     checkoutVerifyingNotice: 'Confirmando pagamento e ativando seu plano...',
@@ -4850,6 +5127,37 @@ const PT_DICTIONARY: TranslationDictionary = {
       serviceName
         ? `Enviamos a atualização de “${serviceName}” para o seu servidor (${servicesCount} serviço${servicesCount === 1 ? '' : 's'}, ${productsCount} produto${productsCount === 1 ? '' : 's'}).`
         : `Seu servidor recebeu uma sincronização completa com ${servicesCount} serviço${servicesCount === 1 ? '' : 's'} e ${productsCount} produto${productsCount === 1 ? '' : 's'}.`,
+    freePlanLabel: 'Gratuito',
+    billingPlanActivatedTitle: (planName) => `Plano ${planName} ativo`,
+    billingPlanActivatedBody: (planName, previousPlanName) =>
+      previousPlanName && previousPlanName !== planName
+        ? `Sua assinatura mudou de ${previousPlanName} para ${planName}. Todas as cotas e ferramentas deste nível já estão ativas.`
+        : `Sua assinatura do plano ${planName} foi confirmada e já está ativa na sua conta.`,
+    billingDowngradeScheduledTitle: (planName) => `Alteração para ${planName} agendada`,
+    billingDowngradeScheduledBody: (currentPlanName, nextPlanName, effectiveDate) =>
+      effectiveDate
+        ? `Você mantém seu plano ${currentPlanName} completo até ${effectiveDate}. Na renovação a conta muda para ${nextPlanName} sem desligar nem apagar seus serviços ou imagens atuais.`
+        : `Você mantém seu plano ${currentPlanName} até o fim do ciclo atual e depois muda para ${nextPlanName}, mantendo seus serviços e imagens existentes intactos.`,
+    billingCancelScheduledTitle: 'Renovação automática pausada',
+    billingCancelScheduledBody: (currentPlanName, effectiveDate) =>
+      effectiveDate
+        ? `Seu plano ${currentPlanName} continuará ativo até ${effectiveDate}. Depois a conta volta para o plano Gratuito mantendo seus serviços e imagens atuais.`
+        : `Seu plano ${currentPlanName} continuará ativo até o fim do período já pago e depois voltará ao Gratuito sem perder serviços nem imagens.`,
+    billingPaymentFailedTitle: 'Falha no pagamento da renovação',
+    billingPaymentFailedBody: (planName, graceUntil) =>
+      graceUntil
+        ? `Não foi possível cobrar a renovação do plano ${planName}. Atualize seu método de pagamento antes de ${graceUntil} para manter o plano ativo.`
+        : `Não foi possível cobrar a renovação do plano ${planName}. Atualize seu cartão nas configurações de cobrança para manter o plano ativo.`,
+    billingPlanExpiredTitle: 'Plano ajustado para Gratuito',
+    billingPlanExpiredBody: (previousPlanName) =>
+      previousPlanName
+        ? `Seu ciclo de ${previousPlanName} terminou e a conta voltou para o plano Gratuito. Seus serviços e imagens salvos seguem ativos sob as cotas gratuitas.`
+        : `Sua assinatura terminou e a conta voltou para o plano Gratuito. Seus serviços e imagens atuais seguem intactos sob as cotas gratuitas.`,
+    billingRefundProcessedTitle: 'Reembolso aprovado',
+    billingRefundProcessedBody: (previousPlanName) =>
+      previousPlanName
+        ? `Seu reembolso de ${previousPlanName} foi processado. A conta voltou ao plano Gratuito mantendo seus serviços e imagens existentes.`
+        : `Seu reembolso foi processado e a conta voltou ao plano Gratuito mantendo seus serviços e imagens existentes.`,
   },
   welcomeSurvey: {
     dialogAria: 'Pesquisa de boas-vindas',

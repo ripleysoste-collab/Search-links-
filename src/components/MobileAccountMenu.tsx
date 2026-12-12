@@ -47,6 +47,7 @@ import {
 import { QuickSecuritySchemaView } from './QuickSecuritySchemaView';
 import type { PlanTier } from '../lib/accountActionsClient';
 import {
+  PLANS_PATH,
   resolveLegalDocRouteFromPathname,
   type TrafficFilterPeriod,
 } from '../lib/appRoutes';
@@ -1732,6 +1733,11 @@ export function MobileAccountMenu({
                 googlePhotoUrl={info.photoUrl}
                 googleInitialLetter={info.initialLetter}
                 services={services}
+                planTier={planTier}
+                onOpenPlans={() => {
+                  onClosePanel();
+                  onOpenPlans();
+                }}
                 onSaveOrgProfile={onSaveOrgProfile}
                 onRenameService={onRenameService}
                 onNewProduct={onNewProduct}
@@ -2242,6 +2248,11 @@ export function MobileAccountMenu({
               selectedId={selectedMobileNotificationId}
               onSelectNotification={setSelectedMobileNotificationId}
               onOpenActionRoute={(path) => {
+                if (path === PLANS_PATH) {
+                  onCloseNotificationsModal();
+                  onOpenPlans();
+                  return;
+                }
                 const docId = resolveLegalDocRouteFromPathname(path);
                 if (docId) {
                   onCloseNotificationsModal();
@@ -2285,6 +2296,10 @@ export function MobileAccountMenu({
               userId={user.id}
               planTier={planTier}
               variant="mobile"
+              onOpenPlans={() => {
+                onCloseQuotaModal();
+                onOpenPlans();
+              }}
             />
           </motion.section>
         )}

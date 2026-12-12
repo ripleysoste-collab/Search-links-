@@ -9,6 +9,7 @@ import {
   getCurrentMonthKey,
   getPlanDisplayName,
   getPlanLimitsForTier,
+  invalidateUserImageQuotaCache,
   markFreeAccountImageConsumed,
   type PlanTier,
   resolveUserPlanTier,
@@ -803,13 +804,15 @@ async function runEditImageWorker(options: {
 
     invalidateCoreCatalogCache({ slug: resolved.serviceRow.public_slug });
 
-    // Retire old R2 image now that DB safely points to new image
+    // Replacement updated an existing product row, so clear temporary tracking for stored.key to avoid 120s double-counting
+    unmarkFreeAccountImageConsumed(job.userId, stored.key);
     if (job.oldR2Key && job.oldR2Key !== stored.key) {
       const oldDeleted = await deleteImageFromR2(job.oldR2Key);
       if (oldDeleted) {
         unmarkFreeAccountImageConsumed(job.userId, job.oldR2Key);
       }
     }
+    invalidateUserImageQuotaCache(job.userId);
 
     // Push live update webhook if Modo Agencia external server auto-sync is enabled
     void triggerServerAgencyAutoSyncOnServiceUpdated({
@@ -852,6 +855,7 @@ async function runEditImageWorker(options: {
       if (rolledBack) {
         unmarkFreeAccountImageConsumed(job.userId, uploadedNewR2Key);
       }
+      invalidateUserImageQuotaCache(job.userId);
     }
 
     const isPolicy = err instanceof GeminiMapError && err.kind === 'policy';

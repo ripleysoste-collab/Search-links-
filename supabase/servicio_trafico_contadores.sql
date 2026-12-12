@@ -302,9 +302,18 @@ BEGIN
     );
   END IF;
 
-  v_cap_minute := LEAST(GREATEST(coalesce(v_rule_minute, v_plan_minute), 1), v_plan_minute);
-  v_cap_hour := LEAST(GREATEST(coalesce(v_rule_hour, v_plan_hour), 1), v_plan_hour);
-  v_cap_day := LEAST(GREATEST(coalesce(v_rule_day, v_plan_day), 1), v_plan_day);
+  IF (v_plan_tier <> 'free' AND v_rule_minute = 20 AND v_rule_hour = 150 AND v_rule_day = 400)
+     OR (v_plan_tier IN ('plus_max', 'pro', 'pro_max') AND v_rule_minute = 60 AND v_rule_hour = 600 AND v_rule_day = 2000)
+     OR (v_plan_tier IN ('pro', 'pro_max') AND v_rule_minute = 120 AND v_rule_hour = 1500 AND v_rule_day = 5000)
+     OR (v_plan_tier = 'pro_max' AND v_rule_minute = 200 AND v_rule_hour = 3000 AND v_rule_day = 12000) THEN
+    v_cap_minute := v_plan_minute;
+    v_cap_hour := v_plan_hour;
+    v_cap_day := v_plan_day;
+  ELSE
+    v_cap_minute := LEAST(GREATEST(coalesce(v_rule_minute, v_plan_minute), 1), v_plan_minute);
+    v_cap_hour := LEAST(GREATEST(coalesce(v_rule_hour, v_plan_hour), 1), v_plan_hour);
+    v_cap_day := LEAST(GREATEST(coalesce(v_rule_day, v_plan_day), 1), v_plan_day);
+  END IF;
 
   SELECT COALESCE(SUM(c.requests_count), 0)::integer
     INTO v_account_month_used

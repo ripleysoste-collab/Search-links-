@@ -81,13 +81,14 @@ CREATE POLICY "servidores_externos_delete_own"
   USING ((select auth.uid()) = user_id);
 
 -- RPC segura para que /api/v1/* verifique si la API Key consultada corresponde
--- a un servicio conectado a un servidor externo según el alcance elegido (all, new o id específico).
+-- a un servicio conectado a un servidor externo según el alcance elegido (all, new o id específico)
+-- y siempre que el propietario mantenga un plan de pago activo (en Free queda pausado automáticamente).
 CREATE OR REPLACE FUNCTION public.check_external_server_by_key_hash(p_key_hash text)
 RETURNS boolean
 LANGUAGE sql
 STABLE
 SECURITY DEFINER
-SET search_path = public
+SET search_path = public, auth
 AS $$
   SELECT EXISTS (
     SELECT 1
@@ -95,9 +96,15 @@ AS $$
     INNER JOIN public.servicios s ON s.id = k.servicio_id
     INNER JOIN public.servidores_externos se
       ON se.user_id = COALESCE(k.user_id, s.user_id)
+    INNER JOIN auth.users u
+      ON u.id = se.user_id
     WHERE k.key_hash = p_key_hash
       AND k.is_active = true
       AND se.auto_sync_enabled = true
+      AND lower(trim(coalesce(u.raw_app_meta_data ->> 'plan', u.raw_app_meta_data ->> 'tier', ''))) IN (
+        'plus', 'plus_max', 'plus+', 'plus-max', 'plus_mas', 'max',
+        'pro', 'pro_max', 'pro+', 'pro-max', 'pro_mas'
+      )
       AND (
         se.service_scope = 'all'
         OR (se.service_scope = 'new' AND s.created_at >= se.created_at)
@@ -109,7 +116,8 @@ $$;
 REVOKE ALL ON FUNCTION public.check_external_server_by_key_hash(text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.check_external_server_by_key_hash(text) TO service_role;
 
--- Bloquea en base de datos la conexión de servidores externos para cuentas en plan gratuito.
+-- Bloquea en base de datos la conexión de servidores externos para cuentas en plan gratuito
+-- (permite únicamente desactivar auto_sync_enabled en una fila existente tras bajar a Free).
 CREATE OR REPLACE FUNCTION public.enforce_servidores_externos_plan_tier()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -136,6 +144,13 @@ BEGIN
     );
 
   IF NOT v_is_paid THEN
+    IF TG_OP = 'UPDATE'
+       AND COALESCE(NEW.auto_sync_enabled, false) = false
+       AND NEW.server_url IS NOT DISTINCT FROM OLD.server_url
+       AND NEW.secret_key IS NOT DISTINCT FROM OLD.secret_key
+       AND NEW.service_scope IS NOT DISTINCT FROM OLD.service_scope THEN
+      RETURN NEW;
+    END IF;
     RAISE EXCEPTION 'Conectar tu servidor externo requiere un plan de pago activo (Plus, Plus+, Pro o Pro+).';
   END IF;
 

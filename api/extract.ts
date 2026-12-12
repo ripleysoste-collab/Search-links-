@@ -1,9 +1,15 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { isBlockedPolicyDomain } from '../lib/blockedDomains.ts';
 import { extractImagesFromUrl } from '../lib/extractor.ts';
+import {
+  consumeExtractIpBurstLimit,
+  consumeExtractUserRateLimit,
+} from '../lib/routeRateLimiter.ts';
 import { PolicyBlockedDomainError } from '../lib/urlSafety.ts';
 import {
+  ADMIN_EXTRACT_MAX_IMAGES,
   checkAndConsumeGuestExtractQuota,
+  getClientIp,
   getPlanLimitsForTier,
   GUEST_EXTRACT_MAX_IMAGES,
   inspectGuestExtractStatus,
@@ -87,6 +93,21 @@ export default async function handler(req: VercelLikeRequest, res: VercelLikeRes
     }
 
     const authUser = await verifySupabaseBearerUser(req.headers);
+    const clientIp = getClientIp(req.headers, req.socket?.remoteAddress);
+    const isAdminAccount = Boolean(authUser && isAdminTestEmail(authUser.email));
+
+    if (!isAdminAccount) {
+      const ipBurst = consumeExtractIpBurstLimit(clientIp);
+      if (!ipBurst.allowed) {
+        res.setHeader('Retry-After', String(ipBurst.retryAfterSeconds));
+        return sendJson(res, 429, {
+          rateLimited: true,
+          error:
+            'Demasiadas extracciones en poco tiempo. Espera unos segundos antes de reintentar.',
+        });
+      }
+    }
+
     const guestQuota = checkAndConsumeGuestExtractQuota(
       req.headers,
       req.socket?.remoteAddress,
@@ -109,17 +130,40 @@ export default async function handler(req: VercelLikeRequest, res: VercelLikeRes
     const extractPlanTier = authUser
       ? resolveUserPlanTier(authUser.email, authUser.appMetadata)
       : 'free';
-    const tierMaxImages = authUser
-      ? getPlanLimitsForTier(extractPlanTier).maxImages
+
+    if (authUser && !isAdminAccount) {
+      const userRate = consumeExtractUserRateLimit(
+        authUser.userId,
+        extractPlanTier,
+      );
+      if (!userRate.allowed) {
+        res.setHeader('Retry-After', String(userRate.retryAfterSeconds));
+        return sendJson(res, 429, {
+          rateLimited: true,
+          error:
+            'Has alcanzado el límite temporal de extracciones. Espera un momento antes de continuar.',
+        });
+      }
+    }
+
+    const tierExtractMaxImages = authUser
+      ? getPlanLimitsForTier(extractPlanTier).maxExtractImagesPerUrl
       : GUEST_EXTRACT_MAX_IMAGES;
 
     const maxResults = !authUser
       ? GUEST_EXTRACT_MAX_IMAGES
-      : isAdminTestEmail(authUser.email)
-        ? Math.min(requestedMax ?? 50, 50)
-        : Math.min(requestedMax ?? tierMaxImages, tierMaxImages);
+      : isAdminAccount
+        ? Math.min(requestedMax ?? ADMIN_EXTRACT_MAX_IMAGES, ADMIN_EXTRACT_MAX_IMAGES)
+        : Math.min(requestedMax ?? tierExtractMaxImages, tierExtractMaxImages);
 
-    const result = await extractImagesFromUrl(rawUrl, { maxResults });
+    const extractOwnerKey = authUser
+      ? `user:${authUser.userId}`
+      : `ip:${clientIp}`;
+
+    const result = await extractImagesFromUrl(rawUrl, {
+      maxResults,
+      ownerKey: extractOwnerKey,
+    });
 
     if (result.images.length === 0) {
       return sendJson(res, 422, {
@@ -129,7 +173,11 @@ export default async function handler(req: VercelLikeRequest, res: VercelLikeRes
       });
     }
 
-    return sendJson(res, 200, result);
+    return sendJson(res, 200, {
+      ...result,
+      extractLimit: maxResults,
+      planTier: extractPlanTier,
+    });
   } catch (err) {
     if (err instanceof PolicyBlockedDomainError) {
       return sendJson(res, 403, {

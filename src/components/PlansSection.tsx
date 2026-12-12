@@ -3,7 +3,11 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type { PlanTier } from '../lib/accountActionsClient';
 import { useI18n } from '../lib/i18n';
-import { usePaddlePlanCheckout } from '../lib/usePaddlePlanCheckout';
+import {
+  formatBillingDateShort,
+  getLocalizedPlanName,
+  usePaddlePlanCheckout,
+} from '../lib/usePaddlePlanCheckout';
 import { PlanCard, usePlanCatalog } from './PlanCard';
 import type { LegalDocId } from './LegalDocumentPage';
 
@@ -24,14 +28,24 @@ export function PlansSection({
   onRequireAuth,
   onBillingUpdated,
 }: PlansSectionProps) {
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
   const shouldReduceMotion = useReducedMotion();
   const plans = usePlanCatalog();
   const {
+    billingStatus,
+    effectiveTier,
     activePlanCardId,
     loadingPlanId,
     feedback,
+    pendingChange,
+    confirmingChange,
+    cancelPromptOrigin,
+    cancelingSubscription,
     handleSelectPlan,
+    confirmPendingPlanChange,
+    dismissPendingPlanChange,
+    confirmCancelSubscription,
+    dismissCancelPrompt,
   } = usePaddlePlanCheckout({
     isAuthenticated,
     currentPlanTier,
@@ -92,24 +106,60 @@ export function PlansSection({
             ref={trackRef}
             className="overflow-x-auto snap-x snap-proximity flex items-stretch gap-5 pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           >
-            {plans.map((plan) => (
-              <PlanCard
-                key={plan.id}
-                plan={plan}
-                isCurrentPlan={activePlanCardId === plan.id}
-                isLoading={loadingPlanId === plan.id}
-                feedbackMessage={
-                  feedback?.planId === plan.id ? feedback.message : null
-                }
-                feedbackTone={
-                  feedback?.planId === plan.id ? feedback.tone : 'info'
-                }
-                onSelect={(planId, planName) =>
-                  void handleSelectPlan(planId, planName)
-                }
-                className="w-[330px] xl:w-[355px] shrink-0 snap-start lg:shadow-[0_22px_54px_-12px_rgba(0,0,0,0.45)]"
-              />
-            ))}
+            {plans.map((plan) => {
+              const cardPending =
+                pendingChange?.planId === plan.id
+                  ? {
+                      message: pendingChange.promptMessage,
+                      isBusy: confirmingChange,
+                      onConfirm: () => void confirmPendingPlanChange(),
+                      onCancel: dismissPendingPlanChange,
+                    }
+                  : plan.id === 'free' && cancelPromptOrigin === 'free_card'
+                    ? {
+                        message: t.plans.cancelPromptText(
+                          getLocalizedPlanName(effectiveTier, t),
+                          formatBillingDateShort(
+                            billingStatus?.currentPeriodEnd,
+                            locale,
+                          ),
+                        ),
+                        isBusy: cancelingSubscription,
+                        onConfirm: () => void confirmCancelSubscription(),
+                        onCancel: dismissCancelPrompt,
+                      }
+                    : null;
+              const scheduledNotice =
+                billingStatus?.scheduledCardId === plan.id
+                  ? t.plans.scheduledTargetBadge(
+                      formatBillingDateShort(
+                        billingStatus.scheduledEffectiveAt,
+                        locale,
+                      ),
+                    )
+                  : null;
+
+              return (
+                <PlanCard
+                  key={plan.id}
+                  plan={plan}
+                  isCurrentPlan={activePlanCardId === plan.id}
+                  isLoading={loadingPlanId === plan.id}
+                  scheduledNotice={scheduledNotice}
+                  inlinePrompt={cardPending}
+                  feedbackMessage={
+                    feedback?.planId === plan.id ? feedback.message : null
+                  }
+                  feedbackTone={
+                    feedback?.planId === plan.id ? feedback.tone : 'info'
+                  }
+                  onSelect={(planId, planName) =>
+                    void handleSelectPlan(planId, planName)
+                  }
+                  className="w-[330px] xl:w-[355px] shrink-0 snap-start lg:shadow-[0_22px_54px_-12px_rgba(0,0,0,0.45)]"
+                />
+              );
+            })}
           </div>
 
           <nav
@@ -123,6 +173,13 @@ export function PlansSection({
                 className="text-left text-[13.5px] font-medium text-sky-400 hover:text-sky-300 hover:underline decoration-sky-400/45 underline-offset-2 drop-shadow-[0_1px_6px_rgba(0,0,0,0.85)] transition-colors cursor-pointer focus-visible:outline-none focus-visible:underline"
               >
                 {t.plans.subscriptionsDocLabel}
+              </button>
+              <button
+                type="button"
+                onClick={() => onOpenDocumentation('customer-payments')}
+                className="text-left text-[13.5px] font-medium text-sky-400 hover:text-sky-300 hover:underline decoration-sky-400/45 underline-offset-2 drop-shadow-[0_1px_6px_rgba(0,0,0,0.85)] transition-colors cursor-pointer focus-visible:outline-none focus-visible:underline"
+              >
+                {t.plans.customerPaymentsDocLabel}
               </button>
               <button
                 type="button"

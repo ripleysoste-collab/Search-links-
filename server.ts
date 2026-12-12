@@ -85,6 +85,7 @@ import {
   saveServiceTrafficLimitsForUser,
   saveServiceTrafficSuspendForUser,
   unfreezeAllUserApis,
+  verifyOwnedServiceId,
 } from './lib/accountActions.ts';
 import {
   getSearchLinkIaDailyLimitForTier,
@@ -176,12 +177,17 @@ import {
 } from './lib/telegramBot.ts';
 import { injectRouteSeoMeta, resolveRouteSeoMeta } from './lib/seoMeta.ts';
 import {
+  cancelPaddleSubscriptionAtPeriodEnd,
+  changePaddleSubscriptionPlan,
   createPaddleCheckoutIntent,
   createPaddleCustomerPortalSession,
   getBillingSummaryFromUser,
   getPublicBillingConfig,
   isValidPaidPlanCardId,
+  previewPaddleSubscriptionPlanChange,
   processPaddleWebhookRequest,
+  reconcilePaddleSubscriptionIfNeeded,
+  resumePaddleSubscription,
   verifyAndSyncPaddleTransaction,
 } from './lib/paddleBilling.ts';
 
@@ -1723,6 +1729,13 @@ async function startServer() {
           });
         }
 
+        const ownedService = await verifyOwnedServiceId(authUser, serviceId);
+        if (!ownedService) {
+          return res.status(404).json({
+            error: 'Servicio no encontrado.',
+          });
+        }
+
         if (sourceUrl && isBlockedPolicyDomain(sourceUrl).blocked) {
           return res.status(403).json({
             policyBlocked: true,
@@ -2439,6 +2452,7 @@ async function startServer() {
     const notifications = pullServerNotifications(authUser.userId);
     return res.json({
       ok: true,
+      items: notifications,
       notifications,
     });
   });
@@ -2807,9 +2821,10 @@ async function startServer() {
     if (!authUser) {
       return res.status(401).json({ error: 'Inicia sesión para consultar tu suscripción.' });
     }
+    const freshUser = await reconcilePaddleSubscriptionIfNeeded(authUser);
     return res.json({
       ok: true,
-      ...getBillingSummaryFromUser(authUser),
+      ...getBillingSummaryFromUser(freshUser),
     });
   });
 
@@ -2857,6 +2872,72 @@ async function startServer() {
     const result = await createPaddleCustomerPortalSession(authUser);
     if (!result.ok) {
       return res.status(result.status).json({ error: result.error });
+    }
+    return res.json(result);
+  });
+
+  app.post('/api/billing/preview-change', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const authUser = await verifySupabaseBearerUser(req.headers);
+    if (!authUser) {
+      return res.status(401).json({
+        ok: false,
+        error: 'Inicia sesión para consultar el cambio de plan.',
+      });
+    }
+    const body = (req.body ?? {}) as { planId?: unknown };
+    if (!isValidPaidPlanCardId(body.planId)) {
+      return res.status(400).json({ ok: false, error: 'Plan seleccionado no válido.' });
+    }
+    const result = await previewPaddleSubscriptionPlanChange(authUser, body.planId);
+    if (!result.ok) {
+      return res.status(result.status).json(result);
+    }
+    return res.json(result);
+  });
+
+  app.post('/api/billing/change-plan', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const authUser = await verifySupabaseBearerUser(req.headers);
+    if (!authUser) {
+      return res.status(401).json({
+        ok: false,
+        error: 'Inicia sesión para cambiar de plan.',
+      });
+    }
+    const body = (req.body ?? {}) as { planId?: unknown };
+    if (!isValidPaidPlanCardId(body.planId)) {
+      return res.status(400).json({ ok: false, error: 'Plan seleccionado no válido.' });
+    }
+    const result = await changePaddleSubscriptionPlan(authUser, body.planId);
+    if (!result.ok) {
+      return res.status(result.status).json(result);
+    }
+    return res.json(result);
+  });
+
+  app.post('/api/billing/cancel-subscription', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const authUser = await verifySupabaseBearerUser(req.headers);
+    if (!authUser) {
+      return res.status(401).json({ ok: false, error: 'No autorizado.' });
+    }
+    const result = await cancelPaddleSubscriptionAtPeriodEnd(authUser);
+    if (!result.ok) {
+      return res.status(result.status).json(result);
+    }
+    return res.json(result);
+  });
+
+  app.post('/api/billing/resume-subscription', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const authUser = await verifySupabaseBearerUser(req.headers);
+    if (!authUser) {
+      return res.status(401).json({ ok: false, error: 'No autorizado.' });
+    }
+    const result = await resumePaddleSubscription(authUser);
+    if (!result.ok) {
+      return res.status(result.status).json(result);
     }
     return res.json(result);
   });

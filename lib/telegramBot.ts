@@ -101,11 +101,154 @@ const telegramChatBindings = new Map<string, TelegramChatBinding>();
 const registeredWebhookByTokenHash = new Map<string, string>();
 const processedUpdateIds = new Map<number, number>();
 const UPDATE_DEDUP_TTL_MS = 5 * 60 * 1000;
+const OWNER_PLAN_CACHE_TTL_MS = 30_000;
+const telegramOwnerPlanCache = new Map<
+  string,
+  {
+    planTier: PlanTier;
+    isAdminAccount: boolean;
+    userEmail: string;
+    expiresAt: number;
+  }
+>();
 const chatFloodBuckets = new Map<string, { count: number; resetAt: number }>();
 const CHAT_FLOOD_WINDOW_MS = 60 * 1000;
 const CHAT_FLOOD_MAX_PER_MIN = 15;
 let stateLoadedFromDisk = false;
 let pendingPersistTimer: ReturnType<typeof setTimeout> | null = null;
+
+async function resolveLiveTelegramOwnerPlan(
+  userId: string,
+  fallback: { planTier: PlanTier; isAdminAccount: boolean; userEmail?: string },
+): Promise<{
+  planTier: PlanTier;
+  isAdminAccount: boolean;
+  userEmail: string;
+}> {
+  const cleanUserId = (userId || '').trim();
+  const safeFallbackEmail = (fallback.userEmail || '').trim();
+  if (!cleanUserId) {
+    return {
+      planTier: fallback.planTier,
+      isAdminAccount: fallback.isAdminAccount,
+      userEmail: safeFallbackEmail,
+    };
+  }
+
+  const now = Date.now();
+  const cached = telegramOwnerPlanCache.get(cleanUserId);
+  if (cached && cached.expiresAt > now) {
+    return {
+      planTier: cached.planTier,
+      isAdminAccount: cached.isAdminAccount,
+      userEmail: cached.userEmail || safeFallbackEmail,
+    };
+  }
+
+  const admin = getSupabaseAdminClient();
+  if (!admin) {
+    return {
+      planTier: fallback.planTier,
+      isAdminAccount: fallback.isAdminAccount,
+      userEmail: safeFallbackEmail,
+    };
+  }
+
+  try {
+    const { data, error } = await admin.auth.admin.getUserById(cleanUserId);
+    if (error || !data?.user) {
+      return {
+        planTier: fallback.planTier,
+        isAdminAccount: fallback.isAdminAccount,
+        userEmail: safeFallbackEmail,
+      };
+    }
+
+    const liveEmail = (data.user.email || safeFallbackEmail).trim();
+    const livePlanTier = resolveUserPlanTier(
+      liveEmail,
+      (data.user.app_metadata ?? undefined) as Record<string, unknown> | undefined,
+    );
+    const liveIsAdmin = isAdminTestEmail(liveEmail);
+
+    if (telegramOwnerPlanCache.size >= MAX_STORED_SESSIONS) {
+      const oldestKey = telegramOwnerPlanCache.keys().next().value;
+      if (oldestKey) telegramOwnerPlanCache.delete(oldestKey);
+    }
+    telegramOwnerPlanCache.set(cleanUserId, {
+      planTier: livePlanTier,
+      isAdminAccount: liveIsAdmin,
+      userEmail: liveEmail,
+      expiresAt: now + OWNER_PLAN_CACHE_TTL_MS,
+    });
+
+    return {
+      planTier: livePlanTier,
+      isAdminAccount: liveIsAdmin,
+      userEmail: liveEmail,
+    };
+  } catch {
+    return {
+      planTier: fallback.planTier,
+      isAdminAccount: fallback.isAdminAccount,
+      userEmail: safeFallbackEmail,
+    };
+  }
+}
+
+export async function syncTelegramUserPlanState(
+  userId: string,
+  planTier: PlanTier,
+  userEmail = '',
+): Promise<void> {
+  const cleanUserId = (userId || '').trim();
+  if (!cleanUserId) return;
+
+  ensureStateLoaded();
+  const cleanEmail = userEmail.trim();
+  const isAdmin = cleanEmail ? isAdminTestEmail(cleanEmail) : undefined;
+
+  telegramOwnerPlanCache.set(cleanUserId, {
+    planTier,
+    isAdminAccount: isAdmin ?? false,
+    userEmail: cleanEmail,
+    expiresAt: Date.now() + OWNER_PLAN_CACHE_TTL_MS,
+  });
+
+  let updatedMemory = false;
+  for (const session of telegramSessions.values()) {
+    if (session.userId !== cleanUserId) continue;
+    session.planTier = planTier;
+    if (cleanEmail) session.userEmail = cleanEmail;
+    if (typeof isAdmin === 'boolean') session.isAdminAccount = isAdmin;
+    updatedMemory = true;
+  }
+  for (const binding of telegramChatBindings.values()) {
+    if (binding.userId !== cleanUserId) continue;
+    binding.planTier = planTier;
+    if (cleanEmail) binding.userEmail = cleanEmail;
+    if (typeof isAdmin === 'boolean') binding.isAdminAccount = isAdmin;
+    updatedMemory = true;
+  }
+  if (updatedMemory) {
+    schedulePersistState();
+  }
+
+  const admin = getSupabaseAdminClient();
+  if (!admin) return;
+  try {
+    const dbPatch: Record<string, unknown> = { plan_tier: planTier };
+    if (typeof isAdmin === 'boolean') {
+      dbPatch.is_admin_account = isAdmin;
+    }
+    await Promise.all([
+      admin.from('telegram_bot_codigos').update(dbPatch).eq('user_id', cleanUserId),
+      admin.from('telegram_bot_chats').update(dbPatch).eq('user_id', cleanUserId),
+    ]);
+  } catch {
+    // Non-fatal
+  }
+}
 
 function consumeTelegramChatFloodSlot(chatId: string): boolean {
   const now = Date.now();
@@ -678,7 +821,7 @@ async function fetchSessionCodeFromSupabase(
     }
 
     const planRaw = String(data.plan_tier || 'free');
-    const planTier: PlanTier =
+    const fallbackPlanTier: PlanTier =
       planRaw === 'plus' ||
       planRaw === 'plus_max' ||
       planRaw === 'pro' ||
@@ -686,12 +829,17 @@ async function fetchSessionCodeFromSupabase(
         ? planRaw
         : 'free';
 
+    const liveOwner = await resolveLiveTelegramOwnerPlan(data.user_id, {
+      planTier: fallbackPlanTier,
+      isAdminAccount: Boolean(data.is_admin_account),
+    });
+
     const session: TelegramCatalogSession = {
       token: String(data.start_code),
       userId: data.user_id,
-      userEmail: '',
-      planTier,
-      isAdminAccount: Boolean(data.is_admin_account),
+      userEmail: liveOwner.userEmail,
+      planTier: liveOwner.planTier,
+      isAdminAccount: liveOwner.isAdminAccount,
       serviceId,
       serviceSlug,
       serviceName,
@@ -864,13 +1012,18 @@ async function fetchChatBindingFromSupabase(
     }
 
     const planRaw = String(data.plan_tier || 'free');
-    const planTier: PlanTier =
+    const fallbackPlanTier: PlanTier =
       planRaw === 'plus' ||
       planRaw === 'plus_max' ||
       planRaw === 'pro' ||
       planRaw === 'pro_max'
         ? planRaw
         : 'free';
+
+    const liveOwner = await resolveLiveTelegramOwnerPlan(data.user_id, {
+      planTier: fallbackPlanTier,
+      isAdminAccount: Boolean(data.is_admin_account),
+    });
 
     const history: SearchLinkChatTurn[] = Array.isArray(data.history)
       ? data.history
@@ -891,9 +1044,9 @@ async function fetchChatBindingFromSupabase(
       token:
         typeof data.start_code === 'string' ? data.start_code : `restored_${chatId}`,
       userId: data.user_id,
-      userEmail: '',
-      planTier,
-      isAdminAccount: Boolean(data.is_admin_account),
+      userEmail: liveOwner.userEmail,
+      planTier: liveOwner.planTier,
+      isAdminAccount: liveOwner.isAdminAccount,
       serviceId,
       serviceSlug,
       serviceName,
@@ -1374,7 +1527,26 @@ export async function handleTelegramWebhookUpdate(
     return;
   }
 
-  // 5. Enforce shared daily account query limit (5 / 20 / 50 / 120 / 250) backed by DB + RAM
+  // 5. Refresh live owner plan tier & enforce shared daily account query limit (5 / 20 / 50 / 120 / 250) backed by DB + RAM
+  const liveOwner = await resolveLiveTelegramOwnerPlan(existingBinding.userId, {
+    planTier: existingBinding.planTier,
+    isAdminAccount: existingBinding.isAdminAccount,
+    userEmail: existingBinding.userEmail,
+  });
+  if (
+    liveOwner.planTier !== existingBinding.planTier ||
+    liveOwner.isAdminAccount !== existingBinding.isAdminAccount ||
+    (liveOwner.userEmail && liveOwner.userEmail !== existingBinding.userEmail)
+  ) {
+    existingBinding.planTier = liveOwner.planTier;
+    existingBinding.isAdminAccount = liveOwner.isAdminAccount;
+    if (liveOwner.userEmail) {
+      existingBinding.userEmail = liveOwner.userEmail;
+    }
+    schedulePersistState();
+    void persistChatBindingToSupabase(existingBinding);
+  }
+
   const dailyLimit = getSearchLinkIaDailyLimitForTier(
     existingBinding.planTier,
     existingBinding.isAdminAccount,

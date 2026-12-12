@@ -128,11 +128,21 @@ export function usePlanCatalog(): PlanCardVisualConfig[] {
   ];
 }
 
+interface PlanCardInlinePrompt {
+  message: string;
+  isBusy?: boolean;
+  confirmLabel?: string;
+  onConfirm: () => void;
+  onCancel: () => void;
+}
+
 interface PlanCardProps {
   plan: PlanCardVisualConfig;
   selected?: boolean;
   isCurrentPlan?: boolean;
   isLoading?: boolean;
+  scheduledNotice?: string | null;
+  inlinePrompt?: PlanCardInlinePrompt | null;
   feedbackMessage?: string | null;
   feedbackTone?: 'info' | 'success' | 'error';
   onSelect?: (planId: PlanCardId, planName: string) => void;
@@ -144,6 +154,8 @@ export function PlanCard({
   selected = false,
   isCurrentPlan = false,
   isLoading = false,
+  scheduledNotice = null,
+  inlinePrompt = null,
   feedbackMessage = null,
   feedbackTone = 'info',
   onSelect,
@@ -209,6 +221,12 @@ export function PlanCard({
       </div>
 
       <div className="relative z-10 mt-5 pt-4 border-t border-slate-900/[0.06]">
+        {scheduledNotice && (
+          <p className="mb-2.5 text-[11.5px] font-medium text-slate-600 leading-snug">
+            {scheduledNotice}
+          </p>
+        )}
+
         <button
           type="button"
           onClick={() => onSelect?.(plan.id, plan.name)}
@@ -226,6 +244,34 @@ export function PlanCard({
               ? t.plans.currentPlanLabel
               : t.plans.getPlanLabel}
         </button>
+
+        {inlinePrompt && (
+          <div className="mt-3 pt-3 border-t border-slate-900/[0.07] space-y-2">
+            <p className="text-[12px] leading-relaxed text-slate-700">
+              {inlinePrompt.message}
+            </p>
+            <div className="flex items-center gap-5">
+              <button
+                type="button"
+                disabled={inlinePrompt.isBusy}
+                onClick={inlinePrompt.onCancel}
+                className="bg-transparent border-0 p-0 text-[12px] font-semibold text-rose-600 hover:text-rose-700 hover:underline underline-offset-2 transition-colors cursor-pointer disabled:opacity-45"
+              >
+                {t.common.cancel}
+              </button>
+              <button
+                type="button"
+                disabled={inlinePrompt.isBusy}
+                onClick={inlinePrompt.onConfirm}
+                className="bg-transparent border-0 p-0 text-[12px] font-semibold text-blue-600 hover:text-blue-700 hover:underline underline-offset-2 transition-colors cursor-pointer disabled:opacity-50"
+              >
+                {inlinePrompt.isBusy
+                  ? t.plans.applyingChangeLabel
+                  : inlinePrompt.confirmLabel ?? t.plans.confirmTextAction}
+              </button>
+            </div>
+          </div>
+        )}
 
         {displayNotice && (
           <p

@@ -5,7 +5,13 @@ import {
 } from '../data/platformReleases';
 import { resolveApiUrl } from './apiConfig';
 import type { SupportedLocale, TranslationDictionary } from './i18n';
-import { PRIVACY_POLICY_PATH, IMAGE_EDIT_DOC_PATH, TRAFFIC_DOC_PATH } from './appRoutes';
+import {
+  CUSTOMER_PAYMENTS_DOC_PATH,
+  IMAGE_EDIT_DOC_PATH,
+  PLANS_PATH,
+  PRIVACY_POLICY_PATH,
+  TRAFFIC_DOC_PATH,
+} from './appRoutes';
 import { getSupabaseAccessToken } from './supabaseClient';
 
 export type NotificationCategory =
@@ -27,6 +33,12 @@ export type NotificationCategory =
   | 'traffic_burst_stopped'
   | 'server_connected'
   | 'server_updated'
+  | 'billing_plan_activated'
+  | 'billing_downgrade_scheduled'
+  | 'billing_cancel_scheduled'
+  | 'billing_payment_failed'
+  | 'billing_plan_expired'
+  | 'billing_refund_processed'
   | 'platform_release';
 
 export interface AppNotification {
@@ -60,6 +72,10 @@ export interface ServerFeedItem {
     syncedProducts?: number;
     syncedServicesCount?: number;
     syncedProductsCount?: number;
+    planTier?: string;
+    previousPlanTier?: string;
+    effectiveDate?: string;
+    amountLabel?: string;
   };
 }
 
@@ -352,6 +368,44 @@ function parseServerTimestamp(value: string | number): number {
   return Number.isFinite(parsed) ? parsed : Date.now();
 }
 
+function formatBillingTierLabel(
+  tier: string | undefined,
+  freeLabel: string,
+): string {
+  switch ((tier || '').trim().toLowerCase()) {
+    case 'plus':
+      return 'Plus';
+    case 'plus_max':
+    case 'plusmax':
+    case 'plus+':
+      return 'Plus+';
+    case 'pro':
+      return 'Pro';
+    case 'pro_max':
+    case 'promax':
+    case 'pro+':
+      return 'Pro+';
+    case 'free':
+    default:
+      return freeLabel;
+  }
+}
+
+function formatBillingEffectiveDate(raw?: string): string | undefined {
+  if (!raw || typeof raw !== 'string') return undefined;
+  const trimmed = raw.trim();
+  if (!trimmed) return undefined;
+  const parsed = Date.parse(trimmed);
+  if (!Number.isFinite(parsed)) return undefined;
+  try {
+    return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(
+      new Date(parsed),
+    );
+  } catch {
+    return trimmed.slice(0, 10);
+  }
+}
+
 function formatServerFeedItem(
   item: ServerFeedItem,
   t: TranslationDictionary,
@@ -364,6 +418,11 @@ function formatServerFeedItem(
   const syncedProducts =
     item.meta.syncedProducts ?? item.meta.syncedProductsCount ?? 0;
   const n = t.notifications;
+  const planName = formatBillingTierLabel(item.meta.planTier, n.freePlanLabel);
+  const previousPlanName = item.meta.previousPlanTier
+    ? formatBillingTierLabel(item.meta.previousPlanTier, n.freePlanLabel)
+    : undefined;
+  const effectiveDate = formatBillingEffectiveDate(item.meta.effectiveDate);
 
   switch (item.category) {
     case 'image_edit_success':
@@ -496,6 +555,70 @@ function formatServerFeedItem(
         ),
         createdAt: timestampMs,
       };
+    case 'billing_plan_activated':
+      return {
+        dedupeId: `srv:${item.id}`,
+        category: item.category,
+        emoji: '💳',
+        title: n.billingPlanActivatedTitle(planName),
+        body: n.billingPlanActivatedBody(planName, previousPlanName),
+        createdAt: timestampMs,
+        actionRoute: PLANS_PATH,
+      };
+    case 'billing_downgrade_scheduled':
+      return {
+        dedupeId: `srv:${item.id}`,
+        category: item.category,
+        emoji: '🗓️',
+        title: n.billingDowngradeScheduledTitle(planName),
+        body: n.billingDowngradeScheduledBody(
+          previousPlanName || planName,
+          planName,
+          effectiveDate,
+        ),
+        createdAt: timestampMs,
+        actionRoute: PLANS_PATH,
+      };
+    case 'billing_cancel_scheduled':
+      return {
+        dedupeId: `srv:${item.id}`,
+        category: item.category,
+        emoji: '⏸️',
+        title: n.billingCancelScheduledTitle,
+        body: n.billingCancelScheduledBody(planName, effectiveDate),
+        createdAt: timestampMs,
+        actionRoute: PLANS_PATH,
+      };
+    case 'billing_payment_failed':
+      return {
+        dedupeId: `srv:${item.id}`,
+        category: item.category,
+        emoji: '⚠️',
+        title: n.billingPaymentFailedTitle,
+        body: n.billingPaymentFailedBody(planName, effectiveDate),
+        createdAt: timestampMs,
+        actionRoute: PLANS_PATH,
+      };
+    case 'billing_plan_expired':
+      return {
+        dedupeId: `srv:${item.id}`,
+        category: item.category,
+        emoji: '🛡️',
+        title: n.billingPlanExpiredTitle,
+        body: n.billingPlanExpiredBody(previousPlanName),
+        createdAt: timestampMs,
+        actionRoute: CUSTOMER_PAYMENTS_DOC_PATH,
+      };
+    case 'billing_refund_processed':
+      return {
+        dedupeId: `srv:${item.id}`,
+        category: item.category,
+        emoji: '↩️',
+        title: n.billingRefundProcessedTitle,
+        body: n.billingRefundProcessedBody(previousPlanName),
+        createdAt: timestampMs,
+        actionRoute: CUSTOMER_PAYMENTS_DOC_PATH,
+      };
     default:
       return {
         dedupeId: `srv:${item.id}`,
@@ -530,8 +653,13 @@ export async function pullAndIngestServerNotifications(
     const data = (await response.json()) as {
       ok?: boolean;
       items?: ServerFeedItem[];
+      notifications?: ServerFeedItem[];
     };
-    const items = Array.isArray(data.items) ? data.items : [];
+    const items = Array.isArray(data.items)
+      ? data.items
+      : Array.isArray(data.notifications)
+        ? data.notifications
+        : [];
     if (items.length === 0) return 0;
 
     let current = loadNotifications(userId);

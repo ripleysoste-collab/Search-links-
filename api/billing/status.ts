@@ -1,5 +1,8 @@
 import type { ServerResponse } from 'node:http';
-import { getBillingSummaryFromUser } from '../../lib/paddleBilling.ts';
+import {
+  getBillingSummaryFromUser,
+  reconcilePaddleSubscriptionIfNeeded,
+} from '../../lib/paddleBilling.ts';
 import { verifySupabaseBearerUser } from '../../lib/planLimits.ts';
 import {
   applyBillingCorsHeaders,
@@ -28,8 +31,10 @@ export default async function handler(
     });
   }
 
+  const freshUser = await reconcilePaddleSubscriptionIfNeeded(authUser);
+
   return sendJsonResponse(res, 200, {
     ok: true,
-    ...getBillingSummaryFromUser(authUser),
+    ...getBillingSummaryFromUser(freshUser),
   });
 }

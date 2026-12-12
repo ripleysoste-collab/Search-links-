@@ -10,6 +10,10 @@ import {
   Plus,
   Store,
 } from 'lucide-react';
+import {
+  getClientPlanLimitsForTier,
+  type PlanTier,
+} from '../lib/accountActionsClient';
 import { compressAndUploadOrgLogo } from '../lib/imageCompression';
 import { useI18n } from '../lib/i18n';
 import type {
@@ -22,6 +26,8 @@ interface MobileOrganizationViewProps {
   googlePhotoUrl: string | null;
   googleInitialLetter: string;
   services: OrganizationServiceItem[];
+  planTier?: PlanTier;
+  onOpenPlans?: () => void;
   onSaveOrgProfile: (next: OrganizationProfile) => void;
   onRenameService: (serviceId: string, nextName: string) => void;
   onNewProduct: () => void;
@@ -44,6 +50,8 @@ export function MobileOrganizationView({
   googlePhotoUrl,
   googleInitialLetter,
   services,
+  planTier,
+  onOpenPlans,
   onSaveOrgProfile,
   onRenameService,
   onNewProduct,
@@ -705,6 +713,25 @@ export function MobileOrganizationView({
             {t.org.newProduct}
           </button>
         </div>
+
+        {(() => {
+          const maxServices = getClientPlanLimitsForTier(planTier ?? 'free').maxServices;
+          if (services.length <= maxServices) return null;
+          return (
+            <p className="text-[11.5px] text-slate-600 leading-relaxed">
+              {t.org.servicesOverLimitNotice(services.length, maxServices)}
+              {onOpenPlans && (
+                <button
+                  type="button"
+                  onClick={onOpenPlans}
+                  className="bg-transparent border-0 p-0 ml-1.5 font-semibold text-blue-600 hover:text-blue-700 hover:underline underline-offset-2 cursor-pointer"
+                >
+                  {t.org.viewPlansLink}
+                </button>
+              )}
+            </p>
+          );
+        })()}
 
         {services.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-slate-200/90 bg-slate-50/55 px-4 py-6 text-center space-y-1.5">

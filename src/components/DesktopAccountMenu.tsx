@@ -39,6 +39,7 @@ import {
 import { QuickSecuritySchemaView } from './QuickSecuritySchemaView';
 import type { PlanTier } from '../lib/accountActionsClient';
 import {
+  PLANS_PATH,
   resolveLegalDocRouteFromPathname,
   type TrafficFilterPeriod,
 } from '../lib/appRoutes';
@@ -1529,6 +1530,11 @@ export function DesktopAccountMenu({
                     googlePhotoUrl={info.photoUrl}
                     googleInitialLetter={info.initialLetter}
                     services={services}
+                    planTier={planTier}
+                    onOpenPlans={() => {
+                      onClose();
+                      onOpenPlans();
+                    }}
                     onSaveOrgProfile={onSaveOrgProfile}
                     onRenameService={onRenameService}
                     onNewProduct={onNewProduct}
@@ -1995,6 +2001,10 @@ export function DesktopAccountMenu({
                     userId={user.id}
                     planTier={planTier ?? 'free'}
                     variant="desktop"
+                    onOpenPlans={() => {
+                      onClose();
+                      onOpenPlans();
+                    }}
                   />
                 </motion.div>
               ) : view === 'notifications' ? (
@@ -2012,6 +2022,11 @@ export function DesktopAccountMenu({
                     selectedId={selectedNotificationId}
                     onSelectNotification={setSelectedNotificationId}
                     onOpenActionRoute={(path) => {
+                      if (path === PLANS_PATH) {
+                        onClose();
+                        onOpenPlans();
+                        return;
+                      }
                       const docId = resolveLegalDocRouteFromPathname(path);
                       if (docId) {
                         onClose();
@@ -2248,6 +2263,11 @@ export function DesktopAccountMenu({
                     googlePhotoUrl={info.photoUrl}
                     googleInitialLetter={info.initialLetter}
                     services={services}
+                    planTier={planTier}
+                    onOpenPlans={() => {
+                      onClose();
+                      onOpenPlans();
+                    }}
                     onSaveOrgProfile={onSaveOrgProfile}
                     onRenameService={onRenameService}
                     onNewProduct={onNewProduct}

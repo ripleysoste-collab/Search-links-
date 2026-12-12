@@ -5863,6 +5863,7 @@ export default function App() {
           onBillingUpdated={async () => {
             if (authUserRef.current) {
               await syncAccountWorkspaceFromServer(authUserRef.current);
+              void pullAndIngestServerNotifications(authUserRef.current.id, tRef.current);
             }
           }}
         />
@@ -6854,6 +6855,7 @@ export default function App() {
         onBillingUpdated={async () => {
           if (authUserRef.current) {
             await syncAccountWorkspaceFromServer(authUserRef.current);
+            void pullAndIngestServerNotifications(authUserRef.current.id, tRef.current);
           }
         }}
       />

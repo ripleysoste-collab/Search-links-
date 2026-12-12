@@ -28,7 +28,12 @@ export interface UserBillingStatus {
   planTier: PlanTier;
   billingStatus: string | null;
   hasCustomerPortal: boolean;
+  hasActiveSubscription: boolean;
+  subscriptionId: string | null;
   scheduledCancelAt: string | null;
+  scheduledPlanTier: Exclude<PlanTier, 'free'> | null;
+  scheduledCardId: PaidPlanCardId | null;
+  scheduledEffectiveAt: string | null;
   currentPeriodEnd: string | null;
 }
 
@@ -42,6 +47,50 @@ export interface CheckoutIntentResponse {
   customData?: { user_id: string; plan_tier: string };
   notConfigured?: boolean;
   missingKeys?: string[];
+  requiresSubscriptionChange?: boolean;
+  changeMode?: 'upgrade' | 'downgrade' | 'already_active';
+  currentPlanTier?: PlanTier;
+  targetPlanTier?: Exclude<PlanTier, 'free'>;
+  error?: string;
+}
+
+export interface PlanChangePreviewResponse {
+  ok: boolean;
+  mode?: 'new_checkout' | 'upgrade' | 'downgrade_scheduled' | 'restore_current';
+  currentPlanTier?: PlanTier;
+  targetPlanTier?: Exclude<PlanTier, 'free'>;
+  targetCardId?: PaidPlanCardId;
+  immediateAmountCents?: number | null;
+  nextBillingAmountCents?: number | null;
+  currencyCode?: string;
+  nextBillingDate?: string | null;
+  environment?: Environments;
+  error?: string;
+}
+
+export interface PlanChangeResultResponse {
+  ok: boolean;
+  mode?: 'upgraded' | 'downgrade_scheduled' | 'restored';
+  planTier?: PlanTier;
+  scheduledPlanTier?: Exclude<PlanTier, 'free'> | null;
+  scheduledEffectiveAt?: string | null;
+  currentPeriodEnd?: string | null;
+  requiresCheckout?: boolean;
+  error?: string;
+}
+
+export interface CancelSubscriptionResponse {
+  ok: boolean;
+  planTier?: PlanTier;
+  scheduledCancelAt?: string | null;
+  currentPeriodEnd?: string | null;
+  error?: string;
+}
+
+export interface ResumeSubscriptionResponse {
+  ok: boolean;
+  planTier?: PlanTier;
+  currentPeriodEnd?: string | null;
   error?: string;
 }
 
@@ -58,6 +107,14 @@ export function isPaidPlanCardId(planId: string): planId is PaidPlanCardId {
     planId === 'pro' ||
     planId === 'proMax'
   );
+}
+
+async function refreshSupabaseAuthSession(): Promise<void> {
+  try {
+    await supabase?.auth.refreshSession();
+  } catch {
+    // Non-blocking refresh
+  }
 }
 
 export async function fetchBillingConfig(): Promise<ClientBillingConfig | null> {
@@ -119,6 +176,97 @@ export async function requestCheckoutIntent(
   return data;
 }
 
+export async function previewPlanChange(
+  planId: PaidPlanCardId,
+): Promise<PlanChangePreviewResponse> {
+  const token = await getSupabaseAccessToken();
+  if (!token) {
+    return { ok: false, error: 'Inicia sesión para continuar.' };
+  }
+
+  const response = await fetch(resolveApiUrl('/api/billing/preview-change'), {
+    method: 'POST',
+    credentials: 'include',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ planId }),
+  });
+
+  const data = (await response.json()) as PlanChangePreviewResponse;
+  return data;
+}
+
+export async function changeSubscriptionPlan(
+  planId: PaidPlanCardId,
+): Promise<PlanChangeResultResponse> {
+  const token = await getSupabaseAccessToken();
+  if (!token) {
+    return { ok: false, error: 'Inicia sesión para continuar.' };
+  }
+
+  const response = await fetch(resolveApiUrl('/api/billing/change-plan'), {
+    method: 'POST',
+    credentials: 'include',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ planId }),
+  });
+
+  const data = (await response.json()) as PlanChangeResultResponse;
+  if (response.ok && data?.ok) {
+    await refreshSupabaseAuthSession();
+  }
+  return data;
+}
+
+export async function cancelSubscriptionAtPeriodEnd(): Promise<CancelSubscriptionResponse> {
+  const token = await getSupabaseAccessToken();
+  if (!token) {
+    return { ok: false, error: 'Inicia sesión para continuar.' };
+  }
+
+  const response = await fetch(resolveApiUrl('/api/billing/cancel-subscription'), {
+    method: 'POST',
+    credentials: 'include',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+  });
+
+  const data = (await response.json()) as CancelSubscriptionResponse;
+  if (response.ok && data?.ok) {
+    await refreshSupabaseAuthSession();
+  }
+  return data;
+}
+
+export async function resumeSubscription(): Promise<ResumeSubscriptionResponse> {
+  const token = await getSupabaseAccessToken();
+  if (!token) {
+    return { ok: false, error: 'Inicia sesión para continuar.' };
+  }
+
+  const response = await fetch(resolveApiUrl('/api/billing/resume-subscription'), {
+    method: 'POST',
+    credentials: 'include',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+  });
+
+  const data = (await response.json()) as ResumeSubscriptionResponse;
+  if (response.ok && data?.ok) {
+    await refreshSupabaseAuthSession();
+  }
+  return data;
+}
+
 export async function syncCompletedTransaction(
   transactionId: string,
 ): Promise<{
@@ -148,11 +296,7 @@ export async function syncCompletedTransaction(
   };
 
   if (response.ok && data?.ok) {
-    try {
-      await supabase?.auth.refreshSession();
-    } catch {
-      // Non-blocking refresh
-    }
+    await refreshSupabaseAuthSession();
     return { ok: true, planTier: data.planTier };
   }
 

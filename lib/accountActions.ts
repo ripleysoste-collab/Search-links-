@@ -106,6 +106,12 @@ function extractSafeMediaKey(
 
 const lastSyncedImagesByUser = new Map<string, number>();
 
+export function clearAccountQuotaSyncCache(userId: string): void {
+  const cleanId = (userId || '').trim();
+  if (!cleanId) return;
+  lastSyncedImagesByUser.delete(cleanId);
+}
+
 export async function syncAccountQuotaImagesCounter(
   authUser: AuthenticatedRequestUser,
   totalConsumedImages: number,

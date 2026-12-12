@@ -13,7 +13,13 @@ export type ServerNotificationCategory =
   | 'traffic_burst_persisted'
   | 'traffic_burst_stopped'
   | 'server_connected'
-  | 'server_updated';
+  | 'server_updated'
+  | 'billing_plan_activated'
+  | 'billing_downgrade_scheduled'
+  | 'billing_cancel_scheduled'
+  | 'billing_payment_failed'
+  | 'billing_plan_expired'
+  | 'billing_refund_processed';
 
 export interface ServerNotificationMeta {
   serviceId?: string;
@@ -29,6 +35,10 @@ export interface ServerNotificationMeta {
   syncedProducts?: number;
   syncEventType?: 'manual' | 'resync' | 'service.created' | 'service.updated';
   jobId?: string;
+  planTier?: string;
+  previousPlanTier?: string;
+  effectiveDate?: string;
+  amountLabel?: string;
 }
 
 export interface EphemeralServerNotification {
@@ -340,4 +350,35 @@ export function pruneNotificationCaches(): void {
       pendingFeedByUser.set(userId, fresh);
     }
   }
+}
+
+export type BillingNotificationCategory = Extract<
+  ServerNotificationCategory,
+  | 'billing_plan_activated'
+  | 'billing_downgrade_scheduled'
+  | 'billing_cancel_scheduled'
+  | 'billing_payment_failed'
+  | 'billing_plan_expired'
+  | 'billing_refund_processed'
+>;
+
+export function pushBillingNotification(input: {
+  userId?: string | null;
+  category: BillingNotificationCategory;
+  meta?: Pick<
+    ServerNotificationMeta,
+    'planTier' | 'previousPlanTier' | 'effectiveDate' | 'amountLabel' | 'reason'
+  >;
+  dedupeKey?: string;
+  dedupeCooldownMs?: number;
+}): void {
+  const userId = (input.userId || '').trim();
+  if (!userId) return;
+  pushServerNotification({
+    userId,
+    category: input.category,
+    meta: input.meta,
+    dedupeKey: input.dedupeKey,
+    dedupeCooldownMs: input.dedupeCooldownMs ?? 10 * 60_000,
+  });
 }

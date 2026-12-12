@@ -2,7 +2,11 @@ import { useCallback, useEffect, useRef, useState, type MouseEvent as ReactMouse
 import { ChevronLeft, ChevronRight, ExternalLink, X } from 'lucide-react';
 import type { PlanTier } from '../lib/accountActionsClient';
 import { useI18n, type SupportedLocale } from '../lib/i18n';
-import { usePaddlePlanCheckout } from '../lib/usePaddlePlanCheckout';
+import {
+  formatBillingDateShort,
+  getLocalizedPlanName,
+  usePaddlePlanCheckout,
+} from '../lib/usePaddlePlanCheckout';
 import { PlanCard, usePlanCatalog } from './PlanCard';
 import type { LegalDocId } from './LegalDocumentPage';
 import { SearchLinkLogo } from './SearchLinkLogo';
@@ -35,14 +39,27 @@ export function PlanesPage({
   const {
     billingConfig,
     billingStatus,
+    effectiveTier,
     activePlanCardId,
     loadingPlanId,
     feedback,
+    actionFeedback,
+    pendingChange,
+    confirmingChange,
+    cancelPromptOrigin,
+    cancelingSubscription,
+    resumingSubscription,
     portalLoading,
     portalUrl,
     portalError,
     handleSelectPlan,
     handleOpenPortal,
+    confirmPendingPlanChange,
+    dismissPendingPlanChange,
+    openCancelPrompt,
+    dismissCancelPrompt,
+    confirmCancelSubscription,
+    handleResumeSubscription,
   } = usePaddlePlanCheckout({
     isAuthenticated,
     currentPlanTier,
@@ -237,40 +254,164 @@ export function PlanesPage({
             <p className="mt-2.5 lg:mt-1 text-[13.5px] lg:text-[14px] leading-[1.6] text-slate-600 max-w-[56ch]">
               {t.plans.pageSubtitle}
             </p>
-            {(billingConfig?.configured || billingStatus?.hasCustomerPortal) && (
-              <div className="mt-2.5 flex flex-wrap items-center gap-3 text-[12px]">
-                {billingConfig?.environment === 'sandbox' &&
-                  billingConfig?.configured && (
-                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-md bg-amber-50 border border-amber-200/80 text-amber-800 font-medium">
-                      {t.plans.sandboxBadgeLabel}
-                    </span>
+            {(billingConfig?.configured ||
+              billingStatus?.hasCustomerPortal ||
+              billingStatus?.hasActiveSubscription) && (
+              <div className="mt-2.5 space-y-2 text-[12px]">
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+                  {billingConfig?.environment === 'sandbox' &&
+                    billingConfig?.configured && (
+                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-md bg-amber-50 border border-amber-200/80 text-amber-800 font-medium">
+                        {t.plans.sandboxBadgeLabel}
+                      </span>
+                    )}
+                  {billingStatus?.hasCustomerPortal && (
+                    <>
+                      {portalUrl ? (
+                        <a
+                          href={portalUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 font-medium text-blue-600 hover:text-blue-700 hover:underline underline-offset-2"
+                        >
+                          <span>{t.plans.openPortalLinkLabel}</span>
+                          <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+                        </a>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => void handleOpenPortal()}
+                          disabled={portalLoading}
+                          className="bg-transparent border-0 p-0 inline-flex items-center gap-1.5 font-medium text-blue-600 hover:text-blue-700 hover:underline underline-offset-2 cursor-pointer disabled:opacity-60"
+                        >
+                          {portalLoading
+                            ? t.plans.openingCheckoutLabel
+                            : t.plans.manageBillingLabel}
+                        </button>
+                      )}
+                    </>
                   )}
-                {billingStatus?.hasCustomerPortal && (
-                  <>
-                    {portalUrl ? (
-                      <a
-                        href={portalUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 font-medium text-blue-600 hover:text-blue-700 hover:underline underline-offset-2"
-                      >
-                        <span>{t.plans.openPortalLinkLabel}</span>
-                        <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
-                      </a>
-                    ) : (
+
+                  {billingStatus?.hasActiveSubscription &&
+                    !billingStatus.scheduledCancelAt &&
+                    !billingStatus.scheduledPlanTier &&
+                    cancelPromptOrigin !== 'header' && (
                       <button
                         type="button"
-                        onClick={() => void handleOpenPortal()}
-                        disabled={portalLoading}
-                        className="inline-flex items-center gap-1.5 font-medium text-blue-600 hover:text-blue-700 hover:underline underline-offset-2 cursor-pointer disabled:opacity-60"
+                        onClick={openCancelPrompt}
+                        className="bg-transparent border-0 p-0 font-medium text-slate-500 hover:text-rose-600 hover:underline underline-offset-2 transition-colors cursor-pointer"
                       >
-                        {portalLoading ? t.plans.openingCheckoutLabel : t.plans.manageBillingLabel}
+                        {t.plans.cancelSubscriptionLink}
                       </button>
                     )}
-                    {portalError && (
-                      <span className="text-rose-700">{portalError}</span>
+
+                  {billingStatus?.billingStatus === 'past_due' && (
+                    <span className="font-medium text-rose-700">
+                      {t.plans.pastDueBanner(
+                        formatBillingDateShort(billingStatus.currentPeriodEnd, locale),
+                      )}
+                    </span>
+                  )}
+
+                  {billingStatus?.billingStatus !== 'past_due' &&
+                    billingStatus?.scheduledCancelAt && (
+                      <span className="inline-flex flex-wrap items-center gap-x-3 gap-y-1 text-slate-600">
+                        <span>
+                          {t.plans.scheduledCancelBanner(
+                            formatBillingDateShort(
+                              billingStatus.scheduledCancelAt,
+                              locale,
+                            ),
+                          )}
+                        </span>
+                        <button
+                          type="button"
+                          disabled={resumingSubscription}
+                          onClick={() => void handleResumeSubscription()}
+                          className="bg-transparent border-0 p-0 font-semibold text-blue-600 hover:text-blue-700 hover:underline underline-offset-2 cursor-pointer disabled:opacity-50"
+                        >
+                          {resumingSubscription
+                            ? t.plans.applyingChangeLabel
+                            : t.plans.resumePlanLink}
+                        </button>
+                      </span>
                     )}
-                  </>
+
+                  {billingStatus?.billingStatus !== 'past_due' &&
+                    !billingStatus?.scheduledCancelAt &&
+                    billingStatus?.scheduledPlanTier && (
+                      <span className="inline-flex flex-wrap items-center gap-x-3 gap-y-1 text-slate-600">
+                        <span>
+                          {t.plans.scheduledDowngradeBanner(
+                            getLocalizedPlanName(billingStatus.scheduledPlanTier, t),
+                            formatBillingDateShort(
+                              billingStatus.scheduledEffectiveAt,
+                              locale,
+                            ),
+                          )}
+                        </span>
+                        <button
+                          type="button"
+                          disabled={resumingSubscription}
+                          onClick={() => void handleResumeSubscription()}
+                          className="bg-transparent border-0 p-0 font-semibold text-blue-600 hover:text-blue-700 hover:underline underline-offset-2 cursor-pointer disabled:opacity-50"
+                        >
+                          {resumingSubscription
+                            ? t.plans.applyingChangeLabel
+                            : t.plans.keepCurrentPlanLink}
+                        </button>
+                      </span>
+                    )}
+
+                  {portalError && (
+                    <span className="text-rose-700">{portalError}</span>
+                  )}
+                </div>
+
+                {cancelPromptOrigin === 'header' && (
+                  <div className="pt-1.5 space-y-1.5 max-w-[60ch]">
+                    <p className="text-[12px] leading-relaxed text-slate-700">
+                      {t.plans.cancelPromptText(
+                        getLocalizedPlanName(effectiveTier, t),
+                        formatBillingDateShort(billingStatus?.currentPeriodEnd, locale),
+                      )}
+                    </p>
+                    <div className="flex items-center gap-5">
+                      <button
+                        type="button"
+                        disabled={cancelingSubscription}
+                        onClick={dismissCancelPrompt}
+                        className="bg-transparent border-0 p-0 text-[12px] font-semibold text-rose-600 hover:text-rose-700 hover:underline underline-offset-2 transition-colors cursor-pointer disabled:opacity-45"
+                      >
+                        {t.common.cancel}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={cancelingSubscription}
+                        onClick={() => void confirmCancelSubscription()}
+                        className="bg-transparent border-0 p-0 text-[12px] font-semibold text-blue-600 hover:text-blue-700 hover:underline underline-offset-2 transition-colors cursor-pointer disabled:opacity-50"
+                      >
+                        {cancelingSubscription
+                          ? t.plans.applyingChangeLabel
+                          : t.plans.confirmTextAction}
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {actionFeedback && (
+                  <p
+                    role="status"
+                    className={`text-[12px] leading-relaxed ${
+                      actionFeedback.tone === 'success'
+                        ? 'text-emerald-700 font-medium'
+                        : actionFeedback.tone === 'error'
+                          ? 'text-rose-700'
+                          : 'text-slate-600'
+                    }`}
+                  >
+                    {actionFeedback.message}
+                  </p>
                 )}
               </div>
             )}
@@ -312,24 +453,60 @@ export function PlanesPage({
                 : 'lg:snap-x lg:snap-proximity lg:cursor-grab'
             }`}
           >
-            {plans.map((plan) => (
-              <PlanCard
-                key={plan.id}
-                plan={plan}
-                isCurrentPlan={activePlanCardId === plan.id}
-                isLoading={loadingPlanId === plan.id}
-                feedbackMessage={
-                  feedback?.planId === plan.id ? feedback.message : null
-                }
-                feedbackTone={
-                  feedback?.planId === plan.id ? feedback.tone : 'info'
-                }
-                onSelect={(planId, planName) =>
-                  void handleSelectPlan(planId, planName)
-                }
-                className="w-full lg:w-[328px] xl:w-[348px] lg:shrink-0 lg:snap-start"
-              />
-            ))}
+            {plans.map((plan) => {
+              const cardPending =
+                pendingChange?.planId === plan.id
+                  ? {
+                      message: pendingChange.promptMessage,
+                      isBusy: confirmingChange,
+                      onConfirm: () => void confirmPendingPlanChange(),
+                      onCancel: dismissPendingPlanChange,
+                    }
+                  : plan.id === 'free' && cancelPromptOrigin === 'free_card'
+                    ? {
+                        message: t.plans.cancelPromptText(
+                          getLocalizedPlanName(effectiveTier, t),
+                          formatBillingDateShort(
+                            billingStatus?.currentPeriodEnd,
+                            locale,
+                          ),
+                        ),
+                        isBusy: cancelingSubscription,
+                        onConfirm: () => void confirmCancelSubscription(),
+                        onCancel: dismissCancelPrompt,
+                      }
+                    : null;
+              const scheduledNotice =
+                billingStatus?.scheduledCardId === plan.id
+                  ? t.plans.scheduledTargetBadge(
+                      formatBillingDateShort(
+                        billingStatus.scheduledEffectiveAt,
+                        locale,
+                      ),
+                    )
+                  : null;
+
+              return (
+                <PlanCard
+                  key={plan.id}
+                  plan={plan}
+                  isCurrentPlan={activePlanCardId === plan.id}
+                  isLoading={loadingPlanId === plan.id}
+                  scheduledNotice={scheduledNotice}
+                  inlinePrompt={cardPending}
+                  feedbackMessage={
+                    feedback?.planId === plan.id ? feedback.message : null
+                  }
+                  feedbackTone={
+                    feedback?.planId === plan.id ? feedback.tone : 'info'
+                  }
+                  onSelect={(planId, planName) =>
+                    void handleSelectPlan(planId, planName)
+                  }
+                  className="w-full lg:w-[328px] xl:w-[348px] lg:shrink-0 lg:snap-start"
+                />
+              );
+            })}
           </section>
 
           {canScrollNext && (
@@ -350,6 +527,14 @@ export function PlanesPage({
             className="text-left text-[13.5px] font-medium text-blue-600 hover:text-blue-700 hover:underline decoration-blue-600/35 underline-offset-2 transition-colors cursor-pointer focus-visible:outline-none focus-visible:underline shrink-0"
           >
             {t.plans.subscriptionsDocLabel}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onOpenDocumentation('customer-payments')}
+            className="mt-2 lg:mt-0 text-left text-[13.5px] font-medium text-blue-600 hover:text-blue-700 hover:underline decoration-blue-600/35 underline-offset-2 transition-colors cursor-pointer focus-visible:outline-none focus-visible:underline shrink-0"
+          >
+            {t.plans.customerPaymentsDocLabel}
           </button>
 
           <button

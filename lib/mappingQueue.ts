@@ -583,6 +583,12 @@ async function persistSingleMappedProductToSupabase(
           .single();
 
         if (serviceError || !serviceRow?.id) {
+          if (serviceError?.code === 'P0001') {
+            ctx.severeFailureTriggered = true;
+            ctx.severeFailureReason =
+              serviceError.message ||
+              'Has alcanzado el límite de servicios activos permitido en tu plan.';
+          }
           return;
         }
 
@@ -639,6 +645,11 @@ async function persistSingleMappedProductToSupabase(
 
     if (!prodError) {
       item.persistedInService = true;
+    } else if (prodError.code === 'P0001') {
+      ctx.severeFailureTriggered = true;
+      ctx.severeFailureReason =
+        prodError.message ||
+        'Has alcanzado el límite de imágenes activas permitido en tu plan.';
     }
   } catch {
     // Retry sync cleanly on next item or completion

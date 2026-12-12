@@ -9,6 +9,7 @@ import {
   checkPreResolutionServiceTraffic,
   checkServiceSuspensionInMemory,
   checkUnauthorizedIpBlock,
+  clearUserPlanTierAndServiceCaches,
   getServiceTrafficLimitRule,
   hasFreshKeyHashTrafficHydration,
   hydrateServiceTrafficLimitRuleFromDb,
@@ -22,6 +23,7 @@ import {
   registerKeyHashServiceScope,
   registerServiceMetadata,
   registerServicePlanTier,
+  registerUserPlanTier,
   resolveCachedUserPlanTier,
   resolveServiceMetadata,
   resolveServiceOwnerUserId,
@@ -68,6 +70,10 @@ const externalServerStatusCache = new Map<
   { active: boolean; expiresAt: number }
 >();
 const inFlightExternalServerChecks = new Map<string, Promise<boolean>>();
+const externalServerOwnerPlanCache = new Map<
+  string,
+  { tier: PlanTier; expiresAt: number }
+>();
 
 export function pruneSupabaseServerCaches(): void {
   const now = Date.now();
@@ -81,6 +87,115 @@ export function pruneSupabaseServerCaches(): void {
       externalServerStatusCache.delete(k);
     }
   }
+  for (const [k, entry] of externalServerOwnerPlanCache.entries()) {
+    if (entry.expiresAt <= now) {
+      externalServerOwnerPlanCache.delete(k);
+    }
+  }
+}
+
+async function resolveLiveOwnerPlanTierWithAdmin(
+  admin: SupabaseClient,
+  ownerUserId: string,
+  options?: { bypassCache?: boolean },
+): Promise<PlanTier | null> {
+  const cleanId = (ownerUserId || '').trim();
+  if (!cleanId) return null;
+
+  const now = Date.now();
+  if (!options?.bypassCache) {
+    const cached = externalServerOwnerPlanCache.get(cleanId);
+    if (cached && cached.expiresAt > now) {
+      return cached.tier;
+    }
+  }
+
+  try {
+    const { data, error } = await admin.auth.admin.getUserById(cleanId);
+    if (error || !data?.user) {
+      return null;
+    }
+    const tier = resolveUserPlanTier(
+      data.user.email,
+      (data.user.app_metadata ?? undefined) as Record<string, unknown> | undefined,
+    );
+    if (externalServerOwnerPlanCache.size >= EXTERNAL_SERVER_CACHE_MAX_ENTRIES) {
+      const oldestKey = externalServerOwnerPlanCache.keys().next().value;
+      if (oldestKey) externalServerOwnerPlanCache.delete(oldestKey);
+    }
+    externalServerOwnerPlanCache.set(cleanId, {
+      tier,
+      expiresAt: now + EXTERNAL_SERVER_STATUS_TTL_MS,
+    });
+    registerUserPlanTier(cleanId, tier);
+    return tier;
+  } catch {
+    return null;
+  }
+}
+
+export function invalidateExternalServerStatusCacheForKeyHashes(
+  keyHashes: string[],
+): void {
+  for (const rawHash of keyHashes) {
+    const normalized = rawHash.trim();
+    if (!normalized) continue;
+    externalServerStatusCache.delete(normalized);
+  }
+}
+
+export async function invalidateUserServiceRuntimeCaches(
+  userId: string,
+): Promise<void> {
+  const cleanUserId = (userId || '').trim();
+  if (!cleanUserId) return;
+
+  externalServerOwnerPlanCache.delete(cleanUserId);
+
+  const ownedServiceIds: string[] = [];
+  const ownedSlugs: string[] = [];
+  const ownedKeyHashes: string[] = [];
+
+  const admin = getSupabaseAdminClient();
+  if (admin) {
+    try {
+      const [{ data: srvRows }, { data: keyRows }] = await Promise.all([
+        admin
+          .from('servicios')
+          .select('id, public_slug')
+          .eq('user_id', cleanUserId),
+        admin
+          .from('servicio_api_keys')
+          .select('key_hash')
+          .eq('user_id', cleanUserId),
+      ]);
+
+      for (const srv of srvRows ?? []) {
+        if (typeof srv.id === 'string' && srv.id.trim()) {
+          ownedServiceIds.push(srv.id.trim());
+        }
+        if (typeof srv.public_slug === 'string' && srv.public_slug.trim()) {
+          ownedSlugs.push(srv.public_slug.trim());
+        }
+      }
+      for (const keyRow of keyRows ?? []) {
+        if (typeof keyRow.key_hash === 'string' && keyRow.key_hash.trim()) {
+          ownedKeyHashes.push(keyRow.key_hash.trim());
+        }
+      }
+    } catch {
+      // Non-fatal: still clear in-memory caches for any known entries below
+    }
+  }
+
+  invalidateExternalServerStatusCacheForKeyHashes(ownedKeyHashes);
+  for (const slug of ownedSlugs) {
+    invalidateCoreCatalogCache({ slug });
+  }
+  for (const keyHash of ownedKeyHashes) {
+    invalidateCoreCatalogCache({ keyHash });
+  }
+  clearUserPlanTierAndServiceCaches(cleanUserId, ownedServiceIds);
 }
 
 export function markExternalServerActiveForKeyHashes(
@@ -158,6 +273,11 @@ async function checkExternalServerSelectiveWithAdmin(
       (typeof srvRow.user_id === 'string' && srvRow.user_id) ||
       '';
     if (!ownerUserId) return false;
+
+    const ownerTier = await resolveLiveOwnerPlanTierWithAdmin(admin, ownerUserId);
+    if (ownerTier === 'free') {
+      return false;
+    }
 
     const { data: extRow, error: extErr } = await admin
       .from('servidores_externos')
@@ -611,10 +731,7 @@ async function ensureServiceTrafficRuleHydrated(
             ? rawPlan
             : undefined;
           let resolvedOwnerUid = resolveServiceOwnerUserId(servicioId) || '';
-          let effectivePlanTier: PlanTier | undefined =
-            (resolvedOwnerUid
-              ? resolveCachedUserPlanTier(resolvedOwnerUid)
-              : null) ?? sqlPlanTier;
+          let effectivePlanTier: PlanTier | undefined = sqlPlanTier;
 
           const adminForOwner = getSupabaseAdminClient();
           if (adminForOwner) {
@@ -640,26 +757,19 @@ async function ensureServiceTrafficRuleHydrated(
               }
             }
             if (resolvedOwnerUid) {
-              const cachedOwnerTier = resolveCachedUserPlanTier(resolvedOwnerUid);
-              if (cachedOwnerTier) {
-                effectivePlanTier = cachedOwnerTier;
-              } else {
-                try {
-                  const { data: authData } =
-                    await adminForOwner.auth.admin.getUserById(resolvedOwnerUid);
-                  if (authData?.user) {
-                    effectivePlanTier = resolveUserPlanTier(
-                      authData.user.email,
-                      (authData.user.app_metadata ?? undefined) as
-                        | Record<string, unknown>
-                        | undefined,
-                    );
-                  }
-                } catch {
-                  // Ignore admin user lookup errors
-                }
+              const liveTier = await resolveLiveOwnerPlanTierWithAdmin(
+                adminForOwner,
+                resolvedOwnerUid,
+                { bypassCache: true },
+              );
+              if (liveTier) {
+                effectivePlanTier = liveTier;
               }
             }
+          }
+
+          if (!effectivePlanTier && resolvedOwnerUid) {
+            effectivePlanTier = resolveCachedUserPlanTier(resolvedOwnerUid) ?? undefined;
           }
 
           if (effectivePlanTier) {
@@ -901,6 +1011,7 @@ async function armQuickSecurityInSupabase(
 
   const admin = getSupabaseAdminClient();
   if (!admin || !armedScope) return;
+  if (resolveServicePlanTier(armedScope) === 'free') return;
   try {
     const { data: updatedRows } = await admin
       .from('servicio_limites')
@@ -1014,13 +1125,15 @@ async function consumeServiceTrafficInSupabase(
     if (servicioId) {
       registerKeyHashServiceScope(keyHash, servicioId);
       const cachedOwnerId = resolveServiceOwnerUserId(servicioId);
-      const cachedOwnerTier = cachedOwnerId
-        ? resolveCachedUserPlanTier(cachedOwnerId)
-        : null;
+      const freshHydrated = hasFreshKeyHashTrafficHydration(keyHash);
+      const cachedOwnerTier =
+        freshHydrated && cachedOwnerId
+          ? resolveCachedUserPlanTier(cachedOwnerId)
+          : null;
       if (cachedOwnerTier) {
         registerServicePlanTier(servicioId, cachedOwnerTier, cachedOwnerId || undefined);
       } else if (isPlanTier(rawPlan)) {
-        registerServicePlanTier(servicioId, rawPlan);
+        registerServicePlanTier(servicioId, rawPlan, cachedOwnerId || undefined);
       }
       if (typeof row.anti_burst_enabled === 'boolean') {
         syncAntiBurstEnabledFromDb(servicioId, row.anti_burst_enabled);

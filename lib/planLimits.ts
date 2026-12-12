@@ -1818,6 +1818,42 @@ export function invalidateServiceTrafficLimitRuleMemory(
   invalidateServiceLimitHydrationCache(target);
 }
 
+export function clearUserPlanTierAndServiceCaches(
+  userId: string,
+  ownedServiceIds: string[] = [],
+): void {
+  const cleanUserId = (userId || '').trim();
+  if (!cleanUserId) return;
+
+  userPlanTierMemory.delete(cleanUserId);
+
+  const targetServiceIds = new Set<string>();
+  for (const id of ownedServiceIds) {
+    const clean = (id || '').trim();
+    if (clean) targetServiceIds.add(clean);
+  }
+  for (const [serviceId, ownerId] of serviceOwnerUserMemory.entries()) {
+    if (ownerId === cleanUserId) {
+      targetServiceIds.add(serviceId);
+    }
+  }
+  for (const [serviceId, rule] of serviceTrafficRuleMemory.entries()) {
+    if (rule.userId === cleanUserId) {
+      targetServiceIds.add(serviceId);
+    }
+  }
+
+  for (const serviceId of targetServiceIds) {
+    servicePlanTierMemory.delete(serviceId);
+    invalidateServiceTrafficLimitRuleMemory(serviceId);
+    for (const [keyHash, mappedServiceId] of keyHashToServiceScope.entries()) {
+      if (mappedServiceId === serviceId) {
+        keyHashRuleHydrationMemory.delete(keyHash);
+      }
+    }
+  }
+}
+
 function pruneTimestampArray(
   map: Map<string, number[]>,
   key: string,
