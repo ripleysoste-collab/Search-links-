@@ -281,6 +281,7 @@ async function startServer() {
       req.path === '/api/telegram/link' ||
       req.path === '/api/telegram/webhook' ||
       req.path === '/api/paddle/webhook' ||
+      req.path === '/paddle/webhook' ||
       req.path.startsWith('/api/v1/')
     ) {
       return next();
@@ -2944,9 +2945,10 @@ async function startServer() {
   });
 
   app.post(
-    '/api/paddle/webhook',
-    express.raw({ type: 'application/json', limit: '256kb' }),
+    ['/api/paddle/webhook', '/paddle/webhook'],
+    express.raw({ type: '*/*', limit: '256kb' }),
     async (req, res) => {
+      res.setHeader('X-Robots-Tag', 'noindex, nofollow');
       res.setHeader('Cache-Control', 'no-store');
       const rawBody = Buffer.isBuffer(req.body)
         ? req.body
