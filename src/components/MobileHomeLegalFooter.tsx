@@ -61,6 +61,7 @@ export function MobileHomeLegalFooter({
     { id: 'catalog-extraction', label: t.menu.extractionDocumentation },
     { id: 'implementation-guide', label: t.menu.implementationDocumentation },
     { id: 'subscriptions', label: t.menu.subscriptionsDocumentation },
+    { id: 'customer-payments', label: t.menu.customerPaymentsDocumentation },
   ];
 
   return (

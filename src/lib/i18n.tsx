@@ -245,6 +245,7 @@ export interface TranslationDictionary {
     trafficDocumentation: string;
     imageEditDocumentation: string;
     subscriptionsDocumentation: string;
+    customerPaymentsDocumentation: string;
     extractionDocumentation: string;
     implementationDocumentation: string;
     comingSoon: string;
@@ -1268,6 +1269,7 @@ const ES_DICTIONARY: TranslationDictionary = {
     trafficDocumentation: 'Documentación de tráfico',
     imageEditDocumentation: 'Documentación de ediciones de imágenes',
     subscriptionsDocumentation: 'Documentación de suscripciones',
+    customerPaymentsDocumentation: 'Documentación de pagos y clientes',
     extractionDocumentation: 'Extracción de catálogo',
     implementationDocumentation: 'Manual de implementación (No-Code y API)',
     comingSoon: 'Próximamente',
@@ -2591,6 +2593,7 @@ const EN_DICTIONARY: TranslationDictionary = {
     trafficDocumentation: 'Traffic documentation',
     imageEditDocumentation: 'Image editing documentation',
     subscriptionsDocumentation: 'Subscriptions documentation',
+    customerPaymentsDocumentation: 'Customer & Payments Documentation',
     extractionDocumentation: 'Catalog Extraction',
     implementationDocumentation: 'Implementation Manual (No-Code & API)',
     comingSoon: 'Coming soon',
@@ -3913,6 +3916,7 @@ const PT_DICTIONARY: TranslationDictionary = {
     trafficDocumentation: 'Documentação de tráfego',
     imageEditDocumentation: 'Documentação de edição de imagens',
     subscriptionsDocumentation: 'Documentação de assinaturas',
+    customerPaymentsDocumentation: 'Documentação de pagamentos e clientes',
     extractionDocumentation: 'Extração de catálogo',
     implementationDocumentation: 'Manual de implementação (No-Code e API)',
     comingSoon: 'Em breve',

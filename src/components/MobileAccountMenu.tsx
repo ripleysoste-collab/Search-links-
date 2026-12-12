@@ -1026,6 +1026,18 @@ export function MobileAccountMenu({
                                 {t.menu.subscriptionsDocumentation}
                               </button>
                             </li>
+                            <li>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  onCloseMenu();
+                                  onOpenDocumentation('customer-payments');
+                                }}
+                                className="w-full py-2 px-1.5 text-left text-[13px] font-medium text-slate-900 hover:text-black hover:bg-slate-100/75 rounded-lg transition-colors cursor-pointer"
+                              >
+                                {t.menu.customerPaymentsDocumentation}
+                              </button>
+                            </li>
                           </ul>
                         </motion.div>
                       )}

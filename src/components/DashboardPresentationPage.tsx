@@ -2161,6 +2161,7 @@ const FOOTER_DOCUMENTATION_LINKS: Array<{ id: LegalDocId; label: string }> = [
   { id: 'traffic', label: 'Traffic & Security Controls' },
   { id: 'agency', label: 'Agency & Developer Mode' },
   { id: 'agency-guide', label: 'Agency Mode Practical Guide' },
+  { id: 'customer-payments', label: 'Customer & Payments Documentation' },
 ];
 
 const FOOTER_SUBSCRIPTION_LINKS: Array<{ id: LegalDocId; label: string }> = [

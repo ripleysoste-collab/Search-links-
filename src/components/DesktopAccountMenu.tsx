@@ -1496,6 +1496,18 @@ export function DesktopAccountMenu({
                                       {t.menu.subscriptionsDocumentation}
                                     </button>
                                   </li>
+                                  <li>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        onClose();
+                                        onOpenDocumentation('customer-payments');
+                                      }}
+                                      className="w-full py-1.5 px-2 text-left text-[13px] font-medium text-slate-900 hover:text-black hover:bg-slate-100/75 rounded-lg transition-colors cursor-pointer"
+                                    >
+                                      {t.menu.customerPaymentsDocumentation}
+                                    </button>
+                                  </li>
                                 </ul>
                           </motion.div>
                         )}

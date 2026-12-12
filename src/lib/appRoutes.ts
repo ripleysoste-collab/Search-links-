@@ -14,6 +14,7 @@ export const IMAGE_EDIT_DOC_PATH = '/documentacion-edicion-de-imagenes';
 export const CATALOG_EXTRACTION_DOC_PATH = '/documentacion-extraccion-de-catalogo';
 export const IMPLEMENTATION_GUIDE_DOC_PATH = '/manual-de-implementacion';
 export const SUBSCRIPTIONS_DOC_PATH = '/documentacion-suscripciones';
+export const CUSTOMER_PAYMENTS_DOC_PATH = '/documentacion-pagos-y-clientes';
 export const COMPANY_DOC_PATH = '/search-link-core';
 export const PLAN_FREE_DOC_PATH = '/documentacion-plan-gratuito';
 export const PLAN_PLUS_DOC_PATH = '/documentacion-plan-plus';
@@ -233,6 +234,18 @@ const SUBSCRIPTIONS_DOC_ALIASES = new Set([
   '/documentacao-de-assinaturas',
 ]);
 
+const CUSTOMER_PAYMENTS_DOC_ALIASES = new Set([
+  '/documentacion-pagos-y-clientes',
+  '/documentacion-de-pagos-y-clientes',
+  '/pagos-y-clientes',
+  '/documentacion-clientes-y-pagos',
+  '/customer-payments-documentation',
+  '/customer-and-payments-documentation',
+  '/payments-and-customers',
+  '/documentacao-pagamentos-e-clientes',
+  '/documentacao-de-pagamentos-e-clientes',
+]);
+
 const PLAN_FREE_DOC_ALIASES = new Set([
   '/documentacion-plan-gratuito',
   '/documentacion-de-plan-gratuito',
@@ -339,6 +352,7 @@ export function resolveLegalDocRouteFromPathname(pathname: string): LegalDocId |
   if (CATALOG_EXTRACTION_DOC_ALIASES.has(normalized)) return 'catalog-extraction';
   if (IMPLEMENTATION_GUIDE_DOC_ALIASES.has(normalized)) return 'implementation-guide';
   if (SUBSCRIPTIONS_DOC_ALIASES.has(normalized)) return 'subscriptions';
+  if (CUSTOMER_PAYMENTS_DOC_ALIASES.has(normalized)) return 'customer-payments';
   if (COMPANY_DOC_ALIASES.has(normalized)) return 'company';
   if (PLAN_FREE_DOC_ALIASES.has(normalized)) return 'plan-free';
   if (PLAN_PLUS_MAX_DOC_ALIASES.has(normalized)) return 'plan-plus-max';
@@ -362,6 +376,7 @@ export function getCanonicalLegalDocPath(docId: LegalDocId): string {
   if (docId === 'catalog-extraction') return CATALOG_EXTRACTION_DOC_PATH;
   if (docId === 'implementation-guide') return IMPLEMENTATION_GUIDE_DOC_PATH;
   if (docId === 'subscriptions') return SUBSCRIPTIONS_DOC_PATH;
+  if (docId === 'customer-payments') return CUSTOMER_PAYMENTS_DOC_PATH;
   if (docId === 'company') return COMPANY_DOC_PATH;
   if (docId === 'plan-free') return PLAN_FREE_DOC_PATH;
   if (docId === 'plan-plus') return PLAN_PLUS_DOC_PATH;

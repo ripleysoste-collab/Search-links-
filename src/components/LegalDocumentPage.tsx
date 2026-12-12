@@ -12,6 +12,7 @@ import { INTELLECTUAL_PROPERTY_DOC_CONTENT } from '../data/intellectualPropertyD
 import { PLAN_DOCS_CONTENT, type PlanDocId } from '../data/planDocsContent';
 import { PRIVACY_POLICY_CONTENT } from '../data/privacyPolicyContent';
 import { REFUND_POLICY_CONTENT } from '../data/refundPolicyContent';
+import { CUSTOMER_PAYMENTS_DOC_CONTENT } from '../data/customerPaymentsDocContent';
 import { SUBSCRIPTIONS_DOC_CONTENT } from '../data/subscriptionsDocContent';
 import { COMPANY_DOC_CONTENT } from '../data/companyDocContent';
 import { TERMS_AND_CONDITIONS_CONTENT } from '../data/termsContent';
@@ -34,6 +35,7 @@ export type LegalDocId =
   | 'catalog-extraction'
   | 'implementation-guide'
   | 'subscriptions'
+  | 'customer-payments'
   | 'company'
   | PlanDocId;
 
@@ -123,6 +125,9 @@ const DOC_LINK_PHRASES: Array<{ phrase: string; docId: LegalDocId }> = [
   { phrase: 'Documentación de suscripciones', docId: 'subscriptions' },
   { phrase: 'Subscriptions documentation', docId: 'subscriptions' },
   { phrase: 'Documentação de assinaturas', docId: 'subscriptions' },
+  { phrase: 'Documentación de pagos y clientes', docId: 'customer-payments' },
+  { phrase: 'Customer & Payments Documentation', docId: 'customer-payments' },
+  { phrase: 'Documentação de pagamentos e clientes', docId: 'customer-payments' },
   { phrase: 'Search Link Core — Empresa oficial', docId: 'company' },
   { phrase: 'Search Link Core — Official Company', docId: 'company' },
   { phrase: 'Documentación de plan gratuito', docId: 'plan-free' },
@@ -192,7 +197,9 @@ export function LegalDocumentPage({
       ? COMPANY_DOC_CONTENT[locale]
       : docId === 'subscriptions'
         ? SUBSCRIPTIONS_DOC_CONTENT[locale]
-        : docId === 'terms'
+        : docId === 'customer-payments'
+          ? CUSTOMER_PAYMENTS_DOC_CONTENT[locale]
+          : docId === 'terms'
           ? TERMS_AND_CONDITIONS_CONTENT[locale]
           : docId === 'content'
             ? CONTENT_POLICY_CONTENT[locale]
@@ -300,6 +307,7 @@ export function LegalDocumentPage({
     { id: 'catalog-extraction', label: t.menu.extractionDocumentation },
     { id: 'implementation-guide', label: t.menu.implementationDocumentation },
     { id: 'subscriptions', label: t.menu.subscriptionsDocumentation },
+    { id: 'customer-payments', label: t.menu.customerPaymentsDocumentation },
   ];
 
   const internalPlanDocuments: Array<{ id: LegalDocId; label: string }> = [

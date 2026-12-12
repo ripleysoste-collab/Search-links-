@@ -238,6 +238,21 @@ const ROUTE_DOC_META: Record<string, RouteSeoMeta> = {
     ogImageAlt: OG_IMAGES.plans.alt,
     robots: 'index, follow',
   },
+  '/documentacion-pagos-y-clientes': {
+    title: 'Customer Payments, Upgrades, Downgrades & Refunds — BotVex API',
+    description:
+      'Understand Paddle billing, mid-cycle upgrades, scheduled downgrades, unpaid month-2 behavior, keeping your existing services live, and 3–5 day refunds.',
+    keywords: [
+      'BotVex API customer payments',
+      'Paddle Merchant of Record billing',
+      'plan downgrade existing services policy',
+      'BotVex API refund guide',
+    ],
+    canonicalPath: '/documentacion-pagos-y-clientes',
+    ogImagePath: OG_IMAGES.plans.path,
+    ogImageAlt: OG_IMAGES.plans.alt,
+    robots: 'index, follow',
+  },
   '/search-link-core': {
     title: 'Search Link Core — Visual Catalog AI Infrastructure',
     description:
@@ -440,6 +455,15 @@ const ALIAS_TO_CANONICAL_PATH: Record<string, string> = {
   '/subscription-documentation': '/documentacion-suscripciones',
   '/documentacao-assinaturas': '/documentacion-suscripciones',
   '/documentacao-de-assinaturas': '/documentacion-suscripciones',
+
+  '/documentacion-de-pagos-y-clientes': '/documentacion-pagos-y-clientes',
+  '/pagos-y-clientes': '/documentacion-pagos-y-clientes',
+  '/documentacion-clientes-y-pagos': '/documentacion-pagos-y-clientes',
+  '/customer-payments-documentation': '/documentacion-pagos-y-clientes',
+  '/customer-and-payments-documentation': '/documentacion-pagos-y-clientes',
+  '/payments-and-customers': '/documentacion-pagos-y-clientes',
+  '/documentacao-pagamentos-e-clientes': '/documentacion-pagos-y-clientes',
+  '/documentacao-de-pagamentos-e-clientes': '/documentacion-pagos-y-clientes',
 
   '/documentacion-de-plan-gratuito': '/documentacion-plan-gratuito',
   '/documentacion-del-plan-gratuito': '/documentacion-plan-gratuito',

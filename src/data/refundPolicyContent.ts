@@ -118,7 +118,7 @@ export const REFUND_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocumen
       },
     ],
     footerNote:
-      'BotVex API (Search Link Core) · Políticas de reembolso. Complementan nuestra Documentación de suscripciones, Términos y condiciones y Políticas de privacidad y uso.',
+      'BotVex API (Search Link Core) · Políticas de reembolso. Complementan nuestra Documentación de pagos y clientes, Documentación de suscripciones, Términos y condiciones y Políticas de privacidad y uso.',
   },
 
   en: {
@@ -237,7 +237,7 @@ export const REFUND_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocumen
       },
     ],
     footerNote:
-      'BotVex API (Search Link Core) · Refund Policy. Supplements our Subscriptions documentation, Terms and Conditions, and Privacy and Usage Policies.',
+      'BotVex API (Search Link Core) · Refund Policy. Supplements our Customer & Payments Documentation, Subscriptions documentation, Terms and Conditions, and Privacy and Usage Policies.',
   },
 
   pt: {
@@ -356,6 +356,6 @@ export const REFUND_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocumen
       },
     ],
     footerNote:
-      'BotVex API (Search Link Core) · Políticas de reembolso. Complementam nossa Documentação de assinaturas, Termos e condições e Políticas de privacidade e uso.',
+      'BotVex API (Search Link Core) · Políticas de reembolso. Complementam nossa Documentação de pagamentos e clientes, Documentação de assinaturas, Termos e condições e Políticas de privacidade e uso.',
   },
 };

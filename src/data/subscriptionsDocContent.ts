@@ -105,7 +105,7 @@ export const SUBSCRIPTIONS_DOC_CONTENT: Record<SupportedLocale, PrivacyPolicyDoc
           'Ciclo mensual transparente: cada suscripción de pago se calcula por periodos mensuales de 30 días o ciclo mensual calendario desde el alta, con renovación automática salvo que decidas cancelar antes de la fecha de corte.',
           'Subir de plan (Upgrade): el cambio se aplica de inmediato. Tu nuevo techo de imágenes, servicios, peticiones mensuales, ediciones, generación con IA y BotVex IA queda habilitado al instante sin perder API Keys, URLs públicas ni configuraciones previas.',
           'Bajar de plan (Downgrade): puedes programar el cambio a un nivel inferior o a Gratuito antes del cierre de tu ciclo vigente; conservarás las capacidades del plan ya pagado hasta terminar el periodo abonado.',
-          ' Qué ocurre si al bajar superas el nuevo límite: no eliminamos tus catálogos de golpe. Si tu cuenta tiene más imágenes o servicios activos que los permitidos por el plan inferior, el sistema mantendrá lectura de consulta sujeta a las reglas del plan activo pero bloqueará la creación de nuevas cargas o servicios hasta que depures el excedente o reactives un plan acorde.',
+          'Qué ocurre si al bajar superas el nuevo límite: no eliminamos ni apagamos tus servicios o imágenes existentes porque corresponden a contenido que ya pagaste. Tus endpoints siguen vivos y respondiendo en lectura sujetos a las peticiones y velocidad de tu plan actual, y únicamente se bloquea crear servicios nuevos o subir/extraer imágenes adicionales hasta que depures el excedente o reactives un plan acorde. Puedes ver todos los ejemplos prácticos en Documentación de pagos y clientes.',
           'Cancelación sin penalizaciones: puedes cancelar en cualquier momento sin recargos. Al concluir el periodo pagado, la cuenta pasa al plan Gratuito y funciones exclusivas de pago como Conecta tu servidor y generación de imágenes IA quedan pausadas hasta una nueva suscripción.',
         ],
       },
@@ -143,7 +143,7 @@ export const SUBSCRIPTIONS_DOC_CONTENT: Record<SupportedLocale, PrivacyPolicyDoc
       },
     ],
     footerNote:
-      'Documento oficial de suscripciones de BotVex API. Las condiciones legales generales se complementan con Términos y condiciones, Políticas de privacidad y uso, Documentación de tráfico y Documentación de ediciones de imágenes.',
+      'Documento oficial de suscripciones de BotVex API. Las condiciones legales y operativas se complementan con Documentación de pagos y clientes, Políticas de reembolso, Términos y condiciones, Políticas de privacidad y uso, Documentación de tráfico y Documentación de ediciones de imágenes.',
   },
   en: {
     documentTitle: 'Subscriptions documentation',
@@ -248,7 +248,7 @@ export const SUBSCRIPTIONS_DOC_CONTENT: Record<SupportedLocale, PrivacyPolicyDoc
           'Monthly billing cycle: paid tiers renew on a monthly cycle in USD and can be canceled anytime prior to renewal with no exit fees.',
           'Instant upgrades: moving to a higher plan activates your expanded quotas immediately without changing existing API Keys, URLs, or services.',
           'Scheduled downgrades: stepping down to a lower tier or Free takes effect at the end of your current paid period so you keep what you already paid for until cycle close.',
-          'Over-limit handling after downgrade: existing services are not abruptly wiped if they exceed a lower tier cap; instead, new uploads or service creations are paused until usage fits within the active plan or you upgrade again.',
+          'Over-limit handling after downgrade: existing services and images are never deleted or shut off abruptly because you already paid to create them. Endpoints stay live for read queries under your active plan throughput caps, while creating new services or uploading additional images is blocked until usage fits within your plan or you upgrade again. See Customer & Payments Documentation for every billing scenario.',
           'Cancellation: canceling returns the account to the Free plan at period end and pauses paid-only capabilities such as Connect your server sync and AI image generation.',
         ],
       },
@@ -286,7 +286,7 @@ export const SUBSCRIPTIONS_DOC_CONTENT: Record<SupportedLocale, PrivacyPolicyDoc
       },
     ],
     footerNote:
-      'Official BotVex API subscriptions documentation. Governed alongside Terms and Conditions, Privacy and Usage Policies, Traffic documentation, and Image editing documentation.',
+      'Official BotVex API subscriptions documentation. Governed alongside Customer & Payments Documentation, Refund Policy, Terms and Conditions, Privacy and Usage Policies, Traffic documentation, and Image editing documentation.',
   },
   pt: {
     documentTitle: 'Documentação de assinaturas',
@@ -389,7 +389,7 @@ export const SUBSCRIPTIONS_DOC_CONTENT: Record<SupportedLocale, PrivacyPolicyDoc
         bullets: [
           'Ciclo mensal em USD sem multa de cancelamento.',
           'Upgrades são aplicados na hora sem alterar URLs nem API Keys.',
-          'Downgrades e cancelamentos mantêm seus benefícios pagos até o fim do ciclo atual; caso ultrapasse os limites do plano inferior ao final do período, novas criações ficam bloqueadas até adequação sem perda imediata dos dados.',
+          'Downgrades e cancelamentos mantêm seus benefícios pagos até o fim do ciclo atual; caso ultrapasse os limites do plano inferior ao final do período, seus serviços existentes continuam ativos em leitura sob as cotas do plano atual e apenas novas criações ou envios ficam bloqueados até adequação ou upgrade (veja Documentação de pagamentos e clientes).',
         ],
       },
       {
@@ -419,6 +419,6 @@ export const SUBSCRIPTIONS_DOC_CONTENT: Record<SupportedLocale, PrivacyPolicyDoc
       },
     ],
     footerNote:
-      'Documento oficial de assinaturas do BotVex API. Complementado por Termos e condições, Políticas de privacidade e uso, Documentação de tráfego e Documentação de edição de imagens.',
+      'Documento oficial de assinaturas do BotVex API. Complementado por Documentação de pagamentos e clientes, Políticas de reembolso, Termos e condições, Políticas de privacidade e uso, Documentação de tráfego e Documentação de edição de imagens.',
   },
 };
