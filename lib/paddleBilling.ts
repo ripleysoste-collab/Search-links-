@@ -326,6 +326,16 @@ function mapPaddleApiErrorMessage(
   const code = (errPayload?.error?.code || '').toLowerCase();
   const detail = (errPayload?.error?.detail || '').toLowerCase();
   if (
+    status === 401 ||
+    status === 403 ||
+    code.includes('forbidden') ||
+    code.includes('unauthorized') ||
+    code.includes('permission') ||
+    detail.includes('permission')
+  ) {
+    return 'La clave API de Paddle no tiene permisos de escritura habilitados para modificar suscripciones.';
+  }
+  if (
     status === 402 ||
     code.includes('payment') ||
     code.includes('card') ||
@@ -334,8 +344,15 @@ function mapPaddleApiErrorMessage(
   ) {
     return 'No se pudo completar el cobro inmediato con el método de pago guardado. Actualiza tu tarjeta en el portal de facturación e inténtalo de nuevo.';
   }
-  if (code.includes('scheduled_change')) {
+  if (
+    code.includes('scheduled_change') ||
+    code.includes('locked') ||
+    detail.includes('scheduled change')
+  ) {
     return 'La suscripción tenía un cambio programado pendiente que impidió actualizarla. Intenta de nuevo en unos segundos.';
+  }
+  if (code.includes('cancel') && detail.includes('cancel')) {
+    return 'Esta suscripción ya tiene una cancelación programada o ya fue cancelada.';
   }
   if (status === 404) {
     return 'No se encontró la suscripción activa en Paddle.';
@@ -386,6 +403,13 @@ async function paddleApiRequest<T>(options: {
       | null;
 
     if (!response.ok || !parsed?.data) {
+      console.warn('[paddleBilling] API request failed', {
+        method: options.method,
+        path: options.path,
+        status: response.status,
+        code: parsed?.error?.code ?? null,
+        detail: parsed?.error?.detail ?? null,
+      });
       return {
         ok: false,
         status: response.status >= 400 && response.status < 500 ? response.status : 502,
@@ -1410,21 +1434,39 @@ export async function cancelPaddleSubscriptionAtPeriodEnd(
   const currentTier =
     resolveEffectiveCurrentPaidTier(authUser, activeSub) ??
     resolveUserPlanTier(authUser.email, authUser.appMetadata);
-  const cancelRes = await paddleApiRequest<PaddleApiSubscription>({
-    method: 'POST',
-    path: `/subscriptions/${encodeURIComponent(activeSub.id)}/cancel`,
-    body: { effective_from: 'next_billing_period' },
-  });
 
-  if (!cancelRes.ok) {
-    return {
-      ok: false,
-      status: cancelRes.status,
-      error: cancelRes.error,
-    };
+  let updatedSub: PaddleApiSubscription = activeSub;
+  if (activeSub.scheduled_change?.action !== 'cancel') {
+    if (activeSub.scheduled_change) {
+      const clearRes = await paddleApiRequest<PaddleApiSubscription>({
+        method: 'PATCH',
+        path: `/subscriptions/${encodeURIComponent(activeSub.id)}`,
+        body: { scheduled_change: null },
+      });
+      if (!clearRes.ok) {
+        return {
+          ok: false,
+          status: clearRes.status,
+          error: clearRes.error,
+        };
+      }
+    }
+
+    const cancelRes = await paddleApiRequest<PaddleApiSubscription>({
+      method: 'POST',
+      path: `/subscriptions/${encodeURIComponent(activeSub.id)}/cancel`,
+      body: { effective_from: 'next_billing_period' },
+    });
+
+    if (!cancelRes.ok) {
+      return {
+        ok: false,
+        status: cancelRes.status,
+        error: cancelRes.error,
+      };
+    }
+    updatedSub = cancelRes.data;
   }
-
-  const updatedSub = cancelRes.data;
   const periodEnd =
     updatedSub.current_billing_period?.ends_at ??
     activeSub.current_billing_period?.ends_at ??
@@ -1545,10 +1587,22 @@ export async function createPaddleCustomerPortalSession(
     };
   }
 
+  let latestMeta = authUser.appMetadata;
+  const admin = getSupabaseAdminClient();
+  if (admin) {
+    try {
+      const { data: userRes } = await admin.auth.admin.getUserById(authUser.userId);
+      if (userRes?.user?.app_metadata && typeof userRes.user.app_metadata === 'object') {
+        latestMeta = userRes.user.app_metadata as Record<string, unknown>;
+      }
+    } catch {
+      // Keep token metadata cleanly
+    }
+  }
+
   const billingMeta =
-    authUser.appMetadata?.billing &&
-    typeof authUser.appMetadata.billing === 'object'
-      ? (authUser.appMetadata.billing as Record<string, unknown>)
+    latestMeta?.billing && typeof latestMeta.billing === 'object'
+      ? (latestMeta.billing as Record<string, unknown>)
       : null;
 
   const customerId =
@@ -1573,29 +1627,70 @@ export async function createPaddleCustomerPortalSession(
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 12000);
 
-  try {
-    const response = await fetch(
-      `${baseUrl}/customers/${encodeURIComponent(customerId)}/portal-sessions`,
-      {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${apiKey}`,
-          'Content-Type': 'application/json',
-          Accept: 'application/json',
-        },
-        body: JSON.stringify(
-          subscriptionId && /^sub_[a-z0-9]+$/i.test(subscriptionId)
-            ? { subscription_ids: [subscriptionId] }
-            : {},
-        ),
-        signal: controller.signal,
+  const requestPortalSession = async (includeSubId: boolean) =>
+    fetch(`${baseUrl}/customers/${encodeURIComponent(customerId)}/portal-sessions`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
       },
-    );
+      body: JSON.stringify(
+        includeSubId && subscriptionId && /^sub_[a-z0-9]+$/i.test(subscriptionId)
+          ? { subscription_ids: [subscriptionId] }
+          : {},
+      ),
+      signal: controller.signal,
+    });
+
+  try {
+    let response = await requestPortalSession(true);
+    let errPayload: PaddleApiErrorShape | null = null;
+    if (!response.ok) {
+      errPayload = (await response.json().catch(() => null)) as PaddleApiErrorShape | null;
+      if (response.status === 400 && subscriptionId) {
+        response = await requestPortalSession(false);
+        if (!response.ok) {
+          errPayload = (await response.json().catch(() => null)) as PaddleApiErrorShape | null;
+        }
+      }
+    }
 
     if (!response.ok) {
+      const code = (errPayload?.error?.code || '').toLowerCase();
+      const detail = (errPayload?.error?.detail || '').toLowerCase();
+      console.warn('[paddleBilling] Portal session error', {
+        status: response.status,
+        code: errPayload?.error?.code ?? null,
+        detail: errPayload?.error?.detail ?? null,
+      });
+      if (
+        response.status === 401 ||
+        response.status === 403 ||
+        code.includes('forbidden') ||
+        code.includes('permission')
+      ) {
+        return {
+          ok: false,
+          status: response.status,
+          error:
+            'La clave API de Paddle no tiene permisos de escritura para abrir el portal de facturación.',
+        };
+      }
+      if (
+        response.status === 400 &&
+        (code.includes('portal') || detail.includes('portal') || detail.includes('url'))
+      ) {
+        return {
+          ok: false,
+          status: 400,
+          error:
+            'Falta activar o configurar la URL del Portal de clientes en Paddle.',
+        };
+      }
       return {
         ok: false,
-        status: 502,
+        status: response.status >= 400 && response.status < 500 ? response.status : 502,
         error: 'No se pudo generar el enlace del portal de facturación.',
       };
     }

@@ -285,7 +285,7 @@ export function PlanesPage({
                           className="bg-transparent border-0 p-0 inline-flex items-center gap-1.5 font-medium text-blue-600 hover:text-blue-700 hover:underline underline-offset-2 cursor-pointer disabled:opacity-60"
                         >
                           {portalLoading
-                            ? t.plans.openingCheckoutLabel
+                            ? t.plans.openingPortalLabel
                             : t.plans.manageBillingLabel}
                         </button>
                       )}

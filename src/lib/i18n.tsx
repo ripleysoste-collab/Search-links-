@@ -875,6 +875,7 @@ export interface TranslationDictionary {
     getPlanLabel: string;
     currentPlanLabel: string;
     openingCheckoutLabel: string;
+    openingPortalLabel: string;
     manageBillingLabel: string;
     openPortalLinkLabel: string;
     sandboxBadgeLabel: string;
@@ -2042,6 +2043,7 @@ const ES_DICTIONARY: TranslationDictionary = {
     getPlanLabel: 'Obtener',
     currentPlanLabel: 'Plan actual',
     openingCheckoutLabel: 'Abriendo pago...',
+    openingPortalLabel: 'Abriendo portal...',
     manageBillingLabel: 'Gestionar facturación',
     openPortalLinkLabel: 'Abrir portal de Paddle',
     sandboxBadgeLabel: 'Modo pruebas Sandbox',
@@ -3455,6 +3457,7 @@ const EN_DICTIONARY: TranslationDictionary = {
     getPlanLabel: 'Get',
     currentPlanLabel: 'Current plan',
     openingCheckoutLabel: 'Opening checkout...',
+    openingPortalLabel: 'Opening portal...',
     manageBillingLabel: 'Manage billing',
     openPortalLinkLabel: 'Open Paddle billing portal',
     sandboxBadgeLabel: 'Sandbox test mode',
@@ -4870,6 +4873,7 @@ const PT_DICTIONARY: TranslationDictionary = {
     getPlanLabel: 'Obter',
     currentPlanLabel: 'Plano atual',
     openingCheckoutLabel: 'Abrindo pagamento...',
+    openingPortalLabel: 'Abrindo portal...',
     manageBillingLabel: 'Gerenciar cobrança',
     openPortalLinkLabel: 'Abrir portal de cobrança Paddle',
     sandboxBadgeLabel: 'Modo de teste Sandbox',
