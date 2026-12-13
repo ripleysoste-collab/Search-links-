@@ -132,7 +132,9 @@ interface PlanCardInlinePrompt {
   message: string;
   isBusy?: boolean;
   confirmLabel?: string;
+  secondaryLabel?: string;
   onConfirm: () => void;
+  onSecondary?: () => void;
   onCancel: () => void;
 }
 
@@ -250,15 +252,7 @@ export function PlanCard({
             <p className="text-[12px] leading-relaxed text-slate-700">
               {inlinePrompt.message}
             </p>
-            <div className="flex items-center gap-5">
-              <button
-                type="button"
-                disabled={inlinePrompt.isBusy}
-                onClick={inlinePrompt.onCancel}
-                className="bg-transparent border-0 p-0 text-[12px] font-semibold text-rose-600 hover:text-rose-700 hover:underline underline-offset-2 transition-colors cursor-pointer disabled:opacity-45"
-              >
-                {t.common.cancel}
-              </button>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
               <button
                 type="button"
                 disabled={inlinePrompt.isBusy}
@@ -268,6 +262,24 @@ export function PlanCard({
                 {inlinePrompt.isBusy
                   ? t.plans.applyingChangeLabel
                   : inlinePrompt.confirmLabel ?? t.plans.confirmTextAction}
+              </button>
+              {inlinePrompt.secondaryLabel && inlinePrompt.onSecondary && (
+                <button
+                  type="button"
+                  disabled={inlinePrompt.isBusy}
+                  onClick={inlinePrompt.onSecondary}
+                  className="bg-transparent border-0 p-0 text-[12px] font-semibold text-slate-700 hover:text-slate-950 hover:underline underline-offset-2 transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  {inlinePrompt.secondaryLabel}
+                </button>
+              )}
+              <button
+                type="button"
+                disabled={inlinePrompt.isBusy}
+                onClick={inlinePrompt.onCancel}
+                className="bg-transparent border-0 p-0 text-[12px] font-semibold text-rose-600 hover:text-rose-700 hover:underline underline-offset-2 transition-colors cursor-pointer disabled:opacity-45"
+              >
+                {t.common.cancel}
               </button>
             </div>
           </div>

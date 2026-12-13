@@ -906,6 +906,10 @@ export interface TranslationDictionary {
     freeAlreadyNotice: string;
     freeCancelViaPortalNotice: string;
     checkoutActivatedNotice: (planName: string) => string;
+    checkoutSingleMonthActivatedNotice: (planName: string, date: string | null) => string;
+    autoRenewPromptText: (planName: string) => string;
+    autoRenewAcceptLabel: string;
+    autoRenewSingleMonthLabel: string;
     checkoutVerifyingNotice: string;
     sandboxNotConfiguredNotice: (missingKeys: string[]) => string;
     getPlanPendingNotice: (planName: string) => string;
@@ -2110,6 +2114,14 @@ const ES_DICTIONARY: TranslationDictionary = {
       'Para volver al plan Gratuito al final de tu ciclo, usa "Gestionar facturación".',
     checkoutActivatedNotice: (planName) =>
       `Pago confirmado. Tu plan ${planName} ya está activo.`,
+    checkoutSingleMonthActivatedNotice: (planName, date) =>
+      date
+        ? `Pago confirmado. Tu plan ${planName} está activo hasta el ${date} sin cobros automáticos el próximo mes.`
+        : `Pago confirmado. Tu plan ${planName} está activo por este mes sin cobros automáticos al finalizar el ciclo.`,
+    autoRenewPromptText: (planName) =>
+      `¿Quieres que se hagan cobros automáticos mensuales a tu cuenta al contratar ${planName}?`,
+    autoRenewAcceptLabel: 'Sí, cobros automáticos',
+    autoRenewSingleMonthLabel: 'No, solo este mes',
     checkoutVerifyingNotice: 'Confirmando pago y activando tu plan...',
     sandboxNotConfiguredNotice: (missingKeys) =>
       `Flujo de prueba listo. Agrega en tu entorno las variables de Paddle Sandbox (${missingKeys.join(', ')}) para abrir el checkout con tarjeta Visa de prueba.`,
@@ -3531,6 +3543,14 @@ const EN_DICTIONARY: TranslationDictionary = {
       'To return to Free at the end of your billing cycle, use "Manage billing".',
     checkoutActivatedNotice: (planName) =>
       `Payment confirmed. Your ${planName} plan is now active.`,
+    checkoutSingleMonthActivatedNotice: (planName, date) =>
+      date
+        ? `Payment confirmed. Your ${planName} plan is active until ${date} with no automatic charge next month.`
+        : `Payment confirmed. Your ${planName} plan is active for this month with no automatic renewal at cycle end.`,
+    autoRenewPromptText: (planName) =>
+      `Do you want automatic monthly charges enabled on your account when subscribing to ${planName}?`,
+    autoRenewAcceptLabel: 'Yes, automatic charges',
+    autoRenewSingleMonthLabel: 'No, this month only',
     checkoutVerifyingNotice: 'Confirming payment and activating your plan...',
     sandboxNotConfiguredNotice: (missingKeys) =>
       `Test checkout flow ready. Add your Paddle Sandbox environment variables (${missingKeys.join(', ')}) to open the test Visa card checkout.`,
@@ -4954,6 +4974,14 @@ const PT_DICTIONARY: TranslationDictionary = {
       'Para voltar ao plano Gratuito ao fim do ciclo, use "Gerenciar cobrança".',
     checkoutActivatedNotice: (planName) =>
       `Pagamento confirmado. Seu plano ${planName} já está ativo.`,
+    checkoutSingleMonthActivatedNotice: (planName, date) =>
+      date
+        ? `Pagamento confirmado. Seu plano ${planName} está ativo até ${date} sem cobranças automáticas no próximo mês.`
+        : `Pagamento confirmado. Seu plano ${planName} está ativo neste mês sem renovação automática ao fim do ciclo.`,
+    autoRenewPromptText: (planName) =>
+      `Você deseja que sejam feitas cobranças automáticas mensais na sua conta ao contratar ${planName}?`,
+    autoRenewAcceptLabel: 'Sim, cobranças automáticas',
+    autoRenewSingleMonthLabel: 'Não, só este mês',
     checkoutVerifyingNotice: 'Confirmando pagamento e ativando seu plano...',
     sandboxNotConfiguredNotice: (missingKeys) =>
       `Fluxo de teste pronto. Adicione as variáveis do Paddle Sandbox (${missingKeys.join(', ')}) para abrir o checkout de teste com cartão Visa.`,

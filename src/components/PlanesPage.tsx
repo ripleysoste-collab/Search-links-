@@ -45,6 +45,7 @@ export function PlanesPage({
     feedback,
     actionFeedback,
     pendingChange,
+    pendingAutoRenewChoice,
     confirmingChange,
     cancelPromptOrigin,
     cancelingSubscription,
@@ -56,6 +57,8 @@ export function PlanesPage({
     handleOpenPortal,
     confirmPendingPlanChange,
     dismissPendingPlanChange,
+    confirmCheckoutAutoRenew,
+    dismissCheckoutAutoRenew,
     openCancelPrompt,
     dismissCancelPrompt,
     confirmCancelSubscription,
@@ -470,20 +473,32 @@ export function PlanesPage({
                       onConfirm: () => void confirmPendingPlanChange(),
                       onCancel: dismissPendingPlanChange,
                     }
-                  : plan.id === 'free' && cancelPromptOrigin === 'free_card'
+                  : pendingAutoRenewChoice?.planId === plan.id
                     ? {
-                        message: t.plans.cancelPromptText(
-                          getLocalizedPlanName(effectiveTier, t),
-                          formatBillingDateShort(
-                            billingStatus?.currentPeriodEnd,
-                            locale,
-                          ),
+                        message: t.plans.autoRenewPromptText(
+                          pendingAutoRenewChoice.planName,
                         ),
-                        isBusy: cancelingSubscription,
-                        onConfirm: () => void confirmCancelSubscription(),
-                        onCancel: dismissCancelPrompt,
+                        isBusy: loadingPlanId === plan.id,
+                        confirmLabel: t.plans.autoRenewAcceptLabel,
+                        secondaryLabel: t.plans.autoRenewSingleMonthLabel,
+                        onConfirm: () => void confirmCheckoutAutoRenew(true),
+                        onSecondary: () => void confirmCheckoutAutoRenew(false),
+                        onCancel: dismissCheckoutAutoRenew,
                       }
-                    : null;
+                    : plan.id === 'free' && cancelPromptOrigin === 'free_card'
+                      ? {
+                          message: t.plans.cancelPromptText(
+                            getLocalizedPlanName(effectiveTier, t),
+                            formatBillingDateShort(
+                              billingStatus?.currentPeriodEnd,
+                              locale,
+                            ),
+                          ),
+                          isBusy: cancelingSubscription,
+                          onConfirm: () => void confirmCancelSubscription(),
+                          onCancel: dismissCancelPrompt,
+                        }
+                      : null;
               const scheduledNotice =
                 billingStatus?.scheduledCardId === plan.id
                   ? t.plans.scheduledTargetBadge(

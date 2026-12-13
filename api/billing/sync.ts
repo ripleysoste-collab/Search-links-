@@ -33,7 +33,10 @@ export default async function handler(
   const transactionId =
     typeof body.transactionId === 'string' ? body.transactionId.trim() : '';
 
-  const result = await verifyAndSyncPaddleTransaction(authUser, transactionId);
+  const autoRenew = body.autoRenew !== false;
+  const result = await verifyAndSyncPaddleTransaction(authUser, transactionId, {
+    autoRenew,
+  });
   if (!result.ok) {
     return sendJsonResponse(res, result.status, {
       ok: false,

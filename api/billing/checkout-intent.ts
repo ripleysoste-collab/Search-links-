@@ -40,7 +40,10 @@ export default async function handler(
     });
   }
 
-  const intent = await createPaddleCheckoutIntent(authUser, body.planId);
+  const autoRenew = body.autoRenew !== false;
+  const intent = await createPaddleCheckoutIntent(authUser, body.planId, {
+    autoRenew,
+  });
   if (!intent.ok) {
     return sendJsonResponse(res, intent.status, intent);
   }

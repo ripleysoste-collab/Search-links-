@@ -2838,11 +2838,14 @@ async function startServer() {
         error: 'Inicia sesión con tu cuenta antes de suscribirte a un plan.',
       });
     }
-    const body = (req.body ?? {}) as { planId?: unknown };
+    const body = (req.body ?? {}) as { planId?: unknown; autoRenew?: unknown };
     if (!isValidPaidPlanCardId(body.planId)) {
       return res.status(400).json({ error: 'Plan seleccionado no válido.' });
     }
-    const intent = await createPaddleCheckoutIntent(authUser, body.planId);
+    const autoRenew = body.autoRenew !== false;
+    const intent = await createPaddleCheckoutIntent(authUser, body.planId, {
+      autoRenew,
+    });
     if (!intent.ok) {
       return res.status(intent.status).json(intent);
     }
@@ -2855,10 +2858,16 @@ async function startServer() {
     if (!authUser) {
       return res.status(401).json({ error: 'No autorizado.' });
     }
-    const body = (req.body ?? {}) as { transactionId?: unknown };
+    const body = (req.body ?? {}) as {
+      transactionId?: unknown;
+      autoRenew?: unknown;
+    };
     const transactionId =
       typeof body.transactionId === 'string' ? body.transactionId.trim() : '';
-    const result = await verifyAndSyncPaddleTransaction(authUser, transactionId);
+    const autoRenew = body.autoRenew !== false;
+    const result = await verifyAndSyncPaddleTransaction(authUser, transactionId, {
+      autoRenew,
+    });
     if (!result.ok) {
       return res.status(result.status).json({ error: result.error });
     }

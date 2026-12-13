@@ -342,36 +342,290 @@ function pickHighestPriorityBlockingAdjustment(
   return pendingCandidate;
 }
 
-async function cancelPaddleSubscriptionImmediatelyIfActive(
+async function cancelPaddleSubscriptionImmediatelyWithResult(
   subscriptionId: string,
-): Promise<void> {
+): Promise<{ ok: true } | { ok: false; status: number; error: string }> {
   if (!cleanEnv(process.env.PADDLE_API_KEY) || !PADDLE_SUB_REGEX.test(subscriptionId)) {
-    return;
+    return { ok: true };
   }
   const subCheck = await paddleApiRequest<PaddleApiSubscription>({
     method: 'GET',
     path: `/subscriptions/${encodeURIComponent(subscriptionId)}`,
     timeoutMs: 8000,
   });
-  if (
-    subCheck.ok &&
-    (subCheck.data.status || '').trim().toLowerCase() !== 'canceled'
-  ) {
-    if (subCheck.data.scheduled_change) {
-      await paddleApiRequest<PaddleApiSubscription>({
+  if (!subCheck.ok) {
+    if (subCheck.status === 404) {
+      return { ok: true };
+    }
+    return { ok: false, status: subCheck.status, error: subCheck.error };
+  }
+
+  const subStatus = (subCheck.data.status || '').trim().toLowerCase();
+  if (subStatus === 'canceled') {
+    return { ok: true };
+  }
+
+  if (subCheck.data.scheduled_change) {
+    const clearRes = await paddleApiRequest<PaddleApiSubscription>({
+      method: 'PATCH',
+      path: `/subscriptions/${encodeURIComponent(subscriptionId)}`,
+      body: { scheduled_change: null },
+      timeoutMs: 8000,
+    });
+    if (!clearRes.ok && clearRes.status !== 404) {
+      return { ok: false, status: clearRes.status, error: clearRes.error };
+    }
+  }
+
+  const cancelRes = await paddleApiRequest<PaddleApiSubscription>({
+    method: 'POST',
+    path: `/subscriptions/${encodeURIComponent(subscriptionId)}/cancel`,
+    body: { effective_from: 'immediately' },
+    timeoutMs: 8000,
+  });
+  if (!cancelRes.ok && cancelRes.status !== 404) {
+    return { ok: false, status: cancelRes.status, error: cancelRes.error };
+  }
+  return { ok: true };
+}
+
+async function cancelPaddleSubscriptionImmediatelyIfActive(
+  subscriptionId: string,
+): Promise<void> {
+  await cancelPaddleSubscriptionImmediatelyWithResult(subscriptionId);
+}
+
+async function schedulePaddleSubscriptionCancelAtPeriodEndById(
+  subscriptionId: string,
+): Promise<
+  | {
+      ok: true;
+      scheduledCancelAt: string | null;
+      currentPeriodEnd: string | null;
+      subscription: PaddleApiSubscription;
+    }
+  | { ok: false; status: number; error: string }
+> {
+  if (!cleanEnv(process.env.PADDLE_API_KEY) || !PADDLE_SUB_REGEX.test(subscriptionId)) {
+    return {
+      ok: false,
+      status: 503,
+      error: 'Falta configurar PADDLE_API_KEY o la suscripción no es válida.',
+    };
+  }
+
+  const subCheck = await paddleApiRequest<PaddleApiSubscription>({
+    method: 'GET',
+    path: `/subscriptions/${encodeURIComponent(subscriptionId)}`,
+    timeoutMs: 10_000,
+  });
+  if (!subCheck.ok) {
+    return { ok: false, status: subCheck.status, error: subCheck.error };
+  }
+
+  const sub = subCheck.data;
+  const subStatus = (sub.status || '').trim().toLowerCase();
+  if (subStatus === 'canceled' || subStatus === 'paused') {
+    return {
+      ok: true,
+      scheduledCancelAt: null,
+      currentPeriodEnd: sub.current_billing_period?.ends_at ?? null,
+      subscription: sub,
+    };
+  }
+
+  let updatedSub: PaddleApiSubscription = sub;
+  if (sub.scheduled_change?.action !== 'cancel') {
+    if (sub.scheduled_change) {
+      const clearRes = await paddleApiRequest<PaddleApiSubscription>({
         method: 'PATCH',
         path: `/subscriptions/${encodeURIComponent(subscriptionId)}`,
         body: { scheduled_change: null },
-        timeoutMs: 8000,
-      }).catch(() => {});
+        timeoutMs: 10_000,
+      });
+      if (!clearRes.ok) {
+        return { ok: false, status: clearRes.status, error: clearRes.error };
+      }
     }
-    await paddleApiRequest<PaddleApiSubscription>({
+
+    const cancelRes = await paddleApiRequest<PaddleApiSubscription>({
       method: 'POST',
       path: `/subscriptions/${encodeURIComponent(subscriptionId)}/cancel`,
-      body: { effective_from: 'immediately' },
-      timeoutMs: 8000,
-    }).catch(() => {});
+      body: { effective_from: 'next_billing_period' },
+      timeoutMs: 10_000,
+    });
+    if (!cancelRes.ok) {
+      return { ok: false, status: cancelRes.status, error: cancelRes.error };
+    }
+    updatedSub = cancelRes.data;
   }
+
+  const periodEnd =
+    updatedSub.current_billing_period?.ends_at ??
+    sub.current_billing_period?.ends_at ??
+    null;
+  const cancelAt =
+    (updatedSub.scheduled_change?.effective_at &&
+    updatedSub.scheduled_change.effective_at !== 'next_billing_period'
+      ? updatedSub.scheduled_change.effective_at
+      : null) ?? periodEnd;
+
+  return {
+    ok: true,
+    scheduledCancelAt: cancelAt,
+    currentPeriodEnd: periodEnd,
+    subscription: updatedSub,
+  };
+}
+
+export async function cancelAllPaddleSubscriptionsForDeletedAccount(
+  authUser: AuthenticatedRequestUser,
+): Promise<
+  | { ok: true; canceledSubscriptionIds: string[] }
+  | { ok: false; status: number; error: string }
+> {
+  let latestMeta = authUser.appMetadata;
+  const admin = getSupabaseAdminClient();
+  if (admin) {
+    try {
+      const { data: userRes } = await admin.auth.admin.getUserById(authUser.userId);
+      if (userRes?.user?.app_metadata && typeof userRes.user.app_metadata === 'object') {
+        latestMeta = userRes.user.app_metadata as Record<string, unknown>;
+      }
+    } catch {
+      // Keep token-verified metadata cleanly
+    }
+  }
+
+  const billingMeta =
+    latestMeta?.billing && typeof latestMeta.billing === 'object'
+      ? (latestMeta.billing as Record<string, unknown>)
+      : null;
+
+  const storedSubId =
+    typeof billingMeta?.subscriptionId === 'string' &&
+    PADDLE_SUB_REGEX.test(billingMeta.subscriptionId.trim())
+      ? billingMeta.subscriptionId.trim()
+      : '';
+  const storedCustomerId =
+    typeof billingMeta?.customerId === 'string' &&
+    PADDLE_CTM_REGEX.test(billingMeta.customerId.trim())
+      ? billingMeta.customerId.trim()
+      : '';
+  const storedStatus =
+    typeof billingMeta?.status === 'string'
+      ? billingMeta.status.trim().toLowerCase()
+      : '';
+  const storedEnv =
+    typeof billingMeta?.environment === 'string'
+      ? billingMeta.environment.trim().toLowerCase()
+      : '';
+  const currentEnv = getPaddleEnvironment();
+
+  if (storedEnv && storedEnv !== currentEnv) {
+    return { ok: true, canceledSubscriptionIds: [] };
+  }
+
+  if (!storedSubId && !storedCustomerId) {
+    return { ok: true, canceledSubscriptionIds: [] };
+  }
+
+  if (!cleanEnv(process.env.PADDLE_API_KEY)) {
+    if (
+      storedStatus === 'active' ||
+      storedStatus === 'trialing' ||
+      storedStatus === 'past_due'
+    ) {
+      return {
+        ok: false,
+        status: 503,
+        error:
+          'No se pudo cancelar tu suscripción activa porque la pasarela de pagos no está configurada en el servidor.',
+      };
+    }
+    return { ok: true, canceledSubscriptionIds: [] };
+  }
+
+  const targetSubIds = new Set<string>();
+
+  if (storedSubId) {
+    const subRes = await paddleApiRequest<PaddleApiSubscription>({
+      method: 'GET',
+      path: `/subscriptions/${encodeURIComponent(storedSubId)}`,
+      timeoutMs: 8000,
+    });
+    if (!subRes.ok) {
+      if (subRes.status !== 404) {
+        return {
+          ok: false,
+          status: subRes.status,
+          error:
+            'No se pudo verificar tu suscripción activa antes de eliminar la cuenta. Intenta de nuevo en unos segundos.',
+        };
+      }
+    } else {
+      const subOwnerId =
+        typeof subRes.data.custom_data?.user_id === 'string'
+          ? subRes.data.custom_data.user_id.trim()
+          : '';
+      const customerMatches =
+        Boolean(storedCustomerId) && subRes.data.customer_id === storedCustomerId;
+      const ownedByUser =
+        !subOwnerId || subOwnerId === authUser.userId || customerMatches;
+      const subStatus = (subRes.data.status || '').trim().toLowerCase();
+      if (ownedByUser && subStatus !== 'canceled') {
+        targetSubIds.add(subRes.data.id || storedSubId);
+      }
+    }
+  }
+
+  if (storedCustomerId) {
+    const listRes = await paddleApiRequest<PaddleApiSubscription[]>({
+      method: 'GET',
+      path: `/subscriptions?customer_id=${encodeURIComponent(storedCustomerId)}&status=active,trialing,past_due,paused`,
+      timeoutMs: 8000,
+    });
+    if (!listRes.ok) {
+      if (listRes.status !== 404) {
+        return {
+          ok: false,
+          status: listRes.status,
+          error:
+            'No se pudo verificar tus suscripciones activas antes de eliminar la cuenta. Intenta de nuevo en unos segundos.',
+        };
+      }
+    } else if (Array.isArray(listRes.data)) {
+      for (const sub of listRes.data) {
+        if (!sub?.id) continue;
+        const ownerId =
+          typeof sub.custom_data?.user_id === 'string'
+            ? sub.custom_data.user_id.trim()
+            : '';
+        const ownedByUser =
+          !ownerId || ownerId === authUser.userId || sub.customer_id === storedCustomerId;
+        const subStatus = (sub.status || '').trim().toLowerCase();
+        if (ownedByUser && subStatus !== 'canceled') {
+          targetSubIds.add(sub.id);
+        }
+      }
+    }
+  }
+
+  const canceledSubscriptionIds: string[] = [];
+  for (const subId of targetSubIds) {
+    const cancelRes = await cancelPaddleSubscriptionImmediatelyWithResult(subId);
+    if (!cancelRes.ok) {
+      return {
+        ok: false,
+        status: cancelRes.status,
+        error:
+          'No se pudo cancelar tu suscripción activa en Paddle. Por seguridad, no eliminamos tu cuenta para evitar cobros futuros; inténtalo de nuevo o revisa Facturación.',
+      };
+    }
+    canceledSubscriptionIds.push(subId);
+  }
+
+  return { ok: true, canceledSubscriptionIds };
 }
 
 function getPriceIdForPaidTier(tier: PaidPlanTier): string | null {
@@ -678,6 +932,7 @@ async function resolveActivePaddleSubscriptionForUser(
 export async function createPaddleCheckoutIntent(
   authUser: AuthenticatedRequestUser,
   planCardId: PaidPlanCardId,
+  options?: { autoRenew?: boolean },
 ): Promise<
   | {
       ok: true;
@@ -685,8 +940,13 @@ export async function createPaddleCheckoutIntent(
       clientToken: string;
       priceId: string;
       planTier: PaidPlanTier;
+      customerId: string | null;
       customerEmail: string;
-      customData: { user_id: string; plan_tier: PaidPlanTier };
+      customData: {
+        user_id: string;
+        plan_tier: PaidPlanTier;
+        auto_renew: 'true' | 'false';
+      };
     }
   | {
       ok: false;
@@ -756,16 +1016,49 @@ export async function createPaddleCheckoutIntent(
     };
   }
 
+  let reusableCustomerId: string | null = null;
+  const candidateCustomerId =
+    typeof latestBilling?.customerId === 'string'
+      ? latestBilling.customerId.trim()
+      : '';
+  const billingEnvironment =
+    typeof latestBilling?.environment === 'string'
+      ? latestBilling.environment.trim().toLowerCase()
+      : '';
+
+  if (
+    candidateCustomerId &&
+    PADDLE_CTM_REGEX.test(candidateCustomerId) &&
+    (!billingEnvironment || billingEnvironment === config.environment)
+  ) {
+    if (cleanEnv(process.env.PADDLE_API_KEY)) {
+      const ctmRes = await paddleApiRequest<{ id?: string; status?: string }>({
+        method: 'GET',
+        path: `/customers/${encodeURIComponent(candidateCustomerId)}`,
+        timeoutMs: 5000,
+      });
+      if (ctmRes.ok && (ctmRes.data?.status || '').toLowerCase() !== 'archived') {
+        reusableCustomerId = ctmRes.data?.id || candidateCustomerId;
+      }
+    } else {
+      reusableCustomerId = candidateCustomerId;
+    }
+  }
+
+  const autoRenew = options?.autoRenew !== false;
+
   return {
     ok: true,
     environment: config.environment,
     clientToken: config.clientToken,
     priceId,
     planTier,
+    customerId: reusableCustomerId,
     customerEmail: authUser.email,
     customData: {
       user_id: authUser.userId,
       plan_tier: planTier,
+      auto_renew: autoRenew ? 'true' : 'false',
     },
   };
 }
@@ -920,11 +1213,15 @@ interface PaddleApiTransaction {
 export async function verifyAndSyncPaddleTransaction(
   authUser: AuthenticatedRequestUser,
   transactionId: string,
+  options?: { autoRenew?: boolean },
 ): Promise<
   | {
       ok: true;
       planTier: PlanTier;
       status: string;
+      autoRenew: boolean;
+      scheduledCancelAt: string | null;
+      currentPeriodEnd: string | null;
       environment: PaddleEnvironment;
     }
   | {
@@ -1040,6 +1337,22 @@ export async function verifyAndSyncPaddleTransaction(
       }
     }
 
+    const wantsSingleMonth =
+      options?.autoRenew === false ||
+      txn.custom_data?.auto_renew === false ||
+      txn.custom_data?.auto_renew === 'false';
+
+    let scheduledCancelAt: string | null = null;
+    if (wantsSingleMonth && resolvedSubscriptionId) {
+      const cancelEndRes = await schedulePaddleSubscriptionCancelAtPeriodEndById(
+        resolvedSubscriptionId,
+      );
+      if (cancelEndRes.ok) {
+        scheduledCancelAt = cancelEndRes.scheduledCancelAt;
+        resolvedPeriodEnd = cancelEndRes.currentPeriodEnd ?? resolvedPeriodEnd;
+      }
+    }
+
     const updateRes = await applyUserBillingUpdate({
       userId: authUser.userId,
       nextPlanTier: resolvedTier,
@@ -1050,7 +1363,7 @@ export async function verifyAndSyncPaddleTransaction(
         transactionId: txn.id ?? cleanTxnId,
         priceId: firstPriceId,
         status: 'active',
-        scheduledCancelAt: null,
+        scheduledCancelAt,
         scheduledPlanTier: null,
         scheduledPriceId: null,
         scheduledEffectiveAt: null,
@@ -1077,10 +1390,26 @@ export async function verifyAndSyncPaddleTransaction(
       },
     });
 
+    if (wantsSingleMonth && scheduledCancelAt) {
+      pushBillingNotification({
+        userId: authUser.userId,
+        category: 'billing_cancel_scheduled',
+        dedupeKey: `billing_cancel_sched:${resolvedSubscriptionId ?? cleanTxnId}:${scheduledCancelAt}`,
+        dedupeCooldownMs: 60 * 60_000,
+        meta: {
+          planTier: resolvedTier,
+          effectiveDate: scheduledCancelAt,
+        },
+      });
+    }
+
     return {
       ok: true,
       planTier: resolvedTier,
       status: 'active',
+      autoRenew: !wantsSingleMonth,
+      scheduledCancelAt,
+      currentPeriodEnd: resolvedPeriodEnd,
       environment,
     };
   } catch (err) {
@@ -1318,7 +1647,14 @@ export async function changePaddleSubscriptionPlan(
     const clearScheduledRes = await paddleApiRequest<PaddleApiSubscription>({
       method: 'PATCH',
       path: `/subscriptions/${encodeURIComponent(activeSub.id)}`,
-      body: { scheduled_change: null },
+      body: {
+        scheduled_change: null,
+        custom_data: {
+          user_id: authUser.userId,
+          plan_tier: currentTier,
+          auto_renew: 'true',
+        },
+      },
     });
     if (!clearScheduledRes.ok) {
       return {
@@ -1350,6 +1686,7 @@ export async function changePaddleSubscriptionPlan(
           custom_data: {
             user_id: authUser.userId,
             plan_tier: targetTier,
+            auto_renew: 'true',
           },
         },
       });
@@ -2311,7 +2648,25 @@ export async function processPaddleWebhookRequest(
         (incomingSubId && incomingSubId === existingSubId));
 
     if (resolvedPaidTier && !isSamePendingRefundTxn) {
-      const periodEnd = data.billing_period?.ends_at ?? existingPeriodEnd;
+      let periodEnd = data.billing_period?.ends_at ?? existingPeriodEnd;
+      const wantsSingleMonth =
+        data.custom_data?.auto_renew === false ||
+        data.custom_data?.auto_renew === 'false';
+      let scheduledCancelAt: string | null = null;
+      if (
+        wantsSingleMonth &&
+        incomingSubId &&
+        PADDLE_SUB_REGEX.test(incomingSubId)
+      ) {
+        const cancelEndRes = await schedulePaddleSubscriptionCancelAtPeriodEndById(
+          incomingSubId,
+        );
+        if (cancelEndRes.ok) {
+          scheduledCancelAt = cancelEndRes.scheduledCancelAt;
+          periodEnd = cancelEndRes.currentPeriodEnd ?? periodEnd;
+        }
+      }
+
       await applyUserBillingUpdate({
         userId,
         nextPlanTier: resolvedPaidTier,
@@ -2322,7 +2677,7 @@ export async function processPaddleWebhookRequest(
           transactionId: data.id ?? null,
           priceId,
           status: 'active',
-          scheduledCancelAt: null,
+          scheduledCancelAt,
           scheduledPlanTier: null,
           scheduledPriceId: null,
           scheduledEffectiveAt: null,
@@ -2342,6 +2697,18 @@ export async function processPaddleWebhookRequest(
             planTier: resolvedPaidTier,
             previousPlanTier:
               existingPlanTier !== resolvedPaidTier ? existingPlanTier : undefined,
+          },
+        });
+      }
+      if (wantsSingleMonth && scheduledCancelAt) {
+        pushBillingNotification({
+          userId,
+          category: 'billing_cancel_scheduled',
+          dedupeKey: `billing_cancel_sched:${incomingSubId || data.id || userId}:${scheduledCancelAt}`,
+          dedupeCooldownMs: 60 * 60_000,
+          meta: {
+            planTier: resolvedPaidTier,
+            effectiveDate: scheduledCancelAt,
           },
         });
       }
@@ -2557,10 +2924,31 @@ export async function processPaddleWebhookRequest(
       Date.now() < untilMs &&
       (!Number.isFinite(incomingPeriodMs) || incomingPeriodMs <= untilMs + 60_000);
 
-    const scheduledCancelAt =
+    let scheduledCancelAt =
       data.scheduled_change?.action === 'cancel'
         ? data.scheduled_change.effective_at ?? incomingPeriodEnd ?? null
         : null;
+
+    const wantsSingleMonthOnStart =
+      (eventType === 'subscription.created' ||
+        eventType === 'subscription.activated') &&
+      (data.custom_data?.auto_renew === false ||
+        data.custom_data?.auto_renew === 'false');
+    let effectivePeriodEnd = incomingPeriodEnd;
+    if (
+      wantsSingleMonthOnStart &&
+      !scheduledCancelAt &&
+      subId &&
+      PADDLE_SUB_REGEX.test(subId)
+    ) {
+      const cancelEndRes = await schedulePaddleSubscriptionCancelAtPeriodEndById(
+        subId,
+      );
+      if (cancelEndRes.ok) {
+        scheduledCancelAt = cancelEndRes.scheduledCancelAt;
+        effectivePeriodEnd = cancelEndRes.currentPeriodEnd ?? effectivePeriodEnd;
+      }
+    }
 
     if (isScheduledDowngradeStillActive && preservedHigherCandidate && resolvedPaidTier) {
       await applyUserBillingUpdate({
@@ -2576,7 +2964,7 @@ export async function processPaddleWebhookRequest(
           scheduledPlanTier: scheduledCancelAt ? null : resolvedPaidTier,
           scheduledPriceId: scheduledCancelAt ? null : priceId,
           scheduledEffectiveAt: scheduledCancelAt ? null : downgradeEffectiveUntil,
-          currentPeriodEnd: incomingPeriodEnd,
+          currentPeriodEnd: effectivePeriodEnd,
         },
       });
       return {
@@ -2606,7 +2994,7 @@ export async function processPaddleWebhookRequest(
         scheduledPlanTier: null,
         scheduledPriceId: null,
         scheduledEffectiveAt: null,
-        currentPeriodEnd: incomingPeriodEnd,
+        currentPeriodEnd: effectivePeriodEnd,
       },
     });
 

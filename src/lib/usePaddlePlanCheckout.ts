@@ -114,6 +114,11 @@ export interface BillingActionFeedbackState {
   tone: 'info' | 'success' | 'error';
 }
 
+export interface PendingAutoRenewChoiceState {
+  planId: PaidPlanCardId;
+  planName: string;
+}
+
 export type CancelPromptOrigin = 'header' | 'free_card' | null;
 
 export function usePaddlePlanCheckout(input: {
@@ -135,6 +140,8 @@ export function usePaddlePlanCheckout(input: {
     useState<BillingActionFeedbackState | null>(null);
   const [pendingChange, setPendingChange] =
     useState<PendingPlanChangeState | null>(null);
+  const [pendingAutoRenewChoice, setPendingAutoRenewChoice] =
+    useState<PendingAutoRenewChoiceState | null>(null);
   const [confirmingChange, setConfirmingChange] = useState(false);
   const [cancelPromptOrigin, setCancelPromptOrigin] =
     useState<CancelPromptOrigin>(null);
@@ -159,6 +166,7 @@ export function usePaddlePlanCheckout(input: {
       setBillingStatus(null);
       setPortalUrl(null);
       setPendingChange(null);
+      setPendingAutoRenewChoice(null);
       setCancelPromptOrigin(null);
       return;
     }
@@ -252,9 +260,14 @@ export function usePaddlePlanCheckout(input: {
   );
 
   const openCheckoutOverlayForPlan = useCallback(
-    async (planId: PaidPlanCardId, planDisplayName: string) => {
-      const intent = await requestCheckoutIntent(planId);
+    async (
+      planId: PaidPlanCardId,
+      planDisplayName: string,
+      autoRenew = true,
+    ) => {
+      const intent = await requestCheckoutIntent(planId, autoRenew);
       if (!intent.ok && intent.requiresSubscriptionChange) {
+        setPendingAutoRenewChoice(null);
         await refreshBillingStatus();
         const preview = await previewPlanChange(planId);
         const built = buildPendingPlanChange(planId, planDisplayName, preview);
@@ -280,6 +293,7 @@ export function usePaddlePlanCheckout(input: {
         !intent.priceId ||
         !intent.customData
       ) {
+        setPendingAutoRenewChoice(null);
         setFeedback({
           planId,
           message: intent.notConfigured
@@ -295,6 +309,7 @@ export function usePaddlePlanCheckout(input: {
           environment: intent.environment,
           clientToken: intent.clientToken,
           priceId: intent.priceId,
+          customerId: intent.customerId ?? null,
           customerEmail: intent.customerEmail || '',
           customData: intent.customData,
         },
@@ -305,14 +320,27 @@ export function usePaddlePlanCheckout(input: {
             message: t.plans.checkoutVerifyingNotice,
             tone: 'info',
           });
-          const syncRes = await syncCompletedTransaction(transactionId);
+          const syncRes = await syncCompletedTransaction(
+            transactionId,
+            autoRenew,
+          );
           if (syncRes.ok) {
             await input.onBillingUpdated?.();
             await refreshBillingStatus();
             notifyQuotaUpdatedListeners();
+            const isSingleMonth = syncRes.autoRenew === false || !autoRenew;
+            const endDateLabel = formatBillingDateShort(
+              syncRes.scheduledCancelAt ?? syncRes.currentPeriodEnd,
+              locale,
+            );
             setFeedback({
               planId,
-              message: t.plans.checkoutActivatedNotice(planDisplayName),
+              message: isSingleMonth
+                ? t.plans.checkoutSingleMonthActivatedNotice(
+                    planDisplayName,
+                    endDateLabel,
+                  )
+                : t.plans.checkoutActivatedNotice(planDisplayName),
               tone: 'success',
             });
           } else {
@@ -326,6 +354,8 @@ export function usePaddlePlanCheckout(input: {
           }
         },
       });
+
+      setPendingAutoRenewChoice(null);
 
       if (!openResult.ok) {
         setFeedback({
@@ -356,6 +386,7 @@ export function usePaddlePlanCheckout(input: {
 
       if (planId === 'free') {
         setPendingChange(null);
+        setPendingAutoRenewChoice(null);
         if (effectiveTier === 'free') {
           setFeedback({
             planId,
@@ -393,6 +424,7 @@ export function usePaddlePlanCheckout(input: {
       setCancelPromptOrigin(null);
 
       if (activePlanCardId === planId) {
+        setPendingAutoRenewChoice(null);
         if (
           billingStatus?.hasActiveSubscription &&
           (billingStatus?.scheduledPlanTier || billingStatus?.scheduledCancelAt) &&
@@ -432,9 +464,22 @@ export function usePaddlePlanCheckout(input: {
 
       if (!isPaidPlanCardId(planId)) return;
 
-      setLoadingPlanId(planId);
       setFeedback(null);
       setPendingChange(null);
+
+      if (
+        !billingStatus?.hasActiveSubscription &&
+        billingStatus?.billingStatus !== 'refund_pending'
+      ) {
+        setPendingAutoRenewChoice({
+          planId,
+          planName: planDisplayName,
+        });
+        return;
+      }
+
+      setPendingAutoRenewChoice(null);
+      setLoadingPlanId(planId);
 
       try {
         if (billingStatus?.hasActiveSubscription) {
@@ -449,7 +494,10 @@ export function usePaddlePlanCheckout(input: {
             return;
           }
           if (preview.mode === 'new_checkout') {
-            await openCheckoutOverlayForPlan(planId, planDisplayName);
+            setPendingAutoRenewChoice({
+              planId,
+              planName: planDisplayName,
+            });
             return;
           }
           const built = buildPendingPlanChange(planId, planDisplayName, preview);
@@ -459,7 +507,7 @@ export function usePaddlePlanCheckout(input: {
           return;
         }
 
-        await openCheckoutOverlayForPlan(planId, planDisplayName);
+        await openCheckoutOverlayForPlan(planId, planDisplayName, true);
       } catch {
         setFeedback({
           planId,
@@ -472,6 +520,7 @@ export function usePaddlePlanCheckout(input: {
     },
     [
       activePlanCardId,
+      billingStatus?.billingStatus,
       billingStatus?.hasActiveSubscription,
       billingStatus?.hasCustomerPortal,
       billingStatus?.scheduledCancelAt,
@@ -557,8 +606,41 @@ export function usePaddlePlanCheckout(input: {
     setPendingChange(null);
   }, [confirmingChange]);
 
+  const confirmCheckoutAutoRenew = useCallback(
+    async (autoRenew: boolean) => {
+      if (!pendingAutoRenewChoice || loadingPlanId) return;
+      const target = pendingAutoRenewChoice;
+      setLoadingPlanId(target.planId);
+      setFeedback(null);
+      setActionFeedback(null);
+      try {
+        await openCheckoutOverlayForPlan(
+          target.planId,
+          target.planName,
+          autoRenew,
+        );
+      } catch {
+        setPendingAutoRenewChoice(null);
+        setFeedback({
+          planId: target.planId,
+          message: t.plans.getPlanPendingNotice(target.planName),
+          tone: 'error',
+        });
+      } finally {
+        setLoadingPlanId(null);
+      }
+    },
+    [loadingPlanId, openCheckoutOverlayForPlan, pendingAutoRenewChoice, t.plans],
+  );
+
+  const dismissCheckoutAutoRenew = useCallback(() => {
+    if (loadingPlanId) return;
+    setPendingAutoRenewChoice(null);
+  }, [loadingPlanId]);
+
   const openCancelPrompt = useCallback(() => {
     setPendingChange(null);
+    setPendingAutoRenewChoice(null);
     setFeedback(null);
     setActionFeedback(null);
     setCancelPromptOrigin('header');
@@ -661,6 +743,7 @@ export function usePaddlePlanCheckout(input: {
     feedback,
     actionFeedback,
     pendingChange,
+    pendingAutoRenewChoice,
     confirmingChange,
     cancelPromptOrigin,
     cancelingSubscription,
@@ -672,6 +755,8 @@ export function usePaddlePlanCheckout(input: {
     handleOpenPortal,
     confirmPendingPlanChange,
     dismissPendingPlanChange,
+    confirmCheckoutAutoRenew,
+    dismissCheckoutAutoRenew,
     openCancelPrompt,
     dismissCancelPrompt,
     confirmCancelSubscription,

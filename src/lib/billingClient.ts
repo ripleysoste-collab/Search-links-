@@ -43,8 +43,9 @@ export interface CheckoutIntentResponse {
   clientToken?: string;
   priceId?: string;
   planTier?: Exclude<PlanTier, 'free'>;
+  customerId?: string | null;
   customerEmail?: string;
-  customData?: { user_id: string; plan_tier: string };
+  customData?: { user_id: string; plan_tier: string; auto_renew?: string };
   notConfigured?: boolean;
   missingKeys?: string[];
   requiresSubscriptionChange?: boolean;
@@ -153,6 +154,7 @@ export async function fetchUserBillingStatus(): Promise<UserBillingStatus | null
 
 export async function requestCheckoutIntent(
   planId: PaidPlanCardId,
+  autoRenew = true,
 ): Promise<CheckoutIntentResponse> {
   const token = await getSupabaseAccessToken();
   if (!token) {
@@ -169,7 +171,7 @@ export async function requestCheckoutIntent(
       'Content-Type': 'application/json',
       Authorization: `Bearer ${token}`,
     },
-    body: JSON.stringify({ planId }),
+    body: JSON.stringify({ planId, autoRenew }),
   });
 
   const data = (await response.json()) as CheckoutIntentResponse;
@@ -269,9 +271,13 @@ export async function resumeSubscription(): Promise<ResumeSubscriptionResponse> 
 
 export async function syncCompletedTransaction(
   transactionId: string,
+  autoRenew = true,
 ): Promise<{
   ok: boolean;
   planTier?: PlanTier;
+  autoRenew?: boolean;
+  scheduledCancelAt?: string | null;
+  currentPeriodEnd?: string | null;
   error?: string;
 }> {
   const token = await getSupabaseAccessToken();
@@ -286,18 +292,27 @@ export async function syncCompletedTransaction(
       'Content-Type': 'application/json',
       Authorization: `Bearer ${token}`,
     },
-    body: JSON.stringify({ transactionId }),
+    body: JSON.stringify({ transactionId, autoRenew }),
   });
 
   const data = (await response.json()) as {
     ok?: boolean;
     planTier?: PlanTier;
+    autoRenew?: boolean;
+    scheduledCancelAt?: string | null;
+    currentPeriodEnd?: string | null;
     error?: string;
   };
 
   if (response.ok && data?.ok) {
     await refreshSupabaseAuthSession();
-    return { ok: true, planTier: data.planTier };
+    return {
+      ok: true,
+      planTier: data.planTier,
+      autoRenew: data.autoRenew,
+      scheduledCancelAt: data.scheduledCancelAt ?? null,
+      currentPeriodEnd: data.currentPeriodEnd ?? null,
+    };
   }
 
   return {
@@ -382,7 +397,8 @@ export async function openPaddleSandboxCheckout(input: {
       CheckoutIntentResponse,
       'environment' | 'clientToken' | 'priceId' | 'customerEmail' | 'customData'
     >
-  >;
+  > &
+    Pick<CheckoutIntentResponse, 'customerId'>;
   locale: SupportedLocale;
   onCompleted: (transactionId: string) => void | Promise<void>;
 }): Promise<{ ok: boolean; error?: string }> {
@@ -402,11 +418,15 @@ export async function openPaddleSandboxCheckout(input: {
   const paddleLocale =
     input.locale === 'pt' ? 'pt' : input.locale === 'en' ? 'en' : 'es';
 
+  const customer = input.intent.customerId
+    ? { id: input.intent.customerId }
+    : input.intent.customerEmail
+      ? { email: input.intent.customerEmail }
+      : undefined;
+
   paddle.Checkout.open({
     items: [{ priceId: input.intent.priceId, quantity: 1 }],
-    customer: input.intent.customerEmail
-      ? { email: input.intent.customerEmail }
-      : undefined,
+    customer,
     customData: input.intent.customData,
     settings: {
       displayMode: 'overlay',
