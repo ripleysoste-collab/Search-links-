@@ -41,9 +41,9 @@ export const PRIVACY_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocume
     documentTitle: 'Políticas de privacidad y uso',
     documentCategory: 'Documentación legal y de ingeniería de privacidad',
     effectiveLabel: 'Última actualización',
-    effectiveDate: '21 de noviembre de 2026',
+    effectiveDate: '12 de diciembre de 2026',
     versionLabel: 'Versión',
-    version: '1.0',
+    version: '1.1',
     appliesToLabel: 'Ámbito',
     appliesTo: 'BotVex API y BotVex IA',
     backLabel: 'Cerrar',
@@ -70,7 +70,7 @@ export const PRIVACY_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocume
           'Dependiendo de si interactúas como visitante no autenticado o como titular de una cuenta registrada, recopilamos las siguientes categorías de datos:',
         ],
         bullets: [
-          'Datos de identidad y autenticación (Google OAuth vía Supabase Auth): identificador único de usuario (UUID), dirección de correo electrónico verificada, nombre completo visible en tu perfil de Google, URL de fotografía de avatar y marcas temporales de creación e inicio de sesión. BotVex API no solicita ni almacena contraseñas bancarias, documentos nacionales de identidad ni contraseñas directas de Google.',
+          'Datos de identidad, autenticación y facturación (Google OAuth vía Supabase Auth y Paddle): identificador único de usuario (UUID), dirección de correo electrónico verificada, nombre completo visible en tu perfil de Google, URL de fotografía de avatar, marcas temporales de sesión y estado de suscripción junto con identificadores técnicos no sensibles de facturación emitidos por Paddle (customerId, subscriptionId, transactionId, plan activo y fechas de ciclo). BotVex API nunca solicita ni almacena números completos de tarjeta, CVV, contraseñas bancarias, documentos nacionales de identidad ni contraseñas directas de Google; los métodos de pago son procesados directamente por Paddle como Merchant of Record.',
           'Datos de Organización y Mi tienda: nombre comercial de la organización, logotipo institucional (almacenado en formato optimizado dentro de nuestro almacenamiento de objetos cuando decides subirlo), nombres asignados a tus servicios o catálogos, identificadores públicos únicos (slugs), estado de activación del servicio y metadatos estructurados del catálogo (nombre de producto, categoría, descripción, atributos detectados y enlaces de referencia).',
           'Credenciales de acceso a BotVex API: al generar o rotar una clave API con prefijo slk_, la clave completa se muestra una única vez al titular en la sesión del navegador. En la base de datos persistimos únicamente un hash criptográfico unidireccional SHA-256 junto con un prefijo abreviado de identificación visual; nunca conservamos la clave secreta en texto plano.',
           'Entradas de URLs y archivos multimedia aportados por el usuario: direcciones web pegadas en el extractor público o autenticado, archivos de imagen cargados desde el dispositivo local, dimensiones, peso en bytes y proporción de compresión WebP resultante.',
@@ -116,6 +116,12 @@ export const PRIVACY_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocume
               collectedData: 'Cookie firmada sl_guest_ext y cuota diaria de consultas',
               processor: 'Servidor Node.js (Render) vía cookie HTTP-only HMAC',
               retention: 'Ventanas cortas (24 horas para chat; estado de cuota invitado)',
+            },
+            {
+              category: 'Facturación y suscripciones',
+              collectedData: 'Identificadores Paddle (customerId, subscriptionId, transactionId), plan vigente y fechas de ciclo',
+              processor: 'Paddle (Merchant of Record) y Supabase Auth (metadatos)',
+              retention: 'Mientras exista la cuenta; las suscripciones activas se cancelan de inmediato al eliminar la cuenta',
             },
             {
               category: 'Caché de rendimiento',
@@ -173,6 +179,7 @@ export const PRIVACY_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocume
           'Render Services Inc.: ejecución del servidor API Node.js, trabajador de colas en segundo plano y cachés volátiles en memoria RAM.',
           'Google LLC (Google Gemini API): inspección multimodal de seguridad y extracción semántica de atributos de producto a partir de las imágenes enviadas al flujo de mapeo.',
           'Groq Inc.: inferencia lingüística de baja latencia para responder consultas sobre el catálogo del servicio activo en BotVex IA.',
+          'Paddle (Paddle.com Market Limited / Paddle Payments): Merchant of Record autorizado encargado del cobro seguro, cálculo de impuestos locales, facturación fiscal, gestión de suscripciones (renovación automática u opción de un solo mes) y procesamiento de reembolsos.',
         ],
       },
       {
@@ -200,7 +207,7 @@ export const PRIVACY_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocume
         title: 'Derechos de privacidad y control directo en la cuenta',
         paragraphs: [
           'De conformidad con la normativa aplicable en materia de protección de datos —incluyendo el Reglamento General de Protección de Datos (RGPD/GDPR), la Lei Geral de Proteção de Dados (LGPD), la California Consumer Privacy Act (CCPA/CPRA) y las leyes latinoamericanas de hábeas data—, tienes derecho a conocer qué datos conservamos sobre ti, solicitar la rectificación de información inexacta, oponerte a determinados tratamientos, exportar tus catálogos y solicitar la supresión definitiva de tu cuenta y activos almacenados.',
-          'Estos controles se ejercen directamente dentro de tu sesión autenticada en BotVex API: desde los paneles de Cuenta, Organización, Mi tienda y Ajustes avanzados puedes editar el nombre y logotipo de tu organización, renombrar, pausar o rotar tus claves API de BotVex API, eliminar tus imágenes de Cloudflare R2 o solicitar el borrado definitivo de tu cuenta. Al borrar definitivamente una cuenta gratuita, eliminamos de inmediato tu perfil, servicios, claves API e imágenes de R2, conservando únicamente un identificador irreversible por hash SHA-256 con el saldo de cuota gratuita ya consumida como medida antifraude; si la cuenta eliminada contaba con una suscripción Plus activa, dicho saldo se reinicia para que un eventual regreso posterior sin suscripción inicie en el límite gratuito estándar.',
+          'Estos controles se ejercen directamente dentro de tu sesión autenticada en BotVex API: desde los paneles de Cuenta, Organización, Mi tienda y Ajustes avanzados puedes editar el nombre y logotipo de tu organización, renombrar, pausar o rotar tus claves API de BotVex API, gestionar tu suscripción o facturación, eliminar tus imágenes de Cloudflare R2 o solicitar el borrado definitivo de tu cuenta. Al borrar definitivamente una cuenta gratuita, eliminamos de inmediato tu perfil, servicios, claves API e imágenes de R2, conservando únicamente un identificador irreversible por hash SHA-256 con el saldo de cuota gratuita ya consumida como medida antifraude; si la cuenta eliminada contaba con una suscripción de pago activa (Plus, Plus+, Pro o Pro+), nuestro servidor cancela de forma inmediata cualquier suscripción activa vinculada en Paddle para evitar cobros futuros sorpresivos, se pierde el periodo pagado restante, se reinicia el saldo antifraude anterior y un eventual regreso posterior iniciará en el Plan Gratuito.',
           'Search Link Core y BotVex API podrán actualizar estas Políticas de privacidad y uso cuando incorporemos nuevas funcionalidades técnicas, cambiemos proveedores de infraestructura o se produzcan modificaciones normativas. Toda actualización sustancial se reflejará en la fecha y número de versión publicados al pie de este documento.',
         ],
       },
@@ -213,9 +220,9 @@ export const PRIVACY_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocume
     documentTitle: 'Privacy and Usage Policies',
     documentCategory: 'Legal and Privacy Engineering Documentation',
     effectiveLabel: 'Last updated',
-    effectiveDate: 'November 21, 2026',
+    effectiveDate: 'December 12, 2026',
     versionLabel: 'Version',
-    version: '1.0',
+    version: '1.1',
     appliesToLabel: 'Scope',
     appliesTo: 'BotVex API and BotVex AI',
     backLabel: 'Close',
@@ -242,7 +249,7 @@ export const PRIVACY_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocume
           'Depending on whether you browse as an unauthenticated visitor or operate a registered account, we process the following data categories:',
         ],
         bullets: [
-          'Identity and authentication records (Google OAuth via Supabase Auth): unique user identifier (UUID), verified email address, full display name returned by your Google profile, avatar image URL, and account creation/sign-in timestamps. BotVex API never collects payment card numbers, government IDs, or raw Google account passwords.',
+          'Identity, authentication, and billing metadata (Google OAuth via Supabase Auth and Paddle): unique user identifier (UUID), verified email address, full display name returned by your Google profile, avatar image URL, session timestamps, and non-sensitive subscription status/identifiers issued by Paddle (customerId, subscriptionId, transactionId, active plan tier, and billing cycle dates). BotVex API never collects or stores payment card numbers, CVVs, banking passwords, government IDs, or raw Google passwords; payment methods are handled directly by Paddle as Merchant of Record.',
           'Organization and My Store workspace data: organization display name, optional custom logo (stored as an optimized asset in object storage when uploaded), service names, public URL slugs, active/inactive service flags, and structured catalog metadata (product titles, categories, descriptions, extracted attributes, and reference URLs).',
           'BotVex API credentials: when you issue or rotate an API key with the slk_ prefix, the plaintext secret is displayed once in your browser session. Our database stores only a one-way SHA-256 cryptographic digest together with a short 12-character display prefix; raw secret keys cannot be recovered after issuance.',
           'User-submitted URLs and media files: public webpage addresses pasted into the extraction bar, image files uploaded from your device, pixel dimensions, file sizes, and resulting WebP compression ratios.',
@@ -288,6 +295,12 @@ export const PRIVACY_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocume
               collectedData: 'Signed sl_guest_ext cookie and daily chat counter',
               processor: 'Node.js server (Render) via HMAC HTTP-only cookie',
               retention: 'Short rolling windows (24h chat window; guest quota state)',
+            },
+            {
+              category: 'Billing & subscriptions',
+              collectedData: 'Paddle IDs (customerId, subscriptionId, transactionId), active plan tier, and cycle dates',
+              processor: 'Paddle (Merchant of Record) and Supabase Auth metadata',
+              retention: 'While account remains active; active subscriptions are canceled immediately on account deletion',
             },
             {
               category: 'Performance caches',
@@ -345,6 +358,7 @@ export const PRIVACY_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocume
           'Render Services Inc.: Node.js API hosting, background mapping workers, and volatile in-memory caches.',
           'Google LLC (Google Gemini API): multimodal safety screening and structured product attribute generation.',
           'Groq Inc.: low-latency language model inference scoped strictly to the queried service catalog.',
+          'Paddle (Paddle.com Market Limited / Paddle Payments): authorized Merchant of Record processing checkout payments, local tax/VAT calculation, tax invoices, subscription lifecycle (automatic renewal or single-month opt-out), and refunds.',
         ],
       },
       {
@@ -372,7 +386,7 @@ export const PRIVACY_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocume
         title: 'Privacy rights and direct account controls',
         paragraphs: [
           'Depending on your jurisdiction—including under the EU/UK GDPR, Brazil LGPD, California CCPA/CPRA, and Latin American data-protection statutes—you have the right to request access to your personal data, rectify inaccurate details, object to specific processing activities, export structured catalog records, and request permanent erasure of your account and media assets.',
-          'These controls are available directly within your authenticated BotVex API session: from your Account, Organization, My Store, and Advanced settings panels you can edit your organization details, pause or rotate BotVex API keys, purge Cloudflare R2 media, or permanently delete your account. Upon permanent deletion of a free-tier account, your profile, services, API keys, and R2 media are erased immediately, retaining only a one-way SHA-256 email hash with your consumed free-tier usage strictly for anti-abuse enforcement; if the deleted account held an active Plus subscription, that counter resets so any future sign-up without a subscription begins with standard free-tier limits.',
+          'These controls are available directly within your authenticated BotVex API session: from your Account, Organization, My Store, and Advanced settings panels you can edit your organization details, pause or rotate BotVex API keys, manage your billing/subscription, purge Cloudflare R2 media, or permanently delete your account. Upon permanent deletion of a free-tier account, your profile, services, API keys, and R2 media are erased immediately, retaining only a one-way SHA-256 email hash with your consumed free-tier usage strictly for anti-abuse enforcement; if the deleted account held an active paid subscription (Plus, Plus+, Pro, or Pro+), our server immediately cancels any active Paddle subscription to prevent any future surprise charges, any remaining paid time is forfeited, that prior counter resets, and any future sign-in starts on the Free plan.',
           'Search Link Core and BotVex API may revise these Privacy and Usage Policies as our technical architecture, sub-processors, or regulatory obligations evolve. Material updates will be reflected in the effective date and version summary published at the bottom of this document.',
         ],
       },
@@ -385,9 +399,9 @@ export const PRIVACY_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocume
     documentTitle: 'Políticas de privacidade e uso',
     documentCategory: 'Documentação jurídica e de engenharia de privacidade',
     effectiveLabel: 'Última atualização',
-    effectiveDate: '21 de novembro de 2026',
+    effectiveDate: '12 de dezembro de 2026',
     versionLabel: 'Versão',
-    version: '1.0',
+    version: '1.1',
     appliesToLabel: 'Escopo',
     appliesTo: 'BotVex API e BotVex IA',
     backLabel: 'Fechar',
@@ -414,7 +428,7 @@ export const PRIVACY_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocume
           'Conforme sua interação ocorra como visitante não autenticado ou como titular de conta registrada, tratamos as seguintes categorias:',
         ],
         bullets: [
-          'Dados de identidade e autenticação (Google OAuth via Supabase Auth): identificador único de usuário (UUID), endereço de e-mail verificado, nome completo exibido no perfil Google, URL da foto de avatar e registros temporais de criação e login. A BotVex API nunca solicita dados bancários, documentos civis ou senhas diretas do Google.',
+          'Dados de identidade, autenticação e faturamento (Google OAuth via Supabase Auth e Paddle): identificador único de usuário (UUID), e-mail verificado, nome completo do perfil Google, URL da foto de avatar, registros de sessão e status de assinatura com identificadores não sensíveis emitidos pela Paddle (customerId, subscriptionId, transactionId, plano vigente e datas de ciclo). A BotVex API nunca coleta números completos de cartão, CVV, senhas bancárias, documentos civis ou senhas do Google; os meios de pagamento são processados diretamente pela Paddle como Merchant of Record.',
           'Dados de Organização e Minha loja: nome comercial da organização, logotipo institucional (armazenado de forma otimizada em nosso armazenamento de objetos quando enviado), nomes atribuídos aos serviços, slugs públicos, estado de ativação e metadados estruturados do catálogo (nome do produto, categoria, descrição, atributos detectados e referências).',
           'Credenciais de acesso BotVex API: ao gerar ou rotacionar uma API Key com prefixo slk_, a chave completa é exibida uma única vez na sessão do navegador. No banco de dados armazenamos exclusivamente um hash criptográfico unidirecional SHA-256 acompanhado de um prefixo curto de identificação; nunca guardamos a chave secreta em texto simples.',
           'URLs e arquivos de mídia fornecidos pelo usuário: endereços web inseridos no extrator, arquivos de imagem carregados do dispositivo local, dimensões, tamanho em bytes e taxa de compressão WebP.',
@@ -460,6 +474,12 @@ export const PRIVACY_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocume
               collectedData: 'Cookie assinado sl_guest_ext e contador diário de consultas',
               processor: 'Servidor Node.js (Render) via cookie HTTP-only HMAC',
               retention: 'Janelas curtas (24h para chat; estado de cota de visitante)',
+            },
+            {
+              category: 'Faturamento e assinaturas',
+              collectedData: 'IDs da Paddle (customerId, subscriptionId, transactionId), plano ativo e datas de ciclo',
+              processor: 'Paddle (Merchant of Record) e metadados do Supabase Auth',
+              retention: 'Enquanto a conta permanecer ativa; assinaturas ativas são canceladas na hora ao excluir a conta',
             },
             {
               category: 'Caches de desempenho',
@@ -517,6 +537,7 @@ export const PRIVACY_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocume
           'Render Services Inc.: execução do servidor API Node.js, processamento em segundo plano e caches voláteis em RAM.',
           'Google LLC (Google Gemini API): inspeção multimodal de segurança e extração semântica de atributos de catálogo.',
           'Groq Inc.: inferência linguística de baixa latência restrita ao catálogo do serviço ativo.',
+          'Paddle (Paddle.com Market Limited / Paddle Payments): Merchant of Record autorizado responsável pelos pagamentos, recolhimento de impostos locais, faturas fiscais, gestão de assinaturas (renovação automática ou contratação por um único mês) e reembolsos.',
         ],
       },
       {
@@ -544,7 +565,7 @@ export const PRIVACY_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocume
         title: 'Direitos dos titulares e controle direto na conta',
         paragraphs: [
           'Nos termos da legislação aplicável — incluindo a Lei Geral de Proteção de Dados (LGPD), o Regulamento Geral sobre a Proteção de Dados (GDPR), a CCPA/CPRA e demais normas de proteção de dados — você tem direito à confirmação de tratamento, acesso aos dados, correção de informações inexatas, oposição, portabilidade do catálogo e eliminação definitiva da conta e das mídias armazenadas.',
-          'Esses controles são exercidos diretamente dentro da sua sessão autenticada na BotVex API: pelos painéis Conta, Organização, Minha loja e Configurações avançadas você pode editar dados da organização, pausar ou rotacionar API Keys da BotVex API, apagar mídias do Cloudflare R2 ou excluir definitivamente sua conta. Ao excluir definitivamente uma conta gratuita, apagamos imediatamente seu perfil, serviços, chaves API e imagens do R2, mantendo apenas um identificador irreversível em hash SHA-256 com o consumo já utilizado no plano gratuito estritamente para prevenção antifraude; se a conta excluída possuía assinatura Plus ativa, esse saldo é zerado para que um eventual retorno futuro sem assinatura comece com o limite gratuito padrão.',
+          'Esses controles são exercidos diretamente dentro da sua sessão autenticada na BotVex API: pelos painéis Conta, Organização, Minha loja e Configurações avançadas você pode editar dados da organização, pausar ou rotacionar API Keys da BotVex API, gerenciar sua assinatura, apagar mídias do Cloudflare R2 ou excluir definitivamente sua conta. Ao excluir definitivamente uma conta gratuita, apagamos imediatamente seu perfil, serviços, chaves API e imagens do R2, mantendo apenas um identificador irreversível em hash SHA-256 com o consumo já utilizado no plano gratuito estritamente para prevenção antifraude; se a conta excluída possuía assinatura paga ativa (Plus, Plus+, Pro ou Pro+), nosso servidor cancela imediatamente qualquer assinatura ativa na Paddle para evitar cobranças futuras inesperadas, o tempo restante do plano pago é perdido, esse saldo anterior é zerado e um eventual retorno futuro começará no Plano Gratuito.',
           'A Search Link Core e a BotVex API podem atualizar estas Políticas de privacidade e uso periodicamente para refletir evoluções técnicas, novos suboperadores ou exigências legais. Alterações relevantes serão indicadas pela data de atualização e número de versão exibidos ao final deste documento.',
         ],
       },

@@ -521,17 +521,16 @@ export async function cancelAllPaddleSubscriptionsForDeletedAccount(
       ? billingMeta.environment.trim().toLowerCase()
       : '';
   const currentEnv = getPaddleEnvironment();
+  const resolvedTier = resolveUserPlanTier(authUser.email, latestMeta);
+  const normalizedEmail = (authUser.email || '').trim().toLowerCase();
 
   if (storedEnv && storedEnv !== currentEnv) {
     return { ok: true, canceledSubscriptionIds: [] };
   }
 
-  if (!storedSubId && !storedCustomerId) {
-    return { ok: true, canceledSubscriptionIds: [] };
-  }
-
   if (!cleanEnv(process.env.PADDLE_API_KEY)) {
     if (
+      resolvedTier !== 'free' ||
       storedStatus === 'active' ||
       storedStatus === 'trialing' ||
       storedStatus === 'past_due'
@@ -547,6 +546,43 @@ export async function cancelAllPaddleSubscriptionsForDeletedAccount(
   }
 
   const targetSubIds = new Set<string>();
+  const targetCustomerIds = new Set<string>();
+  if (storedCustomerId) {
+    targetCustomerIds.add(storedCustomerId);
+  }
+
+  if (!storedCustomerId && normalizedEmail) {
+    const ctmListRes = await paddleApiRequest<
+      Array<{ id?: string; email?: string | null; status?: string | null }>
+    >({
+      method: 'GET',
+      path: `/customers?email=${encodeURIComponent(normalizedEmail)}&per_page=10`,
+      timeoutMs: 8000,
+    });
+    if (!ctmListRes.ok) {
+      if (resolvedTier !== 'free' || Boolean(storedSubId)) {
+        return {
+          ok: false,
+          status: ctmListRes.status,
+          error:
+            'No se pudo verificar tu estado de facturación en Paddle antes de eliminar la cuenta. Intenta de nuevo en unos segundos.',
+        };
+      }
+    } else if (Array.isArray(ctmListRes.data)) {
+      for (const ctm of ctmListRes.data) {
+        const ctmId = typeof ctm?.id === 'string' ? ctm.id.trim() : '';
+        const ctmEmail =
+          typeof ctm?.email === 'string' ? ctm.email.trim().toLowerCase() : '';
+        if (ctmId && PADDLE_CTM_REGEX.test(ctmId) && ctmEmail === normalizedEmail) {
+          targetCustomerIds.add(ctmId);
+        }
+      }
+    }
+  }
+
+  if (!storedSubId && targetCustomerIds.size === 0) {
+    return { ok: true, canceledSubscriptionIds: [] };
+  }
 
   if (storedSubId) {
     const subRes = await paddleApiRequest<PaddleApiSubscription>({
@@ -569,7 +605,8 @@ export async function cancelAllPaddleSubscriptionsForDeletedAccount(
           ? subRes.data.custom_data.user_id.trim()
           : '';
       const customerMatches =
-        Boolean(storedCustomerId) && subRes.data.customer_id === storedCustomerId;
+        Boolean(subRes.data.customer_id) &&
+        targetCustomerIds.has(subRes.data.customer_id as string);
       const ownedByUser =
         !subOwnerId || subOwnerId === authUser.userId || customerMatches;
       const subStatus = (subRes.data.status || '').trim().toLowerCase();
@@ -579,10 +616,10 @@ export async function cancelAllPaddleSubscriptionsForDeletedAccount(
     }
   }
 
-  if (storedCustomerId) {
+  for (const customerId of targetCustomerIds) {
     const listRes = await paddleApiRequest<PaddleApiSubscription[]>({
       method: 'GET',
-      path: `/subscriptions?customer_id=${encodeURIComponent(storedCustomerId)}&status=active,trialing,past_due,paused`,
+      path: `/subscriptions?customer_id=${encodeURIComponent(customerId)}&status=active,trialing,past_due,paused`,
       timeoutMs: 8000,
     });
     if (!listRes.ok) {
@@ -602,7 +639,9 @@ export async function cancelAllPaddleSubscriptionsForDeletedAccount(
             ? sub.custom_data.user_id.trim()
             : '';
         const ownedByUser =
-          !ownerId || ownerId === authUser.userId || sub.customer_id === storedCustomerId;
+          !ownerId ||
+          ownerId === authUser.userId ||
+          targetCustomerIds.has(sub.customer_id || '');
         const subStatus = (sub.status || '').trim().toLowerCase();
         if (ownedByUser && subStatus !== 'canceled') {
           targetSubIds.add(sub.id);

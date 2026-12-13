@@ -10,9 +10,9 @@ export const CUSTOMER_PAYMENTS_DOC_CONTENT: Record<
     documentCategory:
       'Guía práctica de cobros, cambios de plan, falta de renovación, servicios existentes y reembolsos',
     effectiveLabel: 'Última actualización',
-    effectiveDate: '11 de diciembre de 2026',
+    effectiveDate: '12 de diciembre de 2026',
     versionLabel: 'Versión',
-    version: '1.0',
+    version: '1.1',
     appliesToLabel: 'Ámbito',
     appliesTo:
       'Clientes y suscriptores de BotVex API · Pagos vía Paddle (Search Link Core)',
@@ -139,6 +139,8 @@ export const CUSTOMER_PAYMENTS_DOC_CONTENT: Record<
           '¿Las peticiones o ediciones que no consumí este mes se acumulan para el siguiente? No. Tanto las cuotas mensuales (peticiones BotVex API y ediciones) como los límites diarios UTC (generación de imágenes IA y BotVex IA) se reinician en cada periodo y nunca se acumulan.',
           '¿Puedo cancelar en cualquier momento? Sí. Puedes cancelar sin multas ni cargos de salida desde el portal del cliente de Paddle antes de la fecha de renovación, y seguirás usando tu plan hasta el cierre del ciclo ya pagado.',
           '¿Qué pasa si dejo de pagar un tiempo y vuelvo a contratar meses después? Si habías conservado servicios o imágenes por encima del límite gratuito, en cuanto actives nuevamente un plan acorde recuperas de inmediato tus herramientas de pago, el volumen mensual de peticiones y la posibilidad de seguir agregando contenido.',
+          '¿Puedo contratar solo un mes sin cobros automáticos el mes siguiente? Sí. Antes de abrir la pasarela de pago puedes elegir «No, solo este mes»; usarás tu plan pagado durante todo ese mes y la renovación automática quedará desactivada desde el primer momento para no volver a cobrarte.',
+          '¿Qué pasa si elimino mi cuenta teniendo un plan pagado activo? Antes de confirmar te mostramos un aviso específico: al eliminar tu cuenta cancelamos inmediatamente cualquier suscripción activa en Paddle para garantizar que nunca más se te cobre nada por sorpresa, pierdes el plan pagado restante y, si vuelves a entrar en el futuro, iniciarás en el Plan Gratuito.',
           '¿Por qué solicitar el reembolso por el recibo oficial y no abrir un contracargo bancario directo? Iniciar una disputa o contracargo directamente en el banco sin usar el portal del recibo de Paddle activa alertas automáticas antifraude y puede restringir la cuenta; gestionarlo por el canal oficial permite resolver los casos elegibles en 3 a 5 días hábiles sin fricciones.',
         ],
       },
@@ -152,9 +154,9 @@ export const CUSTOMER_PAYMENTS_DOC_CONTENT: Record<
     documentCategory:
       'Practical guide to billing, plan upgrades and downgrades, non-renewal, existing catalogs, and refunds',
     effectiveLabel: 'Last updated',
-    effectiveDate: 'December 11, 2026',
+    effectiveDate: 'December 12, 2026',
     versionLabel: 'Version',
-    version: '1.0',
+    version: '1.1',
     appliesToLabel: 'Scope',
     appliesTo:
       'BotVex API customers & subscribers · Payments processed by Paddle (Search Link Core)',
@@ -280,6 +282,8 @@ export const CUSTOMER_PAYMENTS_DOC_CONTENT: Record<
           'Do unused API requests or edits roll over into next month? No. Monthly quotas and UTC daily quotas reset each cycle and never carry forward.',
           'Can I cancel anytime without penalties? Yes. Cancel anytime via the Paddle customer portal prior to renewal and keep full access until your already-paid cycle finishes.',
           'What happens if I re-subscribe months later? Your saved catalogs remain ready; as soon as you activate a matching paid plan, you regain paid tools, higher monthly throughput, and permission to add new services or images.',
+          'Can I pay for a single month without automatic charges next month? Yes. Before checkout opens you can select "No, just this month"; you keep full paid access for that month while automatic renewal is disabled from day one.',
+          'What happens if I permanently delete my account while on an active paid plan? You will see an explicit confirmation warning: deleting your account immediately cancels any active Paddle subscription so you are never billed again unexpectedly, forfeits your remaining paid plan access, and any future sign-in starts on the Free plan.',
           'Why request a refund through the receipt link instead of filing a bank chargeback? Filing a direct bank dispute without contacting support or using the Paddle receipt portal triggers automated anti-fraud restrictions; official refund requests settle cleanly in 3 to 5 business days.',
         ],
       },
@@ -293,9 +297,9 @@ export const CUSTOMER_PAYMENTS_DOC_CONTENT: Record<
     documentCategory:
       'Guia prático de cobranças, trocas de plano, não renovação, serviços existentes e reembolsos',
     effectiveLabel: 'Última atualização',
-    effectiveDate: '11 de dezembro de 2026',
+    effectiveDate: '12 de dezembro de 2026',
     versionLabel: 'Versão',
-    version: '1.0',
+    version: '1.1',
     appliesToLabel: 'Escopo',
     appliesTo:
       'Clientes e assinantes do BotVex API · Pagamentos via Paddle (Search Link Core)',
@@ -421,6 +425,8 @@ export const CUSTOMER_PAYMENTS_DOC_CONTENT: Record<
           'As requisições não usadas acumulam para o mês seguinte? Não. Todas as cotas mensais e diárias UTC são reiniciadas por ciclo.',
           'Posso cancelar a qualquer momento sem multa? Sim, pelo portal do cliente da Paddle antes da data de renovação.',
           'E se eu voltar a assinar meses depois? Seus catálogos permanecem prontos e você recupera imediatamente os recursos pagos e limites ampliados.',
+          'Posso contratar apenas um mês sem cobranças automáticas no mês seguinte? Sim. Antes de abrir o checkout você pode escolher «Não, só este mês»; você utiliza todo o mês contratado e a renovação automática já fica desativada desde o início.',
+          'O que acontece se eu excluir minha conta com um plano pago ativo? Exibimos um aviso adicional de confirmação: ao excluir sua conta cancelamos imediatamente qualquer assinatura ativa na Paddle para garantir zero cobranças futuras inesperadas, você perde o plano pago restante e, caso entre novamente no futuro, começará no Plano Gratuito.',
           'Por que pedir reembolso pelo recibo em vez de contestar direto no banco? Contestações diretas sem contato prévio geram bloqueios automáticos antifraude; pelo canal oficial do recibo o estorno elegível ocorre em 3 a 5 dias úteis sem bloqueios.',
         ],
       },

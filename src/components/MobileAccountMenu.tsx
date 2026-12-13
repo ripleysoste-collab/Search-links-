@@ -15,6 +15,7 @@ import {
   User as UserIcon,
   X,
 } from 'lucide-react';
+import { PlanCrownBadge } from './PlanCrownBadge';
 import type {
   OrganizationProfile,
   OrganizationServiceItem,
@@ -1108,7 +1109,7 @@ export function MobileAccountMenu({
               {/* Account summary + details */}
               <div className="px-5 py-4 space-y-4">
                 <div className="flex items-center gap-3.5">
-                  <div className="relative shrink-0">
+                  <div className="relative shrink-0 group">
                     <div className="w-12 h-12 rounded-full border border-slate-200/90 bg-slate-100 overflow-hidden flex items-center justify-center">
                       {info.photoUrl && !imgFailed ? (
                         <img
@@ -1125,16 +1126,12 @@ export function MobileAccountMenu({
                       )}
                     </div>
                     {isPaidPlan && (
-                      <span
-                        aria-label={t.menu.paidAccountCrownAria}
-                        title={t.menu.paidAccountCrownAria}
-                        className="absolute -top-1 -left-1 w-[18px] h-[18px] rounded-full bg-white border border-amber-200/95 shadow-sm flex items-center justify-center pointer-events-none"
-                      >
-                        <Crown
-                          className="w-2.5 h-2.5 text-amber-500 fill-amber-400/25"
-                          aria-hidden="true"
-                        />
-                      </span>
+                      <PlanCrownBadge
+                        planTier={planTier}
+                        size="md"
+                        variant="light"
+                        label={t.menu.paidAccountCrownAria}
+                      />
                     )}
                   </div>
                   <div className="min-w-0">

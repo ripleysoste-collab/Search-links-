@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import type { User } from '@supabase/supabase-js';
-import { Bookmark, Crown, Link2, Loader2, PenLine, Upload, X } from 'lucide-react';
+import { Bookmark, Link2, Loader2, PenLine, Upload, X } from 'lucide-react';
+import { PlanCrownBadge } from './components/PlanCrownBadge';
 import desktopDesertBg from './assets/images/bg_desert_desktop_1794853953945.jpg';
 import { AuthDrawer } from './components/AuthDrawer';
 import { AutomationExamplesSection } from './components/AutomationExamplesSection';
@@ -169,20 +170,36 @@ const COMPRESS_CONCURRENCY = 6;
 const R2_BROWSER_UPLOAD_CONCURRENCY = 4;
 const JOB_POLL_INTERVAL_MS = 950;
 
-function hasImmediatePaidHint(user: User | null): boolean {
-  if (!user) return false;
+function parseImmediatePaidTierString(
+  raw: string,
+): Exclude<PlanTier, 'free'> | null {
+  const clean = raw.trim().toLowerCase();
+  if (!clean || clean === 'free' || clean === 'none') return null;
+  if (clean === 'pro_max' || clean === 'promax' || clean === 'pro+') {
+    return 'pro_max';
+  }
+  if (clean === 'pro') return 'pro';
+  if (clean === 'plus_max' || clean === 'plusmax' || clean === 'plus+') {
+    return 'plus_max';
+  }
+  return 'plus';
+}
+
+function getImmediatePaidPlanTierHint(
+  user: User | null,
+): Exclude<PlanTier, 'free'> | null {
+  if (!user) return null;
   const plan =
-    typeof user.app_metadata?.plan === 'string'
-      ? user.app_metadata.plan.trim().toLowerCase()
-      : '';
+    typeof user.app_metadata?.plan === 'string' ? user.app_metadata.plan : '';
   const tier =
-    typeof user.app_metadata?.tier === 'string'
-      ? user.app_metadata.tier.trim().toLowerCase()
-      : '';
-  return Boolean(
-    (plan && plan !== 'free' && plan !== 'none') ||
-      (tier && tier !== 'free' && tier !== 'none'),
+    typeof user.app_metadata?.tier === 'string' ? user.app_metadata.tier : '';
+  return (
+    parseImmediatePaidTierString(tier) ?? parseImmediatePaidTierString(plan)
   );
+}
+
+function hasImmediatePaidHint(user: User | null): boolean {
+  return getImmediatePaidPlanTierHint(user) !== null;
 }
 
 type BatchImageSource =
@@ -802,12 +819,15 @@ export default function App() {
     }
   };
 
-  const hasPaidAccountCrown = Boolean(
-    authUser &&
-      (isPlanTierResolved
-        ? accountPlanTier !== 'free'
-        : hasImmediatePaidHint(authUser)),
-  );
+  const resolvedPaidCrownTier: Exclude<PlanTier, 'free'> | null = useMemo(() => {
+    if (!authUser) return null;
+    if (isPlanTierResolved) {
+      return accountPlanTier !== 'free' ? accountPlanTier : null;
+    }
+    return getImmediatePaidPlanTierHint(authUser);
+  }, [authUser, isPlanTierResolved, accountPlanTier]);
+
+  const hasPaidAccountCrown = resolvedPaidCrownTier !== null;
 
   const cancelOngoingCompression = () => {
     if (compressionTimerRef.current !== null) {
@@ -6031,6 +6051,7 @@ export default function App() {
               expanded={authUser ? isMobileMenuOpen : isAuthOpen}
               user={authUser}
               hasPaidPlan={hasPaidAccountCrown}
+              paidPlanTier={resolvedPaidCrownTier}
               unreadCount={unreadNotificationsCount}
               onClick={() => {
                 if (authUser) {
@@ -6632,6 +6653,7 @@ export default function App() {
             expanded={authUser ? isDesktopMenuOpen : isAuthOpen}
             user={authUser}
             hasPaidPlan={hasPaidAccountCrown}
+            paidPlanTier={resolvedPaidCrownTier}
             unreadCount={unreadNotificationsCount}
             onClick={() => {
               closeImageBank();
@@ -7430,6 +7452,7 @@ interface GuestAvatarSketchProps {
   expanded: boolean;
   user: User | null;
   hasPaidPlan?: boolean;
+  paidPlanTier?: Exclude<PlanTier, 'free'> | null;
   unreadCount?: number;
   onClick: () => void;
 }
@@ -7439,6 +7462,7 @@ function GuestAvatarSketch({
   expanded,
   user,
   hasPaidPlan = false,
+  paidPlanTier = null,
   unreadCount = 0,
   onClick,
 }: GuestAvatarSketchProps) {
@@ -7514,13 +7538,12 @@ function GuestAvatarSketch({
           {avatarContent}
         </span>
         {hasPaidPlan && (
-          <span
-            aria-label={t.menu.paidAccountCrownAria}
-            title={t.menu.paidAccountCrownAria}
-            className={`absolute -top-1 -left-1 w-[17px] h-[17px] rounded-full bg-white text-amber-500 shadow-sm ring-2 flex items-center justify-center pointer-events-none ${badgeRingClass}`}
-          >
-            <Crown className="w-2.5 h-2.5 fill-amber-400/25" aria-hidden="true" />
-          </span>
+          <PlanCrownBadge
+            planTier={paidPlanTier ?? 'plus'}
+            size="sm"
+            variant={variant}
+            label={t.menu.paidAccountCrownAria}
+          />
         )}
         {unreadCount > 0 && (
           <span

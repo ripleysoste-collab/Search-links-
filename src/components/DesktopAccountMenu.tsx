@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import type { User } from '@supabase/supabase-js';
 import { ArrowLeft, Calendar, Check, ChevronDown, Copy, Crown, FileArchive, Loader2, Mail, MoreHorizontal, User as UserIcon, X } from 'lucide-react';
+import { PlanCrownBadge } from './PlanCrownBadge';
 
 import {
   DesktopOrganizationView,
@@ -2069,7 +2070,7 @@ export function DesktopAccountMenu({
                   <div className="space-y-6">
                     {/* Profile header */}
                     <div className="flex items-center gap-4">
-                      <div className="relative shrink-0">
+                      <div className="relative shrink-0 group">
                         <div className="w-16 h-16 rounded-full border border-slate-200/90 bg-slate-100 overflow-hidden flex items-center justify-center shadow-sm">
                           {info.photoUrl && !imgFailed ? (
                             <img
@@ -2086,16 +2087,12 @@ export function DesktopAccountMenu({
                           )}
                         </div>
                         {isPaidPlan && (
-                          <span
-                            aria-label={t.menu.paidAccountCrownAria}
-                            title={t.menu.paidAccountCrownAria}
-                            className="absolute -top-1 -left-1 w-5 h-5 rounded-full bg-white border border-amber-200/95 shadow-sm flex items-center justify-center pointer-events-none"
-                          >
-                            <Crown
-                              className="w-3 h-3 text-amber-500 fill-amber-400/25"
-                              aria-hidden="true"
-                            />
-                          </span>
+                          <PlanCrownBadge
+                            planTier={planTier}
+                            size="lg"
+                            variant="light"
+                            label={t.menu.paidAccountCrownAria}
+                          />
                         )}
                       </div>
 
