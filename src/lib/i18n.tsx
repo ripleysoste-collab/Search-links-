@@ -853,6 +853,7 @@ export interface TranslationDictionary {
     deleteAccountTitle: string;
     deleteAccountButton: string;
     deleteAccountConfirmText: string;
+    deleteAccountPaidPlanConfirmText: string;
     pauseAllApisTitle: string;
     pauseAllApisButton: string;
     pauseAllApisConfirmText: string;
@@ -2015,6 +2016,8 @@ const ES_DICTIONARY: TranslationDictionary = {
     deleteAccountButton: 'Confirmar',
     deleteAccountConfirmText:
       'Se eliminará de forma definitiva tu cuenta vinculada a Google junto con tu organización, servicios, claves e imágenes asociadas, sin posibilidad de recuperación. Esta acción se ejecuta bajo tu total responsabilidad.',
+    deleteAccountPaidPlanConfirmText:
+      'Al confirmar, aceptas que si eliminas tu cuenta perderás tu plan pagado activo (se cancelará tu suscripción) y, si vuelves a entrar a la plataforma, entrarás con el plan gratuito.',
     pauseAllApisTitle: 'Pausar todas las APIs activas',
     pauseAllApisButton: 'Confirmar',
     pauseAllApisConfirmText:
@@ -3444,6 +3447,8 @@ const EN_DICTIONARY: TranslationDictionary = {
     deleteAccountButton: 'Confirm',
     deleteAccountConfirmText:
       'Your Google-linked account, organization, services, API keys, and associated images will be permanently deleted with no recovery option. This action is carried out under your sole responsibility.',
+    deleteAccountPaidPlanConfirmText:
+      'By confirming, you accept that deleting your account means losing your active paid plan (your subscription will be canceled) and if you sign in to the platform again, you will enter on the Free plan.',
     pauseAllApisTitle: 'Pause all active APIs',
     pauseAllApisButton: 'Confirm',
     pauseAllApisConfirmText:
@@ -4875,6 +4880,8 @@ const PT_DICTIONARY: TranslationDictionary = {
     deleteAccountButton: 'Confirmar',
     deleteAccountConfirmText:
       'Sua conta vinculada ao Google será excluída definitivamente junto com sua organização, serviços, chaves e imagens associadas, sem possibilidade de recuperação. Esta ação é executada sob sua total responsabilidade.',
+    deleteAccountPaidPlanConfirmText:
+      'Ao confirmar, você aceita que ao excluir sua conta perderá seu plano pago ativo (sua assinatura será cancelada) e, se entrar novamente na plataforma, entrará com o plano gratuito.',
     pauseAllApisTitle: 'Pausar todas as APIs ativas',
     pauseAllApisButton: 'Confirmar',
     pauseAllApisConfirmText:

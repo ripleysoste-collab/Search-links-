@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Loader2 } from 'lucide-react';
+import type { PlanTier } from '../lib/accountActionsClient';
 import { useI18n } from '../lib/i18n';
 
 export type AdvancedActionKey =
@@ -14,6 +15,7 @@ interface AdvancedSettingsViewProps {
   hasR2Images: boolean;
   hasActiveApis: boolean;
   hasPausedApis: boolean;
+  planTier?: PlanTier;
   onPurgeAllR2: () => Promise<{ deletedR2Count: number }>;
   onClearBrowserData: () => Promise<void>;
   onDeleteAccount: () => Promise<void>;
@@ -26,6 +28,7 @@ export function AdvancedSettingsView({
   hasR2Images,
   hasActiveApis,
   hasPausedApis,
+  planTier = 'free',
   onPurgeAllR2,
   onClearBrowserData,
   onDeleteAccount,
@@ -214,6 +217,12 @@ export function AdvancedSettingsView({
             <p className="text-[13px] leading-relaxed text-slate-900">
               {activeConfig.confirmText}
             </p>
+
+            {activeConfig.key === 'delete-account' && planTier !== 'free' && (
+              <p className="mt-2.5 text-[13px] leading-relaxed font-medium text-rose-700">
+                {t.advancedSettings.deleteAccountPaidPlanConfirmText}
+              </p>
+            )}
 
             {actionFeedback?.type === 'error' && (
               <p role="alert" className="mt-2 text-xs leading-relaxed text-rose-600">

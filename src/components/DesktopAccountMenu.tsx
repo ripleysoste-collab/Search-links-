@@ -2049,6 +2049,7 @@ export function DesktopAccountMenu({
                     hasR2Images={hasR2Images}
                     hasActiveApis={hasActiveApis}
                     hasPausedApis={hasPausedApis}
+                    planTier={planTier}
                     onPurgeAllR2={onPurgeAllR2}
                     onClearBrowserData={onClearBrowserData}
                     onDeleteAccount={onDeleteAccount}
