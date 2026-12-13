@@ -17,9 +17,13 @@ export interface UploadedCompressedImage extends CompressedImageResult {
   url: string;
 }
 
+export type ImageCompressionFormat = 'webp' | 'jpeg';
+
 const MAX_EDGE_PX = 1600;
 const PRIMARY_WEBP_QUALITY = 0.8;
 const SECONDARY_WEBP_QUALITY = 0.68;
+const PRIMARY_JPEG_QUALITY = 0.84;
+const SECONDARY_JPEG_QUALITY = 0.74;
 
 async function decodeImageSource(
   source: Blob,
@@ -116,8 +120,9 @@ export async function renderImageBlobFromUrl(
   return blob;
 }
 
-export async function compressImageToWebp(
+export async function compressImageToFormat(
   source: Blob,
+  format: ImageCompressionFormat = 'webp',
 ): Promise<CompressedImageResult> {
   const originalBytes = source.size;
   const decoded = await decodeImageSource(source);
@@ -140,29 +145,55 @@ export async function compressImageToWebp(
 
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
+    if (format === 'jpeg') {
+      // Prevent transparent PNG/WebP backgrounds from turning solid black in JPEG
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, targetW, targetH);
+    }
     decoded.draw(ctx, targetW, targetH);
 
-    // Encode to WebP (modern smallest lossless-like perceptual format)
-    let bestBlob = await canvasToBlob(canvas, 'image/webp', PRIMARY_WEBP_QUALITY);
+    let bestBlob: Blob | null = null;
     let chosenMime = 'image/webp';
     let chosenExt = 'webp';
 
-    // Fallback to JPEG only if the browser does not support WebP encoding
-    if (!bestBlob || bestBlob.type !== 'image/webp') {
-      bestBlob = await canvasToBlob(canvas, 'image/jpeg', 0.82);
+    if (format === 'jpeg') {
       chosenMime = 'image/jpeg';
       chosenExt = 'jpg';
-    } else if (
-      bestBlob.size > Math.max(220 * 1024, originalBytes * 0.35)
-    ) {
-      // Adaptive second pass if still larger than expected while preserving sharpness
-      const smallerBlob = await canvasToBlob(
-        canvas,
-        'image/webp',
-        SECONDARY_WEBP_QUALITY,
-      );
-      if (smallerBlob && smallerBlob.size < bestBlob.size) {
-        bestBlob = smallerBlob;
+      bestBlob = await canvasToBlob(canvas, 'image/jpeg', PRIMARY_JPEG_QUALITY);
+      if (
+        bestBlob &&
+        bestBlob.size > Math.max(260 * 1024, originalBytes * 0.45)
+      ) {
+        const smallerBlob = await canvasToBlob(
+          canvas,
+          'image/jpeg',
+          SECONDARY_JPEG_QUALITY,
+        );
+        if (smallerBlob && smallerBlob.size < bestBlob.size) {
+          bestBlob = smallerBlob;
+        }
+      }
+    } else {
+      // Encode to WebP (modern smallest lossless-like perceptual format)
+      bestBlob = await canvasToBlob(canvas, 'image/webp', PRIMARY_WEBP_QUALITY);
+
+      // Fallback to JPEG only if the browser does not support WebP encoding
+      if (!bestBlob || bestBlob.type !== 'image/webp') {
+        bestBlob = await canvasToBlob(canvas, 'image/jpeg', PRIMARY_JPEG_QUALITY);
+        chosenMime = 'image/jpeg';
+        chosenExt = 'jpg';
+      } else if (
+        bestBlob.size > Math.max(220 * 1024, originalBytes * 0.35)
+      ) {
+        // Adaptive second pass if still larger than expected while preserving sharpness
+        const smallerBlob = await canvasToBlob(
+          canvas,
+          'image/webp',
+          SECONDARY_WEBP_QUALITY,
+        );
+        if (smallerBlob && smallerBlob.size < bestBlob.size) {
+          bestBlob = smallerBlob;
+        }
       }
     }
 
@@ -170,16 +201,21 @@ export async function compressImageToWebp(
       throw new Error('No se pudo comprimir la imagen.');
     }
 
-    // If an already tiny WebP became larger after re-encode, keep original bytes
+    // If an already tiny image in the exact target format became larger after re-encode, keep original bytes
+    const targetMime = format === 'jpeg' ? 'image/jpeg' : 'image/webp';
     const shouldKeepOriginal =
-      source.type === 'image/webp' &&
+      source.type === targetMime &&
       scale === 1 &&
       originalBytes <= bestBlob.size &&
       originalBytes <= 3.5 * 1024 * 1024;
 
     const finalBlob: Blob = shouldKeepOriginal ? source : bestBlob;
-    const finalMime = shouldKeepOriginal ? 'image/webp' : chosenMime;
-    const finalExt = shouldKeepOriginal ? 'webp' : chosenExt;
+    const finalMime = shouldKeepOriginal ? targetMime : chosenMime;
+    const finalExt = shouldKeepOriginal
+      ? format === 'jpeg'
+        ? 'jpg'
+        : 'webp'
+      : chosenExt;
     const compressedBytes = finalBlob.size;
 
     const savedPercent =
@@ -206,6 +242,12 @@ export async function compressImageToWebp(
   } finally {
     decoded.cleanup();
   }
+}
+
+export async function compressImageToWebp(
+  source: Blob,
+): Promise<CompressedImageResult> {
+  return compressImageToFormat(source, 'webp');
 }
 
 export function blobToDataUrl(blob: Blob): Promise<string> {

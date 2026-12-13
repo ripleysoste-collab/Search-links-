@@ -5,7 +5,8 @@ import type { OrganizationServiceItem } from './DesktopOrganizationView';
 import { DataPanelSpinner } from './DataPanelSpinner';
 import {
   cleanupOrphanedR2Uploads,
-  compressImageToWebp,
+  compressImageToFormat,
+  type ImageCompressionFormat,
   presignBrowserR2Uploads,
   renderImageBlobFromUrl,
   uploadBlobDirectOrProxy,
@@ -439,7 +440,14 @@ export function ServiceEditView({
 
     try {
       const { blob, sourceUrl } = await loadBlob();
-      const compressed = await compressImageToWebp(blob);
+      const existingUrl = (completedUrlOverrides[item.id] || item.url || '')
+        .split('?')[0]
+        .toLowerCase();
+      const targetFormat: ImageCompressionFormat =
+        existingUrl.endsWith('.jpg') || existingUrl.endsWith('.jpeg')
+          ? 'jpeg'
+          : 'webp';
+      const compressed = await compressImageToFormat(blob, targetFormat);
 
       if (serviceIdRef.current !== service.id) return;
 

@@ -113,6 +113,9 @@ export interface TranslationDictionary {
     serviceDestinationChange: string;
     serviceDestinationConfirmNew: string;
     serviceDestinationConfirmExisting: (serviceName: string) => string;
+    compressionFormatPromptQuestion: string;
+    compressionFormatWebpOption: string;
+    compressionFormatJpgOption: string;
     noSavedCatalogImagesError: string;
     savedCatalogAuthRequiredError: string;
     invalidImageFilesError: string;
@@ -1076,6 +1079,10 @@ const ES_DICTIONARY: TranslationDictionary = {
       '¿Confirmas crear un nuevo servicio con estas imágenes?',
     serviceDestinationConfirmExisting: (name) =>
       `¿Confirmas agregar estas imágenes a «${name}»?`,
+    compressionFormatPromptQuestion:
+      '¿Con qué formato quieres comprimir las imágenes?',
+    compressionFormatWebpOption: 'WebP (Web)',
+    compressionFormatJpgOption: 'JPG (WhatsApp)',
     noSavedCatalogImagesError: 'No encontramos imágenes guardadas.',
     savedCatalogAuthRequiredError: 'Inicia sesión con Google para procesar tu catálogo.',
     invalidImageFilesError: 'Por favor selecciona archivos de imagen válidos.',
@@ -2507,6 +2514,10 @@ const EN_DICTIONARY: TranslationDictionary = {
       'Confirm creating a new service with these images?',
     serviceDestinationConfirmExisting: (name) =>
       `Confirm adding these images to "${name}"?`,
+    compressionFormatPromptQuestion:
+      'Which format do you want to compress the images into?',
+    compressionFormatWebpOption: 'WebP (Web)',
+    compressionFormatJpgOption: 'JPG (WhatsApp)',
     noSavedCatalogImagesError: 'No saved images found.',
     savedCatalogAuthRequiredError: 'Sign in with Google to process your catalog.',
     invalidImageFilesError: 'Please select valid image files.',
@@ -3938,6 +3949,10 @@ const PT_DICTIONARY: TranslationDictionary = {
       'Confirmar a criação de um novo serviço com estas imagens?',
     serviceDestinationConfirmExisting: (name) =>
       `Confirmar adicionar estas imagens a "${name}"?`,
+    compressionFormatPromptQuestion:
+      'Em qual formato você quer comprimir as imagens?',
+    compressionFormatWebpOption: 'WebP (Web)',
+    compressionFormatJpgOption: 'JPG (WhatsApp)',
     noSavedCatalogImagesError: 'Não encontramos imagens salvas.',
     savedCatalogAuthRequiredError: 'Entre com o Google para processar seu catálogo.',
     invalidImageFilesError: 'Por favor, selecione arquivos de imagem válidos.',

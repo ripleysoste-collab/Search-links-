@@ -83,12 +83,13 @@ import { useI18n } from './lib/i18n';
 import { preloadTurnstileScript } from './lib/turnstileClient';
 import {
   cleanupOrphanedR2Uploads,
-  compressImageToWebp,
+  compressImageToFormat,
   presignBrowserR2Uploads,
   PresignUploadRequestError,
   renderImageBlobFromUrl,
   uploadBlobDirectOrProxy,
   type CompressedImageResult,
+  type ImageCompressionFormat,
   type MappedImageMetadata,
   type OrphanedR2CleanupItem,
   type PresignedBrowserUploadTarget,
@@ -382,7 +383,7 @@ export default function App() {
     originUrl: string | null;
     overflowNotice: string | null;
     promptKind: 'domain' | 'savedCatalog' | 'files';
-    step: 'rights' | 'continue' | 'destination' | 'confirm_destination';
+    step: 'rights' | 'continue' | 'destination' | 'confirm_destination' | 'format';
     selectedTargetServiceId: string | null;
     selectedTargetServiceName: string | null;
   } | null>(null);
@@ -4974,6 +4975,7 @@ export default function App() {
   const launchConfirmedBatch = (
     batch: NonNullable<typeof pendingDomainBatch>,
     targetServiceId: string | null,
+    compressionFormat: ImageCompressionFormat = 'webp',
   ) => {
     const currentUser = authUserRef.current;
     if (!currentUser) {
@@ -5007,6 +5009,7 @@ export default function App() {
       batch.overflowNotice,
       batch.originUrl,
       targetServiceId,
+      compressionFormat,
     );
   };
 
@@ -5023,8 +5026,21 @@ export default function App() {
   const handleAcceptDomainRights = () => {
     if (!pendingDomainBatch || isWaitingPendingDomainImages) return;
     if (pendingDomainBatch.promptKind === 'files') {
-      if (orgServicesRef.current.length === 0) {
+      if (!authUserRef.current) {
         launchConfirmedBatch(pendingDomainBatch, null);
+        return;
+      }
+      if (orgServicesRef.current.length === 0) {
+        setPendingDomainBatch((prev) =>
+          prev
+            ? {
+                ...prev,
+                step: 'format',
+                selectedTargetServiceId: null,
+                selectedTargetServiceName: null,
+              }
+            : prev,
+        );
         return;
       }
       setPendingDomainBatch((prev) =>
@@ -5043,8 +5059,21 @@ export default function App() {
       handleAcceptDomainRights();
       return;
     }
-    if (orgServicesRef.current.length === 0) {
+    if (!authUserRef.current) {
       launchConfirmedBatch(pendingDomainBatch, null);
+      return;
+    }
+    if (orgServicesRef.current.length === 0) {
+      setPendingDomainBatch((prev) =>
+        prev
+          ? {
+              ...prev,
+              step: 'format',
+              selectedTargetServiceId: null,
+              selectedTargetServiceName: null,
+            }
+          : prev,
+      );
       return;
     }
     setPendingDomainBatch((prev) =>
@@ -5080,9 +5109,24 @@ export default function App() {
 
   const handleConfirmBatchDestination = () => {
     if (!pendingDomainBatch) return;
+    if (!authUserRef.current) {
+      launchConfirmedBatch(
+        pendingDomainBatch,
+        pendingDomainBatch.selectedTargetServiceId,
+      );
+      return;
+    }
+    setPendingDomainBatch((prev) =>
+      prev ? { ...prev, step: 'format' } : prev,
+    );
+  };
+
+  const handleSelectBatchCompressionFormat = (format: ImageCompressionFormat) => {
+    if (!pendingDomainBatch) return;
     launchConfirmedBatch(
       pendingDomainBatch,
       pendingDomainBatch.selectedTargetServiceId,
+      format,
     );
   };
 
@@ -5155,6 +5199,7 @@ export default function App() {
     initialNotice: string | null = null,
     originPageUrl: string | null = null,
     targetServiceId: string | null = null,
+    compressionFormat: ImageCompressionFormat = 'webp',
   ) => {
     const initialCompressionStatuses: Record<string, ImageCompressionStatus> = {};
     const initialUploadStatuses: Record<string, ImageUploadStatus> = {};
@@ -5236,7 +5281,10 @@ export default function App() {
                 [item.id]: 'compressing',
               }));
 
-              const compressed = await compressImageToWebp(sourceBlob);
+              const compressed = await compressImageToFormat(
+                sourceBlob,
+                compressionFormat,
+              );
               if (controller.signal.aborted) return;
 
               compressedPayloads[index] = compressed;
@@ -6584,7 +6632,7 @@ export default function App() {
                       </button>
                     </span>
                   </p>
-                ) : (
+                ) : pendingDomainBatch.step === 'confirm_destination' ? (
                   <p
                     role="status"
                     className="mt-2 px-3 text-[11px] sm:text-xs font-normal leading-snug text-black lg:text-white lg:drop-shadow-[0_1px_5px_rgba(0,0,0,0.9)] text-center"
@@ -6618,6 +6666,29 @@ export default function App() {
                         className="bg-transparent border-0 p-0 text-[11px] sm:text-xs font-semibold text-blue-600 lg:text-sky-400 hover:underline focus-visible:outline-none focus-visible:underline cursor-pointer"
                       >
                         {t.app.domainRightsPromptConfirm}
+                      </button>
+                    </span>
+                  </p>
+                ) : (
+                  <p
+                    role="status"
+                    className="mt-2 px-3 text-[11px] sm:text-xs font-normal leading-snug text-black lg:text-white lg:drop-shadow-[0_1px_5px_rgba(0,0,0,0.9)] text-center"
+                  >
+                    <span>{t.app.compressionFormatPromptQuestion}</span>{' '}
+                    <span className="inline-flex items-center gap-3.5 ml-1.5">
+                      <button
+                        type="button"
+                        onClick={() => handleSelectBatchCompressionFormat('webp')}
+                        className="bg-transparent border-0 p-0 text-[11px] sm:text-xs font-semibold text-blue-600 lg:text-sky-400 hover:underline focus-visible:outline-none focus-visible:underline cursor-pointer"
+                      >
+                        {t.app.compressionFormatWebpOption}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleSelectBatchCompressionFormat('jpeg')}
+                        className="bg-transparent border-0 p-0 text-[11px] sm:text-xs font-semibold text-red-600 lg:text-red-400 hover:underline focus-visible:outline-none focus-visible:underline cursor-pointer"
+                      >
+                        {t.app.compressionFormatJpgOption}
                       </button>
                     </span>
                   </p>
