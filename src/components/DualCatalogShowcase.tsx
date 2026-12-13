@@ -41,6 +41,7 @@ interface DualCatalogShowcaseProps {
   images: CatalogImageItem[];
   activeBackgroundId: string | null;
   onSelectBackground: (item: CatalogImageItem) => void;
+  hasUserCatalog?: boolean;
   suspendShortcuts?: boolean;
   isFileUploadFlow?: boolean;
   showCompressionBox?: boolean;
@@ -147,6 +148,59 @@ function computeGridDimensions(count: number, containerAspect: number): GridDime
   return { cols: bestCols, rows: bestRows };
 }
 
+function getBentoGridClasses(count: number): {
+  containerClass: string;
+  getTileSpanClass: (index: number) => string;
+} {
+  switch (count) {
+    case 1:
+      return {
+        containerClass: 'grid-cols-1 grid-rows-1 gap-0',
+        getTileSpanClass: () => '',
+      };
+    case 2:
+      return {
+        containerClass: 'grid-cols-2 grid-rows-1 gap-1',
+        getTileSpanClass: () => '',
+      };
+    case 3:
+      return {
+        containerClass: 'grid-cols-2 grid-rows-2 gap-1',
+        getTileSpanClass: (index) => (index === 0 ? 'row-span-2' : ''),
+      };
+    case 4:
+      return {
+        containerClass: 'grid-cols-2 grid-rows-2 gap-1',
+        getTileSpanClass: () => '',
+      };
+    case 5:
+      return {
+        containerClass: 'grid-cols-6 grid-rows-2 gap-1',
+        getTileSpanClass: (index) => (index < 2 ? 'col-span-3' : 'col-span-2'),
+      };
+    case 6:
+      return {
+        containerClass: 'grid-cols-3 grid-rows-2 gap-1',
+        getTileSpanClass: () => '',
+      };
+    case 7:
+      return {
+        containerClass: 'grid-cols-12 grid-rows-2 gap-1',
+        getTileSpanClass: (index) => (index < 3 ? 'col-span-4' : 'col-span-3'),
+      };
+    case 8:
+      return {
+        containerClass: 'grid-cols-4 grid-rows-2 gap-1',
+        getTileSpanClass: () => '',
+      };
+    default:
+      return {
+        containerClass: 'grid-cols-3 grid-rows-3 gap-1',
+        getTileSpanClass: () => '',
+      };
+  }
+}
+
 function buildRightMiddleExitOrder(count: number, cols: number, rows: number): number[] {
   const midRow = Math.floor(rows / 2);
   const rowPriority: number[] = [midRow];
@@ -182,6 +236,7 @@ export function DualCatalogShowcase({
   images,
   activeBackgroundId,
   onSelectBackground,
+  hasUserCatalog = false,
   suspendShortcuts = false,
   isFileUploadFlow = false,
   showCompressionBox = false,
@@ -220,14 +275,17 @@ export function DualCatalogShowcase({
     Boolean(isReadOnlyReplay),
   );
   const hasRemovalPreview = Boolean(onRemoveImage);
+  const isUserCatalogActive = Boolean(
+    hasUserCatalog || isFileUploadFlow || isReadOnlyReplay || hasRemovalPreview,
+  );
   const [phase, setPhase] = useState<AnimationPhase>(
-    isFileUploadFlow || hasRemovalPreview ? 'COMPLETED' : 'FILL_IMAGES',
+    isUserCatalogActive ? 'COMPLETED' : 'FILL_IMAGES',
   );
   const [visibleImages, setVisibleImages] = useState<boolean[]>(() =>
-    images.map(() => Boolean(shouldReduceMotion || isFileUploadFlow || hasRemovalPreview)),
+    images.map(() => Boolean(shouldReduceMotion || isUserCatalogActive)),
   );
   const [visibleUrls, setVisibleUrls] = useState<boolean[]>(() =>
-    images.map(() => Boolean(shouldReduceMotion || isFileUploadFlow || hasRemovalPreview)),
+    images.map(() => Boolean(shouldReduceMotion || isUserCatalogActive)),
   );
   const [flights, setFlights] = useState<ActiveFlight[]>([]);
 
@@ -450,9 +508,9 @@ export function DualCatalogShowcase({
       observer.disconnect();
       window.removeEventListener('resize', measure);
     };
-  }, [isFileUploadFlow, uploadSequenceCompleted]);
+  }, [isFileUploadFlow, uploadSequenceCompleted, isUserCatalogActive]);
 
-  const isScrollableDesktopCatalog = images.length > 9;
+  const isScrollableDesktopCatalog = isUserCatalogActive && images.length > 9;
 
   const grid = useMemo(() => {
     if (isScrollableDesktopCatalog) {
@@ -485,7 +543,7 @@ export function DualCatalogShowcase({
   const hasMeasured = rects.left.width > 0 && rects.right.width > 0;
 
   useEffect(() => {
-    if (isFileUploadFlow || hasRemovalPreview) {
+    if (isUserCatalogActive) {
       setVisibleImages(images.map(() => true));
       setVisibleUrls(images.map(() => true));
       setFlights([]);
@@ -588,8 +646,7 @@ export function DualCatalogShowcase({
     shouldReduceMotion,
     hasMeasured,
     rightMiddleExitOrder,
-    isFileUploadFlow,
-    hasRemovalPreview,
+    isUserCatalogActive,
   ]);
 
   const computeExpandGeometry = useCallback((mode: ExpandedMode): ExpandGeometry | null => {
@@ -875,28 +932,26 @@ export function DualCatalogShowcase({
     leftAvailableWidth > 0
       ? (leftAvailableWidth - TILE_GAP * (grid.cols - 1)) / grid.cols
       : 0;
-  const tileHeight = isScrollableDesktopCatalog
-    ? tileWidth
-    : rects.left.height > 0
+  const tileHeight =
+    rects.left.height > 0
       ? (rects.left.height - TILE_GAP * (grid.rows - 1)) / grid.rows
       : 0;
-
-  const leftScrollContentHeight =
-    grid.rows > 0 && tileHeight > 0
-      ? grid.rows * tileHeight + Math.max(0, grid.rows - 1) * TILE_GAP
-      : rects.left.height;
 
   const rawRowHeight =
     rects.right.height > 0 && images.length > 0
       ? (rects.right.height - URL_ROW_GAP * (images.length - 1)) / images.length
       : 32;
-  const rowHeight = Math.min(40, Math.max(30, rawRowHeight));
+  const rowHeight = isUserCatalogActive
+    ? Math.min(40, Math.max(30, rawRowHeight))
+    : rawRowHeight;
   const rightScrollContentHeight =
     images.length > 0
       ? images.length * rowHeight + Math.max(0, images.length - 1) * URL_ROW_GAP
       : rects.right.height;
   const isRightStageScrollable =
-    rects.right.height > 0 && rightScrollContentHeight > rects.right.height + 1;
+    isUserCatalogActive &&
+    rects.right.height > 0 &&
+    rightScrollContentHeight > rects.right.height + 1;
 
   const expandedGrid = useMemo(
     () => computeGridDimensions(images.length, 1.65),
@@ -912,6 +967,15 @@ export function DualCatalogShowcase({
   const cardClasses = `h-[min(50vh,380px)] min-h-[320px] w-full rounded-3xl bg-white border border-white/85 shadow-[0_20px_50px_-12px_rgba(0,0,0,0.45)] p-4 transition-shadow duration-300 ${
     isCompleted ? 'cursor-pointer' : ''
   }`;
+
+  const edgeToEdgeImagesCardClasses = `h-[min(50vh,380px)] min-h-[320px] w-full rounded-3xl bg-slate-950/20 backdrop-blur-sm border border-white/25 shadow-[0_20px_50px_-12px_rgba(0,0,0,0.45)] p-0 overflow-hidden transition-shadow duration-300 ${
+    isCompleted ? 'cursor-pointer' : ''
+  }`;
+
+  const userBentoLayout = useMemo(
+    () => getBentoGridClasses(images.length),
+    [images.length],
+  );
 
   const isExpandingActive = expandedMode !== null && expandStage !== 'closing';
 
@@ -968,11 +1032,6 @@ export function DualCatalogShowcase({
     setPhase('COMPLETED');
   }, [images]);
 
-  const splitGrid = useMemo(
-    () => computeGridDimensions(images.length, 2.0),
-    [images.length],
-  );
-
   if (isFileUploadFlow && !uploadSequenceCompleted) {
     return (
       <DesktopUploadSequence
@@ -1009,36 +1068,30 @@ export function DualCatalogShowcase({
               </h2>
               <section
                 aria-label={t.pipeline.stageImagesTitle}
-                className={`flex-1 min-h-0 w-full rounded-3xl bg-white border border-white/85 shadow-[0_20px_50px_-12px_rgba(0,0,0,0.45)] p-3 ${
+                className={`flex-1 min-h-0 w-full rounded-3xl bg-slate-950/20 backdrop-blur-sm border border-white/25 shadow-[0_20px_50px_-12px_rgba(0,0,0,0.45)] ${
                   images.length > 8
-                    ? 'overflow-y-auto overflow-x-hidden pr-2'
-                    : 'overflow-hidden'
+                    ? 'p-1.5 overflow-y-auto overflow-x-hidden desktop-subtle-scroll-glass'
+                    : 'p-0 overflow-hidden'
                 }`}
               >
                 <div
                   className={
                     images.length > 8
-                      ? 'w-full grid grid-cols-4 gap-2.5'
-                      : 'w-full h-full grid gap-2'
-                  }
-                  style={
-                    images.length > 8
-                      ? undefined
-                      : {
-                          gridTemplateColumns: `repeat(${splitGrid.cols}, minmax(0, 1fr))`,
-                          gridTemplateRows: `repeat(${splitGrid.rows}, minmax(0, 1fr))`,
-                        }
+                      ? 'w-full grid grid-cols-4 gap-1.5 content-start'
+                      : `w-full h-full grid ${userBentoLayout.containerClass}`
                   }
                 >
-                  {images.map((item) => (
+                  {images.map((item, idx) => (
                     <button
                       key={`split-img-${item.id}`}
                       type="button"
                       onClick={() => setFullscreenImage(item)}
                       aria-label={t.pipeline.enlargeLeftAria(item.alt)}
                       title={t.pipeline.clickToViewTitle(item.alt)}
-                      className={`relative w-full overflow-hidden rounded-xl bg-slate-50 ring-1 ring-inset ring-black/[0.04] hover:brightness-95 active:scale-[0.98] transition-all duration-150 cursor-zoom-in focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/70 ${
-                        images.length > 8 ? 'aspect-square' : 'h-full'
+                      className={`relative w-full overflow-hidden bg-slate-950/15 hover:brightness-95 active:scale-[0.98] transition-all duration-150 cursor-zoom-in focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/70 ${
+                        images.length > 8
+                          ? 'aspect-square rounded-xl'
+                          : `h-full ${images.length === 1 ? '' : 'rounded-xl'} ${userBentoLayout.getTileSpanClass(idx)}`
                       }`}
                     >
                       <TileImage item={item} />
@@ -1064,7 +1117,7 @@ export function DualCatalogShowcase({
               </h2>
               <section
                 aria-label={t.pipeline.stageMetadataTitle}
-                className="flex-1 min-h-0 w-full rounded-3xl bg-white border border-white/85 shadow-[0_20px_50px_-12px_rgba(0,0,0,0.45)] p-3 overflow-y-auto"
+                className="flex-1 min-h-0 w-full rounded-3xl bg-white border border-white/85 shadow-[0_20px_50px_-12px_rgba(0,0,0,0.45)] p-3 overflow-y-auto desktop-subtle-scroll"
               >
                 <div className="flex flex-col gap-0.5">
                   {images.map((item) => {
@@ -1243,7 +1296,7 @@ export function DualCatalogShowcase({
               className={`relative flex-1 min-h-0 w-full rounded-3xl bg-white border border-white/85 shadow-[0_20px_50px_-12px_rgba(0,0,0,0.45)] ${
                 rightCardView === 'editor'
                   ? 'overflow-hidden p-0'
-                  : 'p-4 overflow-y-auto overscroll-contain'
+                  : 'p-4 overflow-y-auto overscroll-contain desktop-subtle-scroll'
               }`}
             >
               {allMappedComplete ? (
@@ -1711,97 +1764,122 @@ export function DualCatalogShowcase({
             onClick={handleLeftBorderClick}
             aria-label={t.pipeline.stageImagesTitle}
             title={isCompleted ? t.pipeline.tapBorderToExpand : undefined}
-            className={cardClasses}
+            className={isUserCatalogActive ? edgeToEdgeImagesCardClasses : cardClasses}
           >
-            <div
-              ref={leftStageRef}
-              onClick={handleLeftBorderClick}
-              className={`relative w-full h-full rounded-2xl bg-white cursor-default ${
-                isScrollableDesktopCatalog
-                  ? 'overflow-y-auto overflow-x-hidden pr-1'
-                  : 'overflow-hidden'
-              }`}
-            >
+            {isUserCatalogActive ? (
               <div
-                className="relative w-full"
-                style={{
-                  height: isScrollableDesktopCatalog
-                    ? Math.max(rects.left.height, leftScrollContentHeight)
-                    : '100%',
-                }}
+                ref={leftStageRef}
+                onClick={handleLeftBorderClick}
+                className={`relative w-full h-full rounded-3xl cursor-default ${
+                  isScrollableDesktopCatalog
+                    ? 'overflow-y-auto overflow-x-hidden desktop-subtle-scroll-glass p-1.5'
+                    : 'overflow-hidden'
+                }`}
               >
-                {rects.left.width > 0 &&
-                  images.map((item, index) => {
-                    if (!visibleImages[index]) return null;
-
-                    const col = index % grid.cols;
-                    const row = Math.floor(index / grid.cols);
-                    const targetX = col * (tileWidth + TILE_GAP);
-                    const targetY = row * (tileHeight + TILE_GAP);
-
-                    if (shouldReduceMotion || !isFillShrinkActive) {
-                      return (
-                        <div
-                          key={`grid-${item.id}`}
-                          onMouseEnter={() => setHoveredImage(item)}
-                          onMouseLeave={() =>
-                            setHoveredImage((prev) => (prev?.id === item.id ? null : prev))
-                          }
-                          onClick={(e) => e.stopPropagation()}
-                          onDoubleClick={(e) => {
+                <div
+                  className={
+                    isScrollableDesktopCatalog
+                      ? 'w-full grid grid-cols-4 gap-1.5 content-start'
+                      : `w-full h-full grid ${userBentoLayout.containerClass}`
+                  }
+                >
+                  {images.map((item, index) => (
+                    <div
+                      key={`user-grid-${item.id}`}
+                      onMouseEnter={() => setHoveredImage(item)}
+                      onMouseLeave={() =>
+                        setHoveredImage((prev) => (prev?.id === item.id ? null : prev))
+                      }
+                      onClick={(e) => e.stopPropagation()}
+                      onDoubleClick={(e) => {
+                        e.stopPropagation();
+                        setFullscreenImage(item);
+                      }}
+                      className={`relative w-full overflow-hidden bg-slate-950/15 cursor-zoom-in ${
+                        isScrollableDesktopCatalog
+                          ? 'aspect-square rounded-xl'
+                          : `h-full ${images.length === 1 ? '' : 'rounded-xl'} ${userBentoLayout.getTileSpanClass(index)}`
+                      }`}
+                    >
+                      <TileImage item={item} />
+                      {onRemoveImage && !isFileUploadFlow && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
                             e.stopPropagation();
-                            setFullscreenImage(item);
+                            onRemoveImage(item.id);
                           }}
-                          style={{
-                            left: targetX,
-                            top: targetY,
-                            width: tileWidth,
-                            height: tileHeight,
-                          }}
-                          className="absolute overflow-hidden rounded-[10px] bg-white shadow-xs cursor-zoom-in"
+                          onDoubleClick={(e) => e.stopPropagation()}
+                          aria-label={t.pipeline.removePreviewImageAria(item.alt)}
+                          title={t.pipeline.removePreviewImageAria(item.alt)}
+                          className="absolute top-1.5 right-1.5 z-20 w-5 h-5 rounded-full bg-black/65 hover:bg-rose-600 text-white border border-white/25 shadow-sm flex items-center justify-center transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                         >
-                          <TileImage item={item} />
-                          {onRemoveImage && !isFileUploadFlow && (
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                onRemoveImage(item.id);
-                              }}
-                              onDoubleClick={(e) => e.stopPropagation()}
-                              aria-label={t.pipeline.removePreviewImageAria(item.alt)}
-                              title={t.pipeline.removePreviewImageAria(item.alt)}
-                              className="absolute top-1.5 right-1.5 z-20 w-5 h-5 rounded-full bg-black/65 hover:bg-rose-600 text-white border border-white/25 shadow-sm flex items-center justify-center transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
-                            >
-                              <X className="w-3 h-3 stroke-[2.5]" aria-hidden="true" />
-                            </button>
-                          )}
-                        </div>
-                      );
-                    }
-
-                    return (
-                      <ShrinkingIntroTile
-                        key={`intro-${phase}-${item.id}`}
-                        item={item}
-                        index={index}
-                        stageWidth={leftAvailableWidth}
-                        stageHeight={rects.left.height}
-                        targetX={targetX}
-                        targetY={targetY}
-                        tileWidth={tileWidth}
-                        tileHeight={tileHeight}
-                        onRemove={
-                          onRemoveImage && !isFileUploadFlow
-                            ? () => onRemoveImage(item.id)
-                            : undefined
-                        }
-                        removeAriaLabel={t.pipeline.removePreviewImageAria(item.alt)}
-                      />
-                    );
-                  })}
+                          <X className="w-3 h-3 stroke-[2.5]" aria-hidden="true" />
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
               </div>
-            </div>
+            ) : (
+              <div
+                ref={leftStageRef}
+                onClick={handleLeftBorderClick}
+                className="relative w-full h-full rounded-2xl bg-white cursor-default overflow-hidden"
+              >
+                <div className="relative w-full h-full">
+                  {rects.left.width > 0 &&
+                    images.map((item, index) => {
+                      if (!visibleImages[index]) return null;
+
+                      const col = index % grid.cols;
+                      const row = Math.floor(index / grid.cols);
+                      const targetX = col * (tileWidth + TILE_GAP);
+                      const targetY = row * (tileHeight + TILE_GAP);
+
+                      if (shouldReduceMotion || !isFillShrinkActive) {
+                        return (
+                          <div
+                            key={`grid-${item.id}`}
+                            onMouseEnter={() => setHoveredImage(item)}
+                            onMouseLeave={() =>
+                              setHoveredImage((prev) => (prev?.id === item.id ? null : prev))
+                            }
+                            onClick={(e) => e.stopPropagation()}
+                            onDoubleClick={(e) => {
+                              e.stopPropagation();
+                              setFullscreenImage(item);
+                            }}
+                            style={{
+                              left: targetX,
+                              top: targetY,
+                              width: tileWidth,
+                              height: tileHeight,
+                            }}
+                            className="absolute overflow-hidden rounded-[10px] bg-white shadow-xs cursor-zoom-in"
+                          >
+                            <TileImage item={item} />
+                          </div>
+                        );
+                      }
+
+                      return (
+                        <ShrinkingIntroTile
+                          key={`intro-${phase}-${item.id}`}
+                          item={item}
+                          index={index}
+                          stageWidth={leftAvailableWidth}
+                          stageHeight={rects.left.height}
+                          targetX={targetX}
+                          targetY={targetY}
+                          tileWidth={tileWidth}
+                          tileHeight={tileHeight}
+                        />
+                      );
+                    })}
+                </div>
+              </div>
+            )}
           </section>
         </motion.div>
 
@@ -1824,7 +1902,7 @@ export function DualCatalogShowcase({
               onClick={handleRightBorderClick}
               className={`relative w-full h-full rounded-2xl bg-white cursor-default ${
                 isRightStageScrollable
-                  ? 'overflow-y-auto overflow-x-hidden pr-1'
+                  ? 'overflow-y-auto overflow-x-hidden desktop-subtle-scroll pr-1.5'
                   : 'overflow-hidden'
               }`}
             >
@@ -2045,7 +2123,7 @@ export function DualCatalogShowcase({
                 <div
                   className={
                     images.length > 12
-                      ? 'w-full h-full overflow-y-auto pr-1'
+                      ? 'w-full h-full overflow-y-auto desktop-subtle-scroll pr-1'
                       : 'w-full h-full'
                   }
                 >
@@ -2067,7 +2145,7 @@ export function DualCatalogShowcase({
                     {images.map((item) => (
                       <div
                         key={`expanded-img-${item.id}`}
-                        className={`group relative w-full overflow-hidden rounded-2xl bg-white border border-slate-200/70 ${
+                        className={`group relative w-full overflow-hidden rounded-2xl bg-slate-950/10 ${
                           images.length > 12 ? 'aspect-square' : 'h-full'
                         }`}
                       >
@@ -2109,7 +2187,7 @@ export function DualCatalogShowcase({
                 </div>
               ) : (
                 <div
-                  className={`w-full h-full overflow-y-auto pr-1 flex flex-col gap-1.5 ${
+                  className={`w-full h-full overflow-y-auto desktop-subtle-scroll pr-1 flex flex-col gap-1.5 ${
                     images.length > 10 ? '' : 'justify-between'
                   }`}
                 >
@@ -2437,7 +2515,7 @@ function TileImage({ item }: TileImageProps) {
       alt={item.alt}
       loading="eager"
       decoding="async"
-      placeholderClassName="w-full h-full flex items-center justify-center bg-white text-slate-400"
+      placeholderClassName="w-full h-full flex items-center justify-center bg-slate-950/10 text-slate-400"
       iconClassName="w-5 h-5"
       className="w-full h-full object-cover select-none"
       draggable={false}

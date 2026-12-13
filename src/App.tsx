@@ -6927,6 +6927,7 @@ export default function App() {
         images={catalogImages}
         activeBackgroundId={activeBgImage?.id ?? null}
         onSelectBackground={handleSelectBackground}
+        hasUserCatalog={hasSearched || Boolean(devPipelinePreviewProps)}
         suspendShortcuts={
           (isAuthOpen && !authUser) ||
           (isDesktopMenuOpen && Boolean(authUser)) ||

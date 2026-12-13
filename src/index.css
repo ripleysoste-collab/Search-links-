@@ -20,6 +20,70 @@
   display: none;
 }
 
+.desktop-subtle-scroll::-webkit-scrollbar,
+.desktop-subtle-scroll-glass::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+.desktop-subtle-scroll::-webkit-scrollbar-button,
+.desktop-subtle-scroll-glass::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+.desktop-subtle-scroll::-webkit-scrollbar-track,
+.desktop-subtle-scroll-glass::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.desktop-subtle-scroll::-webkit-scrollbar-thumb,
+.desktop-subtle-scroll-glass::-webkit-scrollbar-thumb {
+  background-color: transparent;
+  border-radius: 9999px;
+}
+
+.desktop-subtle-scroll:hover::-webkit-scrollbar-thumb,
+.desktop-subtle-scroll:focus-within::-webkit-scrollbar-thumb,
+.desktop-subtle-scroll:active::-webkit-scrollbar-thumb {
+  background-color: rgba(15, 23, 42, 0.14);
+}
+
+.desktop-subtle-scroll::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(15, 23, 42, 0.24);
+}
+
+.desktop-subtle-scroll-glass:hover::-webkit-scrollbar-thumb,
+.desktop-subtle-scroll-glass:focus-within::-webkit-scrollbar-thumb,
+.desktop-subtle-scroll-glass:active::-webkit-scrollbar-thumb {
+  background-color: rgba(255, 255, 255, 0.28);
+}
+
+.desktop-subtle-scroll-glass::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(255, 255, 255, 0.44);
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  .desktop-subtle-scroll,
+  .desktop-subtle-scroll-glass {
+    scrollbar-width: thin;
+    scrollbar-color: transparent transparent;
+  }
+
+  .desktop-subtle-scroll:hover,
+  .desktop-subtle-scroll:focus-within,
+  .desktop-subtle-scroll:active {
+    scrollbar-color: rgba(15, 23, 42, 0.16) transparent;
+  }
+
+  .desktop-subtle-scroll-glass:hover,
+  .desktop-subtle-scroll-glass:focus-within,
+  .desktop-subtle-scroll-glass:active {
+    scrollbar-color: rgba(255, 255, 255, 0.3) transparent;
+  }
+}
+
 @keyframes traffic-border-sweep {
   from {
     transform: translate(-50%, -50%) rotate(0deg);
