@@ -376,8 +376,6 @@ export interface TranslationDictionary {
     turnstileCancelButton: string;
   };
   chat: {
-    clearConversation: string;
-    clearShort: string;
     closeAria: string;
     dailyLimitNotice: string;
     dailyLimitNoticeForLimit: (
@@ -1377,8 +1375,6 @@ const ES_DICTIONARY: TranslationDictionary = {
     turnstileCancelButton: 'Volver',
   },
   chat: {
-    clearConversation: 'Reiniciar conversación',
-    clearShort: 'Nueva conversación',
     closeAria: 'Cerrar chat de prueba',
     dailyLimitNotice:
       'Has alcanzado el límite diario. Pasa a un plan premium.',
@@ -2794,8 +2790,6 @@ const EN_DICTIONARY: TranslationDictionary = {
     turnstileCancelButton: 'Back',
   },
   chat: {
-    clearConversation: 'Reset conversation',
-    clearShort: 'New chat',
     closeAria: 'Close test chat',
     dailyLimitNotice:
       'Your daily limit has been reached. Upgrade to a premium plan.',
@@ -4212,8 +4206,6 @@ const PT_DICTIONARY: TranslationDictionary = {
     turnstileCancelButton: 'Voltar',
   },
   chat: {
-    clearConversation: 'Reiniciar conversa',
-    clearShort: 'Nova conversa',
     closeAria: 'Fechar chat de teste',
     dailyLimitNotice:
       'Seu limite diário foi atingido. Mude para um plano premium.',
