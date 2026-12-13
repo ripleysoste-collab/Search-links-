@@ -73,6 +73,8 @@ export interface TranslationDictionary {
     urlInputAria: string;
     extractingAria: string;
     clearUrlAria: string;
+    expandBelowShowcaseAria: string;
+    collapseBelowShowcaseAria: string;
     extractEmptyError: string;
     extractNetworkError: string;
     freePlanLimitNotice: (maxImages: number) => string;
@@ -993,6 +995,8 @@ const ES_DICTIONARY: TranslationDictionary = {
     urlInputAria: 'URL de tu página web',
     extractingAria: 'Extrayendo imágenes',
     clearUrlAria: 'Limpiar URL',
+    expandBelowShowcaseAria: 'Mostrar ejemplos de productividad, planes y documentación',
+    collapseBelowShowcaseAria: 'Ocultar ejemplos de productividad, planes y documentación',
     extractEmptyError: 'No pudimos encontrar imágenes válidas en esa dirección web.',
     extractNetworkError:
       'No se pudo conectar con la página. Verifica la URL e intenta de nuevo.',
@@ -2407,6 +2411,8 @@ const EN_DICTIONARY: TranslationDictionary = {
     urlInputAria: 'Your website URL',
     extractingAria: 'Extracting images',
     clearUrlAria: 'Clear URL',
+    expandBelowShowcaseAria: 'Show productivity examples, plans, and documentation',
+    collapseBelowShowcaseAria: 'Hide productivity examples, plans, and documentation',
     extractEmptyError: 'We could not find any valid images on that web address.',
     extractNetworkError:
       'Could not connect to that webpage. Check the URL and try again.',
@@ -3822,6 +3828,8 @@ const PT_DICTIONARY: TranslationDictionary = {
     urlInputAria: 'URL do seu site',
     extractingAria: 'Extraindo imagens',
     clearUrlAria: 'Limpar URL',
+    expandBelowShowcaseAria: 'Mostrar exemplos de produtividade, planos e documentação',
+    collapseBelowShowcaseAria: 'Ocultar exemplos de produtividade, planos e documentação',
     extractEmptyError: 'Não encontramos imagens válidas nesse endereço web.',
     extractNetworkError:
       'Não foi possível conectar ao site. Verifique a URL e tente novamente.',

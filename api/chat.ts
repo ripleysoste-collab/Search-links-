@@ -61,8 +61,17 @@ export default async function handler(req: VercelLikeRequest, res: ServerRespons
   }
 
   const authUser = await verifySupabaseBearerUser(req.headers);
+  const authHeader =
+    typeof req.headers.authorization === 'string'
+      ? req.headers.authorization.trim()
+      : '';
+  const bearerToken = authHeader.toLowerCase().startsWith('bearer ')
+    ? authHeader.slice(7).trim()
+    : undefined;
   const body = await readJsonBody(req);
   const message = typeof body.message === 'string' ? body.message : '';
+  const serviceId =
+    typeof body.serviceId === 'string' ? body.serviceId : undefined;
   const serviceSlug =
     typeof body.serviceSlug === 'string' ? body.serviceSlug : undefined;
   const apiKey = typeof body.apiKey === 'string' ? body.apiKey : undefined;
@@ -139,8 +148,10 @@ export default async function handler(req: VercelLikeRequest, res: ServerRespons
   for await (const evt of streamSearchLinkChat({
     message,
     history,
+    serviceId,
     serviceSlug,
     apiKey,
+    bearerToken,
     serviceName,
     organizationName,
     userId,

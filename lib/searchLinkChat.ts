@@ -4,6 +4,7 @@ import type { SupportedLocale } from './localeDetection.ts';
 import type { PlanTier } from './planLimits.ts';
 import {
   getSupabaseAdminClient,
+  resolveBrowserEndpointAccess,
   resolveSearchLinkCoreEndpoint,
   type SearchLinkCoreProduct,
   type SearchLinkCoreResponse,
@@ -55,8 +56,10 @@ export interface SearchLinkChatTurn {
 export interface SearchLinkChatInput {
   message: string;
   history?: SearchLinkChatTurn[];
+  serviceId?: string;
   serviceSlug?: string;
   apiKey?: string;
+  bearerToken?: string;
   serviceName?: string;
   organizationName?: string;
   userId?: string;
@@ -114,6 +117,15 @@ export function isRawCoreKey(value: string | undefined): boolean {
     trimmed.startsWith('sl_core_') &&
     trimmed.length >= 24 &&
     !trimmed.includes('...')
+  );
+}
+
+function isMaskedCoreKeyPrefix(value: string | undefined): boolean {
+  if (!value) return false;
+  const trimmed = value.trim();
+  return (
+    trimmed === 'sl_core_preview' ||
+    (trimmed.startsWith('sl_core_') && trimmed.includes('...'))
   );
 }
 
@@ -644,15 +656,18 @@ async function resolveCatalogForChat(input: SearchLinkChatInput): Promise<
   let coreSource: 'live_core' | 'session_cache' = 'session_cache';
 
   const trimmedApiKey = typeof input.apiKey === 'string' ? input.apiKey.trim() : '';
-  if (trimmedApiKey) {
-    if (!isRawCoreKey(trimmedApiKey)) {
-      return {
-        ok: false,
-        status: 400,
-        error: 'La clave de servicio enviada no es válida.',
-      };
-    }
+  const hasRawKey = isRawCoreKey(trimmedApiKey);
+  const hasMaskedPrefixOrPreview = isMaskedCoreKeyPrefix(trimmedApiKey);
 
+  if (trimmedApiKey && !hasRawKey && !hasMaskedPrefixOrPreview) {
+    return {
+      ok: false,
+      status: 400,
+      error: 'La clave de servicio enviada no es válida.',
+    };
+  }
+
+  if (hasRawKey) {
     const coreResult = await resolveSearchLinkCoreEndpoint({
       apiKey: trimmedApiKey,
       slug: input.serviceSlug?.trim() || undefined,
@@ -678,26 +693,116 @@ async function resolveCatalogForChat(input: SearchLinkChatInput): Promise<
         sanitizeSingleLineText(coreData.servicio?.nombre, 80) || serviceName;
       coreSource = 'live_core';
     }
-  } else if (Array.isArray(input.fallbackProducts)) {
-    products = input.fallbackProducts
-      .slice(0, MAX_FALLBACK_CHAT_PRODUCTS)
-      .filter((item): item is NonNullable<typeof item> => Boolean(item && typeof item === 'object'))
-      .map((item, idx) => {
-        const cleanImageUrl = sanitizeCatalogImageUrl(item.imagen_url);
-        const cleanUrl = sanitizeCatalogImageUrl(item.url);
-        const categoria = sanitizeSingleLineText(item.categoria, 50) || 'General';
-        return {
-          id: sanitizeSingleLineText(item.id, 64) || `item-${idx}`,
-          nombre:
-            sanitizeSingleLineText(item.nombre, 100) || `Producto ${idx + 1}`,
-          categoria,
-          subcategoria:
-            sanitizeSingleLineText(item.subcategoria, 60) || categoria,
-          descripcion: sanitizeSingleLineText(item.descripcion, 240),
-          imagen_url: cleanImageUrl || cleanUrl,
-          url: cleanUrl || cleanImageUrl,
-        };
+  } else {
+    let resolvedViaSession = false;
+
+    if (input.bearerToken && input.serviceSlug?.trim()) {
+      const browserRes = await resolveBrowserEndpointAccess({
+        slug: input.serviceSlug.trim(),
+        accessToken: input.bearerToken,
+        limit: 100,
+        offset: 0,
       });
+
+      if (
+        browserRes.ok &&
+        browserRes.data &&
+        'productos' in browserRes.data &&
+        Array.isArray(browserRes.data.productos)
+      ) {
+        const corePayload = browserRes.data as SearchLinkCoreResponse;
+        products = corePayload.productos;
+        orgName =
+          sanitizeSingleLineText(corePayload.organizacion?.nombre, 80) ||
+          orgName;
+        serviceName =
+          sanitizeSingleLineText(corePayload.servicio?.nombre, 80) ||
+          serviceName;
+        coreSource = 'live_core';
+        resolvedViaSession = true;
+      }
+    }
+
+    if (
+      !resolvedViaSession &&
+      input.userId &&
+      (input.serviceId?.trim() || input.serviceSlug?.trim())
+    ) {
+      const admin = getSupabaseAdminClient();
+      if (admin) {
+        let srvQuery = admin
+          .from('servicios')
+          .select('id, nombre')
+          .eq('user_id', input.userId);
+        if (input.serviceId?.trim()) {
+          srvQuery = srvQuery.eq('id', input.serviceId.trim());
+        } else if (input.serviceSlug?.trim()) {
+          srvQuery = srvQuery.eq('public_slug', input.serviceSlug.trim().toLowerCase());
+        }
+        const { data: ownedSrv } = await srvQuery.maybeSingle();
+        if (ownedSrv?.id) {
+          const { data: prodRows } = await admin
+            .from('servicio_productos')
+            .select('id, nombre, categoria, subcategoria, descripcion, image_url, saved_percent')
+            .eq('servicio_id', ownedSrv.id)
+            .order('position', { ascending: true })
+            .limit(100);
+
+          if (Array.isArray(prodRows)) {
+            products = prodRows.map((p) => {
+              const cat =
+                typeof p.categoria === 'string' && p.categoria.trim()
+                  ? p.categoria.trim()
+                  : 'General';
+              const rawSub = (p as Record<string, unknown>).subcategoria;
+              const subcat =
+                typeof rawSub === 'string' && rawSub.trim() ? rawSub.trim() : cat;
+              const imgUrl = sanitizeCatalogImageUrl(p.image_url);
+              return {
+                id: String(p.id),
+                nombre: sanitizeSingleLineText(p.nombre, 100),
+                categoria: sanitizeSingleLineText(cat, 50) || 'General',
+                subcategoria: sanitizeSingleLineText(subcat, 60) || 'General',
+                descripcion: sanitizeSingleLineText(p.descripcion, 240),
+                imagen_url: imgUrl,
+                url: imgUrl,
+                ahorro_porcentaje:
+                  typeof p.saved_percent === 'number' ? p.saved_percent : 0,
+              };
+            });
+            serviceName =
+              sanitizeSingleLineText(ownedSrv.nombre, 80) || serviceName;
+            coreSource = 'live_core';
+            resolvedViaSession = true;
+          }
+        }
+      }
+    }
+
+    if (!resolvedViaSession && Array.isArray(input.fallbackProducts)) {
+      products = input.fallbackProducts
+        .slice(0, MAX_FALLBACK_CHAT_PRODUCTS)
+        .filter((item): item is NonNullable<typeof item> =>
+          Boolean(item && typeof item === 'object'),
+        )
+        .map((item, idx) => {
+          const cleanImageUrl = sanitizeCatalogImageUrl(item.imagen_url);
+          const cleanUrl = sanitizeCatalogImageUrl(item.url);
+          const categoria =
+            sanitizeSingleLineText(item.categoria, 50) || 'General';
+          return {
+            id: sanitizeSingleLineText(item.id, 64) || `item-${idx}`,
+            nombre:
+              sanitizeSingleLineText(item.nombre, 100) || `Producto ${idx + 1}`,
+            categoria,
+            subcategoria:
+              sanitizeSingleLineText(item.subcategoria, 60) || categoria,
+            descripcion: sanitizeSingleLineText(item.descripcion, 240),
+            imagen_url: cleanImageUrl || cleanUrl,
+            url: cleanUrl || cleanImageUrl,
+          };
+        });
+    }
   }
 
   return { ok: true, orgName, serviceName, products, coreSource };

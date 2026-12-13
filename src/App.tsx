@@ -1,11 +1,15 @@
-import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import type { User } from '@supabase/supabase-js';
-import { Bookmark, Link2, Loader2, PenLine, Upload, X } from 'lucide-react';
+import { Bookmark, ChevronDown, Link2, Loader2, PenLine, Upload, X } from 'lucide-react';
 import { PlanCrownBadge } from './components/PlanCrownBadge';
 import desktopDesertBg from './assets/images/bg_desert_desktop_1794853953945.jpg';
 import { AuthDrawer } from './components/AuthDrawer';
-import { AutomationExamplesSection } from './components/AutomationExamplesSection';
+const LazyAutomationExamplesSection = lazy(() =>
+  import('./components/AutomationExamplesSection').then((m) => ({
+    default: m.AutomationExamplesSection,
+  })),
+);
 import {
   DesktopAccountMenu,
   type DesktopMenuView,
@@ -28,9 +32,13 @@ import type { ProductImageDeletedEvent } from './components/ServiceImagesView';
 import { LegalDocumentPage, type LegalDocId } from './components/LegalDocumentPage';
 import { MobilePlatformSketchTour } from './components/MobilePlatformSketchTour';
 import { MobileHomeLegalFooter } from './components/MobileHomeLegalFooter';
-import { PlansSection } from './components/PlansSection';
+const LazyPlansSection = lazy(() =>
+  import('./components/PlansSection').then((m) => ({
+    default: m.PlansSection,
+  })),
+);
 import { PlanesPage } from './components/PlanesPage';
-import { PageCloudLoader } from './components/PageCloudLoader';
+import { PageCloudLoader, type PageCloudLoaderPlacement } from './components/PageCloudLoader';
 import { HttpStatusView } from './components/HttpStatusView';
 import { BrowserEndpointJsonView } from './components/BrowserEndpointJsonView';
 import { DashboardPresentationPage } from './components/DashboardPresentationPage';
@@ -149,6 +157,7 @@ import type { WelcomeSurveyCodes } from './lib/welcomeSurvey';
 import {
   AGENCY_SYNC_UPDATED_EVENT,
   hydrateAgencyConnectionFromCloud,
+  loadAgencyConnectionState,
   triggerAgencyAutoSyncIfMatched,
   triggerAgencyAutoSyncOnBulkToggle,
 } from './lib/agencySyncClient';
@@ -504,6 +513,14 @@ export default function App() {
   });
   const [isInterfaceTransitionLoading, setIsInterfaceTransitionLoading] =
     useState(false);
+  const [cloudLoaderPlacement, setCloudLoaderPlacement] =
+    useState<PageCloudLoaderPlacement>('full');
+  const [showDesktopBelowShowcase, setShowDesktopBelowShowcase] =
+    useState(false);
+  const [isLoadingDesktopBelowShowcase, setIsLoadingDesktopBelowShowcase] =
+    useState(false);
+  const belowShowcaseTimerRef = useRef<number | null>(null);
+  const belowShowcaseAnchorRef = useRef<HTMLDivElement | null>(null);
   const authUserRef = useRef<User | null>(null);
   const checkedSurveyEmailRef = useRef<string | null>(null);
   const accountPlanTierRef = useRef<PlanTier>('free');
@@ -1122,6 +1139,120 @@ export default function App() {
     });
   };
 
+  const getRouteLoaderPlacement = (
+    routeKind: AppRoute['kind'] | DesktopMenuView,
+    currentUserId?: string,
+  ): PageCloudLoaderPlacement => {
+    if (routeKind === 'image-bank') return 'left-half';
+    if (
+      routeKind === 'login' ||
+      routeKind === 'notifications' ||
+      routeKind === 'google-account' ||
+      routeKind === 'advanced-settings' ||
+      routeKind === 'organization' ||
+      routeKind === 'quota' ||
+      routeKind === 'store' ||
+      routeKind === 'schema' ||
+      routeKind === 'api-key' ||
+      routeKind === 'endpoint-test' ||
+      routeKind === 'traffic' ||
+      routeKind === 'traffic-limit' ||
+      routeKind === 'traffic-security' ||
+      routeKind === 'traffic-filter' ||
+      routeKind === 'language'
+    ) {
+      return 'right-half';
+    }
+    if (
+      routeKind === 'connect-server' &&
+      currentUserId &&
+      loadAgencyConnectionState(currentUserId).autoSyncEnabled
+    ) {
+      return 'right-half';
+    }
+    return 'full';
+  };
+
+  const getCurrentlyOpenHalfPlacement = (): 'right-half' | 'left-half' | null => {
+    if (!isDesktopViewportRef.current) return null;
+    if (isImageBankOpen) return 'left-half';
+    if (isAuthOpen && !authUserRef.current) return 'right-half';
+    if (isDesktopMenuOpen && authUserRef.current && desktopMenuView !== 'menu') {
+      const currentPlacement = getRouteLoaderPlacement(
+        desktopMenuView,
+        authUserRef.current.id,
+      );
+      if (currentPlacement === 'right-half') return 'right-half';
+    }
+    return null;
+  };
+
+  const resolveNavigationLoaderPlacement = (
+    targetKind: AppRoute['kind'] | DesktopMenuView,
+    targetUserId?: string,
+  ): PageCloudLoaderPlacement => {
+    if (!isDesktopViewportRef.current) return 'full';
+    const targetPlacement = getRouteLoaderPlacement(targetKind, targetUserId);
+    if (targetPlacement === 'full') return 'full';
+    const currentHalf = getCurrentlyOpenHalfPlacement();
+    if (currentHalf !== null && currentHalf === targetPlacement) {
+      return targetPlacement;
+    }
+    return 'full';
+  };
+
+  const belowShowcaseMinDoneRef = useRef(false);
+  const belowShowcaseReadyCountRef = useRef(0);
+
+  const finalizeBelowShowcaseReveal = () => {
+    if (!belowShowcaseMinDoneRef.current || belowShowcaseReadyCountRef.current < 2) {
+      return;
+    }
+    setIsLoadingDesktopBelowShowcase(false);
+    window.requestAnimationFrame(() => {
+      belowShowcaseAnchorRef.current?.scrollIntoView({
+        behavior: 'smooth',
+        block: 'start',
+      });
+    });
+  };
+
+  const handleBelowShowcaseChunkReady = () => {
+    belowShowcaseReadyCountRef.current += 1;
+    finalizeBelowShowcaseReveal();
+  };
+
+  useEffect(() => {
+    return () => {
+      if (belowShowcaseTimerRef.current !== null) {
+        window.clearTimeout(belowShowcaseTimerRef.current);
+      }
+    };
+  }, []);
+
+  const handleToggleDesktopBelowShowcase = () => {
+    if (belowShowcaseTimerRef.current !== null) {
+      window.clearTimeout(belowShowcaseTimerRef.current);
+      belowShowcaseTimerRef.current = null;
+    }
+    if (showDesktopBelowShowcase) {
+      belowShowcaseMinDoneRef.current = false;
+      belowShowcaseReadyCountRef.current = 0;
+      setIsLoadingDesktopBelowShowcase(false);
+      setShowDesktopBelowShowcase(false);
+      return;
+    }
+    belowShowcaseMinDoneRef.current = false;
+    belowShowcaseReadyCountRef.current = 0;
+    setShowDesktopBelowShowcase(true);
+    setIsLoadingDesktopBelowShowcase(true);
+    belowShowcaseTimerRef.current = window.setTimeout(() => {
+      belowShowcaseTimerRef.current = null;
+      belowShowcaseMinDoneRef.current = true;
+      finalizeBelowShowcaseReveal();
+    }, 360);
+  };
+
   const finishInterfaceTransitionLoading = (seq: number) => {
     if (typeof window === 'undefined') {
       if (seq === interfaceNavSeqRef.current) {
@@ -1141,8 +1272,10 @@ export default function App() {
   const triggerBriefInterfaceLoader = (
     applyUpdate: () => void,
     durationMs = 200,
+    placement: PageCloudLoaderPlacement = 'full',
   ) => {
     const seq = ++interfaceNavSeqRef.current;
+    setCloudLoaderPlacement(isDesktopViewportRef.current ? placement : 'full');
     setIsInterfaceTransitionLoading(true);
     applyUpdate();
     if (typeof window === 'undefined') {
@@ -3286,6 +3419,9 @@ export default function App() {
     }
 
     const seq = ++interfaceNavSeqRef.current;
+    setCloudLoaderPlacement(
+      resolveNavigationLoaderPlacement(route.kind, currentUser.id),
+    );
     setIsInterfaceTransitionLoading(true);
     setIsMobileMenuOpen(false);
     pushRouteUrl(route, mode);
@@ -3325,10 +3461,26 @@ export default function App() {
     }
 
     if (route.kind !== 'home' && !isProtectedAppRoute(route)) {
-      triggerBriefInterfaceLoader(() => {
-        applyRouteToState(route);
-        pushRouteUrl(route, mode);
-      });
+      triggerBriefInterfaceLoader(
+        () => {
+          applyRouteToState(route);
+          pushRouteUrl(route, mode);
+        },
+        200,
+        resolveNavigationLoaderPlacement(route.kind, authUserRef.current?.id),
+      );
+      return;
+    }
+
+    if (route.kind !== 'home' && isDesktopViewportRef.current) {
+      triggerBriefInterfaceLoader(
+        () => {
+          applyRouteToState(route);
+          pushRouteUrl(route, mode);
+        },
+        180,
+        resolveNavigationLoaderPlacement(route.kind, authUserRef.current?.id),
+      );
       return;
     }
 
@@ -4201,6 +4353,7 @@ export default function App() {
 
       if (nextRoute.kind === 'api-endpoint') {
         const seq = ++interfaceNavSeqRef.current;
+        setCloudLoaderPlacement('full');
         setIsInterfaceTransitionLoading(true);
         const search = window.location.search || '';
         void fetchBrowserEndpointResolution(nextRoute.slug, search)
@@ -4251,9 +4404,13 @@ export default function App() {
       }
 
       if (nextRoute.kind === 'image-bank') {
-        triggerBriefInterfaceLoader(() => {
-          applyRouteToState(nextRoute);
-        });
+        triggerBriefInterfaceLoader(
+          () => {
+            applyRouteToState(nextRoute);
+          },
+          200,
+          resolveNavigationLoaderPlacement('image-bank', authUserRef.current?.id),
+        );
         return;
       }
 
@@ -4272,6 +4429,9 @@ export default function App() {
           if (!isPlanTierResolvedRef.current || !isProtectedWorkspaceCurrentlyOpen()) {
             const currentUser = authUserRef.current;
             const seq = ++interfaceNavSeqRef.current;
+            setCloudLoaderPlacement(
+              resolveNavigationLoaderPlacement(nextRoute.kind, currentUser.id),
+            );
             setIsInterfaceTransitionLoading(true);
             void syncAccountWorkspaceFromServer(currentUser)
               .then(async ({ resolvedTier, latestServices }) => {
@@ -4309,6 +4469,17 @@ export default function App() {
               setHttpStatusPage({
                 status: 404,
               });
+            } else if (isDesktopViewportRef.current) {
+              triggerBriefInterfaceLoader(
+                () => {
+                  applyRouteToState(nextRoute);
+                },
+                160,
+                resolveNavigationLoaderPlacement(
+                  nextRoute.kind,
+                  authUserRef.current.id,
+                ),
+              );
             } else {
               applyRouteToState(nextRoute);
             }
@@ -5893,7 +6064,14 @@ export default function App() {
 
   return (
     <>
-      <PageCloudLoader visible={isCloudPageLoading} />
+      <PageCloudLoader
+        visible={isCloudPageLoading}
+        placement={
+          isRouteBootLoading || isCheckingWelcomeSurvey
+            ? 'full'
+            : cloudLoaderPlacement
+        }
+      />
       {isRouteBootLoading || isCheckingWelcomeSurvey ? null : httpStatusPage ? (
         <HttpStatusView
           status={httpStatusPage.status}
@@ -6789,10 +6967,76 @@ export default function App() {
         }
       />
 
-      {/* Desktop-only animated automation examples below the home showcase; fades out once an automation flow starts */}
-      <AutomationExamplesSection
-        visible={!hasSearched && !isFileUploadFlow && !isExtracting}
-      />
+      {/* Desktop-only bottom-left transparent icon to reveal/collapse below-fold sections on demand */}
+      {isDesktopViewport &&
+        !hasSearched &&
+        !isFileUploadFlow &&
+        !isExtracting &&
+        !isMobileImageBankActive && (
+          <div className="hidden lg:flex w-full items-center justify-start mt-auto pt-3">
+            <button
+              type="button"
+              onClick={handleToggleDesktopBelowShowcase}
+              aria-expanded={showDesktopBelowShowcase}
+              aria-label={
+                showDesktopBelowShowcase
+                  ? t.app.collapseBelowShowcaseAria
+                  : t.app.expandBelowShowcaseAria
+              }
+              title={
+                showDesktopBelowShowcase
+                  ? t.app.collapseBelowShowcaseAria
+                  : t.app.expandBelowShowcaseAria
+              }
+              className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 border border-white/20 text-white/80 hover:text-white backdrop-blur-sm flex items-center justify-center transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+            >
+              <ChevronDown
+                className={`w-4 h-4 transition-transform duration-200 ${
+                  showDesktopBelowShowcase ? 'rotate-180' : ''
+                }`}
+                aria-hidden="true"
+              />
+            </button>
+          </div>
+        )}
+
+      {/* Compact inline loading spinner at the bottom while lazy-loading below-fold cards & plans */}
+      {isDesktopViewport &&
+        isLoadingDesktopBelowShowcase &&
+        !hasSearched &&
+        !isFileUploadFlow &&
+        !isExtracting &&
+        !isMobileImageBankActive && (
+          <div
+            role="status"
+            aria-label={t.common.loading}
+            className="hidden lg:flex w-full items-center justify-center py-4"
+          >
+            <span className="w-5 h-5 rounded-full border-2 border-white/30 border-t-white animate-spin" />
+          </div>
+        )}
+
+      {/* Desktop-only animated automation examples below the home showcase; lazy-loaded only when expanded */}
+      {isDesktopViewport &&
+        showDesktopBelowShowcase &&
+        !hasSearched &&
+        !isFileUploadFlow &&
+        !isExtracting &&
+        !isMobileImageBankActive && (
+          <div
+            ref={belowShowcaseAnchorRef}
+            className={
+              isLoadingDesktopBelowShowcase
+                ? 'hidden'
+                : 'hidden lg:contents'
+            }
+          >
+            <Suspense fallback={null}>
+              <LazyAutomationExamplesSection visible />
+              <BelowShowcaseReadySignal onReady={handleBelowShowcaseChunkReady} />
+            </Suspense>
+          </div>
+        )}
 
       {/* Mobile-only: either empty open gallery canvas when unified Image Bank is active, or swipeable catalog carousel */}
       <AnimatePresence mode="wait" initial={false}>
@@ -6932,26 +7176,41 @@ export default function App() {
         onOpenDocumentation={(docId) => openDocumentationRoute(docId)}
       />
 
-      {/* Plans section: desktop only (removed on mobile for a lighter, faster home screen) */}
-      <PlansSection
-        visible={
-          isDesktopViewport &&
-          !hasSearched &&
-          !isFileUploadFlow &&
-          !isExtracting &&
-          !isMobileImageBankActive
-        }
-        onOpenDocumentation={(docId) => openDocumentationRoute(docId)}
-        isAuthenticated={Boolean(authUser)}
-        currentPlanTier={accountPlanTier}
-        onRequireAuth={openAuthFlow}
-        onBillingUpdated={async () => {
-          if (authUserRef.current) {
-            await syncAccountWorkspaceFromServer(authUserRef.current);
-            void pullAndIngestServerNotifications(authUserRef.current.id, tRef.current);
-          }
-        }}
-      />
+      {/* Plans section: desktop only, lazy-loaded when the user expands below-fold home sections */}
+      {isDesktopViewport &&
+        showDesktopBelowShowcase &&
+        !hasSearched &&
+        !isFileUploadFlow &&
+        !isExtracting &&
+        !isMobileImageBankActive && (
+          <div
+            className={
+              isLoadingDesktopBelowShowcase
+                ? 'hidden'
+                : 'hidden lg:contents'
+            }
+          >
+            <Suspense fallback={null}>
+              <LazyPlansSection
+                visible
+                onOpenDocumentation={(docId) => openDocumentationRoute(docId)}
+                isAuthenticated={Boolean(authUser)}
+                currentPlanTier={accountPlanTier}
+                onRequireAuth={openAuthFlow}
+                onBillingUpdated={async () => {
+                  if (authUserRef.current) {
+                    await syncAccountWorkspaceFromServer(authUserRef.current);
+                    void pullAndIngestServerNotifications(
+                      authUserRef.current.id,
+                      tRef.current,
+                    );
+                  }
+                }}
+              />
+              <BelowShowcaseReadySignal onReady={handleBelowShowcaseChunkReady} />
+            </Suspense>
+          </div>
+        )}
       </div>
 
       {/* Desktop-only push-docked right menu (expands 25% -> 50% rounded on account / organization views) */}
@@ -7008,245 +7267,264 @@ export default function App() {
               navigateToAppRoute({ kind: nextView });
               return;
             }
-            if (nextView === 'store') {
-              const target =
-                service ??
-                orgServices.find((srv) => srv.id === selectedStoreServiceId) ??
-                orgServices[0];
-              setSelectedStoreServiceId(target?.id ?? null);
-              setSelectedSchemaServiceId(null);
-              setSelectedApiKeyServiceId(null);
-              setSelectedEndpointTestServiceId(null);
-              setSelectedTrafficServiceId(null);
-              setSelectedTrafficLimitServiceId(null);
-              setSelectedTrafficSecurityServiceId(null);
-              setSelectedTrafficFilterServiceId(null);
-              setSelectedTrafficSuspendServiceId(null);
-              setSelectedImagesServiceId(null);
-              setSelectedEditServiceId(null);
-              setDesktopMenuView('store');
-              pushRouteUrl({ kind: 'store', slug: target?.slug });
-              return;
-            }
-            if (nextView === 'schema') {
-              const target =
-                service ??
-                orgServices.find((srv) => srv.id === selectedSchemaServiceId) ??
-                orgServices[0];
-              setSelectedSchemaServiceId(target?.id ?? null);
-              setSelectedStoreServiceId(null);
-              setSelectedApiKeyServiceId(null);
-              setSelectedEndpointTestServiceId(null);
-              setSelectedTrafficServiceId(null);
-              setSelectedTrafficLimitServiceId(null);
-              setSelectedTrafficSecurityServiceId(null);
-              setSelectedTrafficFilterServiceId(null);
-              setSelectedTrafficSuspendServiceId(null);
-              setSelectedImagesServiceId(null);
-              setSelectedEditServiceId(null);
-              setDesktopMenuView('schema');
-              pushRouteUrl({ kind: 'schema', slug: target?.slug });
-              return;
-            }
-            if (nextView === 'api-key') {
-              const target =
-                service ??
-                orgServices.find((srv) => srv.id === selectedApiKeyServiceId) ??
-                orgServices[0];
-              setSelectedApiKeyServiceId(target?.id ?? null);
-              setSelectedStoreServiceId(null);
-              setSelectedSchemaServiceId(null);
-              setSelectedEndpointTestServiceId(null);
-              setSelectedTrafficServiceId(null);
-              setSelectedTrafficLimitServiceId(null);
-              setSelectedTrafficSecurityServiceId(null);
-              setSelectedTrafficFilterServiceId(null);
-              setSelectedTrafficSuspendServiceId(null);
-              setSelectedImagesServiceId(null);
-              setSelectedEditServiceId(null);
-              setDesktopMenuView('api-key');
-              pushRouteUrl({ kind: 'api-key', slug: target?.slug });
-              return;
-            }
-            if (nextView === 'endpoint-test') {
-              const target =
-                service ??
-                orgServices.find((srv) => srv.id === selectedEndpointTestServiceId) ??
-                orgServices[0];
-              setSelectedEndpointTestServiceId(target?.id ?? null);
-              setSelectedStoreServiceId(null);
-              setSelectedSchemaServiceId(null);
-              setSelectedApiKeyServiceId(null);
-              setSelectedTrafficServiceId(null);
-              setSelectedTrafficLimitServiceId(null);
-              setSelectedTrafficSecurityServiceId(null);
-              setSelectedTrafficFilterServiceId(null);
-              setSelectedTrafficSuspendServiceId(null);
-              setSelectedImagesServiceId(null);
-              setSelectedEditServiceId(null);
-              setDesktopMenuView('endpoint-test');
-              pushRouteUrl({ kind: 'endpoint-test', slug: target?.slug });
-              return;
-            }
-            if (nextView === 'traffic') {
-              const target =
-                service ??
-                orgServices.find((srv) => srv.id === selectedTrafficServiceId) ??
-                orgServices[0];
-              setSelectedTrafficServiceId(target?.id ?? null);
-              setSelectedStoreServiceId(null);
-              setSelectedSchemaServiceId(null);
-              setSelectedApiKeyServiceId(null);
-              setSelectedEndpointTestServiceId(null);
-              setSelectedTrafficLimitServiceId(null);
-              setSelectedTrafficSecurityServiceId(null);
-              setSelectedTrafficFilterServiceId(null);
-              setSelectedTrafficSuspendServiceId(null);
-              setSelectedImagesServiceId(null);
-              setSelectedEditServiceId(null);
-              setDesktopMenuView('traffic');
-              pushRouteUrl({ kind: 'traffic', slug: target?.slug });
-              return;
-            }
-            if (nextView === 'traffic-limit') {
-              const target =
-                service ??
-                orgServices.find((srv) => srv.id === selectedTrafficLimitServiceId) ??
-                orgServices[0];
-              setSelectedTrafficLimitServiceId(target?.id ?? null);
-              setSelectedStoreServiceId(null);
-              setSelectedSchemaServiceId(null);
-              setSelectedApiKeyServiceId(null);
-              setSelectedEndpointTestServiceId(null);
-              setSelectedTrafficServiceId(null);
-              setSelectedTrafficSecurityServiceId(null);
-              setSelectedTrafficFilterServiceId(null);
-              setSelectedTrafficSuspendServiceId(null);
-              setSelectedImagesServiceId(null);
-              setSelectedEditServiceId(null);
-              setDesktopMenuView('traffic-limit');
-              pushRouteUrl({ kind: 'traffic-limit', slug: target?.slug });
-              return;
-            }
-            if (nextView === 'traffic-security') {
-              const target =
-                service ??
-                orgServices.find(
-                  (srv) => srv.id === selectedTrafficSecurityServiceId,
-                ) ??
-                orgServices[0];
-              setSelectedTrafficSecurityServiceId(target?.id ?? null);
-              setSelectedStoreServiceId(null);
-              setSelectedSchemaServiceId(null);
-              setSelectedApiKeyServiceId(null);
-              setSelectedEndpointTestServiceId(null);
-              setSelectedTrafficServiceId(null);
-              setSelectedTrafficLimitServiceId(null);
-              setSelectedTrafficFilterServiceId(null);
-              setSelectedTrafficSuspendServiceId(null);
-              setSelectedImagesServiceId(null);
-              setSelectedEditServiceId(null);
-              setDesktopMenuView('traffic-security');
-              pushRouteUrl({ kind: 'traffic-security', slug: target?.slug });
-              return;
-            }
-            if (nextView === 'traffic-filter') {
-              const target =
-                service ??
-                orgServices.find((srv) => srv.id === selectedTrafficFilterServiceId) ??
-                orgServices[0];
-              setSelectedTrafficFilterServiceId(target?.id ?? null);
-              setSelectedStoreServiceId(null);
-              setSelectedSchemaServiceId(null);
-              setSelectedApiKeyServiceId(null);
-              setSelectedEndpointTestServiceId(null);
-              setSelectedTrafficServiceId(null);
-              setSelectedTrafficLimitServiceId(null);
-              setSelectedTrafficSecurityServiceId(null);
-              setSelectedTrafficSuspendServiceId(null);
-              setSelectedImagesServiceId(null);
-              setSelectedEditServiceId(null);
-              setDesktopMenuView('traffic-filter');
-              pushRouteUrl({
-                kind: 'traffic-filter',
-                period: trafficFilterPeriod,
-                slug: target?.slug,
-              });
-              return;
-            }
-            if (nextView === 'traffic-suspend') {
-              const target =
-                service ??
-                orgServices.find((srv) => srv.id === selectedTrafficSuspendServiceId) ??
-                orgServices[0];
-              setSelectedTrafficSuspendServiceId(target?.id ?? null);
-              setSelectedStoreServiceId(null);
-              setSelectedSchemaServiceId(null);
-              setSelectedApiKeyServiceId(null);
-              setSelectedEndpointTestServiceId(null);
-              setSelectedTrafficServiceId(null);
-              setSelectedTrafficLimitServiceId(null);
-              setSelectedTrafficSecurityServiceId(null);
-              setSelectedTrafficFilterServiceId(null);
-              setSelectedImagesServiceId(null);
-              setSelectedEditServiceId(null);
-              setDesktopMenuView('traffic-suspend');
-              pushRouteUrl({ kind: 'traffic-suspend', slug: target?.slug });
-              return;
-            }
-            if (nextView === 'service-images') {
-              const target =
-                service ??
-                orgServices.find((srv) => srv.id === selectedImagesServiceId) ??
-                orgServices[0];
-              setSelectedImagesServiceId(target?.id ?? null);
-              setSelectedStoreServiceId(null);
-              setSelectedSchemaServiceId(null);
-              setSelectedApiKeyServiceId(null);
-              setSelectedEndpointTestServiceId(null);
-              setSelectedTrafficServiceId(null);
-              setSelectedTrafficLimitServiceId(null);
-              setSelectedTrafficSecurityServiceId(null);
-              setSelectedTrafficFilterServiceId(null);
-              setSelectedTrafficSuspendServiceId(null);
-              setSelectedEditServiceId(null);
-              setDesktopMenuView('service-images');
-              pushRouteUrl({ kind: 'service-images', slug: target?.slug });
-              return;
-            }
-            if (nextView === 'service-edit') {
-              const target =
-                service ??
-                orgServices.find((srv) => srv.id === selectedEditServiceId) ??
-                orgServices[0];
-              setSelectedEditServiceId(target?.id ?? null);
-              setSelectedStoreServiceId(null);
-              setSelectedSchemaServiceId(null);
-              setSelectedApiKeyServiceId(null);
-              setSelectedEndpointTestServiceId(null);
-              setSelectedTrafficServiceId(null);
-              setSelectedTrafficLimitServiceId(null);
-              setSelectedTrafficSecurityServiceId(null);
-              setSelectedTrafficFilterServiceId(null);
-              setSelectedTrafficSuspendServiceId(null);
-              setSelectedImagesServiceId(null);
-              setDesktopMenuView('service-edit');
-              pushRouteUrl({ kind: 'service-edit', slug: target?.slug });
-              return;
-            }
-            setSelectedStoreServiceId(null);
-            setSelectedSchemaServiceId(null);
-            setSelectedApiKeyServiceId(null);
-            setSelectedEndpointTestServiceId(null);
-            setSelectedTrafficServiceId(null);
-            setSelectedTrafficLimitServiceId(null);
-            setSelectedTrafficSecurityServiceId(null);
-            setSelectedTrafficFilterServiceId(null);
-            setSelectedTrafficSuspendServiceId(null);
-            setSelectedImagesServiceId(null);
-            setSelectedEditServiceId(null);
-            setDesktopMenuView(nextView);
-            pushRouteUrl({ kind: nextView });
+
+            const transitionPlacement = resolveNavigationLoaderPlacement(
+              nextView,
+              authUser.id,
+            );
+            triggerBriefInterfaceLoader(
+              () => {
+                if (nextView === 'store') {
+                  const target =
+                    service ??
+                    orgServices.find((srv) => srv.id === selectedStoreServiceId) ??
+                    orgServices[0];
+                  setSelectedStoreServiceId(target?.id ?? null);
+                  setSelectedSchemaServiceId(null);
+                  setSelectedApiKeyServiceId(null);
+                  setSelectedEndpointTestServiceId(null);
+                  setSelectedTrafficServiceId(null);
+                  setSelectedTrafficLimitServiceId(null);
+                  setSelectedTrafficSecurityServiceId(null);
+                  setSelectedTrafficFilterServiceId(null);
+                  setSelectedTrafficSuspendServiceId(null);
+                  setSelectedImagesServiceId(null);
+                  setSelectedEditServiceId(null);
+                  setDesktopMenuView('store');
+                  pushRouteUrl({ kind: 'store', slug: target?.slug });
+                  return;
+                }
+                if (nextView === 'schema') {
+                  const target =
+                    service ??
+                    orgServices.find((srv) => srv.id === selectedSchemaServiceId) ??
+                    orgServices[0];
+                  setSelectedSchemaServiceId(target?.id ?? null);
+                  setSelectedStoreServiceId(null);
+                  setSelectedApiKeyServiceId(null);
+                  setSelectedEndpointTestServiceId(null);
+                  setSelectedTrafficServiceId(null);
+                  setSelectedTrafficLimitServiceId(null);
+                  setSelectedTrafficSecurityServiceId(null);
+                  setSelectedTrafficFilterServiceId(null);
+                  setSelectedTrafficSuspendServiceId(null);
+                  setSelectedImagesServiceId(null);
+                  setSelectedEditServiceId(null);
+                  setDesktopMenuView('schema');
+                  pushRouteUrl({ kind: 'schema', slug: target?.slug });
+                  return;
+                }
+                if (nextView === 'api-key') {
+                  const target =
+                    service ??
+                    orgServices.find((srv) => srv.id === selectedApiKeyServiceId) ??
+                    orgServices[0];
+                  setSelectedApiKeyServiceId(target?.id ?? null);
+                  setSelectedStoreServiceId(null);
+                  setSelectedSchemaServiceId(null);
+                  setSelectedEndpointTestServiceId(null);
+                  setSelectedTrafficServiceId(null);
+                  setSelectedTrafficLimitServiceId(null);
+                  setSelectedTrafficSecurityServiceId(null);
+                  setSelectedTrafficFilterServiceId(null);
+                  setSelectedTrafficSuspendServiceId(null);
+                  setSelectedImagesServiceId(null);
+                  setSelectedEditServiceId(null);
+                  setDesktopMenuView('api-key');
+                  pushRouteUrl({ kind: 'api-key', slug: target?.slug });
+                  return;
+                }
+                if (nextView === 'endpoint-test') {
+                  const target =
+                    service ??
+                    orgServices.find(
+                      (srv) => srv.id === selectedEndpointTestServiceId,
+                    ) ??
+                    orgServices[0];
+                  setSelectedEndpointTestServiceId(target?.id ?? null);
+                  setSelectedStoreServiceId(null);
+                  setSelectedSchemaServiceId(null);
+                  setSelectedApiKeyServiceId(null);
+                  setSelectedTrafficServiceId(null);
+                  setSelectedTrafficLimitServiceId(null);
+                  setSelectedTrafficSecurityServiceId(null);
+                  setSelectedTrafficFilterServiceId(null);
+                  setSelectedTrafficSuspendServiceId(null);
+                  setSelectedImagesServiceId(null);
+                  setSelectedEditServiceId(null);
+                  setDesktopMenuView('endpoint-test');
+                  pushRouteUrl({ kind: 'endpoint-test', slug: target?.slug });
+                  return;
+                }
+                if (nextView === 'traffic') {
+                  const target =
+                    service ??
+                    orgServices.find((srv) => srv.id === selectedTrafficServiceId) ??
+                    orgServices[0];
+                  setSelectedTrafficServiceId(target?.id ?? null);
+                  setSelectedStoreServiceId(null);
+                  setSelectedSchemaServiceId(null);
+                  setSelectedApiKeyServiceId(null);
+                  setSelectedEndpointTestServiceId(null);
+                  setSelectedTrafficLimitServiceId(null);
+                  setSelectedTrafficSecurityServiceId(null);
+                  setSelectedTrafficFilterServiceId(null);
+                  setSelectedTrafficSuspendServiceId(null);
+                  setSelectedImagesServiceId(null);
+                  setSelectedEditServiceId(null);
+                  setDesktopMenuView('traffic');
+                  pushRouteUrl({ kind: 'traffic', slug: target?.slug });
+                  return;
+                }
+                if (nextView === 'traffic-limit') {
+                  const target =
+                    service ??
+                    orgServices.find(
+                      (srv) => srv.id === selectedTrafficLimitServiceId,
+                    ) ??
+                    orgServices[0];
+                  setSelectedTrafficLimitServiceId(target?.id ?? null);
+                  setSelectedStoreServiceId(null);
+                  setSelectedSchemaServiceId(null);
+                  setSelectedApiKeyServiceId(null);
+                  setSelectedEndpointTestServiceId(null);
+                  setSelectedTrafficServiceId(null);
+                  setSelectedTrafficSecurityServiceId(null);
+                  setSelectedTrafficFilterServiceId(null);
+                  setSelectedTrafficSuspendServiceId(null);
+                  setSelectedImagesServiceId(null);
+                  setSelectedEditServiceId(null);
+                  setDesktopMenuView('traffic-limit');
+                  pushRouteUrl({ kind: 'traffic-limit', slug: target?.slug });
+                  return;
+                }
+                if (nextView === 'traffic-security') {
+                  const target =
+                    service ??
+                    orgServices.find(
+                      (srv) => srv.id === selectedTrafficSecurityServiceId,
+                    ) ??
+                    orgServices[0];
+                  setSelectedTrafficSecurityServiceId(target?.id ?? null);
+                  setSelectedStoreServiceId(null);
+                  setSelectedSchemaServiceId(null);
+                  setSelectedApiKeyServiceId(null);
+                  setSelectedEndpointTestServiceId(null);
+                  setSelectedTrafficServiceId(null);
+                  setSelectedTrafficLimitServiceId(null);
+                  setSelectedTrafficFilterServiceId(null);
+                  setSelectedTrafficSuspendServiceId(null);
+                  setSelectedImagesServiceId(null);
+                  setSelectedEditServiceId(null);
+                  setDesktopMenuView('traffic-security');
+                  pushRouteUrl({ kind: 'traffic-security', slug: target?.slug });
+                  return;
+                }
+                if (nextView === 'traffic-filter') {
+                  const target =
+                    service ??
+                    orgServices.find(
+                      (srv) => srv.id === selectedTrafficFilterServiceId,
+                    ) ??
+                    orgServices[0];
+                  setSelectedTrafficFilterServiceId(target?.id ?? null);
+                  setSelectedStoreServiceId(null);
+                  setSelectedSchemaServiceId(null);
+                  setSelectedApiKeyServiceId(null);
+                  setSelectedEndpointTestServiceId(null);
+                  setSelectedTrafficServiceId(null);
+                  setSelectedTrafficLimitServiceId(null);
+                  setSelectedTrafficSecurityServiceId(null);
+                  setSelectedTrafficSuspendServiceId(null);
+                  setSelectedImagesServiceId(null);
+                  setSelectedEditServiceId(null);
+                  setDesktopMenuView('traffic-filter');
+                  pushRouteUrl({
+                    kind: 'traffic-filter',
+                    period: trafficFilterPeriod,
+                    slug: target?.slug,
+                  });
+                  return;
+                }
+                if (nextView === 'traffic-suspend') {
+                  const target =
+                    service ??
+                    orgServices.find(
+                      (srv) => srv.id === selectedTrafficSuspendServiceId,
+                    ) ??
+                    orgServices[0];
+                  setSelectedTrafficSuspendServiceId(target?.id ?? null);
+                  setSelectedStoreServiceId(null);
+                  setSelectedSchemaServiceId(null);
+                  setSelectedApiKeyServiceId(null);
+                  setSelectedEndpointTestServiceId(null);
+                  setSelectedTrafficServiceId(null);
+                  setSelectedTrafficLimitServiceId(null);
+                  setSelectedTrafficSecurityServiceId(null);
+                  setSelectedTrafficFilterServiceId(null);
+                  setSelectedImagesServiceId(null);
+                  setSelectedEditServiceId(null);
+                  setDesktopMenuView('traffic-suspend');
+                  pushRouteUrl({ kind: 'traffic-suspend', slug: target?.slug });
+                  return;
+                }
+                if (nextView === 'service-images') {
+                  const target =
+                    service ??
+                    orgServices.find((srv) => srv.id === selectedImagesServiceId) ??
+                    orgServices[0];
+                  setSelectedImagesServiceId(target?.id ?? null);
+                  setSelectedStoreServiceId(null);
+                  setSelectedSchemaServiceId(null);
+                  setSelectedApiKeyServiceId(null);
+                  setSelectedEndpointTestServiceId(null);
+                  setSelectedTrafficServiceId(null);
+                  setSelectedTrafficLimitServiceId(null);
+                  setSelectedTrafficSecurityServiceId(null);
+                  setSelectedTrafficFilterServiceId(null);
+                  setSelectedTrafficSuspendServiceId(null);
+                  setSelectedEditServiceId(null);
+                  setDesktopMenuView('service-images');
+                  pushRouteUrl({ kind: 'service-images', slug: target?.slug });
+                  return;
+                }
+                if (nextView === 'service-edit') {
+                  const target =
+                    service ??
+                    orgServices.find((srv) => srv.id === selectedEditServiceId) ??
+                    orgServices[0];
+                  setSelectedEditServiceId(target?.id ?? null);
+                  setSelectedStoreServiceId(null);
+                  setSelectedSchemaServiceId(null);
+                  setSelectedApiKeyServiceId(null);
+                  setSelectedEndpointTestServiceId(null);
+                  setSelectedTrafficServiceId(null);
+                  setSelectedTrafficLimitServiceId(null);
+                  setSelectedTrafficSecurityServiceId(null);
+                  setSelectedTrafficFilterServiceId(null);
+                  setSelectedTrafficSuspendServiceId(null);
+                  setSelectedImagesServiceId(null);
+                  setDesktopMenuView('service-edit');
+                  pushRouteUrl({ kind: 'service-edit', slug: target?.slug });
+                  return;
+                }
+                setSelectedStoreServiceId(null);
+                setSelectedSchemaServiceId(null);
+                setSelectedApiKeyServiceId(null);
+                setSelectedEndpointTestServiceId(null);
+                setSelectedTrafficServiceId(null);
+                setSelectedTrafficLimitServiceId(null);
+                setSelectedTrafficSecurityServiceId(null);
+                setSelectedTrafficFilterServiceId(null);
+                setSelectedTrafficSuspendServiceId(null);
+                setSelectedImagesServiceId(null);
+                setSelectedEditServiceId(null);
+                setDesktopMenuView(nextView);
+                pushRouteUrl({ kind: nextView });
+              },
+              180,
+              transitionPlacement,
+            );
           }}
           user={authUser}
           orgProfile={orgProfile}
@@ -7658,4 +7936,13 @@ function GuestAvatarSketch({
       </svg>
     </button>
   );
+}
+
+function BelowShowcaseReadySignal({ onReady }: { onReady: () => void }) {
+  const onReadyRef = useRef(onReady);
+  onReadyRef.current = onReady;
+  useEffect(() => {
+    onReadyRef.current();
+  }, []);
+  return null;
 }

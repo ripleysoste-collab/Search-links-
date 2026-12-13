@@ -1,8 +1,11 @@
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useI18n } from '../lib/i18n';
 
+export type PageCloudLoaderPlacement = 'full' | 'right-half' | 'left-half';
+
 interface PageCloudLoaderProps {
   visible: boolean;
+  placement?: PageCloudLoaderPlacement;
 }
 
 interface FloatingFrameConfig {
@@ -54,9 +57,19 @@ function WireframeImageCard({ stroke }: { stroke: string }) {
   );
 }
 
-export function PageCloudLoader({ visible }: PageCloudLoaderProps) {
+export function PageCloudLoader({
+  visible,
+  placement = 'full',
+}: PageCloudLoaderProps) {
   const { t } = useI18n();
   const shouldReduceMotion = useReducedMotion();
+
+  const positionClass =
+    placement === 'right-half'
+      ? 'fixed inset-0 lg:inset-y-0 lg:left-auto lg:right-0 lg:w-1/2 lg:rounded-l-[28px] lg:border-l lg:border-slate-200/85 lg:shadow-[-18px_0_48px_-18px_rgba(15,23,42,0.20)] z-[120] flex flex-col items-center justify-center px-6 select-none overflow-hidden'
+      : placement === 'left-half'
+        ? 'fixed inset-0 lg:inset-y-0 lg:left-0 lg:right-auto lg:w-1/2 lg:rounded-r-[28px] lg:border-r lg:border-slate-200/85 lg:shadow-[18px_0_48px_-18px_rgba(15,23,42,0.20)] z-[120] flex flex-col items-center justify-center px-6 select-none overflow-hidden'
+        : 'fixed inset-0 z-[120] flex flex-col items-center justify-center px-6 select-none overflow-hidden';
 
   return (
     <AnimatePresence>
@@ -70,7 +83,7 @@ export function PageCloudLoader({ visible }: PageCloudLoaderProps) {
           animate={{ opacity: 1 }}
           exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0 }}
           transition={{ duration: shouldReduceMotion ? 0 : 0.22, ease: [0.22, 1, 0.36, 1] }}
-          className="fixed inset-0 z-[120] flex flex-col items-center justify-center px-6 select-none overflow-hidden"
+          className={positionClass}
           style={{
             background:
               'radial-gradient(circle at 85% 88%, rgba(16,185,129,0.13) 0%, transparent 56%), radial-gradient(circle at 16% 18%, rgba(16,185,129,0.08) 0%, transparent 54%), linear-gradient(180deg, #f8fcfa 0%, #f4fbf7 52%, #f2fbf6 100%)',

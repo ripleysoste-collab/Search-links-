@@ -70,6 +70,7 @@ function loadSavedChatHistory(
           (item): item is ChatMessage =>
             Boolean(item) &&
             typeof item === 'object' &&
+            !(item as ChatMessage).error &&
             ((item as ChatMessage).role === 'user' ||
               (item as ChatMessage).role === 'assistant') &&
             typeof (item as ChatMessage).id === 'string' &&
@@ -99,12 +100,16 @@ function persistChatHistory(
     const cleanPayload: Record<string, ChatMessage[]> = {};
     for (const [serviceId, list] of Object.entries(messagesByService)) {
       if (!Array.isArray(list) || list.length === 0) continue;
-      cleanPayload[serviceId] = list
+      const persistable = list
+        .filter((msg) => !msg.error)
         .slice(-MAX_PERSISTED_MESSAGES_PER_SERVICE)
         .map((msg) => ({
           ...msg,
           streaming: false,
         }));
+      if (persistable.length > 0) {
+        cleanPayload[serviceId] = persistable;
+      }
     }
     window.localStorage.setItem(
       getChatHistoryStorageKey(userId),
@@ -201,6 +206,34 @@ export function SearchLinkChatDrawer({
     setIsWaitingVisual(false);
     setWaitingMessageId(null);
   }, [service?.id, clearWaitingTimer]);
+
+  // Auto-dismiss transient error bubbles shortly after they appear so red error cards do not linger
+  useEffect(() => {
+    const errorIds: string[] = [];
+    for (const list of Object.values(messagesByService)) {
+      for (const msg of list) {
+        if (msg.error) errorIds.push(msg.id);
+      }
+    }
+    if (errorIds.length === 0) return;
+    const timer = window.setTimeout(() => {
+      setMessagesByService((prev) => {
+        let changed = false;
+        const next: Record<string, ChatMessage[]> = {};
+        for (const [srvId, list] of Object.entries(prev)) {
+          const filtered = list.filter((msg) => !msg.error);
+          if (filtered.length !== list.length) {
+            changed = true;
+          }
+          if (filtered.length > 0) {
+            next[srvId] = filtered;
+          }
+        }
+        return changed ? next : prev;
+      });
+    }, 2200);
+    return () => window.clearTimeout(timer);
+  }, [messagesByService]);
 
   useEffect(() => {
     const today = new Date().toISOString().slice(0, 10);
@@ -374,6 +407,13 @@ export function SearchLinkChatDrawer({
 
     try {
       const accessToken = await getSupabaseAccessToken();
+      const rawKeyCandidate = (service.apiKey || '').trim();
+      const rawApiKey =
+        rawKeyCandidate.startsWith('sl_core_') &&
+        rawKeyCandidate.length >= 24 &&
+        !rawKeyCandidate.includes('...')
+          ? rawKeyCandidate
+          : undefined;
       const res = await fetch(resolveApiUrl('/api/chat'), {
         method: 'POST',
         credentials: 'include',
@@ -384,8 +424,9 @@ export function SearchLinkChatDrawer({
         body: JSON.stringify({
           message: trimmed,
           history: currentHistory,
+          serviceId: service.id,
           serviceSlug: service.slug,
-          apiKey: service.apiKey,
+          ...(rawApiKey ? { apiKey: rawApiKey } : {}),
           serviceName: service.name,
           organizationName,
           userId,
