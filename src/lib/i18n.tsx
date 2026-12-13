@@ -394,6 +394,8 @@ export interface TranslationDictionary {
     networkError: string;
     preparingReply: string;
     queryingCatalog: string;
+    receivingReply: string;
+    receivingShort: string;
     sendAria: string;
   };
   org: {
@@ -1400,6 +1402,8 @@ const ES_DICTIONARY: TranslationDictionary = {
     networkError: 'Error de conexión con BotVex IA. Intenta de nuevo.',
     preparingReply: 'Preparando respuesta…',
     queryingCatalog: 'Consultando catálogo en vivo…',
+    receivingReply: 'Recibiendo respuesta…',
+    receivingShort: 'Recibiendo…',
     sendAria: 'Enviar mensaje',
   },
   org: {
@@ -2816,6 +2820,8 @@ const EN_DICTIONARY: TranslationDictionary = {
     networkError: 'Connection error with BotVex AI. Please try again.',
     preparingReply: 'Preparing reply…',
     queryingCatalog: 'Querying live catalog…',
+    receivingReply: 'Receiving reply…',
+    receivingShort: 'Receiving…',
     sendAria: 'Send message',
   },
   org: {
@@ -4232,6 +4238,8 @@ const PT_DICTIONARY: TranslationDictionary = {
     networkError: 'Erro de conexão com o BotVex IA. Tente novamente.',
     preparingReply: 'Preparando resposta…',
     queryingCatalog: 'Consultando catálogo ao vivo…',
+    receivingReply: 'Recebendo resposta…',
+    receivingShort: 'Recebendo…',
     sendAria: 'Enviar mensagem',
   },
   org: {

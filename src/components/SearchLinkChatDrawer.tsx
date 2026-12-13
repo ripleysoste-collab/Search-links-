@@ -1,9 +1,17 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type FormEvent,
+} from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { ArrowUp, Loader2, Package, RotateCcw, X } from 'lucide-react';
 import { useI18n } from '../lib/i18n';
 import { resolveApiUrl } from '../lib/apiConfig';
 import { getSupabaseAccessToken } from '../lib/supabaseClient';
+import { BotVex3DBot } from './BotVex3DBot';
 import type { OrganizationServiceItem } from './DesktopOrganizationView';
 import type { PlanTier } from '../lib/accountActionsClient';
 
@@ -33,6 +41,10 @@ interface SearchLinkChatDrawerProps {
   onClose: () => void;
 }
 
+const BOT_STAGE_SIZE = 240;
+const TOP_BOT_VISUAL_SIZE = 36;
+const MIN_WAITING_VISUAL_MS = 620;
+
 export function SearchLinkChatDrawer({
   service,
   organizationName,
@@ -47,10 +59,23 @@ export function SearchLinkChatDrawer({
   >({});
   const [inputValue, setInputValue] = useState('');
   const [isSending, setIsSending] = useState(false);
+  const [isWaitingVisual, setIsWaitingVisual] = useState(false);
   const [dailyLimitUsed, setDailyLimitUsed] = useState(false);
   const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
+  const [botTransform, setBotTransform] = useState<{
+    x: number;
+    y: number;
+    scale: number;
+    ready: boolean;
+  }>({ x: 0, y: 0, scale: 1, ready: false });
+
+  const asideRef = useRef<HTMLElement>(null);
+  const centerSlotRef = useRef<HTMLDivElement>(null);
+  const topSlotRef = useRef<HTMLSpanElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const waitingStartedAtRef = useRef<number>(0);
+  const waitingFinishTimerRef = useRef<number | null>(null);
 
   const dailyChatLimit =
     planTier === 'pro_max'
@@ -63,6 +88,26 @@ export function SearchLinkChatDrawer({
             ? 20
             : 5;
   const activeMessages = service ? messagesByService[service.id] ?? [] : [];
+  const hasMessages = activeMessages.length > 0;
+  const showHeroBot = !hasMessages && !isWaitingVisual;
+
+  const clearWaitingTimer = useCallback(() => {
+    if (waitingFinishTimerRef.current !== null) {
+      window.clearTimeout(waitingFinishTimerRef.current);
+      waitingFinishTimerRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      clearWaitingTimer();
+    };
+  }, [clearWaitingTimer]);
+
+  useEffect(() => {
+    clearWaitingTimer();
+    setIsWaitingVisual(false);
+  }, [service?.id, clearWaitingTimer]);
 
   useEffect(() => {
     const today = new Date().toISOString().slice(0, 10);
@@ -99,8 +144,76 @@ export function SearchLinkChatDrawer({
     scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
   }, [activeMessages, isSending]);
 
+  const measureBotTarget = useCallback(() => {
+    const asideEl = asideRef.current;
+    if (!asideEl) return;
+
+    const asideRect = asideEl.getBoundingClientRect();
+    if (asideRect.width === 0 || asideRect.height === 0) return;
+
+    const targetEl = isWaitingVisual
+      ? topSlotRef.current
+      : !hasMessages
+        ? centerSlotRef.current
+        : null;
+
+    if (!targetEl) {
+      if (isWaitingVisual) {
+        const fallbackCenterX = asideRect.width - 130;
+        const fallbackCenterY = 28;
+        setBotTransform({
+          x: fallbackCenterX - BOT_STAGE_SIZE / 2,
+          y: fallbackCenterY - BOT_STAGE_SIZE / 2,
+          scale: TOP_BOT_VISUAL_SIZE / BOT_STAGE_SIZE,
+          ready: true,
+        });
+      }
+      return;
+    }
+
+    const slotRect = targetEl.getBoundingClientRect();
+    const targetCenterX = slotRect.left - asideRect.left + slotRect.width / 2;
+    const targetCenterY = slotRect.top - asideRect.top + slotRect.height / 2;
+    const targetScale = isWaitingVisual
+      ? TOP_BOT_VISUAL_SIZE / BOT_STAGE_SIZE
+      : Math.min(1, Math.max(0.75, slotRect.width / BOT_STAGE_SIZE));
+
+    setBotTransform({
+      x: targetCenterX - BOT_STAGE_SIZE / 2,
+      y: targetCenterY - BOT_STAGE_SIZE / 2,
+      scale: targetScale,
+      ready: true,
+    });
+  }, [hasMessages, isWaitingVisual]);
+
+  useLayoutEffect(() => {
+    if (!service) return;
+    measureBotTarget();
+  }, [service, measureBotTarget]);
+
+  useEffect(() => {
+    if (!service) return;
+    const asideEl = asideRef.current;
+    if (!asideEl) return;
+
+    const ro = new ResizeObserver(() => {
+      measureBotTarget();
+    });
+    ro.observe(asideEl);
+    if (centerSlotRef.current) ro.observe(centerSlotRef.current);
+    if (topSlotRef.current) ro.observe(topSlotRef.current);
+
+    window.addEventListener('resize', measureBotTarget);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener('resize', measureBotTarget);
+    };
+  }, [service, measureBotTarget]);
+
   const handleResetChat = () => {
     if (!service || isSending) return;
+    clearWaitingTimer();
+    setIsWaitingVisual(false);
     setMessagesByService((prev) => ({
       ...prev,
       [service.id]: [],
@@ -160,6 +273,9 @@ export function SearchLinkChatDrawer({
     }));
     setInputValue('');
     setIsSending(true);
+    clearWaitingTimer();
+    waitingStartedAtRef.current = Date.now();
+    setIsWaitingVisual(true);
 
     try {
       const accessToken = await getSupabaseAccessToken();
@@ -329,6 +445,16 @@ export function SearchLinkChatDrawer({
       }));
     } finally {
       setIsSending(false);
+      const elapsed = Date.now() - waitingStartedAtRef.current;
+      const remaining = Math.max(0, MIN_WAITING_VISUAL_MS - elapsed);
+      if (remaining === 0 || shouldReduceMotion) {
+        setIsWaitingVisual(false);
+      } else {
+        waitingFinishTimerRef.current = window.setTimeout(() => {
+          setIsWaitingVisual(false);
+          waitingFinishTimerRef.current = null;
+        }, remaining);
+      }
     }
   };
 
@@ -336,9 +462,10 @@ export function SearchLinkChatDrawer({
     <AnimatePresence>
       {service && (
         <motion.aside
+          ref={asideRef}
           role="dialog"
           aria-modal="true"
-          aria-label={`BotVex IA - ${service.name}`}
+          aria-label="BotVex IA"
           initial={
             shouldReduceMotion ? { opacity: 0 } : { x: '-100%', opacity: 0.96 }
           }
@@ -351,82 +478,127 @@ export function SearchLinkChatDrawer({
               ? { duration: 0 }
               : { duration: 0.3, ease: [0.22, 1, 0.36, 1] }
           }
-          className="fixed inset-0 lg:inset-y-0 lg:left-0 lg:right-auto lg:w-1/2 z-[60] lg:z-40 bg-white lg:border-r lg:border-slate-200/85 lg:shadow-[18px_0_48px_-18px_rgba(15,23,42,0.2)] flex flex-col"
+          className="fixed inset-0 lg:inset-y-0 lg:left-0 lg:right-auto lg:w-1/2 z-[60] lg:z-40 bg-white lg:border-r lg:border-slate-200/85 lg:shadow-[18px_0_48px_-18px_rgba(15,23,42,0.18)] flex flex-col overflow-hidden"
         >
-          {/* Minimal Top Bar: X on the top-left corner + BotVex IA title */}
-          <header className="flex items-center justify-between gap-3 px-4 sm:px-6 pt-4 pb-3.5 border-b border-slate-100 bg-white shrink-0">
+          {/* Ultra-Clean Top Bar: only [X] and BotVex IA, plus docked waiting indicator or Clear button */}
+          <header className="relative z-10 h-14 flex items-center justify-between gap-3 px-4 sm:px-6 border-b border-slate-100/90 bg-white/95 backdrop-blur-sm shrink-0">
             <div className="flex items-center gap-3 min-w-0">
               <button
                 type="button"
                 onClick={onClose}
                 aria-label={t.chat.closeAria}
-                className="w-8 h-8 -ml-1 rounded-full flex items-center justify-center text-slate-500 hover:text-slate-950 hover:bg-slate-100 transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+                className="w-8 h-8 -ml-1 rounded-full flex items-center justify-center text-slate-500 hover:text-slate-950 hover:bg-slate-100 transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40"
               >
                 <X className="w-4 h-4" aria-hidden="true" />
               </button>
 
-              <div className="flex items-baseline gap-2 min-w-0">
-                <h2 className="text-[15px] font-semibold tracking-tight text-slate-950 whitespace-nowrap shrink-0">
-                  BotVex IA
-                </h2>
-                <span
-                  aria-hidden="true"
-                  className="text-slate-300 text-xs shrink-0"
-                >
-                  ·
-                </span>
-                <span className="text-xs font-normal text-slate-500 truncate">
-                  {service.name}
-                </span>
-              </div>
+              <h2 className="text-[15px] font-semibold tracking-tight text-slate-950 whitespace-nowrap shrink-0">
+                BotVex IA
+              </h2>
             </div>
 
-            {activeMessages.length > 0 && (
-              <button
-                type="button"
-                onClick={handleResetChat}
-                disabled={isSending}
-                aria-label={t.chat.clearConversation}
-                title={t.chat.clearConversation}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer shrink-0 disabled:opacity-45"
-              >
-                <RotateCcw className="w-3 h-3" aria-hidden="true" />
-                <span>{t.chat.clearShort}</span>
-              </button>
-            )}
+            <div className="flex items-center shrink-0">
+              {isWaitingVisual ? (
+                <motion.div
+                  key="waiting-indicator"
+                  initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, x: 6 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ duration: 0.18 }}
+                  role="status"
+                  aria-live="polite"
+                  className="flex items-center gap-1.5 shrink-0"
+                >
+                  <span
+                    ref={topSlotRef}
+                    className="w-9 h-9 shrink-0"
+                    aria-hidden="true"
+                  />
+                  <span className="text-xs font-medium text-emerald-700 whitespace-nowrap">
+                    <span className="sm:hidden">{t.chat.receivingShort}</span>
+                    <span className="hidden sm:inline">{t.chat.receivingReply}</span>
+                  </span>
+                </motion.div>
+              ) : hasMessages ? (
+                <button
+                  type="button"
+                  onClick={handleResetChat}
+                  disabled={isSending}
+                  aria-label={t.chat.clearConversation}
+                  title={t.chat.clearConversation}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-500 hover:text-slate-950 hover:bg-slate-100 transition-colors cursor-pointer shrink-0 disabled:opacity-45 whitespace-nowrap"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>{t.chat.clearShort}</span>
+                </button>
+              ) : null}
+            </div>
           </header>
 
-          {/* Pure White Conversation Surface */}
+          {/* Persistent 3D Frosted-Glass Bot (flies from center hero up into top header slot) */}
+          {botTransform.ready && (
+            <motion.div
+              aria-hidden="true"
+              className="pointer-events-none absolute left-0 top-0 z-20 will-change-transform"
+              style={{
+                width: BOT_STAGE_SIZE,
+                height: BOT_STAGE_SIZE,
+                transformOrigin: 'center center',
+              }}
+              initial={false}
+              animate={{
+                x: botTransform.x,
+                y: botTransform.y,
+                scale: botTransform.scale,
+                opacity: showHeroBot || isWaitingVisual ? 1 : 0,
+              }}
+              transition={
+                shouldReduceMotion
+                  ? { duration: 0.01 }
+                  : {
+                      type: 'spring',
+                      stiffness: 260,
+                      damping: 25,
+                      mass: 0.9,
+                      opacity: { duration: 0.2 },
+                    }
+              }
+            >
+              <BotVex3DBot
+                mode={isWaitingVisual || hasMessages ? 'waiting' : 'idle'}
+                reducedMotion={Boolean(shouldReduceMotion)}
+              />
+            </motion.div>
+          )}
+
+          {/* Clean Studio Conversation Surface */}
           <div
             ref={scrollRef}
-            className="flex-1 overflow-y-auto px-5 sm:px-8 py-6 bg-white flex flex-col"
+            className={`relative flex-1 overflow-y-auto px-5 sm:px-8 py-6 flex flex-col ${
+              hasMessages
+                ? 'bg-white'
+                : 'bg-gradient-to-b from-[#F6FAFF] via-[#FBFEFF] to-white'
+            }`}
           >
-            {activeMessages.length === 0 ? (
-              <div className="flex-1 flex flex-col items-center justify-center text-center px-0 sm:px-4">
-                <div className="max-w-sm space-y-2 select-none px-2 sm:px-0">
-                  <p className="text-lg font-semibold tracking-tight text-slate-950">
-                    BotVex IA
-                  </p>
-                  <p className="text-xs text-slate-500 leading-relaxed">
-                    {organizationName !== 'Sin nombre'
-                      ? `${organizationName} · `
-                      : ''}
-                    {service.name} · {t.chat.liveProducts(service.itemCount)}
-                  </p>
-                </div>
+            {!hasMessages ? (
+              <div className="flex-1 flex items-center justify-center">
+                {/* Invisible layout anchor for centered 3D Bot */}
+                <div
+                  ref={centerSlotRef}
+                  className="w-[220px] h-[220px] sm:w-[240px] sm:h-[240px] shrink-0"
+                  aria-hidden="true"
+                />
               </div>
             ) : (
               <div className="space-y-5 max-w-2xl w-full mx-auto">
                 {activeMessages.map((msg) =>
                   msg.role === 'user' ? (
                     <div key={msg.id} className="flex justify-end">
-                      <div className="max-w-[82%] rounded-2xl rounded-br-md bg-slate-900 text-white px-4 py-2.5 text-[13.5px] leading-relaxed">
+                      <div className="max-w-[82%] rounded-2xl rounded-br-md bg-[#0F172A] text-white px-4 py-2.5 text-[13.5px] leading-relaxed shadow-[0_6px_18px_-10px_rgba(15,23,42,0.35)]">
                         {msg.text}
                       </div>
                     </div>
                   ) : (
                     <div key={msg.id} className="space-y-3">
-                      {/* 1. IMAGES FIRST so the user sees results in milliseconds */}
                       {msg.products && msg.products.length > 0 && (
                         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
                           {msg.products.map((prod) => {
@@ -475,7 +647,6 @@ export function SearchLinkChatDrawer({
                         </div>
                       )}
 
-                      {/* 2. SHORT FRIENDLY TEXT BELOW IMAGES */}
                       {msg.text ? (
                         <div
                           className={`text-[13.5px] leading-relaxed whitespace-pre-wrap ${
@@ -486,21 +657,7 @@ export function SearchLinkChatDrawer({
                         >
                           {msg.text}
                         </div>
-                      ) : (
-                        msg.streaming && (
-                          <div className="flex items-center gap-2 text-xs text-slate-400">
-                            <Loader2
-                              className="w-3.5 h-3.5 animate-spin text-slate-400"
-                              aria-hidden="true"
-                            />
-                            <span>
-                              {msg.products && msg.products.length > 0
-                                ? t.chat.preparingReply
-                                : t.chat.queryingCatalog}
-                            </span>
-                          </div>
-                        )
-                      )}
+                      ) : null}
                     </div>
                   ),
                 )}
@@ -508,8 +665,8 @@ export function SearchLinkChatDrawer({
             )}
           </div>
 
-          {/* Minimal Bottom Chat Input + 5/day limit notice */}
-          <div className="px-4 sm:px-6 pb-5 pt-3 border-t border-slate-100 bg-white shrink-0 space-y-2">
+          {/* Clean Bottom Chat Input */}
+          <div className="relative z-10 px-4 sm:px-6 pb-5 pt-3 border-t border-slate-100/90 bg-white shrink-0 space-y-2">
             {dailyLimitUsed && (
               <p className="text-center text-[11.5px] font-medium text-rose-600">
                 {t.chat.dailyLimitNoticeForLimit(dailyChatLimit, planTier)}
@@ -518,10 +675,10 @@ export function SearchLinkChatDrawer({
 
             <form
               onSubmit={handleSubmit}
-              className={`max-w-2xl mx-auto flex items-center gap-2 rounded-full border pl-4 pr-1.5 py-1.5 transition-colors ${
+              className={`max-w-2xl mx-auto flex items-center gap-2 rounded-full border pl-4 pr-1.5 py-1.5 transition-all ${
                 dailyLimitUsed
                   ? 'border-slate-200/80 bg-slate-50/70'
-                  : 'border-slate-200 bg-white shadow-[0_2px_10px_-4px_rgba(15,23,42,0.08)] focus-within:border-slate-400'
+                  : 'border-slate-200/95 bg-white shadow-[0_4px_16px_-8px_rgba(15,23,42,0.08)] focus-within:border-blue-500/50 focus-within:shadow-[0_6px_22px_-8px_rgba(37,99,235,0.2)]'
               }`}
             >
               <input
@@ -542,7 +699,7 @@ export function SearchLinkChatDrawer({
                 type="submit"
                 disabled={isSending || dailyLimitUsed || !inputValue.trim()}
                 aria-label={t.chat.sendAria}
-                className="w-8 h-8 rounded-full bg-slate-900 hover:bg-slate-800 text-white flex items-center justify-center transition-colors cursor-pointer shrink-0 disabled:opacity-30 disabled:cursor-not-allowed"
+                className="w-8 h-8 rounded-full bg-gradient-to-tr from-emerald-600 to-blue-600 hover:from-emerald-500 hover:to-blue-500 text-white shadow-[0_6px_14px_-4px_rgba(37,99,235,0.42)] flex items-center justify-center transition-all cursor-pointer shrink-0 disabled:bg-slate-200 disabled:from-slate-200 disabled:to-slate-200 disabled:text-slate-400 disabled:shadow-none disabled:cursor-not-allowed"
               >
                 {isSending ? (
                   <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
