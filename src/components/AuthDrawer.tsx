@@ -20,6 +20,7 @@ import { SearchLinkLogo } from './SearchLinkLogo';
 import { TurnstileWidget } from './TurnstileWidget';
 import type { LegalDocId } from './LegalDocumentPage';
 import authStudioProductsBackdrop from '../assets/images/auth_studio_backdrop_tall_1796912807788.jpg';
+import authMobileStudioBackdrop from '../assets/images/auth_mobile_studio_backdrop_1797178419252.jpg';
 
 interface AuthDrawerProps {
   open: boolean;
@@ -392,27 +393,90 @@ export function AuthDrawer({ open, onClose, onOpenLegalDoc }: AuthDrawerProps) {
             }
             className="relative z-10 w-full h-dvh lg:w-1/2 lg:h-full bg-[#f8fbff] lg:bg-white lg:shadow-[-24px_0_80px_-16px_rgba(15,23,42,0.35)] lg:border-l lg:border-slate-200/80 flex flex-col overflow-hidden"
           >
-            {/* Mobile-only matching phone background */}
+            {/* Mobile-only dedicated editorial studio product backdrop filling the mobile screen */}
             <div
               aria-hidden="true"
-              className="pointer-events-none select-none absolute inset-0 lg:hidden overflow-hidden"
-              style={{
-                background:
-                  'linear-gradient(160deg, #eef6ff 0%, #f8fbff 42%, #ffffff 70%, #f2fbf6 100%)',
-              }}
+              className="pointer-events-none select-none absolute inset-0 lg:hidden overflow-hidden bg-white"
             >
+              <motion.div
+                initial={
+                  shouldReduceMotion
+                    ? { opacity: 1 }
+                    : { opacity: 0, scale: 1.03, y: -6 }
+                }
+                animate={
+                  shouldReduceMotion
+                    ? { opacity: 1 }
+                    : { opacity: 1, scale: 1, y: 0 }
+                }
+                transition={{
+                  duration: shouldReduceMotion ? 0 : 0.7,
+                  ease: [0.22, 1, 0.36, 1],
+                }}
+                className="absolute inset-0 overflow-hidden"
+              >
+                <motion.div
+                  animate={
+                    shouldReduceMotion
+                      ? undefined
+                      : {
+                          scale: [1, 1.025, 1],
+                          y: [0, -4, 0],
+                        }
+                  }
+                  transition={
+                    shouldReduceMotion
+                      ? undefined
+                      : {
+                          duration: 14,
+                          repeat: Infinity,
+                          ease: 'easeInOut',
+                        }
+                  }
+                  className="w-full h-full will-change-transform"
+                >
+                  <img
+                    src={authMobileStudioBackdrop}
+                    alt=""
+                    referrerPolicy="no-referrer"
+                    decoding="async"
+                    className="w-full h-full object-cover object-top"
+                  />
+                </motion.div>
+              </motion.div>
+
+              {/* Soft transparent-to-white scrim keeping mobile login typography crisp */}
               <div
-                className="absolute -top-24 -left-20 w-[92vw] h-[46vh] rounded-full blur-3xl"
+                className="absolute inset-0"
                 style={{
                   background:
-                    'radial-gradient(circle, rgba(59, 130, 246, 0.24) 0%, rgba(96, 165, 250, 0.12) 55%, transparent 76%)',
+                    'linear-gradient(180deg, rgba(255,255,255,0.08) 0%, rgba(255,255,255,0) 26%, rgba(255,255,255,0.48) 46%, rgba(255,255,255,0.88) 68%, rgba(255,255,255,0.96) 100%)',
                 }}
               />
-              <div
-                className="absolute -bottom-24 -right-16 w-[96vw] h-[48vh] rounded-full blur-3xl"
+
+              {/* Subtle cool-alabaster atmospheric glow drifting across the studio transition */}
+              <motion.div
+                animate={
+                  shouldReduceMotion
+                    ? undefined
+                    : {
+                        x: ['-10%', '10%', '-10%'],
+                        opacity: [0.28, 0.56, 0.28],
+                      }
+                }
+                transition={
+                  shouldReduceMotion
+                    ? undefined
+                    : {
+                        duration: 12,
+                        repeat: Infinity,
+                        ease: 'easeInOut',
+                      }
+                }
+                className="absolute left-1/2 top-[38%] -translate-x-1/2 w-[120%] h-[28%] will-change-transform"
                 style={{
                   background:
-                    'radial-gradient(circle, rgba(16, 185, 129, 0.18) 0%, rgba(59, 130, 246, 0.12) 52%, transparent 76%)',
+                    'radial-gradient(ellipse 48% 52% at 50% 50%, rgba(219, 234, 254, 0.26) 0%, rgba(209, 250, 229, 0.14) 48%, transparent 76%)',
                 }}
               />
             </div>
@@ -548,7 +612,7 @@ export function AuthDrawer({ open, onClose, onOpenLegalDoc }: AuthDrawerProps) {
             </div>
 
             {/* Google-only authentication floating directly on the connected canvas (no card container) */}
-            <div className="relative z-10 flex-1 overflow-y-auto flex items-center lg:items-end justify-center px-6 sm:px-10 lg:px-14 py-8 lg:pt-[220px] [@media(max-height:800px)]:lg:pt-[235px] xl:pt-[245px] lg:pb-10 [@media(max-height:800px)]:lg:pb-5 xl:pb-12">
+            <div className="relative z-10 flex-1 overflow-y-auto flex items-end justify-center px-6 sm:px-10 lg:px-14 pt-[33dvh] pb-8 sm:pt-[34dvh] sm:pb-10 lg:pt-[220px] [@media(max-height:800px)]:lg:pt-[235px] xl:pt-[245px] lg:pb-10 [@media(max-height:800px)]:lg:pb-5 xl:pb-12">
               <motion.div
                 initial={
                   shouldReduceMotion
