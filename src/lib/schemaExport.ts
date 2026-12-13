@@ -238,7 +238,7 @@ function buildServiceOpenApiSchemaObject(
     info: {
       title: `${serviceName} · BotVex API`,
       version: '1.0.0',
-      description: `Esquema oficial de conexión para bots y agentes IA de ${orgName} en BotVex API (operada por Search Link Core). Permite buscar productos en vivo y obtener URLs WebP optimizadas listas para WhatsApp, Telegram, web chat o automatizaciones.${categoriesHint}${subcategoriesHint}`,
+      description: `Esquema oficial de conexión para bots y agentes IA de ${orgName} en BotVex API (operada por Search Link Core). Permite buscar productos en vivo y obtener URLs optimizadas (WebP o JPG) listas para WhatsApp, Telegram, web chat o automatizaciones.${categoriesHint}${subcategoriesHint}`,
     },
     servers: [
       {
@@ -286,7 +286,7 @@ function buildServiceOpenApiSchemaObject(
                 type: 'integer',
                 minimum: 1,
                 maximum: 100,
-                default: 20,
+                default: 50,
               },
             },
             {
@@ -313,10 +313,16 @@ function buildServiceOpenApiSchemaObject(
               },
             },
             '401': {
-              description: 'API Key faltante, inválida o servicio pausado.',
+              description: 'API Key faltante o inválida.',
+            },
+            '404': {
+              description: 'Servicio no encontrado o sin acceso.',
             },
             '429': {
               description: 'Límite mensual de peticiones alcanzado.',
+            },
+            '503': {
+              description: 'Servicio pausado o suspendido temporalmente.',
             },
           },
         },
@@ -348,7 +354,7 @@ function buildServiceOpenApiSchemaObject(
             imagen_url: {
               type: 'string',
               format: 'uri',
-              description: 'URL CDN WebP limpia lista para enviar en el bot.',
+              description: 'URL CDN optimizada (WebP o JPG) lista para enviar en el bot.',
             },
             url: {
               type: 'string',
@@ -810,10 +816,10 @@ function buildServiceSchemaBundleFiles(
           q: '',
           categoria: '',
           subcategoria: '',
-          limit: 20,
+          limit: 50,
           offset: 0,
         },
-        curl_example: `curl -H "x-api-key: TU_API_KEY_SL_CORE" "${endpointUrl}?q=&limit=20"`,
+        curl_example: `curl -H "x-api-key: TU_API_KEY_SL_CORE" "${endpointUrl}?q=&limit=50"`,
       },
       response_mapping: {
         items_array: 'productos',
