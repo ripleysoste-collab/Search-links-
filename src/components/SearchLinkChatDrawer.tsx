@@ -45,6 +45,7 @@ const BOT_STAGE_SIZE = 240;
 const INLINE_BOT_VISUAL_SIZE = 34;
 const MIN_WAITING_VISUAL_MS = 620;
 const MAX_PERSISTED_MESSAGES_PER_SERVICE = 40;
+const EMPTY_MESSAGES: ChatMessage[] = [];
 
 function getChatHistoryStorageKey(userId?: string): string {
   return `searchlink_ia_history_${userId || 'anon'}`;
@@ -157,9 +158,14 @@ export function SearchLinkChatDrawer({
           : planTier === 'plus'
             ? 20
             : 5;
-  const activeMessages = service ? messagesByService[service.id] ?? [] : [];
+  const activeMessages = service
+    ? (messagesByService[service.id] ?? EMPTY_MESSAGES)
+    : EMPTY_MESSAGES;
   const hasMessages = activeMessages.length > 0;
   const showHeroBot = !hasMessages && !isWaitingVisual;
+  const lastMessage = activeMessages[activeMessages.length - 1];
+  const lastMessageContentLen =
+    (lastMessage?.text.length ?? 0) + (lastMessage?.products?.length ?? 0);
 
   const clearWaitingTimer = useCallback(() => {
     if (waitingFinishTimerRef.current !== null) {
@@ -248,11 +254,24 @@ export function SearchLinkChatDrawer({
       ? INLINE_BOT_VISUAL_SIZE / BOT_STAGE_SIZE
       : Math.min(1, Math.max(0.75, slotRect.width / BOT_STAGE_SIZE));
 
-    setBotTransform({
-      x: targetCenterX - BOT_STAGE_SIZE / 2,
-      y: targetCenterY - BOT_STAGE_SIZE / 2,
-      scale: targetScale,
-      ready: true,
+    const nextX = targetCenterX - BOT_STAGE_SIZE / 2;
+    const nextY = targetCenterY - BOT_STAGE_SIZE / 2;
+
+    setBotTransform((prev) => {
+      if (
+        prev.ready &&
+        Math.abs(prev.x - nextX) < 0.5 &&
+        Math.abs(prev.y - nextY) < 0.5 &&
+        Math.abs(prev.scale - targetScale) < 0.001
+      ) {
+        return prev;
+      }
+      return {
+        x: nextX,
+        y: nextY,
+        scale: targetScale,
+        ready: true,
+      };
     });
   }, [hasMessages, isWaitingVisual]);
 
@@ -260,12 +279,19 @@ export function SearchLinkChatDrawer({
     if (!scrollRef.current) return;
     scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
     measureBotTarget();
-  }, [activeMessages, isSending, isWaitingVisual, waitingMessageId, measureBotTarget]);
+  }, [
+    activeMessages.length,
+    lastMessageContentLen,
+    isSending,
+    isWaitingVisual,
+    waitingMessageId,
+    measureBotTarget,
+  ]);
 
   useLayoutEffect(() => {
-    if (!service) return;
+    if (!service?.id) return;
     measureBotTarget();
-  }, [service, measureBotTarget]);
+  }, [service?.id, measureBotTarget]);
 
   useEffect(() => {
     if (!service) return;

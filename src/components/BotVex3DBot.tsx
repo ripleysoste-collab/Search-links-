@@ -201,13 +201,17 @@ export function BotVex3DBot({
     camera.position.set(0, 0.08, 6.2);
 
     // Procedural Studio RoomEnvironment for realistic frosted-glass & metallic lens reflections
-    const pmremGenerator = new THREE.PMREMGenerator(renderer);
-    const envRenderTarget = pmremGenerator.fromScene(
-      new RoomEnvironment(),
-      0.04,
-    );
-    scene.environment = envRenderTarget.texture;
-    pmremGenerator.dispose();
+    let envRenderTarget: THREE.WebGLRenderTarget | null = null;
+    try {
+      const roomEnv = new RoomEnvironment();
+      const pmremGenerator = new THREE.PMREMGenerator(renderer);
+      envRenderTarget = pmremGenerator.fromScene(roomEnv, 0.04);
+      scene.environment = envRenderTarget.texture;
+      pmremGenerator.dispose();
+      roomEnv.dispose();
+    } catch {
+      // Continue cleanly with direct studio lights if PMREM isn't supported
+    }
 
     // Three-point studio lighting tuned for frosted crystal + emerald/sapphire glow
     const ambientLight = new THREE.AmbientLight(0xf8fafc, 0.85);
@@ -739,7 +743,7 @@ export function BotVex3DBot({
         'webglcontextrestored',
         onContextRestored,
       );
-      envRenderTarget.dispose();
+      envRenderTarget?.dispose();
       geometries.forEach((g) => g.dispose());
       materials.forEach((m) => m.dispose());
       textures.forEach((t) => t.dispose());
