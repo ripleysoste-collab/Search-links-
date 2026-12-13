@@ -12,7 +12,6 @@ import {
   invalidateUserServiceRuntimeCaches,
 } from './supabaseServer.ts';
 import { pushBillingNotification } from './serverNotificationsFeed.ts';
-import { syncTelegramUserPlanState } from './telegramBot.ts';
 
 export type PaddleEnvironment = 'sandbox' | 'production';
 export type PaidPlanCardId = 'plus' | 'plusMax' | 'pro' | 'proMax';
@@ -1226,12 +1225,6 @@ async function applyUserBillingUpdate(input: {
   } catch {
     // Non-fatal if RPC is not deployed yet
   }
-
-  await syncTelegramUserPlanState(
-    input.userId,
-    input.nextPlanTier,
-    userRes.user.email || '',
-  ).catch(() => {});
 
   return { ok: true };
 }

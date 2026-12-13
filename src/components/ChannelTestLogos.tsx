@@ -1,5 +1,3 @@
-export type TestChannelId = 'telegram' | 'whatsapp' | 'instagram';
-
 export function TelegramLogoIcon({ className = 'w-7 h-7' }: { className?: string }) {
   return (
     <svg
@@ -61,20 +59,4 @@ export function InstagramLogoIcon({ className = 'w-7 h-7' }: { className?: strin
       </svg>
     </span>
   );
-}
-
-export function ChannelLogoIcon({
-  channel,
-  className = 'w-7 h-7',
-}: {
-  channel: TestChannelId;
-  className?: string;
-}) {
-  if (channel === 'telegram') {
-    return <TelegramLogoIcon className={className} />;
-  }
-  if (channel === 'whatsapp') {
-    return <WhatsAppLogoIcon className={className} />;
-  }
-  return <InstagramLogoIcon className={className} />;
 }

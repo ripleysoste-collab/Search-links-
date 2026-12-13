@@ -1,13 +1,11 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { ArrowUp, ExternalLink, Loader2, Package, RotateCcw, X } from 'lucide-react';
+import { ArrowUp, Loader2, Package, RotateCcw, X } from 'lucide-react';
 import { useI18n } from '../lib/i18n';
 import { resolveApiUrl } from '../lib/apiConfig';
 import { getSupabaseAccessToken } from '../lib/supabaseClient';
-import { openTelegramDeepLink, requestTelegramTestLink } from '../lib/telegramTestClient';
 import type { OrganizationServiceItem } from './DesktopOrganizationView';
 import type { PlanTier } from '../lib/accountActionsClient';
-import { ChannelLogoIcon, type TestChannelId } from './ChannelTestLogos';
 
 interface ChatProductCard {
   id: string;
@@ -51,15 +49,8 @@ export function SearchLinkChatDrawer({
   const [isSending, setIsSending] = useState(false);
   const [dailyLimitUsed, setDailyLimitUsed] = useState(false);
   const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
-  const [channelNotice, setChannelNotice] = useState<string | null>(null);
-  const [isGeneratingTelegramLink, setIsGeneratingTelegramLink] = useState(false);
-  const [telegramLink, setTelegramLink] = useState<{
-    url: string;
-    botUsername: string;
-  } | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
-  const noticeTimerRef = useRef<number | null>(null);
 
   const dailyChatLimit =
     planTier === 'pro_max'
@@ -116,77 +107,6 @@ export function SearchLinkChatDrawer({
     }));
     if (!dailyLimitUsed) {
       inputRef.current?.focus();
-    }
-  };
-
-  useEffect(() => {
-    setChannelNotice(null);
-    setTelegramLink(null);
-    return () => {
-      if (noticeTimerRef.current !== null) {
-        window.clearTimeout(noticeTimerRef.current);
-      }
-    };
-  }, [service?.id]);
-
-  const showTempChannelNotice = (msg: string) => {
-    setChannelNotice(msg);
-    if (noticeTimerRef.current !== null) {
-      window.clearTimeout(noticeTimerRef.current);
-    }
-    noticeTimerRef.current = window.setTimeout(() => {
-      setChannelNotice(null);
-      noticeTimerRef.current = null;
-    }, 5000);
-  };
-
-  const handleSelectTestChannel = async (channel: TestChannelId) => {
-    if (channel !== 'telegram') {
-      setTelegramLink(null);
-      const labelMap: Record<Exclude<TestChannelId, 'telegram'>, string> = {
-        whatsapp: 'WhatsApp',
-        instagram: 'Instagram',
-      };
-      showTempChannelNotice(t.chat.channelComingSoonNotice(labelMap[channel]));
-      return;
-    }
-
-    if (!service || isGeneratingTelegramLink) return;
-    setIsGeneratingTelegramLink(true);
-    setChannelNotice(null);
-
-    const res = await requestTelegramTestLink({
-      serviceId: service.id,
-      serviceSlug: service.slug,
-      apiKey: service.apiKey,
-      serviceName: service.name,
-      organizationName,
-      locale,
-      fallbackProducts: (service.products ?? []).map((prod) => ({
-        id: prod.id,
-        nombre: prod.nombre,
-        categoria: prod.categoria,
-        subcategoria: prod.subcategoria || prod.categoria,
-        descripcion: prod.descripcion,
-        imagen_url: prod.url,
-        url: prod.url,
-      })),
-    });
-
-    setIsGeneratingTelegramLink(false);
-    if (res.ok) {
-      setTelegramLink({ url: res.url, botUsername: res.botUsername });
-      openTelegramDeepLink(res.url);
-      return;
-    }
-
-    setTelegramLink(null);
-    if (res.authRequired) {
-      showTempChannelNotice(t.chat.telegramAuthRequired);
-    } else if (res.notConfigured) {
-      showTempChannelNotice(t.chat.telegramPendingSetup);
-    } else {
-      showTempChannelNotice(res.error || t.chat.telegramLinkError);
     }
   };
 
@@ -493,147 +413,6 @@ export function SearchLinkChatDrawer({
                       : ''}
                     {service.name} · {t.chat.liveProducts(service.itemCount)}
                   </p>
-                </div>
-
-                {/* Floating side-by-side 3 channel cards with layered shadows & spring motion */}
-                <div className="mt-6 w-full max-w-[420px]">
-                  <div
-                    role="region"
-                    aria-label={t.chat.channelTestCarouselAria}
-                    className="grid grid-cols-3 gap-2.5 sm:gap-3.5"
-                  >
-                    {(
-                      [
-                        {
-                          id: 'telegram',
-                          name: 'Telegram',
-                          active: true,
-                          cardShadow:
-                            'shadow-[0_14px_30px_-10px_rgba(42,171,238,0.28),0_4px_12px_-4px_rgba(15,23,42,0.10)] border-[#2AABEE]/25',
-                          glowBg: 'bg-[#2AABEE]/[0.08]',
-                        },
-                        {
-                          id: 'whatsapp',
-                          name: 'WhatsApp',
-                          active: false,
-                          cardShadow:
-                            'shadow-[0_12px_26px_-10px_rgba(15,23,42,0.14),0_2px_8px_-3px_rgba(15,23,42,0.06)] border-slate-200/90',
-                          glowBg: 'bg-emerald-500/[0.07]',
-                        },
-                        {
-                          id: 'instagram',
-                          name: 'Instagram',
-                          active: false,
-                          cardShadow:
-                            'shadow-[0_12px_26px_-10px_rgba(15,23,42,0.14),0_2px_8px_-3px_rgba(15,23,42,0.06)] border-slate-200/90',
-                          glowBg: 'bg-rose-500/[0.07]',
-                        },
-                      ] as const
-                    ).map((ch, idx) => (
-                      <motion.div
-                        key={ch.id}
-                        initial={
-                          shouldReduceMotion
-                            ? { opacity: 0 }
-                            : { opacity: 0, y: 14, scale: 0.94 }
-                        }
-                        animate={
-                          shouldReduceMotion
-                            ? { opacity: 1 }
-                            : { opacity: 1, y: 0, scale: 1 }
-                        }
-                        whileHover={
-                          shouldReduceMotion ? undefined : { y: -5, scale: 1.025 }
-                        }
-                        whileTap={
-                          shouldReduceMotion ? undefined : { scale: 0.97 }
-                        }
-                        transition={
-                          shouldReduceMotion
-                            ? { duration: 0.15 }
-                            : {
-                                type: 'spring',
-                                stiffness: 360,
-                                damping: 24,
-                                delay: idx * 0.06,
-                              }
-                        }
-                        className={`min-w-0 rounded-2xl border bg-white px-2.5 sm:px-3.5 py-3.5 sm:py-4 flex flex-col items-center justify-between gap-3 transition-shadow ${ch.cardShadow}`}
-                      >
-                        <div className="flex flex-col items-center gap-2 min-w-0 w-full">
-                          <div
-                            className={`w-11 h-11 sm:w-12 sm:h-12 rounded-2xl ${ch.glowBg} flex items-center justify-center shadow-[inset_0_1px_1px_rgba(255,255,255,0.85)]`}
-                          >
-                            <ChannelLogoIcon
-                              channel={ch.id}
-                              className="w-7 h-7 sm:w-8 sm:h-8"
-                            />
-                          </div>
-                          <span className="text-[12px] sm:text-[12.5px] font-semibold text-slate-900 tracking-tight truncate max-w-full">
-                            {ch.name}
-                          </span>
-                        </div>
-
-                        {ch.id === 'telegram' && telegramLink ? (
-                          <a
-                            href={telegramLink.url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="w-full min-h-[32px] rounded-xl px-2 sm:px-2.5 py-1.5 text-[11px] sm:text-[11.5px] font-semibold transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 bg-[#2AABEE] hover:bg-[#229ED9] active:scale-[0.98] text-white shadow-[0_6px_14px_-6px_rgba(42,171,238,0.75)] focus-visible:ring-[#2AABEE]/50 inline-flex items-center justify-center gap-1"
-                          >
-                            <span>{t.chat.testAction}</span>
-                            <ExternalLink className="w-3 h-3 shrink-0" aria-hidden="true" />
-                          </a>
-                        ) : (
-                          <button
-                            type="button"
-                            disabled={ch.id === 'telegram' && isGeneratingTelegramLink}
-                            onClick={() => void handleSelectTestChannel(ch.id)}
-                            className={`w-full min-h-[32px] rounded-xl px-2 sm:px-2.5 py-1.5 text-[11px] sm:text-[11.5px] font-semibold transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 inline-flex items-center justify-center gap-1 disabled:opacity-65 ${
-                              ch.active
-                                ? 'bg-[#2AABEE] hover:bg-[#229ED9] active:scale-[0.98] text-white shadow-[0_6px_14px_-6px_rgba(42,171,238,0.75)] focus-visible:ring-[#2AABEE]/50'
-                                : 'bg-slate-100 hover:bg-slate-200/80 text-slate-500 focus-visible:ring-slate-400'
-                            }`}
-                          >
-                            {ch.id === 'telegram' && isGeneratingTelegramLink ? (
-                              <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
-                            ) : ch.active ? (
-                              t.chat.testAction
-                            ) : (
-                              t.chat.channelSoon
-                            )}
-                          </button>
-                        )}
-                      </motion.div>
-                    ))}
-                  </div>
-
-                  {telegramLink && (
-                    <motion.div
-                      initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 6 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      className="mt-3.5 flex items-center justify-center"
-                    >
-                      <a
-                        href={telegramLink.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 rounded-xl bg-[#2AABEE]/10 hover:bg-[#2AABEE]/15 border border-[#2AABEE]/25 text-[#198BC6] px-3.5 py-1.5 text-[11.5px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2AABEE]/40"
-                      >
-                        <span>{t.chat.telegramOpenBot(telegramLink.botUsername)}</span>
-                        <ExternalLink className="w-3 h-3 shrink-0" aria-hidden="true" />
-                      </a>
-                    </motion.div>
-                  )}
-
-                  {channelNotice && (
-                    <p
-                      role="status"
-                      className="mt-2.5 text-[11.5px] text-slate-500 leading-snug"
-                    >
-                      {channelNotice}
-                    </p>
-                  )}
                 </div>
               </div>
             ) : (

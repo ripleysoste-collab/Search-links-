@@ -167,14 +167,6 @@ import {
   normalizeTurnstileToken,
   verifyTurnstileToken,
 } from './lib/turnstile.ts';
-import {
-  createTelegramTestLink,
-  ensureTelegramWebhookRegistered,
-  handleTelegramWebhookUpdate,
-  pruneTelegramState,
-  verifyTelegramWebhookSecret,
-  type TelegramWebhookUpdate,
-} from './lib/telegramBot.ts';
 import { injectRouteSeoMeta, resolveRouteSeoMeta } from './lib/seoMeta.ts';
 import {
   cancelPaddleSubscriptionAtPeriodEnd,
@@ -253,7 +245,6 @@ async function startServer() {
     if (
       req.path !== '/health' &&
       req.path !== '/image-proxy' &&
-      req.path !== '/telegram/webhook' &&
       req.path !== '/paddle/webhook'
     ) {
       const clientIp = getClientIp(req.headers, req.socket?.remoteAddress);
@@ -278,8 +269,6 @@ async function startServer() {
       req.path === '/api/upload/cleanup' ||
       req.path === '/api/jobs/map' ||
       req.path === '/api/chat' ||
-      req.path === '/api/telegram/link' ||
-      req.path === '/api/telegram/webhook' ||
       req.path === '/api/paddle/webhook' ||
       req.path === '/paddle/webhook' ||
       req.path.startsWith('/api/v1/')
@@ -2043,126 +2032,6 @@ async function startServer() {
     },
   );
 
-  app.post(
-    '/api/telegram/link',
-    express.json({ type: 'application/json', limit: '512kb' }),
-    async (req, res) => {
-      res.setHeader('Cache-Control', 'no-store');
-      const authUser = await verifySupabaseBearerUser(req.headers);
-      if (!authUser) {
-        return res.status(401).json({
-          ok: false,
-          authRequired: true,
-          error: 'Inicia sesión con Google para probar tu catálogo en Telegram.',
-        });
-      }
-
-      const isAdminAccount = isAdminTestEmail(authUser.email);
-      if (!isAdminAccount) {
-        const burst = consumeChatBurstRateLimit(`tg-link:${authUser.userId}`);
-        if (!burst.allowed) {
-          res.setHeader('Retry-After', String(burst.retryAfterSeconds));
-          return res.status(429).json({
-            ok: false,
-            rateLimited: true,
-            error: 'Demasiadas solicitudes en poco tiempo. Espera un momento.',
-          });
-        }
-      }
-
-      const rawAuth =
-        typeof req.headers.authorization === 'string'
-          ? req.headers.authorization.replace(/^Bearer\s+/i, '').trim()
-          : '';
-      const body = (req.body ?? {}) as Record<string, unknown>;
-      const bodyLocale: SupportedLocale =
-        body.locale === 'en' || body.locale === 'pt' || body.locale === 'es'
-          ? body.locale
-          : 'en';
-      const detectedAi = await detectAiResponseLocaleFromRequest(
-        req.headers,
-        req.socket?.remoteAddress,
-      );
-      const locale: SupportedLocale =
-        detectedAi.source !== 'default' ? detectedAi.locale : bodyLocale;
-      const preferredReplyLanguage =
-        detectedAi.source !== 'default' ? detectedAi.replyLanguageName : null;
-
-      try {
-        const result = await createTelegramTestLink({
-          userId: authUser.userId,
-          userEmail: authUser.email || '',
-          accessToken: rawAuth,
-          appMetadata: authUser.appMetadata,
-          serviceId:
-            typeof body.serviceId === 'string' ? body.serviceId : undefined,
-          serviceSlug:
-            typeof body.serviceSlug === 'string' ? body.serviceSlug : undefined,
-          apiKey: typeof body.apiKey === 'string' ? body.apiKey : undefined,
-          serviceName:
-            typeof body.serviceName === 'string' ? body.serviceName : undefined,
-          organizationName:
-            typeof body.organizationName === 'string'
-              ? body.organizationName
-              : undefined,
-          locale,
-          preferredReplyLanguage,
-          fallbackProducts: body.fallbackProducts,
-          requestOrigin: getRequestOrigin(req.headers),
-        });
-
-        if (!result.ok) {
-          return res.status(result.status).json({
-            ok: false,
-            notConfigured: Boolean(result.notConfigured),
-            error: sanitizePublicErrorMessage(
-              result.error,
-              'No se pudo generar el enlace de Telegram.',
-            ),
-          });
-        }
-
-        return res.json({
-          ok: true,
-          url: result.url,
-          botUsername: result.botUsername,
-          expiresAt: result.expiresAt,
-          webhookConfigured: result.webhookConfigured,
-        });
-      } catch (err) {
-        return res.status(500).json({
-          ok: false,
-          error: sanitizePublicErrorMessage(
-            err,
-            'No se pudo generar el enlace de Telegram.',
-          ),
-        });
-      }
-    },
-  );
-
-  app.post(
-    '/api/telegram/webhook',
-    express.json({ type: 'application/json', limit: '256kb' }),
-    (req, res) => {
-      res.setHeader('Cache-Control', 'no-store');
-      if (!verifyTelegramWebhookSecret(req.headers)) {
-        return res.status(401).json({ ok: false });
-      }
-
-      const payload = (req.body ?? {}) as TelegramWebhookUpdate;
-      const preferredOrigin = getRequestOrigin(req.headers);
-
-      // Acknowledge immediately so Telegram never retries on LLM latency
-      res.status(200).json({ ok: true });
-
-      void handleTelegramWebhookUpdate(payload, preferredOrigin).catch(() => {
-        // Handled cleanly inside handleTelegramWebhookUpdate
-      });
-      return;
-    },
-  );
-
   app.get('/api/locale', async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     try {
@@ -3260,7 +3129,6 @@ async function startServer() {
       }
     }
     void resumePendingMappingJobsOnStartup();
-    void ensureTelegramWebhookRegistered();
   });
 
   const memoryPruneInterval = setInterval(() => {
@@ -3270,7 +3138,6 @@ async function startServer() {
     pruneNotificationCaches();
     pruneFinishedMappingJobsInMemory();
     pruneRouteRateLimiters();
-    pruneTelegramState();
   }, 10 * 60_000);
   if (typeof memoryPruneInterval.unref === 'function') {
     memoryPruneInterval.unref();

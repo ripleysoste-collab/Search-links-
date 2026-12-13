@@ -5,7 +5,6 @@ import {
   ArrowRight,
   Check,
   Copy,
-  ExternalLink,
   Eye,
   Loader2,
   ShieldAlert,
@@ -30,12 +29,6 @@ import type {
 import { LIGHT_TOKEN_CLASSES, tokenizeJsonLine } from './MobileJsonEditorModal';
 import { ResilientCatalogImage } from './ResilientCatalogImage';
 import { useI18n } from '../lib/i18n';
-import { ChannelLogoIcon, type TestChannelId } from './ChannelTestLogos';
-import {
-  buildTelegramFallbackProductsFromPipeline,
-  openTelegramDeepLink,
-  requestTelegramTestLink,
-} from '../lib/telegramTestClient';
 
 export interface ServiceCredentialsDisplay {
   serviceName?: string;
@@ -274,15 +267,6 @@ export function DualCatalogShowcase({
   );
   const [exportingPdfKind, setExportingPdfKind] =
     useState<CatalogPdfExportKind | null>(null);
-  const [testChannelNotice, setTestChannelNotice] = useState<string | null>(
-    null,
-  );
-  const [isGeneratingTelegramLink, setIsGeneratingTelegramLink] = useState(false);
-  const [telegramLink, setTelegramLink] = useState<{
-    url: string;
-    botUsername: string;
-  } | null>(null);
-  const testNoticeTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     if (isReadOnlyReplay) {
@@ -381,79 +365,6 @@ export function DualCatalogShowcase({
       totalProducts: images.length,
       locale,
     });
-  };
-
-  useEffect(() => {
-    setTelegramLink(null);
-    setTestChannelNotice(null);
-  }, [serviceCredentials?.slug, images.length]);
-
-  useEffect(() => {
-    return () => {
-      if (testNoticeTimerRef.current !== null) {
-        window.clearTimeout(testNoticeTimerRef.current);
-      }
-    };
-  }, []);
-
-  const showTempTestNotice = (msg: string) => {
-    setTestChannelNotice(msg);
-    if (testNoticeTimerRef.current !== null) {
-      window.clearTimeout(testNoticeTimerRef.current);
-    }
-    testNoticeTimerRef.current = window.setTimeout(() => {
-      setTestChannelNotice(null);
-      testNoticeTimerRef.current = null;
-    }, 5000);
-  };
-
-  const handleSelectTestChannel = async (channel: TestChannelId) => {
-    if (channel !== 'telegram') {
-      setTelegramLink(null);
-      const names: Record<Exclude<TestChannelId, 'telegram'>, string> = {
-        whatsapp: 'WhatsApp',
-        instagram: 'Instagram',
-      };
-      showTempTestNotice(t.chat.channelComingSoonNotice(names[channel]));
-      return;
-    }
-
-    if (isGeneratingTelegramLink) return;
-    setIsGeneratingTelegramLink(true);
-    setTestChannelNotice(null);
-
-    const fallbackProducts = buildTelegramFallbackProductsFromPipeline(
-      images,
-      mappedResults,
-      compressionResults,
-    );
-    const res = await requestTelegramTestLink({
-      serviceSlug: serviceCredentials?.slug,
-      apiKey: serviceCredentials?.apiKey,
-      serviceName:
-        serviceCredentials?.serviceName ||
-        images[0]?.alt ||
-        t.common.productFallback,
-      organizationName,
-      locale,
-      fallbackProducts,
-    });
-
-    setIsGeneratingTelegramLink(false);
-    if (res.ok) {
-      setTelegramLink({ url: res.url, botUsername: res.botUsername });
-      openTelegramDeepLink(res.url);
-      return;
-    }
-
-    setTelegramLink(null);
-    if (res.authRequired) {
-      showTempTestNotice(t.chat.telegramAuthRequired);
-    } else if (res.notConfigured) {
-      showTempTestNotice(t.chat.telegramPendingSetup);
-    } else {
-      showTempTestNotice(res.error || t.chat.telegramLinkError);
-    }
   };
 
   // Fullscreen edge-to-edge image viewer state
@@ -1255,117 +1166,6 @@ export function DualCatalogShowcase({
               </motion.div>
             )}
 
-            {/* Fourth left card below Productividad: Pruebas (Telegram / WhatsApp / Instagram) */}
-            {hasLifecycleUnlocked && (
-              <motion.div
-                initial={
-                  shouldReduceMotion || isReadOnlyReplay
-                    ? false
-                    : { opacity: 0, y: 12 }
-                }
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
-                className="shrink-0 flex flex-col pt-0.5"
-              >
-                <h2 className="text-sm font-semibold text-white tracking-tight mb-2 pl-1 drop-shadow-[0_1px_10px_rgba(0,0,0,0.65)] shrink-0">
-                  {t.pipeline.stageTestsTitle}
-                </h2>
-                <section
-                  aria-label={t.pipeline.stageTestsTitle}
-                  className="w-full rounded-3xl bg-white border border-white/85 shadow-[0_20px_50px_-12px_rgba(0,0,0,0.45)] px-5 py-3"
-                >
-                  <ul className="divide-y divide-slate-100/90">
-                    {(
-                      [
-                        {
-                          id: 'telegram',
-                          label: t.pipeline.testChannelActions.telegram,
-                          active: true,
-                        },
-                        {
-                          id: 'whatsapp',
-                          label: t.pipeline.testChannelActions.whatsapp,
-                          active: false,
-                        },
-                        {
-                          id: 'instagram',
-                          label: t.pipeline.testChannelActions.instagram,
-                          active: false,
-                        },
-                      ] as const
-                    ).map((channel) => (
-                      <li key={`desktop-test-channel-${channel.id}`}>
-                        <button
-                          type="button"
-                          disabled={channel.id === 'telegram' && isGeneratingTelegramLink}
-                          onClick={() => void handleSelectTestChannel(channel.id)}
-                          className={`group w-full py-2.5 text-left text-[13.5px] transition-colors cursor-pointer flex items-center justify-between gap-3 focus-visible:outline-none focus-visible:underline disabled:opacity-65 ${
-                            channel.active
-                              ? 'font-medium text-blue-600 hover:text-blue-700 active:opacity-70'
-                              : 'font-normal text-slate-600 hover:text-slate-900'
-                          }`}
-                        >
-                          <span className="flex items-center gap-2.5 min-w-0">
-                            <ChannelLogoIcon
-                              channel={channel.id}
-                              className="w-5 h-5 shrink-0"
-                            />
-                            <span className="truncate">
-                              {channel.id === 'telegram' && isGeneratingTelegramLink
-                                ? t.chat.telegramGenerating
-                                : channel.label}
-                            </span>
-                          </span>
-                          {channel.active ? (
-                            channel.id === 'telegram' && isGeneratingTelegramLink ? (
-                              <Loader2
-                                className="w-3.5 h-3.5 text-blue-500 animate-spin shrink-0"
-                                aria-hidden="true"
-                              />
-                            ) : (
-                              <ArrowRight
-                                className="w-3.5 h-3.5 text-blue-500/80 group-hover:translate-x-0.5 transition-transform shrink-0"
-                                aria-hidden="true"
-                              />
-                            )
-                          ) : (
-                            <span className="text-[11px] font-medium text-slate-400 shrink-0">
-                              {t.chat.channelSoon}
-                            </span>
-                          )}
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-
-                  {telegramLink && (
-                    <div className="pt-2.5 mt-1 border-t border-slate-100 space-y-2">
-                      <p className="text-[11.5px] text-slate-500 leading-snug">
-                        {t.chat.telegramLinkReady}
-                      </p>
-                      <a
-                        href={telegramLink.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 rounded-lg bg-[#2AABEE] hover:bg-[#229ED9] text-white px-3 py-1.5 text-[11.5px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2AABEE]/50"
-                      >
-                        <span>{t.chat.telegramOpenBot(telegramLink.botUsername)}</span>
-                        <ExternalLink className="w-3 h-3 shrink-0" aria-hidden="true" />
-                      </a>
-                    </div>
-                  )}
-
-                  {testChannelNotice && (
-                    <p
-                      role="status"
-                      className="pt-2 mt-1 border-t border-slate-100 text-[11.5px] text-slate-500 leading-snug"
-                    >
-                      {testChannelNotice}
-                    </p>
-                  )}
-                </section>
-              </motion.div>
-            )}
           </div>
 
           {/* RIGHT HALF: Only the rounded white card over the background; title outside with exact same top/bottom alignment & fixed height with internal mouse scroll */}
