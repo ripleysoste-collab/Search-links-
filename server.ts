@@ -2602,11 +2602,12 @@ async function startServer() {
       req.body && typeof req.body === 'object'
         ? (req.body as Record<string, unknown>)
         : {};
-    if (!isPaidPlanCardId(body.planCardId)) {
+    const selectedPlanId = body.planCardId ?? body.planId;
+    if (!isPaidPlanCardId(selectedPlanId)) {
       return res.status(400).json({ error: 'Plan seleccionado inválido.' });
     }
     const result = await createCreemCheckoutSession(authUser, req.headers, {
-      planCardId: body.planCardId,
+      planCardId: selectedPlanId,
       autoRenew: body.autoRenew !== false,
       returnUrl: typeof body.returnUrl === 'string' ? body.returnUrl : undefined,
     });
@@ -2660,11 +2661,12 @@ async function startServer() {
       req.body && typeof req.body === 'object'
         ? (req.body as Record<string, unknown>)
         : {};
-    if (!isPaidPlanCardId(body.planCardId)) {
+    const selectedPlanId = body.planCardId ?? body.planId;
+    if (!isPaidPlanCardId(selectedPlanId)) {
       return res.status(400).json({ error: 'Plan seleccionado inválido.' });
     }
     const result = await previewCreemPlanChangeForUser(authUser, {
-      planCardId: body.planCardId,
+      planCardId: selectedPlanId,
     });
     if (!result.ok) {
       return res.status(result.status).json({ ok: false, error: result.error });
@@ -2682,11 +2684,12 @@ async function startServer() {
       req.body && typeof req.body === 'object'
         ? (req.body as Record<string, unknown>)
         : {};
-    if (!isPaidPlanCardId(body.planCardId)) {
+    const selectedPlanId = body.planCardId ?? body.planId;
+    if (!isPaidPlanCardId(selectedPlanId)) {
       return res.status(400).json({ error: 'Plan seleccionado inválido.' });
     }
     const result = await changeCreemPlanForUser(authUser, {
-      planCardId: body.planCardId,
+      planCardId: selectedPlanId,
     });
     if (!result.ok) {
       return res.status(result.status).json({ ok: false, error: result.error });

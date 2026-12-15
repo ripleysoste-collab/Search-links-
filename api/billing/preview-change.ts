@@ -43,7 +43,8 @@ export default async function handler(
     return sendJsonResponse(res, 400, { ok: false, error: 'Solicitud inválida.' });
   }
 
-  if (!isPaidPlanCardId(body.planCardId)) {
+  const selectedPlanId = body.planCardId ?? body.planId;
+  if (!isPaidPlanCardId(selectedPlanId)) {
     return sendJsonResponse(res, 400, {
       ok: false,
       error: 'Plan seleccionado inválido.',
@@ -51,7 +52,7 @@ export default async function handler(
   }
 
   const result = await previewCreemPlanChangeForUser(authUser, {
-    planCardId: body.planCardId,
+    planCardId: selectedPlanId,
   });
 
   if (!result.ok) {
