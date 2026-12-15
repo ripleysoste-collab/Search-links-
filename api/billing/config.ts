@@ -1,4 +1,5 @@
 import type { ServerResponse } from 'node:http';
+import { getCreemClientConfig } from '../../lib/creemBilling.ts';
 import {
   applyBillingCorsHeaders,
   sendJsonResponse,
@@ -18,9 +19,5 @@ export default async function handler(
     });
   }
 
-  return sendJsonResponse(res, 200, {
-    ok: true,
-    configured: false,
-    provider: null,
-  });
+  return sendJsonResponse(res, 200, getCreemClientConfig());
 }

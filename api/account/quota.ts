@@ -1,5 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { getUserQuotaSummary } from '../../lib/accountActions.ts';
+import { reconcileCreemSubscriptionIfNeeded } from '../../lib/creemBilling.ts';
 import { verifySupabaseBearerUser } from '../../lib/planLimits.ts';
 
 function sendJson(res: ServerResponse, statusCode: number, payload: unknown) {
@@ -29,6 +30,7 @@ export default async function handler(
     });
   }
 
-  const summary = await getUserQuotaSummary(authUser);
+  const syncedUser = await reconcileCreemSubscriptionIfNeeded(authUser);
+  const summary = await getUserQuotaSummary(syncedUser);
   return sendJson(res, 200, summary);
 }

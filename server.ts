@@ -165,6 +165,20 @@ import {
   verifyTurnstileToken,
 } from './lib/turnstile.ts';
 import { injectRouteSeoMeta, resolveRouteSeoMeta } from './lib/seoMeta.ts';
+import {
+  buildBillingStatusResponse,
+  cancelCreemSubscriptionForUser,
+  changeCreemPlanForUser,
+  createCreemCheckoutSession,
+  createCreemPortalSessionForUser,
+  getCreemClientConfig,
+  handleCreemWebhookEvent,
+  isPaidPlanCardId,
+  previewCreemPlanChangeForUser,
+  reconcileCreemSubscriptionIfNeeded,
+  resumeCreemSubscriptionForUser,
+  syncCreemCheckoutForUser,
+} from './lib/creemBilling.ts';
 
 const rootDir = fileURLToPath(new URL('.', import.meta.url));
 const PORT = Number(process.env.PORT) || 3000;
@@ -251,6 +265,8 @@ async function startServer() {
       req.path === '/api/upload/cleanup' ||
       req.path === '/api/jobs/map' ||
       req.path === '/api/chat' ||
+      req.path === '/api/creem/webhook' ||
+      req.path === '/creem/webhook' ||
       req.path.startsWith('/api/v1/')
     ) {
       return next();
@@ -2190,7 +2206,8 @@ async function startServer() {
     if (!authUser) {
       return res.status(401).json({ error: 'Inicia sesión para consultar tu cuota.' });
     }
-    const summary = await getUserQuotaSummary(authUser);
+    const syncedUser = await reconcileCreemSubscriptionIfNeeded(authUser);
+    const summary = await getUserQuotaSummary(syncedUser);
     return res.json(summary);
   });
 
@@ -2560,11 +2577,7 @@ async function startServer() {
 
   app.get('/api/billing/config', (_req, res) => {
     res.setHeader('Cache-Control', 'no-store');
-    return res.json({
-      ok: true,
-      configured: false,
-      provider: null,
-    });
+    return res.json(getCreemClientConfig());
   });
 
   app.get('/api/billing/status', async (req, res) => {
@@ -2573,21 +2586,164 @@ async function startServer() {
     if (!authUser) {
       return res.status(401).json({ error: 'Inicia sesión para consultar tu suscripción.' });
     }
-    const planTier = resolveUserPlanTier(authUser.email, authUser.appMetadata);
-    return res.json({
-      ok: true,
-      planTier,
-      billingStatus: null,
-      hasCustomerPortal: false,
-      hasActiveSubscription: false,
-      subscriptionId: null,
-      scheduledCancelAt: null,
-      scheduledPlanTier: null,
-      scheduledCardId: null,
-      scheduledEffectiveAt: null,
-      currentPeriodEnd: null,
-    });
+    const syncedUser = await reconcileCreemSubscriptionIfNeeded(authUser);
+    return res.json(
+      buildBillingStatusResponse(syncedUser.email, syncedUser.appMetadata),
+    );
   });
+
+  app.post('/api/billing/checkout-intent', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const authUser = await verifySupabaseBearerUser(req.headers);
+    if (!authUser) {
+      return res.status(401).json({ error: 'Inicia sesión para contratar un plan.' });
+    }
+    const body =
+      req.body && typeof req.body === 'object'
+        ? (req.body as Record<string, unknown>)
+        : {};
+    if (!isPaidPlanCardId(body.planCardId)) {
+      return res.status(400).json({ error: 'Plan seleccionado inválido.' });
+    }
+    const result = await createCreemCheckoutSession(authUser, req.headers, {
+      planCardId: body.planCardId,
+      autoRenew: body.autoRenew !== false,
+      returnUrl: typeof body.returnUrl === 'string' ? body.returnUrl : undefined,
+    });
+    if (!result.ok) {
+      return res.status(result.status).json({ ok: false, error: result.error });
+    }
+    return res.json(result);
+  });
+
+  app.post('/api/billing/sync', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const authUser = await verifySupabaseBearerUser(req.headers);
+    if (!authUser) {
+      return res.status(401).json({ error: 'Inicia sesión para verificar tu pago.' });
+    }
+    const body =
+      req.body && typeof req.body === 'object'
+        ? (req.body as Record<string, unknown>)
+        : {};
+    const result = await syncCreemCheckoutForUser(authUser, {
+      checkoutId: typeof body.checkoutId === 'string' ? body.checkoutId : undefined,
+      subscriptionId:
+        typeof body.subscriptionId === 'string' ? body.subscriptionId : undefined,
+    });
+    if (!result.ok) {
+      return res.status(result.status).json({ ok: false, error: result.error });
+    }
+    return res.json(result);
+  });
+
+  app.post('/api/billing/portal-session', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const authUser = await verifySupabaseBearerUser(req.headers);
+    if (!authUser) {
+      return res.status(401).json({ error: 'Inicia sesión para abrir el portal de facturación.' });
+    }
+    const result = await createCreemPortalSessionForUser(authUser);
+    if (!result.ok) {
+      return res.status(result.status).json({ ok: false, error: result.error });
+    }
+    return res.json(result);
+  });
+
+  app.post('/api/billing/preview-change', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const authUser = await verifySupabaseBearerUser(req.headers);
+    if (!authUser) {
+      return res.status(401).json({ error: 'Inicia sesión para consultar el cambio de plan.' });
+    }
+    const body =
+      req.body && typeof req.body === 'object'
+        ? (req.body as Record<string, unknown>)
+        : {};
+    if (!isPaidPlanCardId(body.planCardId)) {
+      return res.status(400).json({ error: 'Plan seleccionado inválido.' });
+    }
+    const result = await previewCreemPlanChangeForUser(authUser, {
+      planCardId: body.planCardId,
+    });
+    if (!result.ok) {
+      return res.status(result.status).json({ ok: false, error: result.error });
+    }
+    return res.json(result);
+  });
+
+  app.post('/api/billing/change-plan', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const authUser = await verifySupabaseBearerUser(req.headers);
+    if (!authUser) {
+      return res.status(401).json({ error: 'Inicia sesión para cambiar tu plan.' });
+    }
+    const body =
+      req.body && typeof req.body === 'object'
+        ? (req.body as Record<string, unknown>)
+        : {};
+    if (!isPaidPlanCardId(body.planCardId)) {
+      return res.status(400).json({ error: 'Plan seleccionado inválido.' });
+    }
+    const result = await changeCreemPlanForUser(authUser, {
+      planCardId: body.planCardId,
+    });
+    if (!result.ok) {
+      return res.status(result.status).json({ ok: false, error: result.error });
+    }
+    return res.json(result);
+  });
+
+  app.post('/api/billing/cancel-subscription', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const authUser = await verifySupabaseBearerUser(req.headers);
+    if (!authUser) {
+      return res.status(401).json({ error: 'Inicia sesión para cancelar tu suscripción.' });
+    }
+    const result = await cancelCreemSubscriptionForUser(authUser);
+    if (!result.ok) {
+      return res.status(result.status).json({ ok: false, error: result.error });
+    }
+    return res.json(result);
+  });
+
+  app.post('/api/billing/resume-subscription', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const authUser = await verifySupabaseBearerUser(req.headers);
+    if (!authUser) {
+      return res.status(401).json({ error: 'Inicia sesión para reanudar tu suscripción.' });
+    }
+    const result = await resumeCreemSubscriptionForUser(authUser);
+    if (!result.ok) {
+      return res.status(result.status).json({ ok: false, error: result.error });
+    }
+    return res.json(result);
+  });
+
+  app.post(
+    ['/api/creem/webhook', '/creem/webhook'],
+    express.raw({ type: '*/*', limit: '512kb' }),
+    async (req, res) => {
+      res.setHeader('Cache-Control', 'no-store');
+      res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+      const rawBody = Buffer.isBuffer(req.body)
+        ? req.body
+        : typeof req.body === 'string'
+          ? Buffer.from(req.body, 'utf8')
+          : Buffer.alloc(0);
+      const result = await handleCreemWebhookEvent({
+        rawBody,
+        signatureHeader: req.headers['creem-signature'],
+      });
+      if (!result.ok) {
+        return res.status(result.status).json({ ok: false, error: result.error });
+      }
+      return res.json({
+        ok: true,
+        ...(result.ignored ? { ignored: true } : {}),
+      });
+    },
+  );
 
   app.get(['/auth/callback', '/auth/callback/'], (_req, res) => {
     res.setHeader('Content-Type', 'text/html; charset=utf-8');

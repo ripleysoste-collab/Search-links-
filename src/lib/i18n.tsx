@@ -2089,7 +2089,7 @@ const ES_DICTIONARY: TranslationDictionary = {
     autoRenewSingleMonthLabel: 'No, solo este mes',
     checkoutVerifyingNotice: 'Confirmando pago y activando tu plan...',
     sandboxNotConfiguredNotice: () =>
-      'La pasarela de pagos está temporalmente deshabilitada mientras habilitamos el nuevo proveedor.',
+      'Los pagos en línea para este plan aún no están configurados en el servidor. Completa las variables de Creem e inténtalo nuevamente.',
     getPlanPendingNotice: (planName) =>
       `Los pagos en línea para ${planName} están temporalmente en pausa mientras configuramos la nueva pasarela de pago.`,
     scrollPrevAria: 'Ver planes anteriores',
@@ -3496,7 +3496,7 @@ const EN_DICTIONARY: TranslationDictionary = {
     autoRenewSingleMonthLabel: 'No, this month only',
     checkoutVerifyingNotice: 'Confirming payment and activating your plan...',
     sandboxNotConfiguredNotice: () =>
-      'Online payments are temporarily disabled while we configure our new payment provider.',
+      'Online payments for this plan are not configured on the server yet. Complete the Creem settings and try again.',
     getPlanPendingNotice: (planName) =>
       `Online payments for ${planName} are temporarily paused while we set up our new payment provider.`,
     scrollPrevAria: 'Previous plans',
@@ -4905,7 +4905,7 @@ const PT_DICTIONARY: TranslationDictionary = {
     autoRenewSingleMonthLabel: 'Não, só este mês',
     checkoutVerifyingNotice: 'Confirmando pagamento e ativando seu plano...',
     sandboxNotConfiguredNotice: () =>
-      'Os pagamentos online estão temporariamente desativados enquanto configuramos o novo provedor de pagamentos.',
+      'Os pagamentos online para este plano ainda não estão configurados no servidor. Conclua a configuração do Creem e tente novamente.',
     getPlanPendingNotice: (planName) =>
       `Os pagamentos online para o ${planName} estão temporariamente pausados enquanto configuramos o novo provedor de pagamentos.`,
     scrollPrevAria: 'Ver planos anteriores',

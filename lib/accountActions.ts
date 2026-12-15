@@ -62,6 +62,7 @@ import {
   invalidateCoreCatalogCache,
   markExternalServerActiveForKeyHashes,
 } from './supabaseServer.ts';
+import { cancelAllCreemSubscriptionsForDeletedAccount } from './creemBilling.ts';
 
 function createAuthenticatedUserClient(accessToken: string) {
   const { url, key } = getSupabaseServerConfig();
@@ -1242,6 +1243,9 @@ export async function permanentlyDeleteUserAccount(
     planTier !== 'free' ||
     hasImageBankPlusAccess(authUser.email, authUser.appMetadata) ||
     isAdminTestEmail(authUser.email);
+
+  // 0. Cancel any active Creem subscription immediately so deleted users are never billed again
+  await cancelAllCreemSubscriptionsForDeletedAccount(authUser);
 
   // 1. Delete all R2 media owned by this user
   const deletedR2Count = await deleteImagesFromR2(r2Keys);

@@ -1,8 +1,9 @@
 import type { ServerResponse } from 'node:http';
 import {
-  resolveUserPlanTier,
-  verifySupabaseBearerUser,
-} from '../../lib/planLimits.ts';
+  buildBillingStatusResponse,
+  reconcileCreemSubscriptionIfNeeded,
+} from '../../lib/creemBilling.ts';
+import { verifySupabaseBearerUser } from '../../lib/planLimits.ts';
 import {
   applyBillingCorsHeaders,
   sendJsonResponse,
@@ -30,19 +31,10 @@ export default async function handler(
     });
   }
 
-  const planTier = resolveUserPlanTier(authUser.email, authUser.appMetadata);
-
-  return sendJsonResponse(res, 200, {
-    ok: true,
-    planTier,
-    billingStatus: null,
-    hasCustomerPortal: false,
-    hasActiveSubscription: false,
-    subscriptionId: null,
-    scheduledCancelAt: null,
-    scheduledPlanTier: null,
-    scheduledCardId: null,
-    scheduledEffectiveAt: null,
-    currentPeriodEnd: null,
-  });
+  const syncedUser = await reconcileCreemSubscriptionIfNeeded(authUser);
+  return sendJsonResponse(
+    res,
+    200,
+    buildBillingStatusResponse(syncedUser.email, syncedUser.appMetadata),
+  );
 }
