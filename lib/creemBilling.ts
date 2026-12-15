@@ -149,16 +149,23 @@ export function isPaidPlanCardId(value: unknown): value is PaidPlanCardId {
   );
 }
 
+function normalizeProductIdValue(raw: string): string {
+  const clean = raw.trim();
+  if (!clean) return '';
+  const match = clean.match(/\b(prod_[A-Za-z0-9_-]+)\b/);
+  return match ? match[1] : clean;
+}
+
 function getProductIdForTier(tier: PaidPlanTier): string {
   switch (tier) {
     case 'plus':
-      return getUsableEnv('CREEM_PRODUCT_PLUS');
+      return normalizeProductIdValue(getUsableEnv('CREEM_PRODUCT_PLUS'));
     case 'plus_max':
-      return getUsableEnv('CREEM_PRODUCT_PLUS_MAX');
+      return normalizeProductIdValue(getUsableEnv('CREEM_PRODUCT_PLUS_MAX'));
     case 'pro':
-      return getUsableEnv('CREEM_PRODUCT_PRO');
+      return normalizeProductIdValue(getUsableEnv('CREEM_PRODUCT_PRO'));
     case 'pro_max':
-      return getUsableEnv('CREEM_PRODUCT_PRO_MAX');
+      return normalizeProductIdValue(getUsableEnv('CREEM_PRODUCT_PRO_MAX'));
   }
 }
 
@@ -386,9 +393,24 @@ async function creemApiRequest<T = Record<string, unknown>>(
 
     if (!response.ok) {
       const rec = asRecord(parsed);
+      const rawMessages = Array.isArray(rec?.message)
+        ? rec.message
+            .filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+            .map((item) => item.trim())
+            .join('; ')
+        : '';
       const upstreamMsg =
+        rawMessages ||
         readStringField(rec, 'message', 'error', 'detail') ||
         `Error HTTP ${response.status} en Creem.`;
+      console.error('[creemBilling] API error', {
+        method,
+        apiPath,
+        env: resolveCreemEnvironment(),
+        status: response.status,
+        traceId: readStringField(rec, 'trace_id', 'traceId'),
+        message: upstreamMsg,
+      });
       return {
         ok: false,
         status: response.status >= 400 && response.status < 500 ? response.status : 502,
@@ -640,11 +662,21 @@ export async function createCreemCheckoutSession(
     },
   };
 
-  const result = await creemApiRequest<Record<string, unknown>>(
+  let result = await creemApiRequest<Record<string, unknown>>(
     'POST',
     '/checkouts',
     requestBody,
   );
+  if (!result.ok && activeSameEnv?.customerId && authUser.email) {
+    result = await creemApiRequest<Record<string, unknown>>(
+      'POST',
+      '/checkouts',
+      {
+        ...requestBody,
+        customer: { email: authUser.email },
+      },
+    );
+  }
   if (!result.ok) {
     return result;
   }
