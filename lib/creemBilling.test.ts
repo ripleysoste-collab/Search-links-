@@ -63,6 +63,10 @@ test('resolveCreemEnvironment detects test vs production from API key prefix and
     assert.equal(resolveCreemEnvironment(), 'production');
   });
 
+  withEnv({ CREEM_API_KEY: 'creem_prod_key_without_live_prefix', CREEM_ENV: undefined }, () => {
+    assert.equal(resolveCreemEnvironment(), 'production');
+  });
+
   withEnv({ CREEM_API_KEY: 'creem_live_xyz', CREEM_ENV: 'test' }, () => {
     assert.equal(resolveCreemEnvironment(), 'test');
   });

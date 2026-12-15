@@ -98,10 +98,17 @@ export function resolveCreemEnvironment(): CreemEnvironment {
     return 'test';
   }
   const apiKey = getUsableEnv('CREEM_API_KEY').toLowerCase();
-  if (apiKey.startsWith('creem_live_') || apiKey.startsWith('ck_live_')) {
-    return 'production';
+  if (!apiKey) {
+    return 'test';
   }
-  return 'test';
+  if (
+    apiKey.startsWith('creem_test_') ||
+    apiKey.startsWith('ck_test_') ||
+    apiKey.startsWith('test_')
+  ) {
+    return 'test';
+  }
+  return 'production';
 }
 
 export function getCreemApiBaseUrl(): string {
