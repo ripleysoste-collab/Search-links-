@@ -821,19 +821,37 @@ export async function fetchUserActiveDbImageCount(
         },
       },
     });
-    const { data, error } = await userClient
-      .from('servicios')
-      .select('item_count')
-      .eq('user_id', user.userId);
+    const [servicesRes, productsRes] = await Promise.all([
+      userClient
+        .from('servicios')
+        .select('item_count')
+        .eq('user_id', user.userId),
+      userClient
+        .from('servicio_productos')
+        .select('id', { count: 'exact', head: true })
+        .eq('user_id', user.userId),
+    ]);
 
-    if (error || !Array.isArray(data)) return 0;
-    return data.reduce((sum, row) => {
-      const count =
-        typeof row?.item_count === 'number' && Number.isFinite(row.item_count)
-          ? Math.max(0, Math.trunc(row.item_count))
-          : 0;
-      return sum + count;
-    }, 0);
+    const itemCountSum =
+      !servicesRes.error && Array.isArray(servicesRes.data)
+        ? servicesRes.data.reduce((sum, row) => {
+            const count =
+              typeof row?.item_count === 'number' &&
+              Number.isFinite(row.item_count)
+                ? Math.max(0, Math.trunc(row.item_count))
+                : 0;
+            return sum + count;
+          }, 0)
+        : 0;
+
+    const actualProductsCount =
+      !productsRes.error &&
+      typeof productsRes.count === 'number' &&
+      Number.isFinite(productsRes.count)
+        ? Math.max(0, Math.trunc(productsRes.count))
+        : 0;
+
+    return Math.max(itemCountSum, actualProductsCount);
   } catch {
     return 0;
   }

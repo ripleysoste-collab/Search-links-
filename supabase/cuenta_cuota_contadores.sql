@@ -185,6 +185,7 @@ REVOKE ALL ON FUNCTION public.get_my_account_quota_counters() FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.get_my_account_quota_counters() TO authenticated;
 
 -- 2. Sincronizar el total consumido de imágenes de la cuenta autenticada (dispara Realtime)
+--    Recalcula autoritativamente el total mínimo desde la BD para impedir manipulación a la baja vía RPC directa.
 CREATE OR REPLACE FUNCTION public.sync_my_quota_images_total(
   p_images_consumed integer
 )
@@ -195,7 +196,15 @@ SET search_path = public, auth
 AS $$
 DECLARE
   v_uid uuid := auth.uid();
-  v_consumed integer := GREATEST(0, coalesce(p_images_consumed, 0));
+  v_requested integer := GREATEST(0, coalesce(p_images_consumed, 0));
+  v_sum_items integer := 0;
+  v_count_prods integer := 0;
+  v_active_images integer := 0;
+  v_carried_free integer := 0;
+  v_email text := '';
+  v_raw_plan text := '';
+  v_authoritative integer := 0;
+  v_consumed integer := 0;
   v_base_edits integer := 0;
   v_next_images integer := 0;
   v_next_edits integer := 0;
@@ -204,6 +213,37 @@ BEGIN
     RAISE EXCEPTION 'No autorizado';
   END IF;
 
+  SELECT COALESCE(SUM(GREATEST(item_count, 0)), 0)::integer
+    INTO v_sum_items
+  FROM public.servicios
+  WHERE user_id = v_uid;
+
+  SELECT COUNT(*)::integer
+    INTO v_count_prods
+  FROM public.servicio_productos p
+  WHERE p.user_id = v_uid;
+
+  v_active_images := GREATEST(v_sum_items, v_count_prods);
+
+  SELECT
+    lower(trim(coalesce(u.email, ''))),
+    lower(trim(coalesce(u.raw_app_meta_data ->> 'plan', u.raw_app_meta_data ->> 'tier', '')))
+    INTO v_email, v_raw_plan
+  FROM auth.users u
+  WHERE u.id = v_uid
+  LIMIT 1;
+
+  IF (v_raw_plan = '' OR v_raw_plan IN ('free', 'gratuito'))
+     AND to_regclass('public.uso_historico_cuentas') IS NOT NULL
+     AND v_email <> '' THEN
+    SELECT COALESCE(MAX(free_images_used), 0)::integer
+      INTO v_carried_free
+    FROM public.uso_historico_cuentas
+    WHERE email_hash = public.compute_email_hash(v_email);
+  END IF;
+
+  v_authoritative := GREATEST(0, v_active_images + v_carried_free);
+  v_consumed := GREATEST(v_authoritative, v_requested);
   v_base_edits := public.compute_user_historical_edits_count(v_uid);
 
   INSERT INTO public.cuenta_cuota_contadores AS c (

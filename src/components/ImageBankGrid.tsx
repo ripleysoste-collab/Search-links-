@@ -1,5 +1,4 @@
-import { Bookmark, Check, Crown, Loader2, X } from 'lucide-react';
-import { motion, useReducedMotion } from 'motion/react';
+import { Bookmark, Check, Loader2, X } from 'lucide-react';
 import type { ImageBankImageItem } from '../lib/imageBankClient';
 import { useI18n } from '../lib/i18n';
 
@@ -10,10 +9,6 @@ interface ImageBankResultsGridProps {
   hasSearched: boolean;
   error: string | null;
   onToggleSave: (item: ImageBankImageItem) => void;
-  onGenerateAi: () => void;
-  isGeneratingAi: boolean;
-  generatedAiImage: ImageBankImageItem | null;
-  hasPlusAccess?: boolean;
   variant: 'desktop' | 'mobile';
 }
 
@@ -24,14 +19,9 @@ export function ImageBankResultsGrid({
   hasSearched,
   error,
   onToggleSave,
-  onGenerateAi,
-  isGeneratingAi,
-  generatedAiImage,
-  hasPlusAccess = false,
   variant,
 }: ImageBankResultsGridProps) {
   const { t } = useI18n();
-  const shouldReduceMotion = useReducedMotion();
 
   if (isSearching) {
     return (
@@ -65,7 +55,7 @@ export function ImageBankResultsGrid({
     );
   }
 
-  if (!hasSearched && items.length === 0 && !generatedAiImage) {
+  if (!hasSearched && items.length === 0) {
     return null;
   }
 
@@ -78,104 +68,6 @@ export function ImageBankResultsGrid({
             : 'grid grid-cols-2 sm:grid-cols-3 gap-2.5'
         }
       >
-        {generatedAiImage ? (
-          <motion.div
-            key={generatedAiImage.id}
-            layout={!shouldReduceMotion}
-            initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0.85, scale: 0.97 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={{
-              duration: shouldReduceMotion ? 0 : 0.34,
-              ease: [0.22, 1, 0.36, 1],
-            }}
-            className="col-span-2 group relative rounded-2xl overflow-hidden bg-slate-100 border border-slate-200/85 shadow-[0_6px_20px_-8px_rgba(15,23,42,0.16)]"
-          >
-            <button
-              type="button"
-              onClick={() => onToggleSave(generatedAiImage)}
-              aria-pressed={savedIds.has(generatedAiImage.id)}
-              aria-label={
-                savedIds.has(generatedAiImage.id)
-                  ? t.imageBank.unsaveImageAria(generatedAiImage.alt)
-                  : t.imageBank.saveImageAria(generatedAiImage.alt)
-              }
-              className="block w-full aspect-[2/1] overflow-hidden cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
-            >
-              <img
-                src={generatedAiImage.previewUrl}
-                alt={generatedAiImage.alt}
-                className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
-              />
-              <span
-                aria-hidden="true"
-                className={`absolute top-2.5 right-2.5 w-7 h-7 rounded-full flex items-center justify-center transition-all duration-150 shadow-sm ${
-                  savedIds.has(generatedAiImage.id)
-                    ? 'bg-slate-950 text-white scale-100'
-                    : 'bg-white/85 text-slate-700 opacity-90 group-hover:opacity-100'
-                }`}
-              >
-                {savedIds.has(generatedAiImage.id) ? (
-                  <Check className="w-3.5 h-3.5 stroke-[2.5]" />
-                ) : (
-                  <Bookmark className="w-3.5 h-3.5" />
-                )}
-              </span>
-            </button>
-
-            <div className="px-3 py-1.5 bg-white/95 backdrop-blur-sm flex items-center justify-between gap-2 text-[10px] text-slate-600">
-              <span className="truncate font-medium text-slate-800">
-                {generatedAiImage.alt}
-              </span>
-              <span className="shrink-0 text-blue-600 font-semibold">
-                {savedIds.has(generatedAiImage.id)
-                  ? `${generatedAiImage.author} · ${t.imageBank.generatedAutoSavedBadge}`
-                  : generatedAiImage.author}
-              </span>
-            </div>
-          </motion.div>
-        ) : (
-          <motion.button
-            key="image-bank-generate-ai-tile"
-            type="button"
-            layout={!shouldReduceMotion}
-            onClick={onGenerateAi}
-            disabled={isGeneratingAi}
-            aria-busy={isGeneratingAi}
-            className="group relative flex flex-col rounded-2xl overflow-hidden bg-slate-50/90 hover:bg-slate-100/90 border border-slate-200/90 shadow-[0_4px_14px_-6px_rgba(15,23,42,0.1)] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 cursor-pointer disabled:cursor-wait text-center"
-          >
-            <div className="w-full aspect-[4/3] flex flex-col items-center justify-center px-3">
-              {isGeneratingAi ? (
-                <>
-                  <Loader2
-                    className="w-6 h-6 text-blue-600 animate-spin"
-                    aria-hidden="true"
-                  />
-                  <span className="mt-2 text-[11px] font-medium text-slate-600">
-                    {t.imageBank.generatingAiLabel}
-                  </span>
-                </>
-              ) : (
-                <>
-                  <span className="text-[13px] font-semibold tracking-tight text-slate-900 group-hover:text-black">
-                    {t.imageBank.generateCardTitle}
-                  </span>
-                  {!hasPlusAccess && (
-                    <Crown
-                      className="w-3.5 h-3.5 text-amber-500 mt-1.5"
-                      aria-label={t.menu.premiumFeatureIconAria}
-                    />
-                  )}
-                </>
-              )}
-            </div>
-            <div
-              aria-hidden="true"
-              className="w-full px-2.5 py-1.5 bg-white/95 border-t border-slate-100/80 text-[10px] text-transparent select-none"
-            >
-              IA
-            </div>
-          </motion.button>
-        )}
 
         {items.map((item) => {
           const isSaved = savedIds.has(item.id);
@@ -242,7 +134,7 @@ export function ImageBankResultsGrid({
         })}
       </div>
 
-      {hasSearched && items.length === 0 && !generatedAiImage && (
+      {hasSearched && items.length === 0 && (
         <p
           role="status"
           className={`px-4 py-2 rounded-2xl text-xs font-medium text-center ${

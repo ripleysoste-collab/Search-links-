@@ -159,11 +159,6 @@ export interface TranslationDictionary {
     unsaveImageAria: (alt: string) => string;
     removeSavedAria: (alt: string) => string;
     cooldownNotice: (waitText: string) => string;
-    generateCardTitle: string;
-    generateCardPlusBadge: string;
-    generatingAiLabel: string;
-    plusRequiredNotice: string;
-    generatedAutoSavedBadge: string;
     turnstileTitle: string;
     turnstileGuestHint: string;
     turnstileUserHint: string;
@@ -1131,11 +1126,6 @@ const ES_DICTIONARY: TranslationDictionary = {
     removeSavedAria: (alt) => `Eliminar de Guardado: ${alt}`,
     cooldownNotice: (waitText) =>
       `Prohibido saturar servidores ajenos. Espera ${waitText}`,
-    generateCardTitle: 'Generar con IA',
-    generateCardPlusBadge: 'Función premium',
-    generatingAiLabel: 'Generando con IA...',
-    plusRequiredNotice: 'Es una función premium.',
-    generatedAutoSavedBadge: 'Guardado',
     turnstileTitle: 'Verificación humana rápida',
     turnstileGuestHint: 'Confirma que eres una persona para proteger el banco público.',
     turnstileUserHint: 'Solo se te pedirá esta verificación una vez cada 24 horas en tu cuenta.',
@@ -2127,7 +2117,6 @@ const ES_DICTIONARY: TranslationDictionary = {
         '2 ediciones de imagen de prueba/mes',
         'Mi tienda, API Key y exportación JSON/ZIP',
         'Banco público: 1 búsqueda cada 3 min',
-        'Generar imágenes con IA: no incluido (desde Plus)',
         'BotVex IA: 5 consultas/día',
       ],
     },
@@ -2146,7 +2135,6 @@ const ES_DICTIONARY: TranslationDictionary = {
         'Conecta tu servidor incluido (peticiones ilimitadas + sync)',
         'Modo Agencia, Mi tienda y seguridad rápida HMAC',
         'Banco público: 8 búsquedas/min',
-        'Generar imágenes con IA: 3 imágenes/día',
         'BotVex IA: 20 consultas/día',
         'Exportación PDF de tráfico, JSON y ZIP completo',
       ],
@@ -2166,7 +2154,6 @@ const ES_DICTIONARY: TranslationDictionary = {
         'Conecta tu servidor incluido (peticiones ilimitadas + sync)',
         'Modo Agencia, Mi tienda y seguridad rápida HMAC',
         'Banco público: 15 búsquedas/min',
-        'Generar imágenes con IA: 8 imágenes/día',
         'BotVex IA: 50 consultas/día',
         'Exportación PDF de tráfico, JSON y ZIP completo',
       ],
@@ -2186,7 +2173,6 @@ const ES_DICTIONARY: TranslationDictionary = {
         'Conecta tu servidor incluido (peticiones ilimitadas + sync)',
         'Modo Agencia, Mi tienda y seguridad rápida HMAC',
         'Banco público: 20 búsquedas/min',
-        'Generar imágenes con IA: 15 imágenes/día',
         'BotVex IA: 120 consultas/día',
         'Exportación PDF de tráfico, JSON y ZIP completo',
       ],
@@ -2206,7 +2192,6 @@ const ES_DICTIONARY: TranslationDictionary = {
         'Conecta tu servidor incluido (peticiones ilimitadas + sync)',
         'Modo Agencia, Mi tienda y seguridad rápida HMAC',
         'Banco público: 30 búsquedas/min',
-        'Generar imágenes con IA: 30 imágenes/día',
         'BotVex IA: 250 consultas/día',
         'Exportación PDF de tráfico, JSON y ZIP completo',
       ],
@@ -2547,11 +2532,6 @@ const EN_DICTIONARY: TranslationDictionary = {
     removeSavedAria: (alt) => `Remove from Saved: ${alt}`,
     cooldownNotice: (waitText) =>
       `Do not overload external servers. Wait ${waitText}`,
-    generateCardTitle: 'Generate with AI',
-    generateCardPlusBadge: 'Premium feature',
-    generatingAiLabel: 'Generating with AI...',
-    plusRequiredNotice: 'This is a premium feature.',
-    generatedAutoSavedBadge: 'Saved',
     turnstileTitle: 'Quick human check',
     turnstileGuestHint: 'Confirm you are human to protect the public image bank.',
     turnstileUserHint: 'Your signed-in account will only see this check once every 24 hours.',
@@ -3544,7 +3524,6 @@ const EN_DICTIONARY: TranslationDictionary = {
         '2 trial image edits/mo',
         'My store, API Key & JSON/ZIP exports',
         'Public bank: 1 search every 3 min',
-        'AI image generation: not included (from Plus)',
         'BotVex IA: 5 queries/day',
       ],
     },
@@ -3563,7 +3542,6 @@ const EN_DICTIONARY: TranslationDictionary = {
         'Connect your server included (unlimited requests + sync)',
         'Agency Mode, My store & HMAC fast security',
         'Public bank: 8 searches/min',
-        'AI image generation: 3 images/day',
         'BotVex IA: 20 queries/day',
         'Full PDF traffic reports, JSON & ZIP exports',
       ],
@@ -3583,7 +3561,6 @@ const EN_DICTIONARY: TranslationDictionary = {
         'Connect your server included (unlimited requests + sync)',
         'Agency Mode, My store & HMAC fast security',
         'Public bank: 15 searches/min',
-        'AI image generation: 8 images/day',
         'BotVex IA: 50 queries/day',
         'Full PDF traffic reports, JSON & ZIP exports',
       ],
@@ -3603,7 +3580,6 @@ const EN_DICTIONARY: TranslationDictionary = {
         'Connect your server included (unlimited requests + sync)',
         'Agency Mode, My store & HMAC fast security',
         'Public bank: 20 searches/min',
-        'AI image generation: 15 images/day',
         'BotVex IA: 120 queries/day',
         'Full PDF traffic reports, JSON & ZIP exports',
       ],
@@ -3623,7 +3599,6 @@ const EN_DICTIONARY: TranslationDictionary = {
         'Connect your server included (unlimited requests + sync)',
         'Agency Mode, My store & HMAC fast security',
         'Public bank: 30 searches/min',
-        'AI image generation: 30 images/day',
         'BotVex IA: 250 queries/day',
         'Full PDF traffic reports, JSON & ZIP exports',
       ],
@@ -3964,11 +3939,6 @@ const PT_DICTIONARY: TranslationDictionary = {
     removeSavedAria: (alt) => `Remover de Salvos: ${alt}`,
     cooldownNotice: (waitText) =>
       `Proibido sobrecarregar servidores externos. Aguarde ${waitText}`,
-    generateCardTitle: 'Gerar com IA',
-    generateCardPlusBadge: 'Recurso premium',
-    generatingAiLabel: 'Gerando com IA...',
-    plusRequiredNotice: 'Este é um recurso premium.',
-    generatedAutoSavedBadge: 'Salvo',
     turnstileTitle: 'Verificação humana rápida',
     turnstileGuestHint: 'Confirme que você é humano para proteger o banco público.',
     turnstileUserHint: 'Com sua conta conectada, isso aparece apenas uma vez a cada 24 horas.',
@@ -4963,7 +4933,6 @@ const PT_DICTIONARY: TranslationDictionary = {
         '2 edições de imagem de teste/mês',
         'Minha loja, API Key e exportação JSON/ZIP',
         'Banco público: 1 busca a cada 3 min',
-        'Gerar imagens com IA: não incluído (a partir do Plus)',
         'BotVex IA: 5 consultas/dia',
       ],
     },
@@ -4982,7 +4951,6 @@ const PT_DICTIONARY: TranslationDictionary = {
         'Conecte seu servidor incluído (ilimitado + sync)',
         'Modo Agência, Minha loja e segurança rápida HMAC',
         'Banco público: 8 buscas/min',
-        'Gerar imagens com IA: 3 imagens/dia',
         'BotVex IA: 20 consultas/dia',
         'Exportação PDF de tráfego, JSON e ZIP completo',
       ],
@@ -5002,7 +4970,6 @@ const PT_DICTIONARY: TranslationDictionary = {
         'Conecte seu servidor incluído (ilimitado + sync)',
         'Modo Agência, Minha loja e segurança rápida HMAC',
         'Banco público: 15 buscas/min',
-        'Gerar imagens com IA: 8 imagens/dia',
         'BotVex IA: 50 consultas/dia',
         'Exportação PDF de tráfego, JSON e ZIP completo',
       ],
@@ -5022,7 +4989,6 @@ const PT_DICTIONARY: TranslationDictionary = {
         'Conecte seu servidor incluído (ilimitado + sync)',
         'Modo Agência, Minha loja e segurança rápida HMAC',
         'Banco público: 20 buscas/min',
-        'Gerar imagens com IA: 15 imagens/dia',
         'BotVex IA: 120 consultas/dia',
         'Exportação PDF de tráfego, JSON e ZIP completo',
       ],
@@ -5042,7 +5008,6 @@ const PT_DICTIONARY: TranslationDictionary = {
         'Conecte seu servidor incluído (ilimitado + sync)',
         'Modo Agência, Minha loja e segurança rápida HMAC',
         'Banco público: 30 buscas/min',
-        'Gerar imagens com IA: 30 imagens/dia',
         'BotVex IA: 250 consultas/dia',
         'Exportação PDF de tráfego, JSON e ZIP completo',
       ],

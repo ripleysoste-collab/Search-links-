@@ -559,14 +559,14 @@ const PLANS_META: RouteSeoMeta = {
 };
 
 const IMAGE_BANK_META: RouteSeoMeta = {
-  title: 'Free Studio Product Image Bank & AI — BotVex API',
+  title: 'Free Studio Product Image Bank — BotVex API',
   description:
-    'Search royalty-free stock product photos and generate custom WebP studio visuals powered by Cloudflare Flux inside BotVex API—ready for any bot endpoint.',
+    'Search royalty-free stock product photos from Pexels and Pixabay inside BotVex API and save catalog visuals directly for your bot endpoints.',
   keywords: [
     'free product image bank',
-    'AI studio product generator',
+    'stock product photos',
     'royalty-free catalog photos',
-    'Cloudflare Flux product images',
+    'ecommerce catalog media',
   ],
   canonicalPath: '/banco-publico',
   ogImagePath: OG_IMAGES.catalog.path,

@@ -2,7 +2,7 @@ import { resolveApiUrl } from './apiConfig';
 import { getSupabaseAccessToken } from './supabaseClient';
 import { seedTurnstileConfigCache } from './turnstileClient';
 
-export type ImageBankProvider = 'pixabay' | 'pexels' | 'flux';
+export type ImageBankProvider = 'pixabay' | 'pexels';
 
 export interface ImageBankImageItem {
   id: string;
@@ -228,66 +228,4 @@ export async function fetchImageBankAccessStatus(): Promise<{
     turnstileSiteKey,
     turnstileVerifiedForUser: Boolean(payload?.turnstileVerifiedForUser),
   };
-}
-
-export async function generateAiImageFromPrompt(
-  prompt: string,
-  signal?: AbortSignal,
-  turnstileToken?: string | null,
-): Promise<ImageBankImageItem> {
-  const clean = prompt.trim();
-  if (!clean) {
-    throw new ImageBankClientError('Prompt is required.', { status: 400 });
-  }
-
-  const token = await getSupabaseAccessToken().catch(() => null);
-  const headers: Record<string, string> = {
-    'Content-Type': 'application/json',
-  };
-  if (token) {
-    headers.Authorization = `Bearer ${token}`;
-  }
-  if (turnstileToken && turnstileToken.trim()) {
-    headers['X-Turnstile-Token'] = turnstileToken.trim();
-  }
-
-  const response = await fetch(resolveApiUrl('/api/image-bank/generate'), {
-    method: 'POST',
-    credentials: 'include',
-    cache: 'no-store',
-    headers,
-    body: JSON.stringify({ prompt: clean }),
-    signal,
-  });
-
-  const payload = (await response.json().catch(() => ({}))) as {
-    ok?: boolean;
-    error?: string;
-    plusRequired?: boolean;
-    dailyLimitReached?: boolean;
-    notConfigured?: boolean;
-    turnstileRequired?: boolean;
-    botDetected?: boolean;
-    item?: ImageBankImageItem;
-  };
-
-  if (!response.ok || !payload?.item) {
-    const isTurnstileRequired = Boolean(payload?.turnstileRequired);
-    throw new ImageBankClientError(
-      payload?.error || 'Failed to generate AI image',
-      {
-        plusRequired:
-          !isTurnstileRequired &&
-          (Boolean(payload?.plusRequired) || response.status === 403),
-        dailyLimitReached:
-          Boolean(payload?.dailyLimitReached) || response.status === 429,
-        notConfigured: Boolean(payload?.notConfigured),
-        turnstileRequired: isTurnstileRequired,
-        botDetected: Boolean(payload?.botDetected),
-        status: response.status,
-      },
-    );
-  }
-
-  return payload.item;
 }

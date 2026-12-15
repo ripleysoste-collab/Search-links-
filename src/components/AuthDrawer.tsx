@@ -605,7 +605,7 @@ export function AuthDrawer({ open, onClose, onOpenLegalDoc }: AuthDrawerProps) {
                 type="button"
                 onClick={onClose}
                 aria-label={t.auth.closePanelAria}
-                className="w-10 h-10 lg:w-9 lg:h-9 rounded-full flex items-center justify-center text-slate-500 hover:text-slate-950 hover:bg-slate-950/[0.06] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 cursor-pointer"
+                className="w-10 h-10 lg:w-9 lg:h-9 rounded-full flex items-center justify-center bg-white/85 lg:bg-transparent backdrop-blur-sm lg:backdrop-blur-none border border-white/90 lg:border-transparent shadow-[0_6px_16px_-6px_rgba(15,23,42,0.18)] lg:shadow-none text-slate-800 lg:text-slate-500 hover:text-slate-950 hover:bg-white lg:hover:bg-slate-950/[0.06] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 cursor-pointer"
               >
                 <X className="w-4.5 h-4.5" aria-hidden="true" />
               </button>

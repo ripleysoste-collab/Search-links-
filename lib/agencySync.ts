@@ -17,6 +17,7 @@ import {
   safeFetch,
 } from './urlSafety.ts';
 import { pushServerNotification } from './serverNotificationsFeed.ts';
+import { sanitizePublicErrorMessage } from './errorSanitizer.ts';
 
 export interface AgencySyncFallbackProduct {
   id?: string;
@@ -652,8 +653,10 @@ export async function executeAgencyServerSync(
     return successResult;
   } catch (err) {
     const durationMs = Math.max(1, Date.now() - startedAt);
-    const detail =
-      err instanceof Error ? err.message : 'No se pudo conectar con tu servidor.';
+    const detail = sanitizePublicErrorMessage(
+      err,
+      'No se pudo conectar con tu servidor.',
+    );
     return {
       ok: false,
       status: 502,

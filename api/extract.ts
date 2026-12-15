@@ -1,6 +1,8 @@
-import type { IncomingMessage, ServerResponse } from 'node:http';
+import type { ServerResponse } from 'node:http';
 import { isBlockedPolicyDomain } from '../lib/blockedDomains.ts';
+import { sanitizePublicErrorMessage } from '../lib/errorSanitizer.ts';
 import { extractImagesFromUrl } from '../lib/extractor.ts';
+import { ResourceBusyError } from '../lib/resourceLimiter.ts';
 import {
   consumeExtractIpBurstLimit,
   consumeExtractUserRateLimit,
@@ -17,9 +19,13 @@ import {
   resolveUserPlanTier,
   verifySupabaseBearerUser,
 } from '../lib/planLimits.ts';
+import {
+  PayloadTooLargeError,
+  readBoundedJsonRequestBody,
+  type VercelLikeRequest as BaseVercelLikeRequest,
+} from '../lib/vercelHttp.ts';
 
-interface VercelLikeRequest extends IncomingMessage {
-  body?: unknown;
+interface VercelLikeRequest extends BaseVercelLikeRequest {
   query?: Record<string, string | string[] | undefined>;
 }
 
@@ -32,35 +38,14 @@ function sendJson(res: VercelLikeResponse, statusCode: number, payload: unknown)
   res.statusCode = statusCode;
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
   res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
   res.end(JSON.stringify(payload));
 }
 
-async function readRequestBody(req: VercelLikeRequest): Promise<Record<string, unknown>> {
-  if (req.body && typeof req.body === 'object') {
-    return req.body as Record<string, unknown>;
-  }
-  if (typeof req.body === 'string') {
-    try {
-      return JSON.parse(req.body) as Record<string, unknown>;
-    } catch {
-      return {};
-    }
-  }
-
-  const chunks: Uint8Array[] = [];
-  for await (const chunk of req) {
-    chunks.push(typeof chunk === 'string' ? Buffer.from(chunk) : chunk);
-  }
-  const raw = Buffer.concat(chunks).toString('utf8').trim();
-  if (!raw) return {};
-  try {
-    return JSON.parse(raw) as Record<string, unknown>;
-  } catch {
-    return {};
-  }
-}
-
 export default async function handler(req: VercelLikeRequest, res: VercelLikeResponse) {
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+
   if (req.method === 'GET') {
     const authUser = await verifySupabaseBearerUser(req.headers);
     const status = inspectGuestExtractStatus(
@@ -83,9 +68,46 @@ export default async function handler(req: VercelLikeRequest, res: VercelLikeRes
   }
 
   try {
-    const body = await readRequestBody(req);
-    const rawUrl = typeof body.url === 'string' ? body.url : '';
-    if (isBlockedPolicyDomain(rawUrl).blocked) {
+    let body: Record<string, unknown>;
+    try {
+      body = await readBoundedJsonRequestBody(req, 128 * 1024);
+    } catch (err) {
+      if (err instanceof PayloadTooLargeError) {
+        return sendJson(res, 413, {
+          error: 'El cuerpo de la petición excede el límite permitido (128 KB).',
+        });
+      }
+      throw err;
+    }
+    const rawUrl = typeof body.url === 'string' ? body.url.trim() : '';
+    if (!rawUrl || rawUrl.length > 2048 || /[\s\u0000-\u001f\u007f]/.test(rawUrl)) {
+      return sendJson(res, 400, {
+        error: 'Ingresa una URL válida (http o https).',
+      });
+    }
+
+    let parsedExtractUrl: URL;
+    try {
+      parsedExtractUrl = new URL(
+        /^https?:\/\//i.test(rawUrl) ? rawUrl : `https://${rawUrl}`,
+      );
+    } catch {
+      return sendJson(res, 400, {
+        error: 'Ingresa una URL válida (http o https).',
+      });
+    }
+
+    if (
+      (parsedExtractUrl.protocol !== 'http:' &&
+        parsedExtractUrl.protocol !== 'https:') ||
+      !parsedExtractUrl.hostname
+    ) {
+      return sendJson(res, 400, {
+        error: 'Ingresa una URL válida (http o https).',
+      });
+    }
+
+    if (isBlockedPolicyDomain(parsedExtractUrl.href).blocked) {
       return sendJson(res, 403, {
         policyBlocked: true,
         error: 'Este dominio viola nuestras políticas de contenido',
@@ -160,7 +182,7 @@ export default async function handler(req: VercelLikeRequest, res: VercelLikeRes
       ? `user:${authUser.userId}`
       : `ip:${clientIp}`;
 
-    const result = await extractImagesFromUrl(rawUrl, {
+    const result = await extractImagesFromUrl(parsedExtractUrl.href, {
       maxResults,
       ownerKey: extractOwnerKey,
     });
@@ -179,14 +201,24 @@ export default async function handler(req: VercelLikeRequest, res: VercelLikeRes
       planTier: extractPlanTier,
     });
   } catch (err) {
+    if (err instanceof ResourceBusyError) {
+      res.setHeader('Retry-After', String(err.retryAfterSeconds));
+      return sendJson(res, err.status, {
+        rateLimited: true,
+        error: err.message,
+      });
+    }
     if (err instanceof PolicyBlockedDomainError) {
       return sendJson(res, 403, {
         policyBlocked: true,
         error: err.message,
       });
     }
-    const message =
-      err instanceof Error ? err.message : 'Ocurrió un error al analizar la página.';
-    return sendJson(res, 400, { error: message });
+    return sendJson(res, 400, {
+      error: sanitizePublicErrorMessage(
+        err,
+        'Ocurrió un error al analizar la página.',
+      ),
+    });
   }
 }

@@ -1,5 +1,9 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { isValidMediaKey, readImageFromR2 } from '../lib/r2Storage.ts';
+import {
+  getR2PublicBaseUrl,
+  isValidMediaKey,
+  openImageStreamFromR2,
+} from '../lib/r2Storage.ts';
 
 interface VercelLikeRequest extends IncomingMessage {
   query?: Record<string, string | string[] | undefined>;
@@ -31,16 +35,51 @@ export default async function handler(req: VercelLikeRequest, res: ServerRespons
     return;
   }
 
+  const publicBaseUrl = getR2PublicBaseUrl();
+  if (publicBaseUrl) {
+    res.statusCode = 302;
+    res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    res.setHeader('Location', `${publicBaseUrl}/${key}`);
+    res.end();
+    return;
+  }
+
   try {
-    const { buffer, contentType, etag } = await readImageFromR2(key);
-    res.statusCode = 200;
-    res.setHeader('Content-Type', contentType);
+    const ifNoneMatch =
+      typeof req.headers['if-none-match'] === 'string'
+        ? req.headers['if-none-match']
+        : undefined;
+    const media = await openImageStreamFromR2(key, { ifNoneMatch });
     res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
     res.setHeader('X-Content-Type-Options', 'nosniff');
-    if (etag) {
-      res.setHeader('ETag', etag);
+    res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
+    if (media.etag) {
+      res.setHeader('ETag', media.etag);
     }
-    res.end(buffer);
+    if (media.notModified) {
+      res.statusCode = 304;
+      res.end();
+      return;
+    }
+    res.statusCode = 200;
+    res.setHeader('Content-Type', media.contentType);
+    if (typeof media.contentLength === 'number') {
+      res.setHeader('Content-Length', String(media.contentLength));
+    }
+    res.on('close', () => {
+      if (!media.stream.destroyed) {
+        media.stream.destroy();
+      }
+    });
+    media.stream.on('error', () => {
+      if (!res.headersSent) {
+        res.statusCode = 404;
+        res.end('Media not found');
+      } else {
+        res.end();
+      }
+    });
+    media.stream.pipe(res);
   } catch {
     res.statusCode = 404;
     res.end('Media not found');

@@ -109,11 +109,8 @@ import {
 } from './lib/localeDetection.ts';
 import { fetchProxiedImage } from './lib/imageProxy.ts';
 import {
-  checkImageBankAiGenQuota,
   checkImageBankRateLimit,
-  consumeImageBankAiGenQuota,
   consumeImageBankRateLimit,
-  generateFluxImageWithCloudflare,
   hasImageBankPlusAccess,
   ImageBankConfigError,
   ImageBankUpstreamError,
@@ -778,105 +775,6 @@ async function startServer() {
       turnstileSiteKey: turnstileConfig.siteKey,
       turnstileVerifiedForUser,
     });
-  });
-
-  app.post('/api/image-bank/generate', async (req, res) => {
-    res.setHeader('Cache-Control', 'no-store');
-    const authUser = await verifySupabaseBearerUser(req.headers);
-    if (!authUser || !hasImageBankPlusAccess(authUser.email, authUser.appMetadata)) {
-      return res.status(403).json({
-        plusRequired: true,
-        error: 'Es una función premium.',
-      });
-    }
-
-    const prompt = typeof req.body?.prompt === 'string' ? req.body.prompt.trim() : '';
-    if (!prompt) {
-      return res.status(400).json({
-        error: 'Escribe una descripción primero para generar la imagen.',
-      });
-    }
-
-    const planTier = resolveUserPlanTier(authUser.email, authUser.appMetadata);
-    const isAdminAccount = isAdminTestEmail(authUser.email);
-    const aiQuota = checkImageBankAiGenQuota(
-      req.headers,
-      planTier,
-      isAdminAccount,
-      authUser.userId,
-    );
-    if (!aiQuota.allowed) {
-      return res.status(429).json({
-        ok: false,
-        quotaExceeded: true,
-        dailyLimitReached: true,
-        used: aiQuota.used,
-        limit: aiQuota.limit,
-        day: aiQuota.day,
-        error: `Has alcanzado el límite de ${aiQuota.limit} imágenes generadas con IA por día en tu plan ${getPlanDisplayName(planTier)}.`,
-      });
-    }
-
-    const turnstileAccess = await ensureImageBankTurnstileAccess({
-      headers: req.headers,
-      remoteAddress: req.socket?.remoteAddress,
-      authUser,
-    });
-    if (turnstileAccess.setCookieHeader) {
-      res.append('Set-Cookie', turnstileAccess.setCookieHeader);
-    }
-    if (!turnstileAccess.allowed) {
-      return res.status(turnstileAccess.status).json({
-        turnstileRequired: true,
-        botDetected: turnstileAccess.botDetected,
-        error: turnstileAccess.botDetected
-          ? 'La verificación humana detectó actividad inusual. Intenta nuevamente.'
-          : 'Completa la verificación humana antes de generar la imagen.',
-      });
-    }
-
-    try {
-      const item = await generateFluxImageWithCloudflare(prompt);
-      const consumedAi = consumeImageBankAiGenQuota(
-        req.headers,
-        planTier,
-        isAdminAccount,
-        authUser.userId,
-      );
-      if (consumedAi.cookieHeader) {
-        res.append('Set-Cookie', consumedAi.cookieHeader);
-      }
-      return res.json({
-        ok: true,
-        item,
-        dailyQuota: {
-          used: consumedAi.used,
-          limit: consumedAi.limit,
-          day: consumedAi.day,
-        },
-      });
-    } catch (err) {
-      if (err instanceof ImageBankConfigError) {
-        return res.status(503).json({
-          notConfigured: true,
-          error: 'La generación con IA no está disponible en este momento.',
-        });
-      }
-      if (err instanceof ImageBankUpstreamError) {
-        return res.status(err.status).json({
-          error: sanitizePublicErrorMessage(
-            err.message,
-            'No se pudo generar la imagen con IA.',
-          ),
-        });
-      }
-      return res.status(502).json({
-        error: sanitizePublicErrorMessage(
-          err,
-          'No se pudo generar la imagen con IA.',
-        ),
-      });
-    }
   });
 
   app.get('/api/media', async (req, res) => {

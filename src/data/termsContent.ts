@@ -15,7 +15,7 @@ export const TERMS_AND_CONDITIONS_CONTENT: Record<SupportedLocale, PrivacyPolicy
     tocHeading: 'Contenido del documento',
     mobileTocToggleLabel: 'Índice de secciones',
     leadSummary:
-      'Estos Términos y condiciones regulan el acceso y uso de la plataforma BotVex API (operada por Search Link Core), incluyendo la extracción de recursos web, la optimización y alojamiento multimedia, la generación automatizada de catálogos mediante inteligencia artificial, los endpoints de BotVex API y el asistente BotVex IA.',
+      'Estos Términos y condiciones regulan el acceso y uso de la plataforma BotVex API (operada por Search Link Core), incluyendo la extracción de recursos web, la optimización y alojamiento multimedia, la indexación automatizada de catálogos mediante análisis visual, los endpoints de BotVex API y el asistente BotVex IA.',
     sections: [
       {
         id: 'aceptacion-de-los-terminos',

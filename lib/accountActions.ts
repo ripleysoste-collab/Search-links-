@@ -1,5 +1,6 @@
 import type { IncomingHttpHeaders } from 'node:http';
 import { createClient } from '@supabase/supabase-js';
+import { sanitizePublicErrorMessage } from './errorSanitizer.ts';
 import { hasImageBankPlusAccess } from './imageBank.ts';
 import {
   clearUserEditQuotaMemory,
@@ -1590,7 +1591,10 @@ export async function getServiceTrafficLimitsForUser(
             return {
               ok: false,
               status: 500,
-              error: `No se pudo inicializar Seguridad rápida en Supabase: ${insertErr.message}`,
+              error: sanitizePublicErrorMessage(
+                insertErr.message,
+                'No se pudo inicializar Seguridad rápida en la base de datos.',
+              ),
             };
           }
 
@@ -1844,7 +1848,10 @@ export async function saveServiceTrafficLimitsForUser(
         return {
           ok: false,
           status: 500,
-          error: `No se pudieron guardar los límites en Supabase: ${upsertErr.message}`,
+          error: sanitizePublicErrorMessage(
+            upsertErr.message,
+            'No se pudieron guardar los límites de tráfico en este momento.',
+          ),
         };
       }
       // Graceful fallback to RAM if servicio_limites.sql hasn't been executed yet
@@ -1968,7 +1975,10 @@ export async function rotateQuickSecuritySecretForUser(
       return {
         ok: false,
         status: 500,
-        error: `No se pudo consultar Seguridad rápida en Supabase: ${fetchErr.message}`,
+        error: sanitizePublicErrorMessage(
+          fetchErr.message,
+          'No se pudo consultar Seguridad rápida en este momento.',
+        ),
       };
     }
 
@@ -1991,7 +2001,10 @@ export async function rotateQuickSecuritySecretForUser(
           return {
             ok: false,
             status: 500,
-            error: `No se pudo rotar la clave secreta en Supabase: ${updateErr.message}`,
+            error: sanitizePublicErrorMessage(
+              updateErr.message,
+              'No se pudo rotar la clave secreta en este momento.',
+            ),
           };
         }
       } else if (updatedRow) {
@@ -2023,7 +2036,10 @@ export async function rotateQuickSecuritySecretForUser(
           return {
             ok: false,
             status: 500,
-            error: `No se pudo rotar la clave secreta en Supabase: ${upsertErr.message}`,
+            error: sanitizePublicErrorMessage(
+              upsertErr.message,
+              'No se pudo rotar la clave secreta en este momento.',
+            ),
           };
         }
       } else if (upsertedRow) {
@@ -2450,7 +2466,10 @@ export async function saveServiceTrafficSuspendForUser(
         return {
           ok: false,
           status: 500,
-          error: `No se pudo consultar la configuración en Supabase: ${fetchErr.message}`,
+          error: sanitizePublicErrorMessage(
+            fetchErr.message,
+            'No se pudo consultar la configuración de suspensión.',
+          ),
         };
       }
     } else if (existingRow) {
@@ -2550,7 +2569,10 @@ export async function saveServiceTrafficSuspendForUser(
         return {
           ok: false,
           status: 500,
-          error: `No se pudo actualizar la suspensión en Supabase: ${upsertErr.message}`,
+          error: sanitizePublicErrorMessage(
+            upsertErr.message,
+            'No se pudo actualizar la suspensión del servicio.',
+          ),
         };
       }
     } else if (upsertedRow) {

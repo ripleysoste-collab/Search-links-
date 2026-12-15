@@ -1,4 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { sanitizePublicErrorMessage } from '../lib/errorSanitizer.ts';
 import { countInFlightMappingImagesForUser } from '../lib/mappingQueue.ts';
 import {
   checkAccountCatalogImageQuota,
@@ -34,6 +35,7 @@ const MAX_JSON_UPLOAD_BYTES = 6 * 1024 * 1024;
 function sendJson(res: ServerResponse, statusCode: number, payload: unknown) {
   res.statusCode = statusCode;
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-store');
   res.end(JSON.stringify(payload));
 }
 
@@ -167,8 +169,8 @@ export default async function handler(req: VercelLikeRequest, res: ServerRespons
       uploadProof: signUploadProof(authUser.userId, result.key, 3600),
     });
   } catch (err) {
-    const message =
-      err instanceof Error ? err.message : 'No se pudo guardar la imagen.';
-    return sendJson(res, 400, { error: message });
+    return sendJson(res, 400, {
+      error: sanitizePublicErrorMessage(err, 'No se pudo guardar la imagen.'),
+    });
   }
 }

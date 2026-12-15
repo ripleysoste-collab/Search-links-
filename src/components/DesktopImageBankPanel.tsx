@@ -16,13 +16,7 @@ interface DesktopImageBankPanelProps {
   hasSearched: boolean;
   searchError: string | null;
   cooldownMessage: string | null;
-  plusNotice: string | null;
   guestIpBlockedNotice: string | null;
-  aiGenerateError: string | null;
-  onGenerateAi: () => void;
-  isGeneratingAi: boolean;
-  generatedAiImage: ImageBankImageItem | null;
-  hasPlusAccess?: boolean;
   savedImages: ImageBankImageItem[];
   savedIds: Set<string>;
   onToggleSaveImage: (item: ImageBankImageItem) => void;
@@ -54,13 +48,7 @@ export function DesktopImageBankPanel({
   hasSearched,
   searchError,
   cooldownMessage,
-  plusNotice,
   guestIpBlockedNotice,
-  aiGenerateError,
-  onGenerateAi,
-  isGeneratingAi,
-  generatedAiImage,
-  hasPlusAccess = false,
   savedImages,
   savedIds,
   onToggleSaveImage,
@@ -250,20 +238,6 @@ export function DesktopImageBankPanel({
                 >
                   {guestIpBlockedNotice}
                 </p>
-              ) : plusNotice ? (
-                <p
-                  role="status"
-                  className="px-2 text-[11px] font-medium leading-snug text-red-600 text-center"
-                >
-                  {plusNotice}
-                </p>
-              ) : aiGenerateError ? (
-                <p
-                  role="alert"
-                  className="px-2 text-[11px] font-medium leading-snug text-red-600 text-center"
-                >
-                  {aiGenerateError}
-                </p>
               ) : (
                 cooldownMessage && (
                   <p
@@ -324,10 +298,6 @@ export function DesktopImageBankPanel({
                 hasSearched={hasSearched}
                 error={searchError}
                 onToggleSave={onToggleSaveImage}
-                onGenerateAi={onGenerateAi}
-                isGeneratingAi={isGeneratingAi}
-                generatedAiImage={generatedAiImage}
-                hasPlusAccess={hasPlusAccess}
                 variant="desktop"
               />
             </div>

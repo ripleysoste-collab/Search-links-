@@ -270,3 +270,6 @@ begin
   );
 end;
 $function$;
+
+REVOKE ALL ON FUNCTION public.search_link_core_resolve(text, text, text, text, integer, integer, text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.search_link_core_resolve(text, text, text, text, integer, integer, text) TO service_role;

@@ -179,7 +179,7 @@ function resolveSlugAndEndpoint(input: SchemaExportInput): {
     endpointUrl = buildCoreServiceEndpointUrl(slug);
   }
 
-  let serverOrigin = 'https://search-links.onrender.com';
+  let serverOrigin = 'https://botvexapi.com';
   let servicePath = `/api/v1/services/${encodeURIComponent(slug)}`;
 
   try {

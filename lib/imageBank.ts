@@ -2,14 +2,13 @@ import crypto from 'node:crypto';
 import type { IncomingHttpHeaders } from 'node:http';
 import {
   getClientIp,
-  getCurrentDayKey,
   parseCookies,
   type PlanTier,
   resolveUserPlanTier,
 } from './planLimits.ts';
 import { getQuotaSigningSecret } from './serverSecrets.ts';
 
-export type ImageBankProvider = 'pixabay' | 'pexels' | 'flux';
+export type ImageBankProvider = 'pixabay' | 'pexels';
 
 export const IMAGE_BANK_COOLDOWN_MS = 3 * 60 * 1000;
 export const IMAGE_BANK_COOKIE_NAME = 'sl_img_bank_cd';
@@ -19,12 +18,6 @@ export const IMAGE_BANK_PLUS_MAX_PLAN_MAX_PER_MINUTE = 15;
 export const IMAGE_BANK_PRO_MAX_PER_MINUTE = 20;
 export const IMAGE_BANK_PRO_MAX_PLAN_MAX_PER_MINUTE = 30;
 export const IMAGE_BANK_PLUS_COOKIE_NAME = 'sl_img_bank_plus_win';
-export const IMAGE_BANK_AI_GEN_COOKIE_NAME = 'sl_ai_gen_daily';
-export const PLUS_PLAN_MAX_AI_GEN_DAILY = 3;
-export const PLUS_MAX_PLAN_MAX_AI_GEN_DAILY = 8;
-export const PRO_PLAN_MAX_AI_GEN_DAILY = 15;
-export const PRO_MAX_PLAN_MAX_AI_GEN_DAILY = 30;
-export const CLOUDFLARE_FLUX_MODEL = '@cf/black-forest-labs/flux-1-schnell';
 
 export interface ImageBankSearchItem {
   id: string;
@@ -71,24 +64,6 @@ function isUsableKey(key: string): boolean {
   return Boolean(key && !/^TU_/i.test(key) && !/^YOUR_/i.test(key));
 }
 
-function getCloudflareAccountId(): string {
-  return (
-    cleanEnv(process.env.CLOUDFLARE_ACCOUNT_ID) ||
-    cleanEnv(process.env.R2_ACCOUNT_ID)
-  );
-}
-
-function getCloudflareWorkersAiToken(): string {
-  return cleanEnv(process.env.CLOUDFLARE_WORKERS_AI_API_TOKEN);
-}
-
-export function isCloudflareFluxConfigured(): boolean {
-  return (
-    isUsableKey(getCloudflareAccountId()) &&
-    isUsableKey(getCloudflareWorkersAiToken())
-  );
-}
-
 export function hasImageBankPlusAccess(
   email?: string | null,
   appMetadata?: Record<string, unknown> | null,
@@ -99,12 +74,10 @@ export function hasImageBankPlusAccess(
 export function getImageBankConfigStatus(): {
   pixabay: boolean;
   pexels: boolean;
-  flux: boolean;
 } {
   return {
     pixabay: isUsableKey(cleanEnv(process.env.PIXABAY_API_KEY)),
     pexels: isUsableKey(cleanEnv(process.env.PEXELS_API_KEY)),
-    flux: isCloudflareFluxConfigured(),
   };
 }
 
@@ -301,7 +274,6 @@ function verifyGenericJsonCookie<T>(raw: string | undefined): T | null {
 /* ------------------------------------------------------------------ */
 
 const plusSearchWindowMemory = new Map<string, number[]>();
-const aiGenDailyMemory = new Map<string, number>();
 
 function getPaidSearchMaxPerMinute(planTier: PlanTier): number {
   switch (planTier) {
@@ -449,95 +421,6 @@ export function consumeImageBankRateLimit(
   return {
     cookieHeaders: [freeConsumed.cookieHeader],
     cooldownSeconds: freeConsumed.cooldownSeconds,
-  };
-}
-
-export function checkImageBankAiGenQuota(
-  headers: IncomingHttpHeaders,
-  planTier: PlanTier,
-  isAdmin: boolean,
-  userId: string,
-): { allowed: boolean; used: number; limit: number; day: string } {
-  const day = getCurrentDayKey();
-  if (isAdmin) {
-    return { allowed: true, used: 0, limit: 999999, day };
-  }
-
-  const limit =
-    planTier === 'pro_max'
-      ? PRO_MAX_PLAN_MAX_AI_GEN_DAILY
-      : planTier === 'pro'
-        ? PRO_PLAN_MAX_AI_GEN_DAILY
-        : planTier === 'plus_max'
-          ? PLUS_MAX_PLAN_MAX_AI_GEN_DAILY
-          : planTier === 'plus'
-            ? PLUS_PLAN_MAX_AI_GEN_DAILY
-            : 0;
-  const memKey = `${userId}:${day}`;
-  const memUsed = aiGenDailyMemory.get(memKey) ?? 0;
-
-  const cookies = parseCookies(
-    typeof headers.cookie === 'string' ? headers.cookie : undefined,
-  );
-  const cookiePayload = verifyGenericJsonCookie<{
-    u?: string;
-    d?: string;
-    c?: number;
-  }>(cookies[IMAGE_BANK_AI_GEN_COOKIE_NAME]);
-  const cookieUsed =
-    cookiePayload?.u === userId &&
-    cookiePayload?.d === day &&
-    typeof cookiePayload?.c === 'number' &&
-    Number.isFinite(cookiePayload.c)
-      ? Math.max(0, Math.trunc(cookiePayload.c))
-      : 0;
-
-  const used = Math.max(memUsed, cookieUsed);
-  return {
-    allowed: used < limit,
-    used,
-    limit,
-    day,
-  };
-}
-
-export function consumeImageBankAiGenQuota(
-  headers: IncomingHttpHeaders,
-  planTier: PlanTier,
-  isAdmin: boolean,
-  userId: string,
-): { used: number; limit: number; day: string; cookieHeader?: string } {
-  const current = checkImageBankAiGenQuota(headers, planTier, isAdmin, userId);
-  if (isAdmin) {
-    return {
-      used: 0,
-      limit: 999999,
-      day: current.day,
-    };
-  }
-
-  const nextUsed = current.used + 1;
-  const memKey = `${userId}:${current.day}`;
-  aiGenDailyMemory.set(memKey, nextUsed);
-  if (aiGenDailyMemory.size > 4000) {
-    for (const k of aiGenDailyMemory.keys()) {
-      if (!k.endsWith(`:${current.day}`)) {
-        aiGenDailyMemory.delete(k);
-      }
-    }
-  }
-
-  const cookieAttrs = resolveImageBankCookieAttrs(headers);
-  const signed = signGenericJsonCookie({
-    u: userId,
-    d: current.day,
-    c: nextUsed,
-  });
-  return {
-    used: nextUsed,
-    limit: current.limit,
-    day: current.day,
-    cookieHeader: `${IMAGE_BANK_AI_GEN_COOKIE_NAME}=${encodeURIComponent(signed)}; Path=/; HttpOnly; ${cookieAttrs}; Max-Age=86400`,
   };
 }
 
@@ -784,97 +667,6 @@ export async function searchPublicImageBank(
     query,
     providers: successful.map((s) => s.provider),
     items: interleaveResults(pixabayItems, pexelsItems),
-  };
-}
-
-interface CloudflareFluxJsonResponse {
-  success?: boolean;
-  result?: {
-    image?: string;
-  };
-  errors?: Array<{ message?: string }>;
-}
-
-export async function generateFluxImageWithCloudflare(
-  rawPrompt: string,
-): Promise<ImageBankSearchItem> {
-  const prompt = normalizeSearchPhrase(rawPrompt);
-  if (!prompt) {
-    throw new ImageBankUpstreamError('Prompt is required to generate an image.', 400);
-  }
-
-  const accountId = getCloudflareAccountId();
-  const token = getCloudflareWorkersAiToken();
-  if (!isUsableKey(accountId) || !isUsableKey(token)) {
-    throw new ImageBankConfigError(
-      'Cloudflare Workers AI credentials are not configured on the server.',
-    );
-  }
-
-  const endpoint = `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(accountId)}/ai/run/${CLOUDFLARE_FLUX_MODEL}`;
-  const response = await fetch(endpoint, {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${token}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      prompt: prompt.slice(0, 2048),
-      steps: 4,
-    }),
-    signal: AbortSignal.timeout(45_000),
-  });
-
-  if (!response.ok) {
-    let errorDetail = `Cloudflare AI error (${response.status})`;
-    try {
-      const errJson = (await response.json()) as CloudflareFluxJsonResponse;
-      const msg = errJson?.errors?.[0]?.message;
-      if (msg) errorDetail = msg;
-    } catch {
-      // Ignore parse error
-    }
-    throw new ImageBankUpstreamError(errorDetail, response.status >= 500 ? 502 : response.status);
-  }
-
-  const contentType = (response.headers.get('content-type') || '').toLowerCase();
-  let dataUrl = '';
-
-  if (contentType.startsWith('image/')) {
-    const mime = contentType.split(';')[0].trim() || 'image/jpeg';
-    const base64 = Buffer.from(await response.arrayBuffer()).toString('base64');
-    if (base64) {
-      dataUrl = `data:${mime};base64,${base64}`;
-    }
-  } else {
-    const payload = (await response.json()) as CloudflareFluxJsonResponse;
-    if (payload.success === false) {
-      const msg = payload?.errors?.[0]?.message || 'Cloudflare Workers AI rejected the request.';
-      throw new ImageBankUpstreamError(msg, 502);
-    }
-    const rawBase64 = typeof payload?.result?.image === 'string' ? payload.result.image.trim() : '';
-    if (rawBase64) {
-      dataUrl = rawBase64.startsWith('data:')
-        ? rawBase64
-        : `data:image/jpeg;base64,${rawBase64}`;
-    }
-  }
-
-  if (!dataUrl) {
-    throw new ImageBankUpstreamError('Cloudflare Workers AI returned an empty image.', 502);
-  }
-
-  return {
-    id: `flux-${Date.now()}-${crypto.randomBytes(4).toString('hex')}`,
-    provider: 'flux',
-    previewUrl: dataUrl,
-    fullUrl: dataUrl,
-    width: 1024,
-    height: 1024,
-    alt: prompt,
-    author: 'Flux.1 Schnell',
-    authorUrl: 'https://developers.cloudflare.com/workers-ai/models/flux-1-schnell/',
-    sourcePageUrl: '',
   };
 }
 

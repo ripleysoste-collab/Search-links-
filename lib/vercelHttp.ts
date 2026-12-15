@@ -57,15 +57,29 @@ export function sendJsonResponse(
   res.end(JSON.stringify(payload));
 }
 
+export class PayloadTooLargeError extends Error {
+  constructor(message = 'El cuerpo de la petición excede el límite permitido.') {
+    super(message);
+    this.name = 'PayloadTooLargeError';
+  }
+}
+
 export async function readRawRequestBuffer(
   req: VercelLikeRequest,
   maxBytes = 256 * 1024,
 ): Promise<Buffer> {
   if (Buffer.isBuffer(req.body)) {
+    if (req.body.byteLength > maxBytes) {
+      throw new PayloadTooLargeError();
+    }
     return req.body;
   }
   if (typeof req.body === 'string') {
-    return Buffer.from(req.body, 'utf8');
+    const buf = Buffer.from(req.body, 'utf8');
+    if (buf.byteLength > maxBytes) {
+      throw new PayloadTooLargeError();
+    }
+    return buf;
   }
 
   const chunks: Uint8Array[] = [];
@@ -74,33 +88,45 @@ export async function readRawRequestBuffer(
     const buf = typeof chunk === 'string' ? Buffer.from(chunk, 'utf8') : chunk;
     totalBytes += buf.byteLength;
     if (totalBytes > maxBytes) {
-      throw new Error('Payload too large');
+      throw new PayloadTooLargeError();
     }
     chunks.push(buf);
   }
   return Buffer.concat(chunks);
 }
 
-export async function readJsonRequestBody(
+export async function readBoundedJsonRequestBody(
   req: VercelLikeRequest,
+  maxBytes = 256 * 1024,
 ): Promise<Record<string, unknown>> {
-  if (req.body && typeof req.body === 'object' && !Buffer.isBuffer(req.body)) {
+  if (
+    req.body &&
+    typeof req.body === 'object' &&
+    !Buffer.isBuffer(req.body) &&
+    !Array.isArray(req.body)
+  ) {
+    const serialized = JSON.stringify(req.body);
+    if (Buffer.byteLength(serialized, 'utf8') > maxBytes) {
+      throw new PayloadTooLargeError();
+    }
     return req.body as Record<string, unknown>;
   }
-  if (typeof req.body === 'string') {
-    try {
-      return JSON.parse(req.body) as Record<string, unknown>;
-    } catch {
-      return {};
-    }
-  }
 
-  const rawBuf = await readRawRequestBuffer(req);
+  const rawBuf = await readRawRequestBuffer(req, maxBytes);
   const raw = rawBuf.toString('utf8').trim();
   if (!raw) return {};
   try {
-    return JSON.parse(raw) as Record<string, unknown>;
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+      ? (parsed as Record<string, unknown>)
+      : {};
   } catch {
     return {};
   }
+}
+
+export async function readJsonRequestBody(
+  req: VercelLikeRequest,
+): Promise<Record<string, unknown>> {
+  return readBoundedJsonRequestBody(req, 256 * 1024);
 }

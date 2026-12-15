@@ -39,10 +39,18 @@
     </div>
     <script>
       (function () {
+        var safeSearch =
+          window.location.search && window.location.search.charAt(0) === '?'
+            ? window.location.search
+            : '';
+        var safeHash =
+          window.location.hash && window.location.hash.charAt(0) === '#'
+            ? window.location.hash
+            : '';
         var payload = {
           type: 'SEARCHLINK_OAUTH_RESULT',
-          hash: window.location.hash || '',
-          search: window.location.search || '',
+          hash: safeHash,
+          search: safeSearch,
         };
         try {
           if (typeof BroadcastChannel !== 'undefined') {
@@ -55,9 +63,6 @@
           try {
             window.opener.postMessage(payload, window.location.origin);
           } catch (e) {}
-          try {
-            window.opener.postMessage(payload, '*');
-          } catch (e) {}
           window.close();
           setTimeout(function () {
             var el = document.getElementById('status');
@@ -66,7 +71,7 @@
             }
           }, 400);
         } else {
-          window.location.replace('/' + (window.location.search || '') + (window.location.hash || ''));
+          window.location.replace('/' + safeSearch + safeHash);
         }
       })();
     </script>

@@ -80,7 +80,6 @@ import { isBlockedPolicyDomain } from '../lib/blockedDomains';
 import { resolveApiUrl } from './lib/apiConfig';
 import {
   fetchImageBankAccessStatus,
-  generateAiImageFromPrompt,
   ImageBankClientError,
   loadSavedImageBankItems,
   saveImageBankItems,
@@ -208,10 +207,6 @@ function getImmediatePaidPlanTierHint(
   );
 }
 
-function hasImmediatePaidHint(user: User | null): boolean {
-  return getImmediatePaidPlanTierHint(user) !== null;
-}
-
 type BatchImageSource =
   | { kind: 'file'; file: File }
   | { kind: 'url'; url: string };
@@ -272,12 +267,6 @@ export default function App() {
   const [imageBankCooldownUntilMs, setImageBankCooldownUntilMs] = useState<number>(0);
   const [showImageBankCooldownNotice, setShowImageBankCooldownNotice] = useState(false);
   const [imageBankCooldownRemainingSec, setImageBankCooldownRemainingSec] = useState(0);
-  const [hasImageBankPlusAccess, setHasImageBankPlusAccess] = useState(false);
-  const [lastSearchedImageQuery, setLastSearchedImageQuery] = useState('');
-  const [isGeneratingAiImage, setIsGeneratingAiImage] = useState(false);
-  const [generatedAiImage, setGeneratedAiImage] = useState<ImageBankImageItem | null>(null);
-  const [showAiPlusRequiredNotice, setShowAiPlusRequiredNotice] = useState(false);
-  const [aiGenerateError, setAiGenerateError] = useState<string | null>(null);
   const [savedImageBankItems, setSavedImageBankItems] = useState<ImageBankImageItem[]>(
     () => loadSavedImageBankItems(),
   );
@@ -288,7 +277,7 @@ export default function App() {
   }>({ enabled: false, siteKey: '' });
   const [imageBankUserVerified, setImageBankUserVerified] = useState(false);
   const [imageBankTurnstilePrompt, setImageBankTurnstilePrompt] = useState<{
-    kind: 'search' | 'generate';
+    kind: 'search';
     query: string;
     error: string | null;
     resetKey: number;
@@ -568,7 +557,6 @@ export default function App() {
   const imageBankMobileInputRef = useRef<HTMLInputElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const imageBankAbortRef = useRef<AbortController | null>(null);
-  const aiGenerateAbortRef = useRef<AbortController | null>(null);
   const extractAbortRef = useRef<AbortController | null>(null);
   const compressionAbortRef = useRef<AbortController | null>(null);
   const compressionTimerRef = useRef<number | null>(null);
@@ -681,12 +669,6 @@ export default function App() {
 
   useEffect(() => {
     let active = true;
-    const isAdminOrMetaPlus = hasImmediatePaidHint(authUser);
-    if (isAdminOrMetaPlus) {
-      setHasImageBankPlusAccess(true);
-    } else if (!authUser) {
-      setHasImageBankPlusAccess(false);
-    }
     if (authUser) {
       setImageBankGuestIpBlocked(false);
     }
@@ -696,7 +678,6 @@ export default function App() {
     void fetchImageBankAccessStatus()
       .then((status) => {
         if (!active) return;
-        setHasImageBankPlusAccess(status.hasPlusAccess || isAdminOrMetaPlus);
         setImageBankGuestIpBlocked(authUser ? false : status.guestIpBlocked);
         setImageBankTurnstileConfig({
           enabled: status.turnstileEnabled,
@@ -707,10 +688,7 @@ export default function App() {
           void preloadTurnstileScript().catch(() => {});
         }
       })
-      .catch(() => {
-        if (!active) return;
-        setHasImageBankPlusAccess(isAdminOrMetaPlus);
-      });
+      .catch(() => {});
     return () => {
       active = false;
     };
@@ -720,10 +698,6 @@ export default function App() {
     showImageBankCooldownNotice && imageBankCooldownRemainingSec > 0
       ? t.imageBank.cooldownNotice(formatCooldownWaitText(imageBankCooldownRemainingSec))
       : null;
-
-  const imageBankPlusNotice = showAiPlusRequiredNotice
-    ? t.imageBank.plusRequiredNotice
-    : null;
 
   const imageBankGuestIpBlockedNotice =
     !authUser && imageBankGuestIpBlocked ? t.app.guestIpBlockedError : null;
@@ -1335,11 +1309,7 @@ export default function App() {
     setAccountPlanTier(resolvedTier);
     isPlanTierResolvedRef.current = true;
     setIsPlanTierResolved(true);
-    setHasImageBankPlusAccess(
-      resolvedTier !== 'free' ||
-        (Boolean(ADMIN_EXTRACT_ONLY_EMAIL) &&
-          currentUser.email?.trim().toLowerCase() === ADMIN_EXTRACT_ONLY_EMAIL),
-    );
+
 
     if (quotaSummary) {
       const tierLimits = getClientPlanLimitsForTier(resolvedTier);
@@ -3657,8 +3627,6 @@ export default function App() {
 
   const closeImageBank = () => {
     imageBankAbortRef.current?.abort();
-    aiGenerateAbortRef.current?.abort();
-    setIsGeneratingAiImage(false);
     setImageBankTurnstilePrompt(null);
     setIsImageBankOpen(false);
     setIsImageBankSavedView(false);
@@ -3669,12 +3637,7 @@ export default function App() {
 
   const handleImageBankQueryChange = (next: string) => {
     setImageBankQuery(next);
-    if (showAiPlusRequiredNotice) setShowAiPlusRequiredNotice(false);
-    if (aiGenerateError) setAiGenerateError(null);
     if (imageBankTurnstilePrompt) setImageBankTurnstilePrompt(null);
-    if (!next.trim() && generatedAiImage) {
-      setGeneratedAiImage(null);
-    }
   };
 
   const executeImageBankSearch = async (
@@ -3682,24 +3645,18 @@ export default function App() {
     turnstileToken?: string | null,
   ) => {
     imageBankAbortRef.current?.abort();
-    aiGenerateAbortRef.current?.abort();
     const controller = new AbortController();
     imageBankAbortRef.current = controller;
 
     setIsImageBankSearching(true);
     setImageBankError(null);
     setShowImageBankCooldownNotice(false);
-    setIsGeneratingAiImage(false);
-    setGeneratedAiImage(null);
-    setShowAiPlusRequiredNotice(false);
-    setAiGenerateError(null);
 
     try {
       const result = await searchImageBank(clean, controller.signal, turnstileToken);
       if (controller.signal.aborted) return;
       setImageBankResults(result.items);
       setHasSearchedImageBank(true);
-      setLastSearchedImageQuery(result.query || clean);
       const cooldownSec = result.cooldownSeconds ?? 180;
       setImageBankCooldownUntilMs(Date.now() + cooldownSec * 1000);
       setImageBankTurnstilePrompt(null);
@@ -3783,110 +3740,12 @@ export default function App() {
     await executeImageBankSearch(clean);
   };
 
-  const executeGenerateAiImage = async (
-    promptToUse: string,
-    turnstileToken?: string | null,
-  ) => {
-    aiGenerateAbortRef.current?.abort();
-    const controller = new AbortController();
-    aiGenerateAbortRef.current = controller;
-
-    setShowAiPlusRequiredNotice(false);
-    setAiGenerateError(null);
-    setIsGeneratingAiImage(true);
-
-    try {
-      const item = await generateAiImageFromPrompt(
-        promptToUse,
-        controller.signal,
-        turnstileToken,
-      );
-      if (controller.signal.aborted) return;
-      setGeneratedAiImage(item);
-      setImageBankTurnstilePrompt(null);
-      if (authUserRef.current) {
-        setImageBankUserVerified(true);
-      }
-      setSavedImageBankItems((prev) => {
-        const next = [item, ...prev.filter((entry) => entry.id !== item.id)];
-        saveImageBankItems(next);
-        return next;
-      });
-    } catch (err) {
-      if (controller.signal.aborted) return;
-      if (err instanceof ImageBankClientError && err.turnstileRequired) {
-        if (authUserRef.current) {
-          setImageBankUserVerified(false);
-        }
-        setImageBankTurnstilePrompt((prev) => ({
-          kind: 'generate',
-          query: promptToUse,
-          error: err.botDetected
-            ? err.message || t.imageBank.turnstileBotDetectedError
-            : null,
-          resetKey: (prev?.resetKey ?? 0) + 1,
-          verifying: false,
-        }));
-        return;
-      }
-      setImageBankTurnstilePrompt(null);
-      if (err instanceof ImageBankClientError && err.plusRequired) {
-        setHasImageBankPlusAccess(false);
-        setShowAiPlusRequiredNotice(true);
-        return;
-      }
-      const message =
-        err instanceof Error && err.message
-          ? err.message
-          : t.imageBank.searchErrorFallback;
-      setAiGenerateError(message);
-    } finally {
-      if (!controller.signal.aborted) {
-        setIsGeneratingAiImage(false);
-      }
-    }
-  };
-
-  const handleGenerateAiImage = async () => {
-    const promptToUse = (lastSearchedImageQuery || imageBankQuery).trim();
-    if (!promptToUse || isGeneratingAiImage) return;
-
-    if (!hasImageBankPlusAccess) {
-      setAiGenerateError(null);
-      setShowAiPlusRequiredNotice(true);
-      return;
-    }
-
-    const requiresTurnstile = Boolean(
-      imageBankTurnstileConfig.enabled &&
-        imageBankTurnstileConfig.siteKey &&
-        !imageBankUserVerified,
-    );
-    if (requiresTurnstile) {
-      setAiGenerateError(null);
-      setImageBankTurnstilePrompt((prev) => ({
-        kind: 'generate',
-        query: promptToUse,
-        error: null,
-        resetKey: (prev?.resetKey ?? 0) + 1,
-        verifying: false,
-      }));
-      return;
-    }
-
-    await executeGenerateAiImage(promptToUse);
-  };
-
   const handleImageBankTurnstileToken = (token: string) => {
     const pending = imageBankTurnstilePrompt;
     if (!pending) return;
     setImageBankTurnstilePrompt((prev) =>
       prev ? { ...prev, verifying: true, error: null } : null,
     );
-    if (pending.kind === 'generate') {
-      void executeGenerateAiImage(pending.query, token);
-      return;
-    }
     void executeImageBankSearch(pending.query, token);
   };
 
@@ -3942,8 +3801,6 @@ export default function App() {
     const next = !isImageBankOpen;
     if (!next) {
       imageBankAbortRef.current?.abort();
-      aiGenerateAbortRef.current?.abort();
-      setIsGeneratingAiImage(false);
       setIsImageBankSavedView(false);
       if (typeof window !== 'undefined' && isImageBankPathname(window.location.pathname)) {
         window.history.pushState(null, '', '/');
@@ -6222,12 +6079,7 @@ export default function App() {
         hasSearched={hasSearchedImageBank}
         searchError={imageBankError}
         cooldownMessage={imageBankCooldownMessage}
-        plusNotice={imageBankPlusNotice}
         guestIpBlockedNotice={imageBankGuestIpBlockedNotice}
-        aiGenerateError={aiGenerateError}
-        onGenerateAi={() => void handleGenerateAiImage()}
-        isGeneratingAi={isGeneratingAiImage}
-        generatedAiImage={generatedAiImage}
         savedImages={savedImageBankItems}
         savedIds={savedImageBankIds}
         onToggleSaveImage={handleToggleSaveImageBankItem}
@@ -6235,7 +6087,6 @@ export default function App() {
         showSaved={isImageBankSavedView}
         onToggleSaved={() => setIsImageBankSavedView((prev) => !prev)}
         onCloseSaved={() => setIsImageBankSavedView(false)}
-        hasPlusAccess={hasImageBankPlusAccess}
         backgroundUrl={activeBgImage?.url || desktopDesertBg}
         onClose={closeImageBank}
         turnstileOpen={Boolean(imageBankTurnstilePrompt)}
@@ -6611,20 +6462,6 @@ export default function App() {
                   className="mb-2 px-2 text-[11px] sm:text-xs font-medium leading-snug text-red-600 text-center"
                 >
                   {imageBankGuestIpBlockedNotice}
-                </p>
-              ) : imageBankPlusNotice ? (
-                <p
-                  role="status"
-                  className="mb-2 px-2 text-[11px] sm:text-xs font-medium leading-snug text-red-600 text-center"
-                >
-                  {imageBankPlusNotice}
-                </p>
-              ) : aiGenerateError ? (
-                <p
-                  role="alert"
-                  className="mb-2 px-2 text-[11px] sm:text-xs font-medium leading-snug text-red-600 text-center"
-                >
-                  {aiGenerateError}
                 </p>
               ) : (
                 imageBankCooldownMessage && (
@@ -7058,10 +6895,6 @@ export default function App() {
               hasSearched={hasSearchedImageBank}
               error={imageBankError}
               onToggleSave={handleToggleSaveImageBankItem}
-              onGenerateAi={() => void handleGenerateAiImage()}
-              isGeneratingAi={isGeneratingAiImage}
-              generatedAiImage={generatedAiImage}
-              hasPlusAccess={hasImageBankPlusAccess}
               variant="mobile"
             />
           </motion.section>

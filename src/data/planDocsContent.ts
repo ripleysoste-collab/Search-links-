@@ -26,7 +26,6 @@ interface PlanSpec {
   ownServer: boolean;
   agencyAndHmac: boolean;
   bankRate: Record<SupportedLocale, string>;
-  aiGenDaily: number;
   searchIaDaily: number;
   idealProfile: Record<SupportedLocale, string>;
   whenStayVsMove: Record<SupportedLocale, string[]>;
@@ -61,7 +60,6 @@ const PLAN_SPECS: Record<PlanDocId, PlanSpec> = {
       en: '1 search every 3 minutes',
       pt: '1 busca a cada 3 minutos',
     },
-    aiGenDaily: 0,
     searchIaDaily: 5,
     idealProfile: {
       es: 'Estudiantes, pruebas técnicas iniciales, validaciones personales o un primer catálogo pequeño de demostración de hasta 20 productos sin tráfico comercial continuo.',
@@ -74,52 +72,52 @@ const PLAN_SPECS: Record<PlanDocId, PlanSpec> = {
         'BotVex API responde hasta 1,000 peticiones válidas al mes (promedio de ~33 consultas/día), con techo máximo de 20 peticiones/minuto, 150/hora y 400/día.',
         'Freno anti-ráfagas calibrado en 8 peticiones por segundo y 12 en 3 segundos para evitar que un bot o bucle agote tu bolsa gratuita en minutos.',
         '2 ediciones de imagen de prueba al mes para comprobar el reemplazo atómico en un producto sin borrar tu servicio.',
-        'Banco público limitado a 1 consulta cada 3 minutos y BotVex IA limitado a 5 preguntas diarias; la generación de imágenes con IA y Conecta tu servidor no están incluidos en este nivel.',
+        'Banco público limitado a 1 consulta cada 3 minutos y BotVex IA limitado a 5 preguntas diarias; Conecta tu servidor no está incluido en este nivel.',
       ],
       en: [
         'Hard cap of 20 total images across up to 3 active services; free-tier anti-abuse ledger keeps historical usage accounting accurate.',
         'BotVex API serves up to 1,000 monthly requests (~33/day average), capped at 20/min, 150/hr, and 400/day.',
         'Anti-burst protects up to 8 req/s (12 per 3s) so runaway loops cannot drain your free quota.',
         '2 trial image edits per month to test live atomic product swaps.',
-        'Public bank capped at 1 search every 3 minutes and BotVex IA at 5 queries/day; AI image generation and Connect your server require Plus or higher.',
+        'Public bank capped at 1 search every 3 minutes and BotVex IA at 5 queries/day; Connect your server requires Plus or higher.',
       ],
       pt: [
         'Limite de 20 imagens acumuladas distribuídas em até 3 serviços ativos, com registro antifraude para uso gratuito.',
         'BotVex API atende até 1.000 requisições/mês (~33/dia), com teto de 20/min, 150/h e 400/dia.',
         'Anti-rajadas em 8 req/s (12 em 3s) e 2 edições de imagem de teste/mês.',
-        'Banco público a cada 3 minutos e BotVex IA até 5 consultas/dia; geração de imagens com IA e Conecte seu servidor não estão incluídos.',
+        'Banco público a cada 3 minutos e BotVex IA até 5 consultas/dia; Conecte seu servidor não está incluído.',
       ],
     },
     comparisonBullets: {
       es: [
-        'Diferencia directa frente a Plan Plus ($9): Gratuito no incluye generación de imágenes con IA (0 vs 3/día), no permite Conecta tu servidor ni Modo Agencia ni Seguridad rápida HMAC ni exportación PDF de tráfico.',
+        'Diferencia directa frente a Plan Plus ($9): Gratuito no permite Conecta tu servidor ni Modo Agencia ni Seguridad rápida HMAC ni exportación PDF de tráfico.',
         'En volumen puro, Plus multiplica por 4 las imágenes (80 vs 20), por 8 las peticiones Core (8,000 vs 1,000), por 6 las ediciones (12 vs 2) y por 4 el uso diario de BotVex IA (20 vs 5).',
         'El banco público pasa de esperar 3 minutos por consulta en Gratuito a ejecutar 8 búsquedas por minuto desde Plus.',
       ],
       en: [
-        'Direct gap vs Plus ($9): Free excludes AI image generation (0 vs 3/day), Connect your server, Agency Mode, HMAC fast security, and PDF traffic reports.',
+        'Direct gap vs Plus ($9): Free excludes Connect your server, Agency Mode, HMAC fast security, and PDF traffic reports.',
         'Plus gives 4x images (80 vs 20), 8x Core traffic (8,000 vs 1,000), 6x edits (12 vs 2), and 4x BotVex IA queries (20 vs 5).',
         'Public bank jumps from 1 search every 3 minutes to 8 searches per minute.',
       ],
       pt: [
-        'Diferença direta para o Plus ($9): Gratuito não inclui geração IA (0 vs 3/dia), Conecte seu servidor, Modo Agência, HMAC nem PDF de tráfego.',
+        'Diferença direta para o Plus ($9): Gratuito não inclui Conecte seu servidor, Modo Agência, HMAC nem PDF de tráfego.',
         'Plus oferece 4x imagens, 8x requisições Core, 6x edições e 4x BotVex IA diário.',
       ],
     },
     whenStayVsMove: {
       es: [
         'Quédate en Gratuito si aún estás probando cómo se extrae un catálogo, cómo luce Mi tienda y cómo responde tu endpoint de prueba.',
-        'Te conviene subir a Plus ($9) en cuanto quieras publicar una tienda real de más de 20 artículos, usar tu propio servidor, generar fotos con IA o quitar la espera de 3 minutos del banco público.',
+        'Te conviene subir a Plus ($9) en cuanto quieras publicar una tienda real de más de 20 artículos, usar tu propio servidor o quitar la espera de 3 minutos del banco público.',
         'Si ya sabes que tendrás bots o tráfico diario superior a 250 consultas diarias, pasa directamente a Plus+ ($15).',
       ],
       en: [
         'Stay on Free while evaluating catalog extraction, My store layout, and initial API responses.',
-        'Move to Plus ($9) as soon as you publish >20 items, connect your own server, need AI image creation, or operate a real customer channel.',
+        'Move to Plus ($9) as soon as you publish >20 items, connect your own server, or operate a real customer channel.',
         'Jump straight to Plus+ ($15) if your storefront or bot already receives steady daily traffic above ~250 calls/day.',
       ],
       pt: [
         'Fique no Gratuito para testar extração, Minha loja e seu primeiro endpoint.',
-        'Suba para o Plus ($9) ao precisar de mais de 20 produtos, servidor próprio, imagens com IA ou operação real.',
+        'Suba para o Plus ($9) ao precisar de mais de 20 produtos, servidor próprio ou operação real.',
       ],
     },
   },
@@ -149,12 +147,11 @@ const PLAN_SPECS: Record<PlanDocId, PlanSpec> = {
       en: '8 searches per minute',
       pt: '8 buscas por minuto',
     },
-    aiGenDaily: 3,
     searchIaDaily: 20,
     idealProfile: {
       es: 'Emprendedores, tiendas pequeñas en producción, vendedores de WhatsApp/Instagram con catálogo de hasta 80 artículos o desarrolladores que quieren conectar su propio servidor a bajo costo.',
-      en: 'Small live stores, social-commerce sellers up to 80 products, or solo developers who want Connect your server + AI generation at an affordable monthly rate.',
-      pt: 'Lojas pequenas em produção de até 80 produtos ou desenvolvedores que querem servidor próprio e criação com IA pagando pouco.',
+      en: 'Small live stores, social-commerce sellers up to 80 products, or solo developers who want Connect your server at an affordable monthly rate.',
+      pt: 'Lojas pequenas em produção de até 80 produtos ou desenvolvedores que querem servidor próprio pagando pouco.',
     },
     dailyOperationBullets: {
       es: [
@@ -162,50 +159,50 @@ const PLAN_SPECS: Record<PlanDocId, PlanSpec> = {
         '8,000 peticiones/mes en BotVex API (~266 consultas/día de promedio), con topes de 60/min, 600/hora y 2,000/día, además de tolerancia anti-ráfagas de 15 req/s (25 en 3s).',
         '12 ediciones de imagen mensuales (hasta 2 por día), ideales para actualizar precios visuales o fotos puntuales todas las semanas.',
         'Acceso completo a Conecta tu servidor con peticiones ilimitadas sobre tu infraestructura propia, Modo Agencia, Seguridad rápida HMAC-SHA256, Suspender (503), Filtrar y reporte PDF de tráfico.',
-        'Banco público ágil de 8 búsquedas/min, generación de 3 imágenes con IA al día y 20 consultas diarias en BotVex IA.',
+        'Banco público ágil de 8 búsquedas/min y 20 consultas diarias en BotVex IA.',
       ],
       en: [
         'Holds 80 total images across up to 5 active services/APIs.',
         '8,000 monthly BotVex API requests (~266/day average), up to 60/min · 600/hr · 2,000/day, with 15 req/s burst headroom (25 per 3s).',
         '12 monthly image edits (max 2/day) for weekly product updates.',
         'Full access to unlimited Connect your server, Agency Mode, HMAC fast security, Suspend (503), Filtering, and PDF traffic reports.',
-        '8 public bank searches/min, 3 AI-generated images/day, and 20 BotVex IA queries/day.',
+        '8 public bank searches/min and 20 BotVex IA queries/day.',
       ],
       pt: [
         'Até 80 imagens distribuídas em 5 serviços/APIs ativos.',
         '8.000 requisições/mês no BotVex API (60/min · 600/h · 2.000/dia) e anti-rajadas de 15 req/s (25 em 3s).',
         '12 edições de imagem/mês (2/dia), servidor próprio ilimitado, Modo Agência, HMAC e PDF.',
-        'Banco público de 8 buscas/min, 3 imagens IA/dia e 20 consultas BotVex IA/dia.',
+        'Banco público de 8 buscas/min e 20 consultas BotVex IA/dia.',
       ],
     },
     comparisonBullets: {
       es: [
-        'Frente a Gratuito ($0): Plus desbloquea todas las herramientas de pago (Conecta tu servidor, Modo Agencia, HMAC, PDF), habilita 3 imágenes IA/día y multiplica 4x imágenes y 8x peticiones Core.',
-        'Frente a Plus+ ($15): Plus+ duplica tu almacenamiento (160 vs 80) y servicios (10 vs 5), más que triplica peticiones Core (25,000 vs 8,000), duplica topes por minuto/hora (120/min vs 60/min), sube ediciones a 30/mes (vs 12), imágenes IA a 8/día (vs 3) y BotVex IA a 50/día (vs 20).',
+        'Frente a Gratuito ($0): Plus desbloquea todas las herramientas de pago (Conecta tu servidor, Modo Agencia, HMAC, PDF) y multiplica 4x imágenes y 8x peticiones Core.',
+        'Frente a Plus+ ($15): Plus+ duplica tu almacenamiento (160 vs 80) y servicios (10 vs 5), más que triplica peticiones Core (25,000 vs 8,000), duplica topes por minuto/hora (120/min vs 60/min), sube ediciones a 30/mes (vs 12) y BotVex IA a 50/día (vs 20).',
       ],
       en: [
-        'Vs Free ($0): unlocks all paid architecture (Connect your server, Agency Mode, HMAC, PDF), enables 3 AI images/day, 4x images, and 8x Core volume.',
-        'Vs Plus+ ($15): Plus+ doubles images (160 vs 80) and services (10 vs 5), >3x Core traffic (25k vs 8k), doubles rate windows, and boosts edits (30 vs 12), AI images (8 vs 3/day), and BotVex IA (50 vs 20/day).',
+        'Vs Free ($0): unlocks all paid architecture (Connect your server, Agency Mode, HMAC, PDF), 4x images, and 8x Core volume.',
+        'Vs Plus+ ($15): Plus+ doubles images (160 vs 80) and services (10 vs 5), >3x Core traffic (25k vs 8k), doubles rate windows, and boosts edits (30 vs 12) and BotVex IA (50 vs 20/day).',
       ],
       pt: [
-        'Frente ao Gratuito ($0): libera servidor próprio, Modo Agência, HMAC, PDF, 3 imagens IA/dia, 4x imagens e 8x chamadas Core.',
-        'Frente ao Plus+ ($15): o Plus+ dobra imagens (160) e serviços (10), triplica chamadas Core (25 mil) e amplia edições, geração IA e BotVex IA.',
+        'Frente ao Gratuito ($0): libera servidor próprio, Modo Agência, HMAC, PDF, 4x imagens e 8x chamadas Core.',
+        'Frente ao Plus+ ($15): o Plus+ dobra imagens (160) e serviços (10), triplica chamadas Core (25 mil) e amplia edições e BotVex IA.',
       ],
     },
     whenStayVsMove: {
       es: [
         'Elige Plus ($9) si tienes entre 21 y 80 productos, atiendes tráfico moderado o ya cuentas con tu propio servidor conectado.',
         'Te conviene subir a Plus+ ($15) si tu catálogo supera las 80 fotos, necesitas editar más de 12 fotos/mes o superas los 250–300 accesos diarios en nuestros servidores.',
-        'Si solo buscas probar la interfaz sin costo o tienes menos de 20 imágenes sin IA ni servidor propio, comienza mejor en Gratuito.',
+        'Si solo buscas probar la interfaz sin costo o tienes menos de 20 imágenes sin servidor propio, comienza mejor en Gratuito.',
       ],
       en: [
         'Choose Plus ($9) for 21–80 images, moderate storefront traffic, or self-hosted deployments using Connect your server.',
         'Upgrade to Plus+ ($15) once you cross 80 images, need >12 edits/mo, or sustain >300 daily requests on Core.',
-        'If you are only testing <20 images with no server or AI creation needed, Free is enough.',
+        'If you are only testing <20 images with no own server needed, Free is enough.',
       ],
       pt: [
         'Escolha Plus ($9) para 21–80 imagens ou operação com servidor próprio.',
-        'Suba para Plus+ ($15) ao passar de 80 imagens ou precisar de mais edições e IA diária.',
+        'Suba para Plus+ ($15) ao passar de 80 imagens ou precisar de mais edições diárias.',
       ],
     },
   },
@@ -235,7 +232,6 @@ const PLAN_SPECS: Record<PlanDocId, PlanSpec> = {
       en: '15 searches per minute',
       pt: '15 buscas por minuto',
     },
-    aiGenDaily: 8,
     searchIaDaily: 50,
     idealProfile: {
       es: 'Tiendas activas en crecimiento, chatbots de atención comercial diarios y estudios pequeños que administran hasta 10 marcas o sucursales con rotación constante de catálogo.',
@@ -248,33 +244,33 @@ const PLAN_SPECS: Record<PlanDocId, PlanSpec> = {
         '25,000 peticiones/mes en BotVex API (~830 consultas diarias sostenidas), con ventanas de 120/min, 1,500/hora y 5,000/día.',
         'Protección anti-ráfagas de hasta 25 req/s (40 en 3 segundos), suficiente para evitar cortes cuando varios compradores consultan al mismo tiempo.',
         '30 ediciones de imagen al mes (hasta 5 por día), permitiéndote renovar una fotografía distinta cada día del mes.',
-        '8 imágenes generadas con IA/día, 15 búsquedas/min en banco público, 50 consultas diarias en BotVex IA, más Conecta tu servidor, Modo Agencia y Seguridad rápida HMAC.',
+        '15 búsquedas/min en banco público, 50 consultas diarias en BotVex IA, más Conecta tu servidor, Modo Agencia y Seguridad rápida HMAC.',
       ],
       en: [
         '160 total images organized across up to 10 active services/APIs.',
         '25,000 monthly Core requests (~830/day average), up to 120/min · 1,500/hr · 5,000/day.',
         'Burst resilience up to 25 req/s (40 per 3s) for concurrent buyer traffic.',
-        '30 monthly image edits (up to 5/day), 8 AI-generated images/day, 15 bank searches/min, and 50 BotVex IA queries/day.',
+        '30 monthly image edits (up to 5/day), 15 bank searches/min, and 50 BotVex IA queries/day.',
         'Includes unlimited Connect your server, Agency Mode, HMAC fast security, and full PDF/JSON/ZIP exports.',
       ],
       pt: [
         '160 imagens totais distribuídas em até 10 serviços/APIs ativos.',
         '25.000 requisições/mês no BotVex API (120/min · 1.500/h · 5.000/dia) e anti-rajadas de 25 req/s.',
-        '30 edições/mês (5/dia), 8 imagens IA/dia, banco público 15/min e 50 BotVex IA/dia + servidor próprio.',
+        '30 edições/mês (5/dia), banco público 15/min e 50 BotVex IA/dia + servidor próprio.',
       ],
     },
     comparisonBullets: {
       es: [
-        'Frente a Plus ($9): por $6 adicionales obtienes el doble de imágenes (160 vs 80), el doble de servicios (10 vs 5), más del triple de peticiones Core (25,000 vs 8,000), 2.5x ediciones (30 vs 12) y casi el triple en generación IA (8 vs 3/día) y BotVex IA (50 vs 20/día).',
-        'Frente a Pro ($29): Pro da un salto importante hacia volumen alto: 350 imágenes (vs 160), 20 servicios (vs 10), triple de tráfico mensual (75,000 vs 25,000), 40 req/s anti-ráfagas (vs 25), 75 ediciones/mes (vs 30), 15 imágenes IA/día (vs 8) y 120 BotVex IA/día (vs 50).',
+        'Frente a Plus ($9): por $6 adicionales obtienes el doble de imágenes (160 vs 80), el doble de servicios (10 vs 5), más del triple de peticiones Core (25,000 vs 8,000), 2.5x ediciones (30 vs 12) y 2.5x consultas en BotVex IA (50 vs 20/día).',
+        'Frente a Pro ($29): Pro da un salto importante hacia volumen alto: 350 imágenes (vs 160), 20 servicios (vs 10), triple de tráfico mensual (75,000 vs 25,000), 40 req/s anti-ráfagas (vs 25), 75 ediciones/mes (vs 30) y 120 BotVex IA/día (vs 50).',
       ],
       en: [
-        'Vs Plus ($9): doubles images (160) & services (10), >3x Core traffic (25k), 2.5x edits (30/mo), 8 AI images/day, and 50 BotVex IA/day.',
-        'Vs Pro ($29): Pro steps up to 350 images, 20 services, 3x Core monthly traffic (75k), 40 req/s bursts, 75 edits/mo, 15 AI images/day, and 120 BotVex IA/day.',
+        'Vs Plus ($9): doubles images (160) & services (10), >3x Core traffic (25k), 2.5x edits (30/mo), and 50 BotVex IA/day.',
+        'Vs Pro ($29): Pro steps up to 350 images, 20 services, 3x Core monthly traffic (75k), 40 req/s bursts, 75 edits/mo, and 120 BotVex IA/day.',
       ],
       pt: [
-        'Frente ao Plus ($9): dobra imagens (160) e serviços (10), mais que triplica Core (25 mil), 2,5x edições e mais IA diária.',
-        'Frente ao Pro ($29): o Pro escala para 350 imagens, 20 serviços, 75 mil chamadas Core e 15 imagens IA/dia.',
+        'Frente ao Plus ($9): dobra imagens (160) e serviços (10), mais que triplica Core (25 mil), 2,5x edições e mais BotVex IA diário.',
+        'Frente ao Pro ($29): o Pro escala para 350 imagens, 20 serviços, 75 mil chamadas Core e 120 BotVex IA/dia.',
       ],
     },
     whenStayVsMove: {
@@ -320,7 +316,6 @@ const PLAN_SPECS: Record<PlanDocId, PlanSpec> = {
       en: '20 searches per minute',
       pt: '20 buscas por minuto',
     },
-    aiGenDaily: 15,
     searchIaDaily: 120,
     idealProfile: {
       es: 'Comercios consolidados, agencias medianas con múltiples clientes, integradores de bots con picos constantes y catálogos extensos entre 160 y 350 productos.',
@@ -333,29 +328,29 @@ const PLAN_SPECS: Record<PlanDocId, PlanSpec> = {
         '75,000 peticiones/mes en BotVex API (~2,500 consultas/día sostenidas), con ventanas de 200/min, 3,000/hora y 12,000/día.',
         'Anti-ráfagas de alta tolerancia hasta 40 req/s (65 peticiones cada 3 segundos), pensado para campañas publicitarias o bots paralelos sin falsos bloqueos.',
         '75 ediciones de imagen al mes (hasta 10 diarias) para renovar líneas completas de temporada sin rehacer endpoints.',
-        '15 imágenes generadas con IA al día, 20 búsquedas/minuto en banco público, 120 consultas diarias en BotVex IA y toda la suite de Conecta tu servidor y Modo Agencia.',
+        '20 búsquedas/minuto en banco público, 120 consultas diarias en BotVex IA y toda la suite de Conecta tu servidor y Modo Agencia.',
       ],
       en: [
         '350 total images across up to 20 active services/APIs.',
         '75,000 monthly Core requests (~2,500/day average), up to 200/min · 3,000/hr · 12,000/day.',
         'High-concurrency burst protection up to 40 req/s (65 per 3s) for ad campaigns and busy bots.',
-        '75 image edits/mo (up to 10/day), 15 AI-generated images/day, 20 bank searches/min, and 120 BotVex IA queries/day.',
+        '75 image edits/mo (up to 10/day), 20 bank searches/min, and 120 BotVex IA queries/day.',
         'Full Connect your server, Agency Mode, HMAC security, and PDF/JSON/ZIP exports included.',
       ],
       pt: [
         '350 imagens distribuídas em até 20 serviços/APIs ativos.',
         '75.000 requisições/mês no BotVex API (200/min · 3.000/h · 12.000/dia) e 40 req/s anti-rajadas.',
-        '75 edições/mês (10/dia), 15 imagens IA/dia, banco público 20/min e 120 BotVex IA/dia + servidor próprio.',
+        '75 edições/mês (10/dia), banco público 20/min e 120 BotVex IA/dia + servidor próprio.',
       ],
     },
     comparisonBullets: {
       es: [
-        'Frente a Plus+ ($15): más que duplica imágenes (350 vs 160), duplica servicios (20 vs 10), triplica el cupo mensual Core (75,000 vs 25,000), amplía ráfagas de 25 a 40 req/s y más que duplica ediciones (75 vs 30), IA visual (15 vs 8/día) y BotVex IA (120 vs 50/día).',
-        'Frente a Pro+ ($49): Pro+ prácticamente duplica de nuevo la infraestructura de Pro: 600 imágenes (vs 350), 50 servicios (vs 20), 150,000 req/mes (vs 75,000), 60 req/s anti-ráfagas (vs 40), 150 ediciones/mes (vs 75), 30 imágenes IA/día (vs 15) y 250 BotVex IA/día (vs 120).',
+        'Frente a Plus+ ($15): más que duplica imágenes (350 vs 160), duplica servicios (20 vs 10), triplica el cupo mensual Core (75,000 vs 25,000), amplía ráfagas de 25 a 40 req/s y más que duplica ediciones (75 vs 30) y BotVex IA (120 vs 50/día).',
+        'Frente a Pro+ ($49): Pro+ prácticamente duplica de nuevo la infraestructura de Pro: 600 imágenes (vs 350), 50 servicios (vs 20), 150,000 req/mes (vs 75,000), 60 req/s anti-ráfagas (vs 40), 150 ediciones/mes (vs 75) y 250 BotVex IA/día (vs 120).',
       ],
       en: [
-        'Vs Plus+ ($15): >2x images (350), 2x services (20), 3x Core monthly calls (75k), 40 req/s bursts, 75 edits/mo, 15 AI images/day, and 120 BotVex IA/day.',
-        'Vs Pro+ ($49): Pro+ doubles capacity again to 600 images, 50 services, 150k Core calls, 60 req/s bursts, 150 edits/mo, 30 AI images/day, and 250 BotVex IA/day.',
+        'Vs Plus+ ($15): >2x images (350), 2x services (20), 3x Core monthly calls (75k), 40 req/s bursts, 75 edits/mo, and 120 BotVex IA/day.',
+        'Vs Pro+ ($49): Pro+ doubles capacity again to 600 images, 50 services, 150k Core calls, 60 req/s bursts, 150 edits/mo, and 250 BotVex IA/day.',
       ],
       pt: [
         'Frente ao Plus+ ($15): mais que dobra imagens (350), dobra serviços (20) e triplica chamadas Core (75 mil).',
@@ -405,11 +400,10 @@ const PLAN_SPECS: Record<PlanDocId, PlanSpec> = {
       en: '30 searches per minute',
       pt: '30 buscas por minuto',
     },
-    aiGenDaily: 30,
     searchIaDaily: 250,
     idealProfile: {
-      es: 'Agencias digitales, redes de tiendas, integraciones SaaS de alto tráfico continuo, grandes inventarios de hasta 600 fotografías y equipos de diseño o catalogación intensiva.',
-      en: 'Digital agencies, multi-store retail groups, continuous high-throughput SaaS integrations, large catalogs up to 600 assets, and heavy AI/editing teams.',
+      es: 'Agencias digitales, redes de tiendas, integraciones SaaS de alto tráfico continuo, grandes inventarios de hasta 600 fotografías y equipos de catalogación intensiva.',
+      en: 'Digital agencies, multi-store retail groups, continuous high-throughput SaaS integrations, large catalogs up to 600 assets, and intensive catalog teams.',
       pt: 'Agências digitais, redes de lojas, integrações SaaS contínuas e grandes catálogos de até 600 imagens.',
     },
     dailyOperationBullets: {
@@ -418,41 +412,41 @@ const PLAN_SPECS: Record<PlanDocId, PlanSpec> = {
         '150,000 peticiones/mes en BotVex API (~5,000 consultas/día de promedio), con ventanas máximas de 300/min, 6,000/hora y 25,000/día.',
         'Protección anti-ráfagas de grado comercial de hasta 60 peticiones por segundo y 100 cada 3 segundos para absorber picos masivos de usuarios simultáneos.',
         '150 ediciones de imagen/mes (hasta 20 diarias) para mantener catálogos vivos en múltiples tiendas al mismo tiempo.',
-        '30 imágenes generadas con IA/día, 30 búsquedas/min en banco público, 250 consultas diarias en BotVex IA, más Conecta tu servidor ilimitado, Modo Agencia y Seguridad rápida HMAC.',
+        '30 búsquedas/min en banco público, 250 consultas diarias en BotVex IA, más Conecta tu servidor ilimitado, Modo Agencia y Seguridad rápida HMAC.',
       ],
       en: [
         'Top allowance of 600 total images and up to 50 independent active services/APIs.',
         '150,000 monthly Core requests (~5,000/day average), up to 300/min · 6,000/hr · 25,000/day.',
         'Commercial-grade anti-burst up to 60 req/s (100 per 3s) for heavy concurrent peaks.',
-        '150 monthly image edits (up to 20/day), 30 AI-generated images/day, 30 public bank searches/min, and 250 BotVex IA queries/day.',
+        '150 monthly image edits (up to 20/day), 30 public bank searches/min, and 250 BotVex IA queries/day.',
         'Includes unlimited Connect your server, Agency Mode, HMAC fast security, and full PDF/JSON/ZIP exports.',
       ],
       pt: [
         'Teto máximo de 600 imagens totais e até 50 serviços/APIs ativos.',
         '150.000 requisições/mês no BotVex API (300/min · 6.000/h · 25.000/dia) e 60 req/s anti-rajadas.',
-        '150 edições/mês (20/dia), 30 imagens IA/dia, banco público 30/min e 250 BotVex IA/dia + servidor próprio.',
+        '150 edições/mês (20/dia), banco público 30/min e 250 BotVex IA/dia + servidor próprio.',
       ],
     },
     comparisonBullets: {
       es: [
-        'Frente a Pro ($29): duplica el techo mensual Core (150,000 vs 75,000), multiplica por 2.5 los servicios máximos (50 vs 20), eleva un 71% la capacidad de imágenes (600 vs 350), sube anti-ráfagas a 60 req/s (vs 40), y duplica ediciones (150 vs 75), generación IA (30 vs 15/día) y BotVex IA (250 vs 120/día).',
+        'Frente a Pro ($29): duplica el techo mensual Core (150,000 vs 75,000), multiplica por 2.5 los servicios máximos (50 vs 20), eleva un 71% la capacidad de imágenes (600 vs 350), sube anti-ráfagas a 60 req/s (vs 40), y duplica ediciones (150 vs 75) y BotVex IA (250 vs 120/día).',
         'Es el único nivel de la plataforma preparado para hasta 50 APIs paralelas y hasta 25,000 peticiones Core en un solo día sin saturación.',
       ],
       en: [
-        'Vs Pro ($29): doubles monthly Core calls (150k vs 75k), multiplies services 2.5x (50 vs 20), adds 71% more images (600 vs 350), lifts bursts to 60 req/s, and doubles edits (150), AI generation (30/day), and BotVex IA (250/day).',
+        'Vs Pro ($29): doubles monthly Core calls (150k vs 75k), multiplies services 2.5x (50 vs 20), adds 71% more images (600 vs 350), lifts bursts to 60 req/s, and doubles edits (150) and BotVex IA (250/day).',
         'Only tier built to support up to 50 parallel APIs and 25,000 Core calls within a single day.',
       ],
       pt: [
-        'Frente ao Pro ($29): dobra requisições Core (150 mil), multiplica serviços por 2,5x (50) e dobra edições, imagens IA e BotVex IA.',
+        'Frente ao Pro ($29): dobra requisições Core (150 mil), multiplica serviços por 2,5x (50) e dobra edições e BotVex IA.',
       ],
     },
     whenStayVsMove: {
       es: [
-        'Elige Pro+ ($49) si gestionas entre 21 y 50 tiendas/clientes, necesitas los márgenes máximos de concurrencia (60 req/s) o produces contenido visual con IA todos los días.',
+        'Elige Pro+ ($49) si gestionas entre 21 y 50 tiendas/clientes o necesitas los márgenes máximos de concurrencia (60 req/s).',
         'Si administras menos de 20 servicios, menos de 350 fotos y debajo de 75,000 peticiones/mes, Pro ($29) te ofrece prácticamente las mismas herramientas ahorrándote $20 al mes.',
       ],
       en: [
-        'Choose Pro+ ($49) if you operate 21–50 client services, need 60 req/s peak concurrency, or create heavy daily visual AI content.',
+        'Choose Pro+ ($49) if you operate 21–50 client services or need 60 req/s peak concurrency.',
         'Step down to Pro ($29) to save $20/mo whenever you stay within 20 services, 350 images, and 75,000 req/mo.',
       ],
       pt: [
@@ -508,11 +502,11 @@ function buildPlanDocumentForLocale(
                 retention: 'Only valid Core hits count',
               },
               {
-                category: 'Image edits & AI generation',
+                category: 'Image edits',
                 collectedData: spec.editsDay
-                  ? `${spec.editsMonth} edits/mo (${spec.editsDay}/day) · ${spec.aiGenDaily} AI images/day`
-                  : `${spec.editsMonth} trial edits/mo · AI generation not included`,
-                processor: 'Atomic swap & Flux AI image generation',
+                  ? `${spec.editsMonth} edits/mo (${spec.editsDay}/day)`
+                  : `${spec.editsMonth} trial edits/mo`,
+                processor: 'Atomic swap & clean WebP compression',
                 retention: 'UTC daily / monthly reset',
               },
               {
@@ -603,11 +597,11 @@ function buildPlanDocumentForLocale(
                 retention: 'Somente chamadas válidas',
               },
               {
-                category: 'Edições e geração com IA',
+                category: 'Edições de imagem',
                 collectedData: spec.editsDay
-                  ? `${spec.editsMonth} edições/mês (${spec.editsDay}/dia) · ${spec.aiGenDaily} img IA/dia`
-                  : `${spec.editsMonth} edições de teste/mês · Sem geração IA`,
-                processor: 'Troca atômica e geração IA',
+                  ? `${spec.editsMonth} edições/mês (${spec.editsDay}/dia)`
+                  : `${spec.editsMonth} edições de teste/mês`,
+                processor: 'Troca atômica e compressão WebP',
                 retention: 'Reinício UTC',
               },
               {
@@ -693,11 +687,11 @@ function buildPlanDocumentForLocale(
               retention: 'Solo cuentan consultas válidas',
             },
             {
-              category: 'Ediciones y Generar con IA',
+              category: 'Ediciones de imagen',
               collectedData: spec.editsDay
-                ? `${spec.editsMonth} ediciones/mes (${spec.editsDay}/día) · ${spec.aiGenDaily} imágenes IA/día`
-                : `${spec.editsMonth} ediciones de prueba/mes · Generación IA no incluida`,
-              processor: 'Intercambio atómico y creación Flux IA',
+                ? `${spec.editsMonth} ediciones/mes (${spec.editsDay}/día)`
+                : `${spec.editsMonth} ediciones de prueba/mes`,
+              processor: 'Intercambio atómico y compresión WebP',
               retention: 'Reinicio diario UTC / mensual',
             },
             {

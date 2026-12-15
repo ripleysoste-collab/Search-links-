@@ -1,46 +1,22 @@
-import type { IncomingMessage, ServerResponse } from 'node:http';
+import type { ServerResponse } from 'node:http';
 import {
   executeAgencyServerSync,
   type AgencySyncEventType,
   type AgencySyncFallbackService,
 } from '../../lib/agencySync.ts';
-
-interface VercelLikeRequest extends IncomingMessage {
-  body?: unknown;
-}
+import {
+  PayloadTooLargeError,
+  readBoundedJsonRequestBody,
+  type VercelLikeRequest,
+} from '../../lib/vercelHttp.ts';
 
 function sendJson(res: ServerResponse, statusCode: number, payload: unknown) {
   res.statusCode = statusCode;
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
   res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Robots-Tag', 'noindex, nofollow');
   res.end(JSON.stringify(payload));
-}
-
-async function readJsonBody(
-  req: VercelLikeRequest,
-): Promise<Record<string, unknown>> {
-  if (req.body && typeof req.body === 'object' && !Buffer.isBuffer(req.body)) {
-    return req.body as Record<string, unknown>;
-  }
-  if (typeof req.body === 'string') {
-    try {
-      return JSON.parse(req.body) as Record<string, unknown>;
-    } catch {
-      return {};
-    }
-  }
-
-  const chunks: Uint8Array[] = [];
-  for await (const chunk of req) {
-    chunks.push(typeof chunk === 'string' ? Buffer.from(chunk) : chunk);
-  }
-  const raw = Buffer.concat(chunks).toString('utf8').trim();
-  if (!raw) return {};
-  try {
-    return JSON.parse(raw) as Record<string, unknown>;
-  } catch {
-    return {};
-  }
 }
 
 export default async function handler(
@@ -55,7 +31,22 @@ export default async function handler(
     });
   }
 
-  const body = await readJsonBody(req);
+  let body: Record<string, unknown>;
+  try {
+    body = await readBoundedJsonRequestBody(req, 1024 * 1024);
+  } catch (err) {
+    if (err instanceof PayloadTooLargeError) {
+      return sendJson(res, 413, {
+        ok: false,
+        error: 'El cuerpo de la petición excede el límite permitido (1 MB).',
+      });
+    }
+    return sendJson(res, 400, {
+      ok: false,
+      error: 'No se pudo procesar el cuerpo de la petición.',
+    });
+  }
+
   const rawEventType =
     body.eventType === 'service.created' ||
     body.eventType === 'service.updated' ||

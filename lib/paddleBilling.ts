@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import { clearAccountQuotaSyncCache } from './accountActions.ts';
 import {
   clearUserVerificationCacheByUserId,
+  isAdminTestEmail,
   registerUserPlanTier,
   resolveUserPlanTier,
   type AuthenticatedRequestUser,
@@ -12,6 +13,7 @@ import {
   invalidateUserServiceRuntimeCaches,
 } from './supabaseServer.ts';
 import { pushBillingNotification } from './serverNotificationsFeed.ts';
+import { sanitizePublicErrorMessage } from './errorSanitizer.ts';
 
 export type PaddleEnvironment = 'sandbox' | 'production';
 export type PaidPlanCardId = 'plus' | 'plusMax' | 'pro' | 'proMax';
@@ -919,6 +921,15 @@ async function resolveActivePaddleSubscriptionForUser(
     return null;
   }
 
+  const storedEnv =
+    typeof billingMeta?.environment === 'string'
+      ? billingMeta.environment.trim().toLowerCase()
+      : '';
+  const currentEnv = getPaddleEnvironment();
+  if (storedEnv && storedEnv !== currentEnv) {
+    return null;
+  }
+
   const storedSubId =
     typeof billingMeta?.subscriptionId === 'string'
       ? billingMeta.subscriptionId.trim()
@@ -1009,7 +1020,9 @@ export async function createPaddleCheckoutIntent(
       notConfigured: true,
       missingKeys: config.missingKeys,
       error:
-        'La pasarela de prueba aún no tiene configuradas las variables de Paddle Sandbox.',
+        config.environment === 'production'
+          ? 'La pasarela de pagos aún no tiene configuradas las variables de Paddle.'
+          : 'La pasarela de prueba aún no tiene configuradas las variables de Paddle Sandbox.',
     };
   }
 
@@ -1448,10 +1461,7 @@ export async function verifyAndSyncPaddleTransaction(
     return {
       ok: false,
       status: 502,
-      error:
-        err instanceof Error
-          ? err.message
-          : 'Error consultando la API de Paddle.',
+      error: sanitizePublicErrorMessage(err, 'Error consultando la API de Paddle.'),
     };
   } finally {
     clearTimeout(timeout);
@@ -1516,12 +1526,12 @@ export async function previewPaddleSubscriptionPlanChange(
   }
 
   const currentTier =
-    resolveEffectiveCurrentPaidTier(authUser, activeSub) ??
-    resolveUserPlanTier(authUser.email, authUser.appMetadata);
+    resolveEffectiveCurrentPaidTier(latestUser, activeSub) ??
+    resolveUserPlanTier(latestUser.email, latestUser.appMetadata);
   const currentRank = PLAN_TIER_RANK[currentTier];
   const targetRank = PLAN_TIER_RANK[targetTier];
   const periodEnd = activeSub.current_billing_period?.ends_at ?? null;
-  const billingMeta = getBillingRecordFromUser(authUser);
+  const billingMeta = getBillingRecordFromUser(latestUser);
   const hasScheduledCancel = activeSub.scheduled_change?.action === 'cancel';
   const hasScheduledDowngrade = Boolean(
     normalizeCustomPlanTier(billingMeta?.scheduledPlanTier),
@@ -1668,34 +1678,11 @@ export async function changePaddleSubscriptionPlan(
   const currentRank = PLAN_TIER_RANK[currentTier];
   const targetRank = PLAN_TIER_RANK[targetTier];
   const periodEnd = activeSub.current_billing_period?.ends_at ?? null;
-  const billingMeta = getBillingRecordFromUser(authUser);
+  const billingMeta = getBillingRecordFromUser(latestUser);
   const hasScheduledCancel = activeSub.scheduled_change?.action === 'cancel';
   const hasScheduledDowngrade = Boolean(
     normalizeCustomPlanTier(billingMeta?.scheduledPlanTier),
   );
-
-  // Clear any pending cancellation first so Paddle allows modifying items cleanly
-  if (activeSub.scheduled_change) {
-    const clearScheduledRes = await paddleApiRequest<PaddleApiSubscription>({
-      method: 'PATCH',
-      path: `/subscriptions/${encodeURIComponent(activeSub.id)}`,
-      body: {
-        scheduled_change: null,
-        custom_data: {
-          user_id: authUser.userId,
-          plan_tier: currentTier,
-          auto_renew: 'true',
-        },
-      },
-    });
-    if (!clearScheduledRes.ok) {
-      return {
-        ok: false,
-        status: clearScheduledRes.status,
-        error: clearScheduledRes.error,
-      };
-    }
-  }
 
   // Case 1: Restore / keep active plan (clears scheduled cancel or scheduled downgrade)
   if (targetRank === currentRank) {
@@ -1708,15 +1695,21 @@ export async function changePaddleSubscriptionPlan(
     }
 
     let latestSub = activeSub;
-    if (extractItemPriceId(activeSub.items?.[0]) !== targetPriceId) {
+    const itemNeedsUpdate = extractItemPriceId(activeSub.items?.[0]) !== targetPriceId;
+    if (itemNeedsUpdate || activeSub.scheduled_change) {
       const restoreRes = await paddleApiRequest<PaddleApiSubscription>({
         method: 'PATCH',
         path: `/subscriptions/${encodeURIComponent(activeSub.id)}`,
         body: {
-          items: [{ price_id: targetPriceId, quantity: 1 }],
-          proration_billing_mode: 'do_not_bill',
+          ...(itemNeedsUpdate
+            ? {
+                items: [{ price_id: targetPriceId, quantity: 1 }],
+                proration_billing_mode: 'do_not_bill',
+              }
+            : {}),
+          ...(activeSub.scheduled_change ? { scheduled_change: null } : {}),
           custom_data: {
-            user_id: authUser.userId,
+            user_id: latestUser.userId,
             plan_tier: targetTier,
             auto_renew: 'true',
           },
@@ -1734,7 +1727,7 @@ export async function changePaddleSubscriptionPlan(
 
     const updatedEnd = latestSub.current_billing_period?.ends_at ?? periodEnd;
     const applyRes = await applyUserBillingUpdate({
-      userId: authUser.userId,
+      userId: latestUser.userId,
       nextPlanTier: targetTier,
       billingPatch: {
         environment: config.environment,
@@ -1758,7 +1751,7 @@ export async function changePaddleSubscriptionPlan(
     }
 
     pushBillingNotification({
-      userId: authUser.userId,
+      userId: latestUser.userId,
       category: 'billing_plan_activated',
       dedupeKey: `billing_restored:${activeSub.id}:${targetTier}`,
       dedupeCooldownMs: 60_000,
@@ -1812,8 +1805,9 @@ export async function changePaddleSubscriptionPlan(
         items: [{ price_id: targetPriceId, quantity: 1 }],
         proration_billing_mode: 'prorated_immediately',
         on_payment_failure: 'prevent_change',
+        ...(activeSub.scheduled_change ? { scheduled_change: null } : {}),
         custom_data: {
-          user_id: authUser.userId,
+          user_id: latestUser.userId,
           plan_tier: targetTier,
         },
       },
@@ -1841,7 +1835,7 @@ export async function changePaddleSubscriptionPlan(
 
     const updatedEnd = updatedSub.current_billing_period?.ends_at ?? periodEnd;
     const applyRes = await applyUserBillingUpdate({
-      userId: authUser.userId,
+      userId: latestUser.userId,
       nextPlanTier: targetTier,
       billingPatch: {
         environment: config.environment,
@@ -1865,7 +1859,7 @@ export async function changePaddleSubscriptionPlan(
     }
 
     pushBillingNotification({
-      userId: authUser.userId,
+      userId: latestUser.userId,
       category: 'billing_plan_activated',
       dedupeKey: `billing_upgrade:${activeSub.id}:${targetTier}`,
       dedupeCooldownMs: 60_000,
@@ -1893,8 +1887,9 @@ export async function changePaddleSubscriptionPlan(
     body: {
       items: [{ price_id: targetPriceId, quantity: 1 }],
       proration_billing_mode: 'full_next_billing_period',
+      ...(activeSub.scheduled_change ? { scheduled_change: null } : {}),
       custom_data: {
-        user_id: authUser.userId,
+        user_id: latestUser.userId,
         plan_tier: targetTier,
         scheduled_downgrade_from: currentTier,
         ...(periodEnd ? { scheduled_downgrade_until: periodEnd } : {}),
@@ -1913,7 +1908,7 @@ export async function changePaddleSubscriptionPlan(
   const updatedSub = downgradeRes.data;
   const effectiveAt = updatedSub.current_billing_period?.ends_at ?? periodEnd;
   const applyRes = await applyUserBillingUpdate({
-    userId: authUser.userId,
+    userId: latestUser.userId,
     nextPlanTier: currentTier,
     billingPatch: {
       environment: config.environment,
@@ -1938,7 +1933,7 @@ export async function changePaddleSubscriptionPlan(
   }
 
   pushBillingNotification({
-    userId: authUser.userId,
+    userId: latestUser.userId,
     category: 'billing_downgrade_scheduled',
     dedupeKey: `billing_downgrade_sched:${activeSub.id}:${targetTier}`,
     dedupeCooldownMs: 60_000,
@@ -2128,7 +2123,7 @@ export async function resumePaddleSubscription(
   }
 
   const currentCardId = TIER_TO_CARD_ID[currentTier];
-  const changeRes = await changePaddleSubscriptionPlan(authUser, currentCardId);
+  const changeRes = await changePaddleSubscriptionPlan(latestUser, currentCardId);
   if (!changeRes.ok) {
     return {
       ok: false,
@@ -2178,6 +2173,18 @@ export async function createPaddleCustomerPortalSession(
     latestMeta?.billing && typeof latestMeta.billing === 'object'
       ? (latestMeta.billing as Record<string, unknown>)
       : null;
+  const billingEnv =
+    typeof billingMeta?.environment === 'string'
+      ? billingMeta.environment.trim().toLowerCase()
+      : '';
+  if (billingEnv && billingEnv !== environment) {
+    return {
+      ok: false,
+      status: 404,
+      error:
+        'Aún no hay una suscripción activa en el entorno de facturación actual.',
+    };
+  }
 
   const customerId =
     typeof billingMeta?.customerId === 'string'
@@ -3281,6 +3288,48 @@ export async function reconcilePaddleSubscriptionIfNeeded(
   }
 
   const billingMeta = getBillingRecordFromUser(latestUser);
+  const environment = getPaddleEnvironment();
+  const storedEnv =
+    typeof billingMeta?.environment === 'string'
+      ? billingMeta.environment.trim().toLowerCase()
+      : '';
+  const currentPlanTier = resolveUserPlanTier(latestUser.email, latestUser.appMetadata);
+
+  if (storedEnv && storedEnv !== environment) {
+    if (!isAdminTestEmail(latestUser.email) && currentPlanTier !== 'free') {
+      const resetRes = await applyUserBillingUpdate({
+        userId: latestUser.userId,
+        nextPlanTier: 'free',
+        billingPatch: {
+          environment,
+          customerId: null,
+          subscriptionId: null,
+          transactionId: null,
+          priceId: null,
+          status: null,
+          scheduledCancelAt: null,
+          scheduledPlanTier: null,
+          scheduledPriceId: null,
+          scheduledEffectiveAt: null,
+          currentPeriodEnd: null,
+        },
+      });
+      if (resetRes.ok && admin) {
+        const { data: freshRes, error } = await admin.auth.admin.getUserById(latestUser.userId);
+        if (!error && freshRes?.user) {
+          return {
+            ...latestUser,
+            appMetadata:
+              freshRes.user.app_metadata && typeof freshRes.user.app_metadata === 'object'
+                ? (freshRes.user.app_metadata as Record<string, unknown>)
+                : latestUser.appMetadata,
+          };
+        }
+      }
+    }
+    return latestUser;
+  }
+
   const subscriptionId =
     typeof billingMeta?.subscriptionId === 'string' &&
     PADDLE_SUB_REGEX.test(billingMeta.subscriptionId.trim())
@@ -3299,7 +3348,6 @@ export async function reconcilePaddleSubscriptionIfNeeded(
     typeof billingMeta?.status === 'string'
       ? billingMeta.status.trim().toLowerCase()
       : '';
-  const currentPlanTier = resolveUserPlanTier(latestUser.email, latestUser.appMetadata);
   const scheduledTier = normalizeCustomPlanTier(billingMeta?.scheduledPlanTier);
   const scheduledEffectiveMs =
     typeof billingMeta?.scheduledEffectiveAt === 'string'
@@ -3353,7 +3401,6 @@ export async function reconcilePaddleSubscriptionIfNeeded(
   }
   reconcileAttemptCooldownMap.set(latestUser.userId, now);
 
-  const environment = getPaddleEnvironment();
   let changed = false;
 
   // 1. Check Paddle adjustments for pending/approved refunds or disputes on the current subscription/transaction
@@ -3622,12 +3669,34 @@ export function getBillingSummaryFromUser(
   scheduledEffectiveAt: string | null;
   currentPeriodEnd: string | null;
 } {
-  const planTier = resolveUserPlanTier(authUser.email, authUser.appMetadata);
+  const resolvedPlanTier = resolveUserPlanTier(authUser.email, authUser.appMetadata);
   const billingMeta =
     authUser.appMetadata?.billing &&
     typeof authUser.appMetadata.billing === 'object'
       ? (authUser.appMetadata.billing as Record<string, unknown>)
       : null;
+
+  const currentEnv = getPaddleEnvironment();
+  const billingEnv =
+    typeof billingMeta?.environment === 'string'
+      ? billingMeta.environment.trim().toLowerCase()
+      : '';
+  const isMismatchedEnv = Boolean(billingEnv && billingEnv !== currentEnv);
+
+  if (isMismatchedEnv) {
+    return {
+      planTier: isAdminTestEmail(authUser.email) ? resolvedPlanTier : 'free',
+      billingStatus: null,
+      hasCustomerPortal: false,
+      hasActiveSubscription: false,
+      subscriptionId: null,
+      scheduledCancelAt: null,
+      scheduledPlanTier: null,
+      scheduledCardId: null,
+      scheduledEffectiveAt: null,
+      currentPeriodEnd: null,
+    };
+  }
 
   const subscriptionId =
     typeof billingMeta?.subscriptionId === 'string' &&
@@ -3639,7 +3708,7 @@ export function getBillingSummaryFromUser(
   const scheduledPlanTier = normalizeCustomPlanTier(billingMeta?.scheduledPlanTier);
 
   return {
-    planTier,
+    planTier: resolvedPlanTier,
     billingStatus,
     hasCustomerPortal: Boolean(
       typeof billingMeta?.customerId === 'string' &&

@@ -37,7 +37,7 @@ export const CUSTOMER_PAYMENTS_DOC_CONTENT: Record<
         title: 'Qué pasa cuando subes de plan a mitad de mes (Upgrade)',
         paragraphs: [
           'Si tienes una suscripción activa (por ejemplo Plus o Plus+) y decides escalar a un plan superior (como Pro o Pro+) antes de que termine tu ciclo mensual, el cambio se aplica de forma inmediata sobre tu misma suscripción, sin duplicar suscripciones activas ni alterar tus API Keys, URLs de catálogo o integraciones existentes.',
-          'Al confirmarse la mejora, el procesador aplica el ajuste o prorrateo correspondiente por el tiempo restante del periodo vigente y desbloquea al instante los nuevos límites de imágenes, servicios activos, peticiones en BotVex API, tolerancia anti-ráfagas, ediciones de imagen, generación de imágenes con IA y consultas diarias en BotVex IA.',
+          'Al confirmarse la mejora, el procesador aplica el ajuste o prorrateo correspondiente por el tiempo restante del periodo vigente y desbloquea al instante los nuevos límites de imágenes, servicios activos, peticiones en BotVex API, tolerancia anti-ráfagas, ediciones de imagen y consultas diarias en BotVex IA.',
         ],
       },
       {
@@ -49,7 +49,7 @@ export const CUSTOMER_PAYMENTS_DOC_CONTENT: Record<
         ],
         bullets: [
           'Cambio programado a la renovación: tu bajada de plan queda programada para la fecha de cierre de tu ciclo ya pagado. Conservas el 100% de las capacidades de Pro+ hasta el último día de ese mes y, en la renovación automática, comienza a regir Plus con su tarifa correspondiente.',
-          'Sin acumulación ni suma de cuotas sobrantes: las peticiones API, ediciones de imágenes, generación con IA o consultas a BotVex IA que no hayas consumido en el plan superior no se suman, no se arrastran ni se acumulan al nuevo plan menor ni al siguiente mes.',
+          'Sin acumulación ni suma de cuotas sobrantes: las peticiones API, ediciones de imágenes o consultas a BotVex IA que no hayas consumido en el plan superior no se suman, no se arrastran ni se acumulan al nuevo plan menor ni al siguiente mes.',
         ],
       },
       {
@@ -61,7 +61,7 @@ export const CUSTOMER_PAYMENTS_DOC_CONTENT: Record<
         ],
         bullets: [
           'Regreso automático al Plan Gratuito: al finalizar el periodo que ya habías pagado, tu cuenta regresa automáticamente a los topes del Plan Gratuito ($0/mes): 1,000 peticiones API al mes (máximo 20/min, 150/h y 400/día), 2 ediciones de prueba al mes, 5 consultas diarias en BotVex IA y enfriamiento de 3 minutos en el banco público.',
-          'Pausa de funciones exclusivas de pago: herramientas incluidas únicamente desde Plan Plus en adelante —como Conecta tu servidor (sincronización en vivo en tu propio hardware), Seguridad rápida por firma HMAC-SHA256, generación de imágenes con IA, Modo Agencia y exportación de reportes PDF— quedan pausadas automáticamente hasta que vuelvas a suscribirte.',
+          'Pausa de funciones exclusivas de pago: herramientas incluidas únicamente desde Plan Plus en adelante —como Conecta tu servidor (sincronización en vivo en tu propio hardware), Seguridad rápida por firma HMAC-SHA256, Modo Agencia y exportación de reportes PDF— quedan pausadas automáticamente hasta que vuelvas a suscribirte.',
           'Cero arrastre de saldo no utilizado: las peticiones, ediciones o créditos diarios del mes anterior que no se usaron expiran al cierre del ciclo pagado.',
         ],
       },
@@ -136,7 +136,7 @@ export const CUSTOMER_PAYMENTS_DOC_CONTENT: Record<
           'Resumimos las dudas más habituales antes y después de contratar cualquier plan en BotVex API:',
         ],
         bullets: [
-          '¿Las peticiones o ediciones que no consumí este mes se acumulan para el siguiente? No. Tanto las cuotas mensuales (peticiones BotVex API y ediciones) como los límites diarios UTC (generación de imágenes IA y BotVex IA) se reinician en cada periodo y nunca se acumulan.',
+          '¿Las peticiones o ediciones que no consumí este mes se acumulan para el siguiente? No. Tanto las cuotas mensuales (peticiones BotVex API y ediciones) como los límites diarios UTC (ediciones diarias y BotVex IA) se reinician en cada periodo y nunca se acumulan.',
           '¿Puedo cancelar en cualquier momento? Sí. Puedes cancelar sin multas ni cargos de salida desde el portal del cliente de Paddle antes de la fecha de renovación, y seguirás usando tu plan hasta el cierre del ciclo ya pagado.',
           '¿Qué pasa si dejo de pagar un tiempo y vuelvo a contratar meses después? Si habías conservado servicios o imágenes por encima del límite gratuito, en cuanto actives nuevamente un plan acorde recuperas de inmediato tus herramientas de pago, el volumen mensual de peticiones y la posibilidad de seguir agregando contenido.',
           '¿Puedo contratar solo un mes sin cobros automáticos el mes siguiente? Sí. Antes de abrir la pasarela de pago puedes elegir «No, solo este mes»; usarás tu plan pagado durante todo ese mes y la renovación automática quedará desactivada desde el primer momento para no volver a cobrarte.',
@@ -181,7 +181,7 @@ export const CUSTOMER_PAYMENTS_DOC_CONTENT: Record<
         title: 'What happens when you upgrade mid-month',
         paragraphs: [
           'If you have an active paid subscription (such as Plus or Plus+) and upgrade to a higher tier (such as Pro or Pro+) before your billing period ends, the change applies immediately to your existing subscription without creating a duplicate subscription or breaking your existing API Keys, slugs, or endpoints.',
-          'Upon confirmation, Paddle calculates the applicable mid-cycle adjustment/proration and your expanded allowances for images, active services, BotVex API monthly requests, anti-burst throughput, image edits, daily AI image generation, and daily BotVex AI queries take effect immediately.',
+          'Upon confirmation, Paddle calculates the applicable mid-cycle adjustment/proration and your expanded allowances for images, active services, BotVex API monthly requests, anti-burst throughput, image edits, and daily BotVex AI queries take effect immediately.',
         ],
       },
       {
@@ -193,7 +193,7 @@ export const CUSTOMER_PAYMENTS_DOC_CONTENT: Record<
         ],
         bullets: [
           'Scheduled for renewal date: your downgrade is scheduled for the end of your current already-paid billing cycle. You retain 100% of your higher-tier allowances through the final day you already paid for, and the lower tier begins automatically on your next renewal date.',
-          'No rollover or stacking of unused quotas: unused monthly API requests, image edits, AI image credits, or BotVex AI queries from the higher plan do not roll over, carry forward, or add onto the lower plan.',
+          'No rollover or stacking of unused quotas: unused monthly API requests, image edits, or BotVex AI queries from the higher plan do not roll over, carry forward, or add onto the lower plan.',
         ],
       },
       {
@@ -205,7 +205,7 @@ export const CUSTOMER_PAYMENTS_DOC_CONTENT: Record<
         ],
         bullets: [
           'Automatic return to the Free Plan: once the paid period ends, your account automatically reverts to Free Plan limits ($0/month): 1,000 BotVex API requests/month (max 20/min, 150/hr, and 400/day), 2 trial image edits/month, 5 daily BotVex AI queries, and a 3-minute public image bank cooldown.',
-          'Paid-only tools pause automatically: features available strictly from Plus upward—including Connect your server (live external server sync), HMAC-SHA256 Fast Security, AI image generation, Agency Mode, and PDF traffic reports—are paused until a paid plan is active again.',
+          'Paid-only tools pause automatically: features available strictly from Plus upward—including Connect your server (live external server sync), HMAC-SHA256 Fast Security, Agency Mode, and PDF traffic reports—are paused until a paid plan is active again.',
           'No carry-over balance: unused requests or daily credits from Month 1 expire at period end.',
         ],
       },
@@ -324,7 +324,7 @@ export const CUSTOMER_PAYMENTS_DOC_CONTENT: Record<
         title: 'O que acontece quando você sobe de plano no meio do mês (Upgrade)',
         paragraphs: [
           'Se você possui uma assinatura ativa e decide migrar para um plano superior antes do término do mês, a atualização é aplicada imediatamente na mesma assinatura, sem criar cobrança duplicada nem alterar suas API Keys, URLs ou catálogos existentes.',
-          'Na confirmação, a Paddle aplica o ajuste proporcional aplicável ao período restante e seus novos limites de imagens, serviços, requisições mensais, edições, geração com IA e BotVex IA passam a valer na hora.',
+          'Na confirmação, a Paddle aplica o ajuste proporcional aplicável ao período restante e seus novos limites de imagens, serviços, requisições mensais, edições e BotVex IA passam a valer na hora.',
         ],
       },
       {
@@ -348,7 +348,7 @@ export const CUSTOMER_PAYMENTS_DOC_CONTENT: Record<
         ],
         bullets: [
           'Retorno automático ao Plano Gratuito: ao encerrar o ciclo pago, a conta volta aos limites do Plano Gratuito (1.000 req/mês, 20/min, 2 edições/mês, 5 consultas BotVex IA/dia e intervalo de 3 minutos no banco público).',
-          'Pausa dos recursos exclusivos de planos pagos: Conecte seu servidor, Segurança rápida HMAC, geração de imagens com IA, Modo Agência e relatórios em PDF ficam pausados até uma nova assinatura ativa.',
+          'Pausa dos recursos exclusivos de planos pagos: Conecte seu servidor, Segurança rápida HMAC, Modo Agência e relatórios em PDF ficam pausados até uma nova assinatura ativa.',
           'Sem acúmulo de cotas: créditos e requisições não utilizados no mês anterior expiram no fechamento do ciclo.',
         ],
       },
