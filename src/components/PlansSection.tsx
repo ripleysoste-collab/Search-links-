@@ -6,8 +6,8 @@ import { useI18n } from '../lib/i18n';
 import {
   formatBillingDateShort,
   getLocalizedPlanName,
-  usePaddlePlanCheckout,
-} from '../lib/usePaddlePlanCheckout';
+  usePlanCheckout,
+} from '../lib/usePlanCheckout';
 import { PlanCard, usePlanCatalog } from './PlanCard';
 import type { LegalDocId } from './LegalDocumentPage';
 
@@ -49,7 +49,7 @@ export function PlansSection({
     dismissCheckoutAutoRenew,
     confirmCancelSubscription,
     dismissCancelPrompt,
-  } = usePaddlePlanCheckout({
+  } = usePlanCheckout({
     isAuthenticated,
     currentPlanTier,
     onRequireAuth,

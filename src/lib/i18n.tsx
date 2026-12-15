@@ -2017,7 +2017,7 @@ const ES_DICTIONARY: TranslationDictionary = {
     openingCheckoutLabel: 'Abriendo pago...',
     openingPortalLabel: 'Abriendo portal...',
     manageBillingLabel: 'Gestionar facturación',
-    openPortalLinkLabel: 'Abrir portal de Paddle',
+    openPortalLinkLabel: 'Abrir portal de facturación',
     sandboxBadgeLabel: 'Modo pruebas Sandbox',
     confirmTextAction: 'Confirmar',
     applyingChangeLabel: 'Aplicando...',
@@ -2088,10 +2088,10 @@ const ES_DICTIONARY: TranslationDictionary = {
     autoRenewAcceptLabel: 'Sí, cobros automáticos',
     autoRenewSingleMonthLabel: 'No, solo este mes',
     checkoutVerifyingNotice: 'Confirmando pago y activando tu plan...',
-    sandboxNotConfiguredNotice: (missingKeys) =>
-      `Flujo de prueba listo. Agrega en tu entorno las variables de Paddle Sandbox (${missingKeys.join(', ')}) para abrir el checkout con tarjeta Visa de prueba.`,
+    sandboxNotConfiguredNotice: () =>
+      'La pasarela de pagos está temporalmente deshabilitada mientras habilitamos el nuevo proveedor.',
     getPlanPendingNotice: (planName) =>
-      `La activación de pagos para ${planName} estará disponible cuando finalicemos todos los planes.`,
+      `Los pagos en línea para ${planName} están temporalmente en pausa mientras configuramos la nueva pasarela de pago.`,
     scrollPrevAria: 'Ver planes anteriores',
     scrollNextAria: 'Ver siguientes planes',
     docsSectionAria: 'Documentación de suscripciones y planes',
@@ -3424,7 +3424,7 @@ const EN_DICTIONARY: TranslationDictionary = {
     openingCheckoutLabel: 'Opening checkout...',
     openingPortalLabel: 'Opening portal...',
     manageBillingLabel: 'Manage billing',
-    openPortalLinkLabel: 'Open Paddle billing portal',
+    openPortalLinkLabel: 'Open billing portal',
     sandboxBadgeLabel: 'Sandbox test mode',
     confirmTextAction: 'Confirm',
     applyingChangeLabel: 'Applying...',
@@ -3495,10 +3495,10 @@ const EN_DICTIONARY: TranslationDictionary = {
     autoRenewAcceptLabel: 'Yes, automatic charges',
     autoRenewSingleMonthLabel: 'No, this month only',
     checkoutVerifyingNotice: 'Confirming payment and activating your plan...',
-    sandboxNotConfiguredNotice: (missingKeys) =>
-      `Test checkout flow ready. Add your Paddle Sandbox environment variables (${missingKeys.join(', ')}) to open the test Visa card checkout.`,
+    sandboxNotConfiguredNotice: () =>
+      'Online payments are temporarily disabled while we configure our new payment provider.',
     getPlanPendingNotice: (planName) =>
-      `Checkout for ${planName} will be enabled once all plan tiers are finalized.`,
+      `Online payments for ${planName} are temporarily paused while we set up our new payment provider.`,
     scrollPrevAria: 'Previous plans',
     scrollNextAria: 'Next plans',
     docsSectionAria: 'Subscriptions and plan documentation',
@@ -4833,7 +4833,7 @@ const PT_DICTIONARY: TranslationDictionary = {
     openingCheckoutLabel: 'Abrindo pagamento...',
     openingPortalLabel: 'Abrindo portal...',
     manageBillingLabel: 'Gerenciar cobrança',
-    openPortalLinkLabel: 'Abrir portal de cobrança Paddle',
+    openPortalLinkLabel: 'Abrir portal de cobrança',
     sandboxBadgeLabel: 'Modo de teste Sandbox',
     confirmTextAction: 'Confirmar',
     applyingChangeLabel: 'Aplicando...',
@@ -4904,10 +4904,10 @@ const PT_DICTIONARY: TranslationDictionary = {
     autoRenewAcceptLabel: 'Sim, cobranças automáticas',
     autoRenewSingleMonthLabel: 'Não, só este mês',
     checkoutVerifyingNotice: 'Confirmando pagamento e ativando seu plano...',
-    sandboxNotConfiguredNotice: (missingKeys) =>
-      `Fluxo de teste pronto. Adicione as variáveis do Paddle Sandbox (${missingKeys.join(', ')}) para abrir o checkout de teste com cartão Visa.`,
+    sandboxNotConfiguredNotice: () =>
+      'Os pagamentos online estão temporariamente desativados enquanto configuramos o novo provedor de pagamentos.',
     getPlanPendingNotice: (planName) =>
-      `A ativação de pagamento para o ${planName} será liberada quando finalizarmos todos os planos.`,
+      `Os pagamentos online para o ${planName} estão temporariamente pausados enquanto configuramos o novo provedor de pagamentos.`,
     scrollPrevAria: 'Ver planos anteriores',
     scrollNextAria: 'Ver próximos planos',
     docsSectionAria: 'Documentação de assinaturas e planos',

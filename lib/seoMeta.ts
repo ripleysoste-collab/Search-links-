@@ -241,10 +241,10 @@ const ROUTE_DOC_META: Record<string, RouteSeoMeta> = {
   '/documentacion-pagos-y-clientes': {
     title: 'Customer Payments, Upgrades, Downgrades & Refunds — BotVex API',
     description:
-      'Understand Paddle billing, mid-cycle upgrades, scheduled downgrades, unpaid month-2 behavior, keeping your existing services live, and 3–5 day refunds.',
+      'Understand Merchant of Record billing, mid-cycle upgrades, scheduled downgrades, unpaid month-2 behavior, keeping your existing services live, and 3–5 day refunds.',
     keywords: [
       'BotVex API customer payments',
-      'Paddle Merchant of Record billing',
+      'Merchant of Record billing',
       'plan downgrade existing services policy',
       'BotVex API refund guide',
     ],

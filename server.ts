@@ -165,20 +165,6 @@ import {
   verifyTurnstileToken,
 } from './lib/turnstile.ts';
 import { injectRouteSeoMeta, resolveRouteSeoMeta } from './lib/seoMeta.ts';
-import {
-  cancelPaddleSubscriptionAtPeriodEnd,
-  changePaddleSubscriptionPlan,
-  createPaddleCheckoutIntent,
-  createPaddleCustomerPortalSession,
-  getBillingSummaryFromUser,
-  getPublicBillingConfig,
-  isValidPaidPlanCardId,
-  previewPaddleSubscriptionPlanChange,
-  processPaddleWebhookRequest,
-  reconcilePaddleSubscriptionIfNeeded,
-  resumePaddleSubscription,
-  verifyAndSyncPaddleTransaction,
-} from './lib/paddleBilling.ts';
 
 const rootDir = fileURLToPath(new URL('.', import.meta.url));
 const PORT = Number(process.env.PORT) || 3000;
@@ -241,8 +227,7 @@ async function startServer() {
     }
     if (
       req.path !== '/health' &&
-      req.path !== '/image-proxy' &&
-      req.path !== '/paddle/webhook'
+      req.path !== '/image-proxy'
     ) {
       const clientIp = getClientIp(req.headers, req.socket?.remoteAddress);
       const generalLimit = consumeGeneralApiRateLimit(clientIp);
@@ -266,8 +251,6 @@ async function startServer() {
       req.path === '/api/upload/cleanup' ||
       req.path === '/api/jobs/map' ||
       req.path === '/api/chat' ||
-      req.path === '/api/paddle/webhook' ||
-      req.path === '/paddle/webhook' ||
       req.path.startsWith('/api/v1/')
     ) {
       return next();
@@ -2207,8 +2190,7 @@ async function startServer() {
     if (!authUser) {
       return res.status(401).json({ error: 'Inicia sesión para consultar tu cuota.' });
     }
-    const freshUser = await reconcilePaddleSubscriptionIfNeeded(authUser);
-    const summary = await getUserQuotaSummary(freshUser);
+    const summary = await getUserQuotaSummary(authUser);
     return res.json(summary);
   });
 
@@ -2580,7 +2562,8 @@ async function startServer() {
     res.setHeader('Cache-Control', 'no-store');
     return res.json({
       ok: true,
-      ...getPublicBillingConfig(),
+      configured: false,
+      provider: null,
     });
   });
 
@@ -2590,152 +2573,21 @@ async function startServer() {
     if (!authUser) {
       return res.status(401).json({ error: 'Inicia sesión para consultar tu suscripción.' });
     }
-    const freshUser = await reconcilePaddleSubscriptionIfNeeded(authUser);
+    const planTier = resolveUserPlanTier(authUser.email, authUser.appMetadata);
     return res.json({
       ok: true,
-      ...getBillingSummaryFromUser(freshUser),
+      planTier,
+      billingStatus: null,
+      hasCustomerPortal: false,
+      hasActiveSubscription: false,
+      subscriptionId: null,
+      scheduledCancelAt: null,
+      scheduledPlanTier: null,
+      scheduledCardId: null,
+      scheduledEffectiveAt: null,
+      currentPeriodEnd: null,
     });
   });
-
-  app.post('/api/billing/checkout-intent', async (req, res) => {
-    res.setHeader('Cache-Control', 'no-store');
-    const authUser = await verifySupabaseBearerUser(req.headers);
-    if (!authUser) {
-      return res.status(401).json({
-        error: 'Inicia sesión con tu cuenta antes de suscribirte a un plan.',
-      });
-    }
-    const body = (req.body ?? {}) as { planId?: unknown; autoRenew?: unknown };
-    if (!isValidPaidPlanCardId(body.planId)) {
-      return res.status(400).json({ error: 'Plan seleccionado no válido.' });
-    }
-    const autoRenew = body.autoRenew !== false;
-    const intent = await createPaddleCheckoutIntent(authUser, body.planId, {
-      autoRenew,
-    });
-    if (!intent.ok) {
-      return res.status(intent.status).json(intent);
-    }
-    return res.json(intent);
-  });
-
-  app.post('/api/billing/sync', async (req, res) => {
-    res.setHeader('Cache-Control', 'no-store');
-    const authUser = await verifySupabaseBearerUser(req.headers);
-    if (!authUser) {
-      return res.status(401).json({ error: 'No autorizado.' });
-    }
-    const body = (req.body ?? {}) as {
-      transactionId?: unknown;
-      autoRenew?: unknown;
-    };
-    const transactionId =
-      typeof body.transactionId === 'string' ? body.transactionId.trim() : '';
-    const autoRenew = body.autoRenew !== false;
-    const result = await verifyAndSyncPaddleTransaction(authUser, transactionId, {
-      autoRenew,
-    });
-    if (!result.ok) {
-      return res.status(result.status).json({ error: result.error });
-    }
-    return res.json(result);
-  });
-
-  app.post('/api/billing/portal-session', async (req, res) => {
-    res.setHeader('Cache-Control', 'no-store');
-    const authUser = await verifySupabaseBearerUser(req.headers);
-    if (!authUser) {
-      return res.status(401).json({ error: 'No autorizado.' });
-    }
-    const result = await createPaddleCustomerPortalSession(authUser);
-    if (!result.ok) {
-      return res.status(result.status).json({ error: result.error });
-    }
-    return res.json(result);
-  });
-
-  app.post('/api/billing/preview-change', async (req, res) => {
-    res.setHeader('Cache-Control', 'no-store');
-    const authUser = await verifySupabaseBearerUser(req.headers);
-    if (!authUser) {
-      return res.status(401).json({
-        ok: false,
-        error: 'Inicia sesión para consultar el cambio de plan.',
-      });
-    }
-    const body = (req.body ?? {}) as { planId?: unknown };
-    if (!isValidPaidPlanCardId(body.planId)) {
-      return res.status(400).json({ ok: false, error: 'Plan seleccionado no válido.' });
-    }
-    const result = await previewPaddleSubscriptionPlanChange(authUser, body.planId);
-    if (!result.ok) {
-      return res.status(result.status).json(result);
-    }
-    return res.json(result);
-  });
-
-  app.post('/api/billing/change-plan', async (req, res) => {
-    res.setHeader('Cache-Control', 'no-store');
-    const authUser = await verifySupabaseBearerUser(req.headers);
-    if (!authUser) {
-      return res.status(401).json({
-        ok: false,
-        error: 'Inicia sesión para cambiar de plan.',
-      });
-    }
-    const body = (req.body ?? {}) as { planId?: unknown };
-    if (!isValidPaidPlanCardId(body.planId)) {
-      return res.status(400).json({ ok: false, error: 'Plan seleccionado no válido.' });
-    }
-    const result = await changePaddleSubscriptionPlan(authUser, body.planId);
-    if (!result.ok) {
-      return res.status(result.status).json(result);
-    }
-    return res.json(result);
-  });
-
-  app.post('/api/billing/cancel-subscription', async (req, res) => {
-    res.setHeader('Cache-Control', 'no-store');
-    const authUser = await verifySupabaseBearerUser(req.headers);
-    if (!authUser) {
-      return res.status(401).json({ ok: false, error: 'No autorizado.' });
-    }
-    const result = await cancelPaddleSubscriptionAtPeriodEnd(authUser);
-    if (!result.ok) {
-      return res.status(result.status).json(result);
-    }
-    return res.json(result);
-  });
-
-  app.post('/api/billing/resume-subscription', async (req, res) => {
-    res.setHeader('Cache-Control', 'no-store');
-    const authUser = await verifySupabaseBearerUser(req.headers);
-    if (!authUser) {
-      return res.status(401).json({ ok: false, error: 'No autorizado.' });
-    }
-    const result = await resumePaddleSubscription(authUser);
-    if (!result.ok) {
-      return res.status(result.status).json(result);
-    }
-    return res.json(result);
-  });
-
-  app.post(
-    ['/api/paddle/webhook', '/paddle/webhook'],
-    express.raw({ type: '*/*', limit: '256kb' }),
-    async (req, res) => {
-      res.setHeader('X-Robots-Tag', 'noindex, nofollow');
-      res.setHeader('Cache-Control', 'no-store');
-      const rawBody = Buffer.isBuffer(req.body)
-        ? req.body
-        : Buffer.from(typeof req.body === 'string' ? req.body : '', 'utf8');
-      const result = await processPaddleWebhookRequest(
-        rawBody,
-        req.headers['paddle-signature'],
-      );
-      return res.status(result.status).json(result.body);
-    },
-  );
 
   app.get(['/auth/callback', '/auth/callback/'], (_req, res) => {
     res.setHeader('Content-Type', 'text/html; charset=utf-8');

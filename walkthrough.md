@@ -1,6 +1,6 @@
 # Pre-Production Audit & Launch Readiness Summary
 
-This document summarizes the pre-production audit of **BotVex API** (`botvexapi.com`) prior to domain acquisition and switching Paddle Billing from sandbox to production.
+This document summarizes the pre-production audit of **BotVex API** (`botvexapi.com`).
 
 ---
 
@@ -15,14 +15,10 @@ This document summarizes the pre-production audit of **BotVex API** (`botvexapi.
 - **OAuth Callback Hardening**
   - `/public/auth/callback/index.html` now restricts `window.opener.postMessage` strictly to `window.location.origin` (removing the wildcard `'*'` fallback) and validates leading `?` / `#` prefixes before redirect or broadcast, matching `server.ts`.
 - **Internal Error Sanitization**
-  - `/lib/accountActions.ts`, `/lib/agencySync.ts`, `/lib/paddleBilling.ts`, `/api/extract.ts`, and `/api/upload.ts` sanitize upstream database/network error messages with `sanitizePublicErrorMessage(...)` so internal table names, endpoints, or stack details are never exposed.
-- **Paddle Sandbox-to-Production Isolation & Atomic Transitions**
-  - `/lib/paddleBilling.ts` isolates stored `billing.environment` metadata (`sandbox` vs `production`) across active subscription resolution, customer portal session creation, background reconciliation, and account billing summaries so sandbox test subscriptions do not carry over into production.
-  - Plan upgrades keep any scheduled cancellation intact if an immediate prorated charge fails (`on_payment_failure: 'prevent_change'`), rather than clearing `scheduled_change` prior to payment confirmation.
-  - Configuration error messages when `PADDLE_ENV=production` no longer reference Paddle Sandbox.
+  - `/lib/accountActions.ts`, `/lib/agencySync.ts`, `/api/extract.ts`, and `/api/upload.ts` sanitize upstream database/network error messages with `sanitizePublicErrorMessage(...)` so internal table names, endpoints, or stack details are never exposed.
 - **SEO, Headers & Canonical Alignment**
   - `/public/sitemap.xml` includes all indexable canonical routes (`/banco-publico`, `/politicas-de-contenido`, `/politicas-de-cookies`, `/propiedad-intelectual-y-responsabilidad`, `/cosas-a-tener-en-cuenta-modo-agencia`, and `/responsabilidad-modo-agencia`).
-  - `/public/_headers` removes `payment=()` from `Permissions-Policy` to permit Apple Pay / Google Pay wallets inside Paddle Checkout.
+  - `/public/_headers` removes `payment=()` from `Permissions-Policy` to support payment wallets when a payment gateway is configured.
   - `/src/lib/schemaExport.ts` defaults its server origin fallback to `https://botvexapi.com`.
 - **Final Pre-Domain Deep Security Audit & Hardening**
   - **Bounded Request Buffers Across Serverless Routes**: Updated `/lib/vercelHttp.ts` (`PayloadTooLargeError`, `readRawRequestBuffer`, `readBoundedJsonRequestBody`) to enforce strict byte limits across pre-parsed `Buffer`/`string`/object bodies as well as streams; replaced unbounded `for await` stream loops in `/api/extract.ts` (`128 KB`), `/api/agency/test.ts` (`64 KB`), and `/api/agency/sync.ts` (`1 MB`) to return HTTP `413` with `X-Content-Type-Options: nosniff`.
@@ -42,7 +38,5 @@ This document summarizes the pre-production audit of **BotVex API** (`botvexapi.
    - Verified via `lib/apiSecurityParity.test.ts` that requests with untrusted `Origin` or `Sec-Fetch-Site: cross-site` + untrusted `Referer` are rejected with HTTP `403`.
 4. **Catalog Serverless Route Parity (`OPTIONS /api/v1/catalog`, `POST /api/v1/services/[slug]`)**
    - Verified via `lib/apiSecurityParity.test.ts` that `OPTIONS` advertises `POST` and `X-SearchLink-Signature` headers, and malformed `POST` JSON returns HTTP `400`.
-5. **Paddle Production Cutover & Webhook Verification (`lib/paddleBilling.test.ts`)**
-   - Verified that switching `PADDLE_ENV=production` isolates prior `sandbox` subscriptions to `free` with no active portal/subscription exposure, updates missing-config notices away from sandbox copy, and enforces timestamped HMAC-SHA256 webhook verification (`verifyPaddleWebhookSignature`).
-6. **Oversized Serverless Payload Rejection (`POST /api/extract`, `/api/agency/test`, `/api/agency/sync`)**
+5. **Oversized Serverless Payload Rejection (`POST /api/extract`, `/api/agency/test`, `/api/agency/sync`)**
    - Verified via `lib/apiSecurityParity.test.ts` that sending JSON payloads exceeding each route's byte cap (`128 KB`, `64 KB`, `1 MB`) returns HTTP `413` with `X-Content-Type-Options: nosniff` instead of buffering unbounded request streams.

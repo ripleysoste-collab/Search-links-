@@ -5,8 +5,8 @@ import { useI18n, type SupportedLocale } from '../lib/i18n';
 import {
   formatBillingDateShort,
   getLocalizedPlanName,
-  usePaddlePlanCheckout,
-} from '../lib/usePaddlePlanCheckout';
+  usePlanCheckout,
+} from '../lib/usePlanCheckout';
 import { PlanCard, usePlanCatalog } from './PlanCard';
 import type { LegalDocId } from './LegalDocumentPage';
 import { SearchLinkLogo } from './SearchLinkLogo';
@@ -37,7 +37,6 @@ export function PlanesPage({
   const { locale, setManualLocale, t } = useI18n();
   const plans = usePlanCatalog();
   const {
-    billingConfig,
     billingStatus,
     effectiveTier,
     activePlanCardId,
@@ -63,7 +62,7 @@ export function PlanesPage({
     dismissCancelPrompt,
     confirmCancelSubscription,
     handleResumeSubscription,
-  } = usePaddlePlanCheckout({
+  } = usePlanCheckout({
     isAuthenticated,
     currentPlanTier,
     onRequireAuth,
@@ -257,18 +256,11 @@ export function PlanesPage({
             <p className="mt-2.5 lg:mt-1 text-[13.5px] lg:text-[14px] leading-[1.6] text-slate-600 max-w-[56ch]">
               {t.plans.pageSubtitle}
             </p>
-            {(billingConfig?.configured ||
-              billingStatus?.hasCustomerPortal ||
+            {(billingStatus?.hasCustomerPortal ||
               billingStatus?.hasActiveSubscription ||
               billingStatus?.billingStatus === 'refund_pending') && (
               <div className="mt-2.5 space-y-2 text-[12px]">
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
-                  {billingConfig?.environment === 'sandbox' &&
-                    billingConfig?.configured && (
-                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-md bg-amber-50 border border-amber-200/80 text-amber-800 font-medium">
-                        {t.plans.sandboxBadgeLabel}
-                      </span>
-                    )}
                   {billingStatus?.hasCustomerPortal && (
                     <>
                       {portalUrl ? (

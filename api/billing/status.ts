@@ -1,9 +1,8 @@
 import type { ServerResponse } from 'node:http';
 import {
-  getBillingSummaryFromUser,
-  reconcilePaddleSubscriptionIfNeeded,
-} from '../../lib/paddleBilling.ts';
-import { verifySupabaseBearerUser } from '../../lib/planLimits.ts';
+  resolveUserPlanTier,
+  verifySupabaseBearerUser,
+} from '../../lib/planLimits.ts';
 import {
   applyBillingCorsHeaders,
   sendJsonResponse,
@@ -31,10 +30,19 @@ export default async function handler(
     });
   }
 
-  const freshUser = await reconcilePaddleSubscriptionIfNeeded(authUser);
+  const planTier = resolveUserPlanTier(authUser.email, authUser.appMetadata);
 
   return sendJsonResponse(res, 200, {
     ok: true,
-    ...getBillingSummaryFromUser(freshUser),
+    planTier,
+    billingStatus: null,
+    hasCustomerPortal: false,
+    hasActiveSubscription: false,
+    subscriptionId: null,
+    scheduledCancelAt: null,
+    scheduledPlanTier: null,
+    scheduledCardId: null,
+    scheduledEffectiveAt: null,
+    currentPeriodEnd: null,
   });
 }

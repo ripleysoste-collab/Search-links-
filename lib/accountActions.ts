@@ -62,7 +62,6 @@ import {
   invalidateCoreCatalogCache,
   markExternalServerActiveForKeyHashes,
 } from './supabaseServer.ts';
-import { cancelAllPaddleSubscriptionsForDeletedAccount } from './paddleBilling.ts';
 
 function createAuthenticatedUserClient(accessToken: string) {
   const { url, key } = getSupabaseServerConfig();
@@ -1163,16 +1162,6 @@ export async function permanentlyDeleteUserAccount(
       ok: false,
       status: 500,
       error: 'Configuración de Supabase no disponible en el servidor.',
-    };
-  }
-
-  const cancelBillingRes =
-    await cancelAllPaddleSubscriptionsForDeletedAccount(authUser);
-  if (!cancelBillingRes.ok) {
-    return {
-      ok: false,
-      status: cancelBillingRes.status,
-      error: cancelBillingRes.error,
     };
   }
 

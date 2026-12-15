@@ -1,5 +1,4 @@
 import type { ServerResponse } from 'node:http';
-import { getPublicBillingConfig } from '../../lib/paddleBilling.ts';
 import {
   applyBillingCorsHeaders,
   sendJsonResponse,
@@ -21,6 +20,7 @@ export default async function handler(
 
   return sendJsonResponse(res, 200, {
     ok: true,
-    ...getPublicBillingConfig(),
+    configured: false,
+    provider: null,
   });
 }
