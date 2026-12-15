@@ -45,12 +45,12 @@ export const PRIVACY_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocume
     versionLabel: 'Versión',
     version: '1.1',
     appliesToLabel: 'Ámbito',
-    appliesTo: 'BotVex API y BotVex IA',
+    appliesTo: 'BotVex API y BotVex Asistente',
     backLabel: 'Cerrar',
     tocHeading: 'Contenido del documento',
     mobileTocToggleLabel: 'Índice de secciones',
     leadSummary:
-      'Este documento describe de forma técnica y jurídica cómo BotVex API (plataforma operada por Search Link Core) recopila, procesa, almacena, protege y elimina la información personal, operativa y multimedia de los usuarios que acceden a nuestra aplicación web, a las herramientas de extracción y catalogación automatizada, a los endpoints de BotVex API y al asistente conversacional BotVex IA.',
+      'Este documento describe de forma técnica y jurídica cómo BotVex API (plataforma operada por Search Link Core) recopila, procesa, almacena, protege y elimina la información personal, operativa y multimedia de los usuarios que acceden a nuestra aplicación web, a las herramientas de extracción y catalogación automatizada, a los endpoints de BotVex API y al asistente conversacional BotVex Asistente.',
     sections: [
       {
         id: 'identidad-y-alcance',
@@ -139,7 +139,7 @@ export const PRIVACY_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocume
         paragraphs: [
           'Cuando un usuario pega una URL externa, nuestro backend valida primero que el dominio no corresponda a redes internas privadas (prevención de SSRF y resolución DNS restringida) ni a dominios incluidos en nuestras listas de bloqueo por contenido ilícito o pornográfico. Superada la validación, el servidor extrae únicamente etiquetas y URLs de imágenes compatibles con el tamaño mínimo operativo.',
           'Al confirmar el procesamiento en segundo plano (ya sea desde archivos locales o desde imágenes extraídas), las imágenes se optimizan al formato WebP, se almacenan en Cloudflare R2 y se someten de manera automatizada a evaluación multimodal mediante la API de visión de Google Gemini. Este análisis cumple una doble finalidad simultánea: verificar el cumplimiento estricto de seguridad de contenido y generar la ficha semántica del producto para su indexación.',
-          'Las búsquedas en BotVex IA (simulador interno o integraciones externas mediante BotVex API) utilizan el modelo lingüístico servido a través de Groq exclusivamente sobre el catálogo estructurado del servicio consultado. No mezclamos inventarios entre organizaciones distintas ni utilizamos tus catálogos privados para entrenar modelos fundacionales públicos.',
+          'Las búsquedas en BotVex Asistente (simulador interno o integraciones externas mediante BotVex API) utilizan el modelo lingüístico servido a través de Groq exclusivamente sobre el catálogo estructurado del servicio consultado. No mezclamos inventarios entre organizaciones distintas ni utilizamos tus catálogos privados para entrenar modelos fundacionales públicos.',
         ],
       },
       {
@@ -178,7 +178,7 @@ export const PRIVACY_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocume
           'Cloudflare Inc.: alojamiento de la interfaz estática (Cloudflare Pages) y almacenamiento distribuido de objetos multimedia optimizados (Cloudflare R2).',
           'Render Services Inc.: ejecución del servidor API Node.js, trabajador de colas en segundo plano y cachés volátiles en memoria RAM.',
           'Google LLC (Google Gemini API): inspección multimodal de seguridad y extracción semántica de atributos de producto a partir de las imágenes enviadas al flujo de mapeo.',
-          'Groq Inc.: inferencia lingüística de baja latencia para responder consultas sobre el catálogo del servicio activo en BotVex IA.',
+          'Groq Inc.: inferencia lingüística de baja latencia para responder consultas sobre el catálogo del servicio activo en BotVex Asistente.',
           'Paddle (Paddle.com Market Limited / Paddle Payments): Merchant of Record autorizado encargado del cobro seguro, cálculo de impuestos locales, facturación fiscal, gestión de suscripciones (renovación automática u opción de un solo mes) y procesamiento de reembolsos.',
         ],
       },
@@ -403,12 +403,12 @@ export const PRIVACY_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocume
     versionLabel: 'Versão',
     version: '1.1',
     appliesToLabel: 'Escopo',
-    appliesTo: 'BotVex API e BotVex IA',
+    appliesTo: 'BotVex API e BotVex Asistente',
     backLabel: 'Fechar',
     tocHeading: 'Conteúdo do documento',
     mobileTocToggleLabel: 'Índice de seções',
     leadSummary:
-      'Este documento estabelece de forma técnica e jurídica como a BotVex API (operada pela Search Link Core) coleta, processa, armazena, protege e exclui dados pessoais, operacionais e arquivos de mídia dos usuários que utilizam nossa aplicação web, ferramentas de extração e catalogação automatizada, endpoints BotVex API e o assistente BotVex IA.',
+      'Este documento estabelece de forma técnica e jurídica como a BotVex API (operada pela Search Link Core) coleta, processa, armazena, protege e exclui dados pessoais, operacionais e arquivos de mídia dos usuários que utilizam nossa aplicação web, ferramentas de extração e catalogação automatizada, endpoints BotVex API e o assistente BotVex Asistente.',
     sections: [
       {
         id: 'identidade-e-escopo',
@@ -493,11 +493,11 @@ export const PRIVACY_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocume
       {
         id: 'ciclo-de-processamento',
         number: '04',
-        title: 'Ciclo de processamento, otimização e inteligência artificial',
+        title: 'Ciclo de processamento, otimização e processamento automatizado',
         paragraphs: [
           'Ao colar uma URL externa, nosso servidor valida previamente que o domínio não aponta para redes privadas internas (prevenção contra SSRF e DNS rebinding) nem integra nossas listas de bloqueio por conteúdo pornográfico ou violência extrema. Após essa verificação, o extrator coleta apenas metadados e referências de imagem compatíveis com os critérios mínimos de resolução.',
           'Quando o processamento em segundo plano é iniciado (via envio local ou imagens extraídas), os arquivos são convertidos para WebP, gravados no Cloudflare R2 e analisados automaticamente pela API multimodal de visão do Google Gemini. Essa etapa executa simultaneamente a triagem de segurança e a estruturação semântica do item no catálogo.',
-          'As consultas no BotVex IA (simulador interno ou integrações externas via BotVex API) operam com inferência da Groq restrita exclusivamente ao catálogo do serviço consultado. Não compartilhamos acervos entre organizações distintas nem utilizamos catálogos privados para treinar modelos públicos.',
+          'As consultas no BotVex Asistente (simulador interno ou integrações externas via BotVex API) operam com inferência da Groq restrita exclusivamente ao catálogo do serviço consultado. Não compartilhamos acervos entre organizações distintas nem utilizamos catálogos privados para treinar modelos públicos.',
         ],
       },
       {

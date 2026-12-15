@@ -145,7 +145,7 @@ const TOUR_SCENES: readonly TourSceneConfig[] = [
   {
     id: 'store-search-ai',
     durationMs: 11000,
-    tag: { es: 'Mi Tienda · BotVex IA', en: 'My Store · BotVex AI', pt: 'Minha Loja · BotVex IA' },
+    tag: { es: 'Mi Tienda · BotVex Asistente', en: 'My Store · BotVex AI', pt: 'Minha Loja · BotVex Asistente' },
     caption: {
       es: 'Pregunta en lenguaje natural y encuentra el producto',
       en: 'Ask naturally and match products right away',

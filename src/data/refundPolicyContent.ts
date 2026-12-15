@@ -32,7 +32,7 @@ export const REFUND_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocumen
         title: 'Principio general para infraestructura digital SaaS',
         paragraphs: [
           'SE HACEN COBROS AUTOMÁTICOS A MENOS QUE TÚ DESEES LO CONTRARIO. Todas las suscripciones de pago operan por defecto bajo renovación mensual recurrente, salvo que elijas no activar los cobros automáticos o canceles la renovación antes de la fecha de corte.',
-          'Al confirmar el pago de una suscripción en BotVex API, la infraestructura técnica —incluyendo ampliación de almacenamiento WebP en Cloudflare R2, habilitación de servicios activos, cuotas mensuales en BotVex API, acceso a Conecta tu servidor y consultas diarias de BotVex IA— se aprovisiona y queda disponible de forma inmediata.',
+          'Al confirmar el pago de una suscripción en BotVex API, la infraestructura técnica —incluyendo ampliación de almacenamiento WebP en Cloudflare R2, habilitación de servicios activos, cuotas mensuales en BotVex API, acceso a Conecta tu servidor y consultas diarias de BotVex Asistente— se aprovisiona y queda disponible de forma inmediata.',
           'Como regla general en servicios digitales SaaS de activación instantánea, las tarifas abonadas por periodos mensuales ya iniciados no son reembolsables de forma automática ni se emiten reembolsos prorrateados por días no utilizados dentro de un ciclo mensual tras una cancelación, salvo los derechos legales obligatorios y las excepciones objetivas descritas en este documento.',
         ],
       },
@@ -272,7 +272,7 @@ export const REFUND_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocumen
         title: 'Regra geral para assinaturas SaaS de ativação imediata',
         paragraphs: [
           'SÃO FEITAS COBRANÇAS AUTOMÁTICAS A MENOS QUE VOCÊ DESEJE O CONTRÁRIO. Todos os planos pagos funcionam por padrão com renovação mensal recorrente, salvo se você optar por não ativar cobranças automáticas ou cancelar a renovação antes da próxima data de vencimento.',
-          'Após a confirmação do pagamento, o BotVex API provisiona imediatamente a infraestrutura em nuvem — incluindo ampliação de armazenamento WebP no Cloudflare R2, serviços ativos, cotas mensais do BotVex API, acesso ao Conecte seu servidor e consultas diárias ao BotVex IA.',
+          'Após a confirmação do pagamento, o BotVex API provisiona imediatamente a infraestrutura em nuvem — incluindo ampliação de armazenamento WebP no Cloudflare R2, serviços ativos, cotas mensais do BotVex API, acesso ao Conecte seu servidor e consultas diárias ao BotVex Asistente.',
           'Como regra geral de serviços digitais SaaS, valores referentes a ciclos mensais já iniciados não são reembolsáveis automaticamente nem há estorno proporcional por dias não utilizados após o cancelamento, salvo nos direitos legais obrigatórios e hipóteses objetivas descritas abaixo.',
         ],
       },

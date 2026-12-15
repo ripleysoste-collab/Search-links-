@@ -76,7 +76,7 @@ export const PLATFORM_RELEASES: PlatformReleaseItem[] = [
     actionRoute: '/search-link-core',
     es: {
       title: 'Identidad oficial: BotVex API operada por Search Link Core',
-      body: 'La plataforma adopta el nombre oficial BotVex API (junto con BotVex IA) y publica la documentación oficial de nuestra empresa matriz Search Link Core, conservando intactos tu logotipo, claves API y endpoints.',
+      body: 'La plataforma adopta el nombre oficial BotVex API (junto con BotVex Asistente) y publica la documentación oficial de nuestra empresa matriz Search Link Core, conservando intactos tu logotipo, claves API y endpoints.',
     },
     en: {
       title: 'Official identity: BotVex API operated by Search Link Core',
@@ -84,7 +84,7 @@ export const PLATFORM_RELEASES: PlatformReleaseItem[] = [
     },
     pt: {
       title: 'Identidade oficial: BotVex API operada pela Search Link Core',
-      body: 'A plataforma adota o nome oficial BotVex API (junto com BotVex IA) e publica a documentação oficial da empresa matriz Search Link Core, mantendo intactos o logotipo, as API Keys e os endpoints.',
+      body: 'A plataforma adota o nome oficial BotVex API (junto com BotVex Asistente) e publica a documentação oficial da empresa matriz Search Link Core, mantendo intactos o logotipo, as API Keys e os endpoints.',
     },
   },
 ];

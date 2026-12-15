@@ -603,7 +603,7 @@ export function SearchLinkChatDrawer({
           ref={asideRef}
           role="dialog"
           aria-modal="true"
-          aria-label="BotVex IA"
+          aria-label="BotVex Asistente"
           initial={
             shouldReduceMotion ? { opacity: 0 } : { x: '-100%', opacity: 0.96 }
           }
@@ -618,7 +618,7 @@ export function SearchLinkChatDrawer({
           }
           className="fixed inset-0 lg:inset-y-0 lg:left-0 lg:right-auto lg:w-1/2 z-[60] lg:z-40 bg-gradient-to-b from-[#F3F8FE] via-[#F6FAFF] to-[#F2F7FE] lg:border-r lg:border-slate-200/80 lg:shadow-[18px_0_48px_-18px_rgba(15,23,42,0.18)] flex flex-col overflow-hidden"
         >
-          {/* Floating Transparent Top Bar: ONLY [X] and BotVex IA over the unified background */}
+          {/* Floating Transparent Top Bar: ONLY [X] and BotVex Asistente over the unified background */}
           <header className="relative z-10 h-14 flex items-center px-4 sm:px-6 bg-transparent shrink-0">
             <div className="flex items-center gap-3 min-w-0">
               <button
@@ -631,7 +631,7 @@ export function SearchLinkChatDrawer({
               </button>
 
               <h2 className="text-[15px] font-semibold tracking-tight text-slate-950 whitespace-nowrap shrink-0">
-                BotVex IA
+                BotVex Asistente
               </h2>
             </div>
           </header>

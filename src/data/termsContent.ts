@@ -10,12 +10,12 @@ export const TERMS_AND_CONDITIONS_CONTENT: Record<SupportedLocale, PrivacyPolicy
     versionLabel: 'Versión',
     version: '1.1',
     appliesToLabel: 'Ámbito',
-    appliesTo: 'BotVex API y BotVex IA',
+    appliesTo: 'BotVex API y BotVex Asistente',
     backLabel: 'Cerrar',
     tocHeading: 'Contenido del documento',
     mobileTocToggleLabel: 'Índice de secciones',
     leadSummary:
-      'Estos Términos y condiciones regulan el acceso y uso de la plataforma BotVex API (operada por Search Link Core), incluyendo la extracción de recursos web, la optimización y alojamiento multimedia, la indexación automatizada de catálogos mediante análisis visual, los endpoints de BotVex API y el asistente BotVex IA.',
+      'Estos Términos y condiciones regulan el acceso y uso de la plataforma BotVex API (operada por Search Link Core), incluyendo la extracción de recursos web, la optimización y alojamiento multimedia, la indexación automatizada de catálogos mediante análisis visual, los endpoints de BotVex API y el asistente BotVex Asistente.',
     sections: [
       {
         id: 'aceptacion-de-los-terminos',
@@ -23,7 +23,7 @@ export const TERMS_AND_CONDITIONS_CONTENT: Record<SupportedLocale, PrivacyPolicy
         title: 'Aceptación de las condiciones y naturaleza del servicio',
         paragraphs: [
           'Al navegar por BotVex API, utilizar la barra de extracción pública, iniciar sesión mediante Google OAuth o integrar cualquier endpoint de BotVex API, el usuario acepta quedar vinculado por los presentes Términos y condiciones y por las Políticas de privacidad y uso vigentes.',
-          'BotVex API, plataforma operada por Search Link Core, ofrece infraestructura técnica automatizada orientada a comercios, organizaciones y desarrolladores para transformar páginas web o lotes de imágenes en catálogos estructurados consultables mediante API e inteligencia artificial conversacional. Search Link Core y BotVex API actúan exclusivamente como proveedores de herramientas tecnológicas de procesamiento y no como intermediarios comerciales, vendedores directos ni garantes de las transacciones entre tus clientes finales y tu organización.',
+          'BotVex API, plataforma operada por Search Link Core, ofrece infraestructura técnica automatizada orientada a comercios, organizaciones y desarrolladores para transformar páginas web o lotes de imágenes en catálogos estructurados consultables mediante API e procesamiento automatizado conversacional. Search Link Core y BotVex API actúan exclusivamente como proveedores de herramientas tecnológicas de procesamiento y no como intermediarios comerciales, vendedores directos ni garantes de las transacciones entre tus clientes finales y tu organización.',
         ],
       },
       {
@@ -61,9 +61,9 @@ export const TERMS_AND_CONDITIONS_CONTENT: Record<SupportedLocale, PrivacyPolicy
           'BotVex API aplica límites técnicos para preservar la estabilidad compartida de la infraestructura:',
         ],
         bullets: [
-          'Modo visitante (sin inicio de sesión): permite realizar pruebas limitadas de extracción directa de imágenes desde URLs públicas (máximo 10 imágenes visibles por consulta y límite por dirección IP/cookie firmada), sin almacenamiento en la nube ni mapeo con inteligencia artificial.',
+          'Modo visitante (sin inicio de sesión): permite realizar pruebas limitadas de extracción directa de imágenes desde URLs públicas (máximo 10 imágenes visibles por consulta y límite por dirección IP/cookie firmada), sin almacenamiento en la nube ni mapeo con procesamiento automatizado.',
           'Cuenta gratuita autenticada: habilita la compresión WebP, almacenamiento en Cloudflare R2, indexación semántica con IA y endpoints de BotVex API hasta un máximo acumulado de 20 imágenes dentro del plan gratuito.',
-          'Simulador BotVex IA: sujeto a límites diarios razonables de consultas por navegador/sesión para evitar saturación automatizada.',
+          'Simulador BotVex Asistente: sujeto a límites diarios razonables de consultas por navegador/sesión para evitar saturación automatizada.',
           'Prohibición de evasión y conservación antifraude de cuota gratuita: queda prohibido crear múltiples cuentas automatizadas, rotar proxies o borrar cuentas o archivos de almacenamiento para reiniciar créditos gratuitos. Si una cuenta en plan gratuito borra imágenes de R2 o elimina definitivamente su cuenta, BotVex API conserva únicamente un registro mínimo cifrado por hash SHA-256 de las cuotas gratuitas ya consumidas para aplicarlo si vuelve a registrarse con el mismo correo. Quienes eliminen una cuenta con suscripción de pago activa (Plus, Plus+, Pro o Pro+) pierden de inmediato su plan activo restante, su suscripción en Paddle se cancela inmediatamente para evitar cobros futuros y, si regresan posteriormente, iniciarán normalmente en el Plan Gratuito.',
         ],
       },
@@ -242,12 +242,12 @@ export const TERMS_AND_CONDITIONS_CONTENT: Record<SupportedLocale, PrivacyPolicy
     versionLabel: 'Versão',
     version: '1.1',
     appliesToLabel: 'Escopo',
-    appliesTo: 'BotVex API e BotVex IA',
+    appliesTo: 'BotVex API e BotVex Asistente',
     backLabel: 'Fechar',
     tocHeading: 'Conteúdo do documento',
     mobileTocToggleLabel: 'Índice de seções',
     leadSummary:
-      'Estes Termos e condições regulam o acesso e a utilização da plataforma BotVex API (operada pela Search Link Core), incluindo a extração de recursos web, otimização e hospedagem de mídia, catalogação automatizada por inteligência artificial, endpoints da BotVex API e o assistente BotVex IA.',
+      'Estes Termos e condições regulam o acesso e a utilização da plataforma BotVex API (operada pela Search Link Core), incluindo a extração de recursos web, otimização e hospedagem de mídia, catalogação automatizada por processamento automatizado, endpoints da BotVex API e o assistente BotVex Asistente.',
     sections: [
       {
         id: 'aceitacao-dos-termos',
@@ -295,7 +295,7 @@ export const TERMS_AND_CONDITIONS_CONTENT: Record<SupportedLocale, PrivacyPolicy
         bullets: [
           'Modo visitante (sem login): permite testes limitados de extração direta de URLs públicas (máximo de 10 imagens por consulta, sujeito a controle por IP/cookie assinado), sem hospedagem em nuvem nem mapeamento por IA.',
           'Conta gratuita autenticada: habilita otimização WebP, armazenamento no Cloudflare R2, triagem e indexação por IA e endpoints BotVex API até o limite acumulado de 20 imagens do plano gratuito.',
-          'Simulador BotVex IA: sujeito a limites diários razoáveis de consultas por sessão/navegador contra abuso automatizado.',
+          'Simulador BotVex Asistente: sujeito a limites diários razoáveis de consultas por sessão/navegador contra abuso automatizado.',
           'Vedação a burla e registro antifraude de cota gratuita: é estritamente proibido criar múltiplas contas automatizadas, rotacionar proxies ou excluir contas e arquivos para reiniciar créditos gratuitos. Quando uma conta do plano gratuito exclui imagens do R2 ou encerra definitivamente a conta, a BotVex API mantém apenas um registro mínimo por hash SHA-256 das cotas gratuitas já consumidas para preservar os limites reais caso o mesmo e-mail volte a se cadastrar. Contas com assinatura paga ativa (Plus, Plus+, Pro ou Pro+) que forem excluídas definitivamente perdem imediatamente o restante do plano ativo, têm a assinatura na Paddle cancelada na hora para evitar cobranças futuras e iniciam normalmente no Plano Gratuito caso retornem depois.',
         ],
       },

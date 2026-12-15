@@ -547,7 +547,7 @@ export function parseAppRoute(pathname: string): AppRoute {
     return { kind: 'search-ia', slug: searchIaMatch.slug };
   }
 
-  const botvexIaMatch = parseSingleSlug(normalized, '/botvex-ia');
+  const botvexIaMatch = parseSingleSlug(normalized, '/botvex-assistant');
   if (botvexIaMatch.matched) {
     return { kind: 'search-ia', slug: botvexIaMatch.slug };
   }

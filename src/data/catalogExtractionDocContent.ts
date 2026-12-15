@@ -88,7 +88,7 @@ export const CATALOG_EXTRACTION_DOC_CONTENT: Record<
         number: '04',
         title: 'Confirmación previa y sistema de continuidad',
         paragraphs: [
-          'Antes de comprimir, guardar en la nube y mapear tus productos con inteligencia artificial, BotVex API solicita una confirmación rápida en texto justo debajo de la barra principal para garantizar transparencia sobre el origen de las imágenes y el servicio destino.',
+          'Antes de comprimir, guardar en la nube y mapear tus productos con procesamiento automatizado, BotVex API solicita una confirmación rápida en texto justo debajo de la barra principal para garantizar transparencia sobre el origen de las imágenes y el servicio destino.',
         ],
         bullets: [
           'Confirmación de derechos: tanto al elegir imágenes desde tu almacenamiento como al extraer por URL, debes confirmar que son de tu propiedad o cuentas con licencia y permiso de uso. Si usas /catalogo, este paso se omite porque las condiciones del banco público ya fueron aceptadas al guardarlas.',

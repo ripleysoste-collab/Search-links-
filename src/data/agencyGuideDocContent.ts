@@ -18,7 +18,7 @@ export const AGENCY_GUIDE_DOC_CONTENT: Record<
     tocHeading: 'Contenido del documento',
     mobileTocToggleLabel: 'Índice de secciones',
     leadSummary:
-      'Esta guía explica cómo funciona en la práctica la sincronización del Modo Agencia: la diferencia entre elegir «Sincronizar todos» o un servicio específico, por qué todos los servicios de una cuenta conectada corren bajo tu servidor, la excepción del chat BotVex IA y cómo distingue tu servidor un servicio de otro sin mezclar catálogos.',
+      'Esta guía explica cómo funciona en la práctica la sincronización del Modo Agencia: la diferencia entre elegir «Sincronizar todos» o un servicio específico, por qué todos los servicios de una cuenta conectada corren bajo tu servidor, la excepción del chat BotVex Asistente y cómo distingue tu servidor un servicio de otro sin mezclar catálogos.',
     sections: [
       {
         id: 'sincronizar-todos-vs-un-servicio',
@@ -62,9 +62,9 @@ export const AGENCY_GUIDE_DOC_CONTENT: Record<
       {
         id: 'excepcion-chat-search-link-ia',
         number: '03',
-        title: 'La única excepción: el chat BotVex IA',
+        title: 'La única excepción: el chat BotVex Asistente',
         paragraphs: [
-          'Aunque conectes tu servidor externo y tus consultas de catálogo corran íntegramente desde tu infraestructura, el probador y chat BotVex IA continúa operando desde los servidores de BotVex API.',
+          'Aunque conectes tu servidor externo y tus consultas de catálogo corran íntegramente desde tu infraestructura, el probador y chat BotVex Asistente continúa operando desde los servidores de BotVex API.',
           'Esto se debe a que el chat conversacional consume modelos de lenguaje externos administrados por nuestra plataforma y mantiene su propio límite diario de mensajes por cuenta.',
         ],
       },
@@ -200,7 +200,7 @@ export const AGENCY_GUIDE_DOC_CONTENT: Record<
     tocHeading: 'Conteúdo do documento',
     mobileTocToggleLabel: 'Índice de seções',
     leadSummary:
-      'Este guia explica como funciona na prática a sincronização do Modo Agência: a diferença entre escolher "Sincronizar todos" ou um único serviço, por que todos os serviços de uma conta conectada rodam sob o seu servidor, a exceção do chat BotVex IA e como seu servidor separa cada serviço sem misturar catálogos.',
+      'Este guia explica como funciona na prática a sincronização do Modo Agência: a diferença entre escolher "Sincronizar todos" ou um único serviço, por que todos os serviços de uma conta conectada rodam sob o seu servidor, a exceção do chat BotVex Asistente e como seu servidor separa cada serviço sem misturar catálogos.',
     sections: [
       {
         id: 'sincronizar-todos-vs-um-servico',
@@ -244,9 +244,9 @@ export const AGENCY_GUIDE_DOC_CONTENT: Record<
       {
         id: 'excecao-chat-search-link-ia',
         number: '03',
-        title: 'A única exceção: o chat BotVex IA',
+        title: 'A única exceção: o chat BotVex Asistente',
         paragraphs: [
-          'Mesmo com um servidor externo conectado, o simulador e chat BotVex IA continua rodando a partir dos servidores da BotVex API.',
+          'Mesmo com um servidor externo conectado, o simulador e chat BotVex Asistente continua rodando a partir dos servidores da BotVex API.',
           'Isso ocorre porque o chat utiliza modelos de linguagem gerenciados em nossa infraestrutura e possui limites diários próprios por usuário.',
         ],
       },

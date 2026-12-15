@@ -10,7 +10,7 @@ export const COMPANY_DOC_CONTENT: Record<SupportedLocale, PrivacyPolicyDocument>
     versionLabel: 'Versión',
     version: '1.0',
     appliesToLabel: 'Plataforma representada',
-    appliesTo: 'BotVex API (Web, Core API, Cloud & BotVex IA)',
+    appliesTo: 'BotVex API (Web, Core API, Cloud & BotVex Asistente)',
     backLabel: 'Cerrar',
     tocHeading: 'Contenido del documento',
     mobileTocToggleLabel: 'Índice de secciones',
@@ -49,8 +49,8 @@ export const COMPANY_DOC_CONTENT: Record<SupportedLocale, PrivacyPolicyDocument>
         ],
         bullets: [
           'Precisión visual automatizada: transformar fotografías brutas o URLs públicas en objetos JSON limpios con nombre, categoría, descripción semántica y enlaces WebP optimizados.',
-          'Eficiencia multiagente: distribuir la carga de análisis entre múltiples agentes de inteligencia artificial especializados para evitar cuellos de botella y mantener tiempos de respuesta predecibles incluso bajo alta concurrencia.',
-          'Control total para el cliente: ofrecer herramientas integradas de tráfico, suspensión instantánea, Modo Agencia para servidores externos y asistente BotVex IA sin encerrar al usuario en flujos opacos.',
+          'Eficiencia multiagente: distribuir la carga de análisis entre múltiples agentes de procesamiento automatizado especializados para evitar cuellos de botella y mantener tiempos de respuesta predecibles incluso bajo alta concurrencia.',
+          'Control total para el cliente: ofrecer herramientas integradas de tráfico, suspensión instantánea, Modo Agencia para servidores externos y asistente BotVex Asistente sin encerrar al usuario en flujos opacos.',
         ],
       },
       {
@@ -72,7 +72,7 @@ export const COMPANY_DOC_CONTENT: Record<SupportedLocale, PrivacyPolicyDocument>
             {
               category: 'BotVex API',
               collectedData: 'Plataforma pública y marca comercial',
-              processor: 'Interfaz web, APIs de catálogo, BotVex IA, planes y Modo Agencia',
+              processor: 'Interfaz web, APIs de catálogo, BotVex Asistente, planes y Modo Agencia',
               retention: 'Operación continua',
             },
             {
@@ -105,7 +105,7 @@ export const COMPANY_DOC_CONTENT: Record<SupportedLocale, PrivacyPolicyDocument>
     versionLabel: 'Version',
     version: '1.0',
     appliesToLabel: 'Represented Platform',
-    appliesTo: 'BotVex API (Web, Core API, Cloud & BotVex IA)',
+    appliesTo: 'BotVex API (Web, Core API, Cloud & BotVex Asistente)',
     backLabel: 'Close',
     tocHeading: 'Document contents',
     mobileTocToggleLabel: 'Section index',
@@ -145,7 +145,7 @@ export const COMPANY_DOC_CONTENT: Record<SupportedLocale, PrivacyPolicyDocument>
         bullets: [
           'Automated visual accuracy: convert raw product uploads or public web catalogs into clean JSON records with product names, categories, semantic descriptions, and optimized WebP URLs.',
           'Multi-agent resilience: distribute vision analysis across independent AI vision providers so traffic spikes never bottleneck a single model.',
-          'Transparent control: equip operators with live traffic telemetry, instant pause controls, Agency Mode self-hosted syncing, and the BotVex IA tester.',
+          'Transparent control: equip operators with live traffic telemetry, instant pause controls, Agency Mode self-hosted syncing, and the BotVex Asistente tester.',
         ],
       },
       {
@@ -167,7 +167,7 @@ export const COMPANY_DOC_CONTENT: Record<SupportedLocale, PrivacyPolicyDocument>
             {
               category: 'BotVex API',
               collectedData: 'Public platform & product brand',
-              processor: 'Web workspace, catalog APIs, BotVex IA, subscription plans, and Agency Mode',
+              processor: 'Web workspace, catalog APIs, BotVex Asistente, subscription plans, and Agency Mode',
               retention: 'Active platform',
             },
             {
@@ -200,7 +200,7 @@ export const COMPANY_DOC_CONTENT: Record<SupportedLocale, PrivacyPolicyDocument>
     versionLabel: 'Versão',
     version: '1.0',
     appliesToLabel: 'Plataforma representada',
-    appliesTo: 'BotVex API (Web, Core API, Cloud e BotVex IA)',
+    appliesTo: 'BotVex API (Web, Core API, Cloud e BotVex Asistente)',
     backLabel: 'Fechar',
     tocHeading: 'Conteúdo do documento',
     mobileTocToggleLabel: 'Índice de seções',
@@ -240,7 +240,7 @@ export const COMPANY_DOC_CONTENT: Record<SupportedLocale, PrivacyPolicyDocument>
         bullets: [
           'Precisão visual automatizada: transformar fotos enviadas ou URLs públicas em registros JSON estruturados com nome, categoria, descrição semântica e links WebP otimizados.',
           'Resiliência multiagente: distribuir a análise visual entre múltiplos provedores de IA para evitar saturação e manter respostas rápidas mesmo em picos de acesso.',
-          'Controle completo: disponibilizar métricas de tráfego ao vivo, suspensão imediata, Modo Agência para servidor próprio e o assistente BotVex IA.',
+          'Controle completo: disponibilizar métricas de tráfego ao vivo, suspensão imediata, Modo Agência para servidor próprio e o assistente BotVex Asistente.',
         ],
       },
       {
@@ -262,7 +262,7 @@ export const COMPANY_DOC_CONTENT: Record<SupportedLocale, PrivacyPolicyDocument>
             {
               category: 'BotVex API',
               collectedData: 'Plataforma pública e marca comercial',
-              processor: 'Aplicação web, APIs de catálogo, BotVex IA, planos e Modo Agência',
+              processor: 'Aplicação web, APIs de catálogo, BotVex Asistente, planos e Modo Agência',
               retention: 'Operação contínua',
             },
             {

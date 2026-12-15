@@ -85,7 +85,7 @@ export default async function handler(req: VercelLikeRequest, res: ServerRespons
   if (!authUser) {
     return sendJson(res, 401, {
       ok: false,
-      error: 'Inicia sesión con Google para usar BotVex IA.',
+      error: 'Inicia sesión con Google para usar BotVex Asistente.',
     });
   }
 

@@ -97,7 +97,7 @@ ALTER TABLE public.telegram_bot_chats ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.telegram_bot_chats FORCE ROW LEVEL SECURITY;
 REVOKE ALL ON public.telegram_bot_chats FROM PUBLIC, anon, authenticated;
 
--- Contadores diarios persistentes para BotVex IA (Web + Telegram) por usuario y día UTC
+-- Contadores diarios persistentes para BotVex Asistente (Web + Telegram) por usuario y día UTC
 CREATE TABLE IF NOT EXISTS public.botvex_ia_uso_diario (
   actor_id text NOT NULL,
   day_utc text NOT NULL,

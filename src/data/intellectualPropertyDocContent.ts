@@ -14,7 +14,7 @@ export const INTELLECTUAL_PROPERTY_DOC_CONTENT: Record<
     version: '1.0',
     appliesToLabel: 'Ámbito',
     appliesTo:
-      'Extracción por URL, Carga local, BotVex API, BotVex IA y Modo Agencia',
+      'Extracción por URL, Carga local, BotVex API, BotVex Asistente y Modo Agencia',
     backLabel: 'Cerrar',
     tocHeading: 'Contenido del documento',
     mobileTocToggleLabel: 'Índice de secciones',
@@ -40,7 +40,7 @@ export const INTELLECTUAL_PROPERTY_DOC_CONTENT: Record<
         bullets: [
           'Descargar temporalmente, renderizar y convertir las imágenes a formato WebP optimizado.',
           'Alojar dichas copias optimizadas en Cloudflare R2 vinculadas a tu cuenta y organización.',
-          'Generar metadatos descriptivos y categorías mediante modelos de inteligencia artificial y servirlos por BotVex API, BotVex IA o webhooks hacia tu servidor en Modo Agencia.',
+          'Generar metadatos descriptivos y categorías mediante modelos de procesamiento automatizado y servirlos por BotVex API, BotVex Asistente o webhooks hacia tu servidor en Modo Agencia.',
           'BotVex API y Search Link Core no adquieren propiedad comercial sobre tus catálogos ni utilizan tus inventarios privados para entrenar modelos fundacionales públicos.',
         ],
       },
@@ -78,9 +78,9 @@ export const INTELLECTUAL_PROPERTY_DOC_CONTENT: Record<
       {
         id: 'limites-ia-disponibilidad-y-tope',
         number: '06',
-        title: 'Límites de la inteligencia artificial, servicio «tal cual» y tope de responsabilidad',
+        title: 'Límites de la procesamiento automatizado, servicio «tal cual» y tope de responsabilidad',
         paragraphs: [
-          'Las etiquetas, categorías, descripciones y respuestas conversacionales generadas por BotVex IA o por los flujos de mapeo automático tienen carácter exclusivamente asistido y orientativo. Pueden producirse errores de interpretación visual o textual; es obligación del comercio revisar sus catálogos antes de ofrecer productos o asumir compromisos de venta frente a consumidores finales.',
+          'Las etiquetas, categorías, descripciones y respuestas conversacionales generadas por BotVex Asistente o por los flujos de mapeo automático tienen carácter exclusivamente asistido y orientativo. Pueden producirse errores de interpretación visual o textual; es obligación del comercio revisar sus catálogos antes de ofrecer productos o asumir compromisos de venta frente a consumidores finales.',
           'BotVex API se presta «tal cual» y «según disponibilidad», sujeto a cuotas técnicas y a la continuidad operativa de proveedores externos especializados (Supabase, Cloudflare, Render, Google Gemini y Groq) así como de las URLs de origen consultadas.',
           'En la máxima medida permitida por la legislación aplicable, Search Link Core y BotVex API excluyen toda responsabilidad por daños indirectos, incidentales, lucro cesante o pérdida de oportunidades comerciales. En cualquier escenario en que resulte exigible responsabilidad directa probada, la responsabilidad económica agregada total de Search Link Core y BotVex API queda limitada como máximo al importe efectivamente abonado por el usuario durante los tres (3) meses inmediatamente anteriores al hecho, siendo cero (0) para cuentas en modalidad gratuita o visitante.',
         ],
@@ -202,7 +202,7 @@ export const INTELLECTUAL_PROPERTY_DOC_CONTENT: Record<
     version: '1.0',
     appliesToLabel: 'Escopo',
     appliesTo:
-      'Extração por URL, Upload local, BotVex API, BotVex IA e Modo Agência',
+      'Extração por URL, Upload local, BotVex API, BotVex Asistente e Modo Agência',
     backLabel: 'Fechar',
     tocHeading: 'Conteúdo do documento',
     mobileTocToggleLabel: 'Índice de seções',
@@ -228,7 +228,7 @@ export const INTELLECTUAL_PROPERTY_DOC_CONTENT: Record<
         bullets: [
           'Baixar temporariamente, renderizar e converter imagens para formato WebP otimizado.',
           'Armazenar essas cópias otimizadas no Cloudflare R2 vinculadas à sua conta e organização.',
-          'Gerar títulos, categorias e descrições estruturadas via IA e disponibilizá-los pela BotVex API, BotVex IA ou webhooks para o seu servidor no Modo Agência.',
+          'Gerar títulos, categorias e descrições estruturadas via IA e disponibilizá-los pela BotVex API, BotVex Asistente ou webhooks para o seu servidor no Modo Agência.',
           'A BotVex API e a Search Link Core não adquirem propriedade comercial sobre seus catálogos nem utilizam seus estoques privados para treinar modelos fundacionais públicos.',
         ],
       },
@@ -266,9 +266,9 @@ export const INTELLECTUAL_PROPERTY_DOC_CONTENT: Record<
       {
         id: 'limites-ia-e-teto-responsabilidade',
         number: '06',
-        title: 'Limites da inteligência artificial, serviço «no estado» e teto de responsabilidade',
+        title: 'Limites da processamento automatizado, serviço «no estado» e teto de responsabilidade',
         paragraphs: [
-          'Metadados gerados por IA e respostas do BotVex IA são sugestões automatizadas sujeitas a eventuais imprecisões visuais ou textuais; cabe ao lojista validar seus catálogos antes de publicar ofertas comerciais.',
+          'Metadados gerados por IA e respostas do BotVex Asistente são sugestões automatizadas sujeitas a eventuais imprecisões visuais ou textuais; cabe ao lojista validar seus catálogos antes de publicar ofertas comerciais.',
           'A BotVex API é fornecida «no estado em que se encontra» e «conforme disponibilidade», dependendo de provedores externos (Supabase, Cloudflare, Render, Google Gemini e Groq) e da disponibilidade das URLs de origem informadas.',
           'Na máxima extensão permitida por lei, a Search Link Core e a BotVex API excluem danos indiretos, lucros cessantes ou perda de oportunidades, limitando eventual responsabilidade direta comprovada ao total efetivamente pago pelo usuário nos últimos três (3) meses anteriores ao evento (sendo zero para contas gratuitas ou visitantes).',
         ],

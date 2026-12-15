@@ -10,7 +10,7 @@ export const CONTENT_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocume
     versionLabel: 'Versión',
     version: '1.1',
     appliesToLabel: 'Ámbito',
-    appliesTo: 'BotVex API y BotVex IA',
+    appliesTo: 'BotVex API y BotVex Asistente',
     backLabel: 'Cerrar',
     tocHeading: 'Contenido del documento',
     mobileTocToggleLabel: 'Índice de secciones',
@@ -22,7 +22,7 @@ export const CONTENT_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocume
         number: '01',
         title: 'Propósito y alcance de aplicación',
         paragraphs: [
-          'BotVex API está diseñado exclusivamente para indexar catálogos lícitos de productos, servicios y muestras comerciales vendibles. Estas normas aplican de forma obligatoria a toda dirección web pegada en la barra de extracción, a cualquier archivo de imagen cargado desde dispositivos locales, a ediciones de reemplazo de imagen, a logotipos de organización, a descripciones generadas en la base de catálogos y a las respuestas entregadas mediante BotVex API y BotVex IA.',
+          'BotVex API está diseñado exclusivamente para indexar catálogos lícitos de productos, servicios y muestras comerciales vendibles. Estas normas aplican de forma obligatoria a toda dirección web pegada en la barra de extracción, a cualquier archivo de imagen cargado desde dispositivos locales, a ediciones de reemplazo de imagen, a logotipos de organización, a descripciones generadas en la base de catálogos y a las respuestas entregadas mediante BotVex API y BotVex Asistente.',
           'Al subir, reemplazar o extraer contenido, cada usuario asume responsabilidad directa por asegurarse de que el material origen cumpla íntegramente con estas disposiciones y con la legislación vigente en su jurisdicción.',
         ],
       },
@@ -93,9 +93,9 @@ export const CONTENT_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocume
       {
         id: 'integridad-de-ia',
         number: '07',
-        title: 'Uso íntegro de BotVex IA y endpoints Core',
+        title: 'Uso íntegro de BotVex Asistente y endpoints Core',
         paragraphs: [
-          'Los servicios conectados mediante BotVex API y el asistente conversacional BotVex IA deben operar exclusivamente sobre información veraz de catálogo. Está prohibido manipular metadatos para inyectar instrucciones ocultas (prompt injection), engañar a usuarios finales sobre disponibilidad o seguridad de artículos, o emplear el asistente para distribuir enlaces maliciosos.',
+          'Los servicios conectados mediante BotVex API y el asistente conversacional BotVex Asistente deben operar exclusivamente sobre información veraz de catálogo. Está prohibido manipular metadatos para inyectar instrucciones ocultas (prompt injection), engañar a usuarios finales sobre disponibilidad o seguridad de artículos, o emplear el asistente para distribuir enlaces maliciosos.',
         ],
       },
       {
@@ -228,7 +228,7 @@ export const CONTENT_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocume
     versionLabel: 'Versão',
     version: '1.1',
     appliesToLabel: 'Escopo',
-    appliesTo: 'BotVex API e BotVex IA',
+    appliesTo: 'BotVex API e BotVex Asistente',
     backLabel: 'Fechar',
     tocHeading: 'Conteúdo do documento',
     mobileTocToggleLabel: 'Índice de seções',
@@ -240,7 +240,7 @@ export const CONTENT_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocume
         number: '01',
         title: 'Propósito e escopo de aplicação',
         paragraphs: [
-          'A BotVex API destina-se exclusivamente à indexação de catálogos lícitos de produtos, serviços comerciais e amostras vendáveis. Estas regras aplicam-se a toda URL colada na barra de extração, arquivos de imagem enviados localmente, edições de substituição de imagem, logotipos de organização, metadados gerados e respostas entregues via BotVex API e BotVex IA.',
+          'A BotVex API destina-se exclusivamente à indexação de catálogos lícitos de produtos, serviços comerciais e amostras vendáveis. Estas regras aplicam-se a toda URL colada na barra de extração, arquivos de imagem enviados localmente, edições de substituição de imagem, logotipos de organização, metadados gerados e respostas entregues via BotVex API e BotVex Asistente.',
           'Ao enviar, substituir ou extrair qualquer conteúdo, o titular da conta assume responsabilidade direta pelo cumprimento integral destas normas e da legislação aplicável.',
         ],
       },
@@ -311,9 +311,9 @@ export const CONTENT_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocume
       {
         id: 'integridade-da-ia',
         number: '07',
-        title: 'Integridade do BotVex IA e endpoints Core',
+        title: 'Integridade do BotVex Asistente e endpoints Core',
         paragraphs: [
-          'Os serviços conectados à BotVex API e ao assistente BotVex IA devem utilizar exclusivamente informações comerciais legítimas. É proibido inserir instruções ocultas (prompt injection) em descrições, enganar consumidores ou distribuir links maliciosos via respostas conversacionais.',
+          'Os serviços conectados à BotVex API e ao assistente BotVex Asistente devem utilizar exclusivamente informações comerciais legítimas. É proibido inserir instruções ocultas (prompt injection) em descrições, enganar consumidores ou distribuir links maliciosos via respostas conversacionais.',
         ],
       },
       {

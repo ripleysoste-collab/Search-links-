@@ -1771,7 +1771,7 @@ async function startServer() {
       if (!authUser) {
         return res.status(401).json({
           ok: false,
-          error: 'Inicia sesión con Google para usar BotVex IA.',
+          error: 'Inicia sesión con Google para usar BotVex Asistente.',
         });
       }
 
@@ -1858,8 +1858,8 @@ async function startServer() {
               ? locale === 'en'
                 ? `You have reached your daily limit of ${reservation.limit} BotVex AI queries on the ${getPlanDisplayName(planTier)} plan.`
                 : locale === 'pt'
-                  ? `Você atingiu seu limite diário de ${reservation.limit} consultas no BotVex IA no plano ${getPlanDisplayName(planTier)}.`
-                  : `Has alcanzado tu límite diario de ${reservation.limit} consultas de BotVex IA en el plan ${getPlanDisplayName(planTier)}.`
+                  ? `Você atingiu seu limite diário de ${reservation.limit} consultas no BotVex Asistente no plano ${getPlanDisplayName(planTier)}.`
+                  : `Has alcanzado tu límite diario de ${reservation.limit} consultas de BotVex Asistente en el plan ${getPlanDisplayName(planTier)}.`
               : locale === 'en'
                 ? 'Your daily limit has been reached. Upgrade to a premium plan.'
                 : locale === 'pt'

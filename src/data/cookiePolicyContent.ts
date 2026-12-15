@@ -10,7 +10,7 @@ export const COOKIE_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocumen
     versionLabel: 'Versión',
     version: '1.1',
     appliesToLabel: 'Ámbito',
-    appliesTo: 'BotVex API Web, Autenticación OAuth, BotVex IA y Banco de Imágenes (Pexels y Pixabay)',
+    appliesTo: 'BotVex API Web, Autenticación OAuth, BotVex Asistente y Banco de Imágenes (Pexels y Pixabay)',
     backLabel: 'Cerrar',
     tocHeading: 'Contenido del documento',
     mobileTocToggleLabel: 'Índice de secciones',
@@ -54,7 +54,7 @@ export const COOKIE_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocumen
             {
               category: 'sl_ia_daily (Cookie HTTP-only)',
               collectedData: 'Seguridad y límite diario',
-              processor: 'Protege el asistente BotVex IA frente a saturación automatizada contabilizando consultas diarias mediante firma HMAC-SHA256',
+              processor: 'Protege el asistente BotVex Asistente frente a saturación automatizada contabilizando consultas diarias mediante firma HMAC-SHA256',
               retention: 'Ventana móvil de 24 horas',
             },
             {
@@ -78,7 +78,7 @@ export const COOKIE_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocumen
             {
               category: 'Estado operativo local (localStorage)',
               collectedData: 'Continuidad de interfaz',
-              processor: 'Conserva localmente borradores de organización, historial del probador BotVex IA y seguimiento de trabajos en curso tras recargas',
+              processor: 'Conserva localmente borradores de organización, historial del probador BotVex Asistente y seguimiento de trabajos en curso tras recargas',
               retention: 'Temporal en el dispositivo hasta completar el flujo o limpiar datos del sitio',
             },
             {
@@ -96,7 +96,7 @@ export const COOKIE_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocumen
         title: 'Intervención de proveedores técnicos y autenticación',
         paragraphs: [
           'Cuando decides iniciar sesión mediante Google OAuth, Google y nuestro proveedor de autenticación (Supabase Auth) pueden establecer sus propios mecanismos técnicos de verificación necesarios exclusivamente para completar el flujo de identidad OAuth de forma segura.',
-          'Las llamadas de procesamiento hacia infraestructura de almacenamiento, modelos de inteligencia artificial o consulta a los bancos públicos de imágenes Pexels y Pixabay se ejecutan del lado del servidor sin exponer cookies publicitarias ni rastreadores al navegador del usuario final. Al previsualizar o guardar recursos de dichos bancos, tu navegador solicita las imágenes públicas directamente desde los servidores multimedia de Pexels o Pixabay bajo sus respectivas licencias públicas y atribución.',
+          'Las llamadas de procesamiento hacia infraestructura de almacenamiento, modelos de procesamiento automatizado o consulta a los bancos públicos de imágenes Pexels y Pixabay se ejecutan del lado del servidor sin exponer cookies publicitarias ni rastreadores al navegador del usuario final. Al previsualizar o guardar recursos de dichos bancos, tu navegador solicita las imágenes públicas directamente desde los servidores multimedia de Pexels o Pixabay bajo sus respectivas licencias públicas y atribución.',
         ],
       },
       {
@@ -118,7 +118,7 @@ export const COOKIE_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocumen
         bullets: [
           'Eliminar datos del sitio desde la barra de direcciones o ajustes de privacidad del navegador borra de inmediato tanto las cookies HTTP-only como las entradas de localStorage.',
           'Cerrar sesión dentro de BotVex API revoca tu sesión autenticada activa en el navegador.',
-          'Ten en cuenta que bloquear por completo las cookies esenciales puede impedir el inicio de sesión con Google, restablecer tu idioma seleccionado o impedir el uso controlado del probador BotVex IA y la barra de extracción.',
+          'Ten en cuenta que bloquear por completo las cookies esenciales puede impedir el inicio de sesión con Google, restablecer tu idioma seleccionado o impedir el uso controlado del probador BotVex Asistente y la barra de extracción.',
         ],
       },
       {
@@ -274,7 +274,7 @@ export const COOKIE_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocumen
     versionLabel: 'Versão',
     version: '1.1',
     appliesToLabel: 'Escopo',
-    appliesTo: 'BotVex API Web, Autenticação OAuth, BotVex IA e Banco de Imagens (Pexels e Pixabay)',
+    appliesTo: 'BotVex API Web, Autenticação OAuth, BotVex Asistente e Banco de Imagens (Pexels e Pixabay)',
     backLabel: 'Fechar',
     tocHeading: 'Conteúdo do documento',
     mobileTocToggleLabel: 'Índice de seções',
@@ -318,7 +318,7 @@ export const COOKIE_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocumen
             {
               category: 'sl_ia_daily (Cookie HTTP-only)',
               collectedData: 'Segurança e limite diário',
-              processor: 'Protege o assistente BotVex IA contra saturação automatizada contabilizando consultas diárias com assinatura HMAC-SHA256',
+              processor: 'Protege o assistente BotVex Asistente contra saturação automatizada contabilizando consultas diárias com assinatura HMAC-SHA256',
               retention: 'Janela móvel de 24 horas',
             },
             {
@@ -342,7 +342,7 @@ export const COOKIE_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocumen
             {
               category: 'Estado operacional local (localStorage)',
               collectedData: 'Continuidade de interface',
-              processor: 'Guarda localmente detalhes da organização, histórico do testador BotVex IA e acompanhamento de trabalhos em andamento após recarregamentos',
+              processor: 'Guarda localmente detalhes da organização, histórico do testador BotVex Asistente e acompanhamento de trabalhos em andamento após recarregamentos',
               retention: 'Temporário no dispositivo até conclusão do fluxo ou limpeza dos dados do site',
             },
             {
@@ -382,7 +382,7 @@ export const COOKIE_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocumen
         bullets: [
           'Limpar os dados do site nas configurações do navegador remove imediatamente tanto os cookies HTTP-only quanto as chaves de localStorage.',
           'Sair da conta no BotVex API revoga sua sessão autenticada ativa no navegador.',
-          'Bloquear integralmente cookies essenciais pode impedir o login com Google, redefinir o idioma selecionado ou restringir o uso controlado do BotVex IA e da barra de extração.',
+          'Bloquear integralmente cookies essenciais pode impedir o login com Google, redefinir o idioma selecionado ou restringir o uso controlado do BotVex Asistente e da barra de extração.',
         ],
       },
       {

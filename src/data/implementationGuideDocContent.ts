@@ -20,7 +20,7 @@ export const IMPLEMENTATION_GUIDE_DOC_CONTENT: Record<
     tocHeading: 'Contenido del documento',
     mobileTocToggleLabel: 'Índice de secciones',
     leadSummary:
-      'Este manual oficial reúne la guía completa para conectar BotVex API (operado por Search Link Core) con plataformas No-Code como n8n, Make y ManyChat, constructores de agentes con inteligencia artificial y arquitecturas de ingeniería en empresas tradicionales a partir de un único esquema OpenAPI 3.1.0 y su paquete ZIP descargable.',
+      'Este manual oficial reúne la guía completa para conectar BotVex API (operado por Search Link Core) con plataformas No-Code como n8n, Make y ManyChat, constructores de agentes con procesamiento automatizado y arquitecturas de ingeniería en empresas tradicionales a partir de un único esquema OpenAPI 3.1.0 y su paquete ZIP descargable.',
     sections: [
       {
         id: 'paquete-oficial-y-esquema',
@@ -33,7 +33,7 @@ export const IMPLEMENTATION_GUIDE_DOC_CONTENT: Record<
         bullets: [
           'openapi-botvex-api.json: especificación OpenAPI 3.1.0 completa con servidores, esquemas de seguridad (ApiKeyAuth y BearerAuth), operación searchCatalogProducts, parámetros de consulta y modelos SearchLinkCoreResponse y SearchLinkCoreProduct.',
           'bot-integration-config.json: ficha rápida en JSON con el método GET, la URL exacta del endpoint, cabeceras sugeridas, parámetros (q, categoria, subcategoria, limit, offset), un ejemplo listo en cURL y el mapa exacto de campos de respuesta.',
-          'bot-system-prompt.txt: instrucciones de sistema listas para copiar en agentes de inteligencia artificial para que siempre consulten searchCatalogProducts y devuelvan enlaces reales de imagen_url sin inventar productos.',
+          'bot-system-prompt.txt: instrucciones de sistema listas para copiar en agentes de procesamiento automatizado para que siempre consulten searchCatalogProducts y devuelvan enlaces reales de imagen_url sin inventar productos.',
           'README.txt: resumen operativo con el slug del servicio, URL en vivo, formatos de cabecera soportados y recordatorio de seguridad.',
         ],
         table: {

@@ -25,7 +25,7 @@ export const AGENCY_LIABILITY_DOC_CONTENT: Record<
         number: '01',
         title: 'Hasta dónde llega la responsabilidad de BotVex API',
         paragraphs: [
-          'Dentro del Modo Agencia, la responsabilidad de BotVex API y de su empresa operadora Search Link Core comienza y termina exclusivamente en los procesos ejecutados dentro de nuestra plataforma: optimizar y convertir imágenes a formato WebP, alojarlas en Cloudflare R2 mientras exista una suscripción activa, mapear cada producto mediante inteligencia artificial y emitir el envío de sincronización firmado hacia el servidor configurado por el usuario.',
+          'Dentro del Modo Agencia, la responsabilidad de BotVex API y de su empresa operadora Search Link Core comienza y termina exclusivamente en los procesos ejecutados dentro de nuestra plataforma: optimizar y convertir imágenes a formato WebP, alojarlas en Cloudflare R2 mientras exista una suscripción activa, mapear cada producto mediante procesamiento automatizado y emitir el envío de sincronización firmado hacia el servidor configurado por el usuario.',
           'Una vez que BotVex API entrega el paquete de sincronización al enlace configurado en Conecta tu servidor, nuestra intervención técnica concluye por completo. Las condiciones operativas generales de la plataforma se rigen de forma conjunta por nuestros Términos y condiciones y por el documento de Modo Agencia.',
         ],
       },

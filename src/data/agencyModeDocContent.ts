@@ -23,7 +23,7 @@ export const AGENCY_MODE_DOC_CONTENT: Record<SupportedLocale, PrivacyPolicyDocum
         title: 'Qué es el Modo Agencia',
         paragraphs: [
           'El Modo Agencia es una modalidad diseñada para agencias digitales, equipos técnicos y desarrolladores que administran catálogos para uno o varios clientes y ya cuentan con su propio servidor o entorno de ejecución.',
-          'En lugar de que cada pregunta o búsqueda de tus clientes viaje hasta los servidores de BotVex API cada vez que se consulta un producto, el Modo Agencia sincroniza la información de tus catálogos con tu servidor. De esa forma, tus bots, tiendas o aplicaciones responden al instante desde tu propia infraestructura, mientras BotVex API sigue encargándose de la parte pesada: extraer, comprimir, alojar tus imágenes en R2 y mapear cada producto con inteligencia artificial.',
+          'En lugar de que cada pregunta o búsqueda de tus clientes viaje hasta los servidores de BotVex API cada vez que se consulta un producto, el Modo Agencia sincroniza la información de tus catálogos con tu servidor. De esa forma, tus bots, tiendas o aplicaciones responden al instante desde tu propia infraestructura, mientras BotVex API sigue encargándose de la parte pesada: extraer, comprimir, alojar tus imágenes en R2 y mapear cada producto con procesamiento automatizado.',
         ],
       },
       {
@@ -250,7 +250,7 @@ export const AGENCY_MODE_DOC_CONTENT: Record<SupportedLocale, PrivacyPolicyDocum
         title: 'O que é o Modo Agência',
         paragraphs: [
           'O Modo Agência é uma modalidade criada para agências digitais, equipes técnicas e desenvolvedores que gerenciam catálogos para um ou vários clientes e já possuem servidor próprio.',
-          'Em vez de enviar cada consulta dos seus clientes até os servidores da BotVex API, o Modo Agência sincroniza os dados preparados dos seus catálogos com o seu servidor. Assim, seus bots, lojas ou aplicativos respondem instantaneamente pela sua própria infraestrutura, enquanto a BotVex API continua cuidando da extração, compressão WebP, hospedagem das imagens no R2 e mapeamento com inteligência artificial.',
+          'Em vez de enviar cada consulta dos seus clientes até os servidores da BotVex API, o Modo Agência sincroniza os dados preparados dos seus catálogos com o seu servidor. Assim, seus bots, lojas ou aplicativos respondem instantaneamente pela sua própria infraestrutura, enquanto a BotVex API continua cuidando da extração, compressão WebP, hospedagem das imagens no R2 e mapeamento com processamento automatizado.',
         ],
       },
       {
