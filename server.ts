@@ -179,6 +179,11 @@ import {
   resumeCreemSubscriptionForUser,
   syncCreemCheckoutForUser,
 } from './lib/creemBilling.ts';
+import {
+  exchangeDirectGoogleOAuthCode,
+  isDirectGoogleOAuthConfigured,
+  startDirectGoogleOAuthSession,
+} from './lib/googleOAuth.ts';
 
 const rootDir = fileURLToPath(new URL('.', import.meta.url));
 const PORT = Number(process.env.PORT) || 3000;
@@ -391,6 +396,85 @@ async function startServer() {
       });
     },
   );
+
+  app.get('/api/auth/google/config', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    return res.json({
+      ok: true,
+      enabled: isDirectGoogleOAuthConfigured(),
+    });
+  });
+
+  app.post('/api/auth/google/start', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const rawOriginHeader =
+      typeof req.headers.origin === 'string' ? req.headers.origin.trim() : '';
+    if (rawOriginHeader && !isOriginAllowed(rawOriginHeader, allowedOrigins)) {
+      return res.status(403).json({
+        ok: false,
+        error: 'Origen no permitido.',
+      });
+    }
+    if (!isDirectGoogleOAuthConfigured()) {
+      return res.status(503).json({
+        ok: false,
+        enabled: false,
+        error: 'Direct Google OAuth is not configured.',
+      });
+    }
+    const body = (req.body ?? {}) as { origin?: unknown; clientProof?: unknown };
+    const result = startDirectGoogleOAuthSession({
+      clientProof: body.clientProof,
+      clientOrigin: body.origin,
+      headers: req.headers,
+    });
+    if (!result.ok) {
+      return res.status(result.status).json({
+        ok: false,
+        error: result.error,
+      });
+    }
+    return res.json({
+      ok: true,
+      enabled: true,
+      url: result.authUrl,
+      state: result.state,
+      redirectUri: result.redirectUri,
+    });
+  });
+
+  app.post('/api/auth/google/exchange', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const rawOriginHeader =
+      typeof req.headers.origin === 'string' ? req.headers.origin.trim() : '';
+    if (rawOriginHeader && !isOriginAllowed(rawOriginHeader, allowedOrigins)) {
+      return res.status(403).json({
+        ok: false,
+        error: 'Origen no permitido.',
+      });
+    }
+    const body = (req.body ?? {}) as {
+      code?: unknown;
+      state?: unknown;
+      clientProof?: unknown;
+    };
+    const result = await exchangeDirectGoogleOAuthCode({
+      code: body.code,
+      state: body.state,
+      clientProof: body.clientProof,
+    });
+    if (!result.ok) {
+      return res.status(result.status).json({
+        ok: false,
+        error: result.error,
+      });
+    }
+    return res.json({
+      ok: true,
+      idToken: result.idToken,
+      nonce: result.nonce,
+    });
+  });
 
   app.post('/api/cache/invalidate', async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');

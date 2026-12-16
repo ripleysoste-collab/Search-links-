@@ -80,6 +80,10 @@ import { CATALOG_SAMPLE_IMAGES, type CatalogImageItem } from './data/catalogSamp
 import { isBlockedPolicyDomain } from '../lib/blockedDomains';
 import { resolveApiUrl } from './lib/apiConfig';
 import {
+  completeDirectGoogleOAuthFromUrlParams,
+  hasPendingDirectGoogleCallbackInUrl,
+} from './lib/directGoogleOAuthClient';
+import {
   fetchImageBankAccessStatus,
   ImageBankClientError,
   loadSavedImageBankItems,
@@ -234,6 +238,7 @@ export default function App() {
   const [hasAnimatedFirstBg, setHasAnimatedFirstBg] = useState(false);
   const [shouldAnimateBgEntry, setShouldAnimateBgEntry] = useState(false);
   const [isAuthOpen, setIsAuthOpen] = useState(initialRoute.kind === 'login');
+  const [externalAuthError, setExternalAuthError] = useState<string | null>(null);
   const [activeDocRoute, setActiveDocRoute] = useState<LegalDocId | null>(
     initialRoute.kind === 'doc' ? initialRoute.docId : null,
   );
@@ -4071,10 +4076,50 @@ export default function App() {
       void handleUnauthenticatedBoot();
       return;
     }
+    const supabaseClient = supabase;
     let active = true;
+    const directGooglePromise =
+      typeof window !== 'undefined' && hasPendingDirectGoogleCallbackInUrl()
+        ? (() => {
+            const pendingSearch = window.location.search;
+            const pendingHash = window.location.hash;
+            window.history.replaceState(null, '', '/');
+            return completeDirectGoogleOAuthFromUrlParams(
+              pendingSearch,
+              pendingHash,
+              supabaseClient,
+            );
+          })()
+        : null;
 
-    void supabase.auth.getSession().then(({ data }) => {
+    void supabaseClient.auth.getSession().then(async ({ data }) => {
       if (!active) return;
+      if (!data.session?.user && directGooglePromise) {
+        const directRes = await directGooglePromise;
+        if (!active) return;
+        if (directRes.handled && directRes.ok) {
+          const refreshed = await supabaseClient.auth.getSession();
+          if (!active) return;
+          if (refreshed.data.session?.user) {
+            authResolvedRef.current = true;
+            const refreshedUser = refreshed.data.session.user;
+            authUserRef.current = refreshedUser;
+            setAuthUser(refreshedUser);
+            markAccountCreatedInBrowser();
+            setIsDashboardRoute(false);
+            setIsAuthOpen(false);
+            setExternalAuthError(null);
+            return;
+          }
+        } else if (directRes.handled && !directRes.ok) {
+          authResolvedRef.current = true;
+          setExternalAuthError(directRes.error);
+          setIsAuthOpen(true);
+          finishRouteBootLoading();
+          return;
+        }
+      }
+
       authResolvedRef.current = true;
       const sessionUser = data.session?.user ?? null;
       authUserRef.current = sessionUser;
@@ -4083,6 +4128,7 @@ export default function App() {
         markAccountCreatedInBrowser();
         setIsDashboardRoute(false);
         setIsAuthOpen(false);
+        setExternalAuthError(null);
         const pendingRoute = pendingProtectedRouteRef.current;
         if (pendingRoute) {
           if (!pendingInitialHydrationRef.current) {
@@ -7632,6 +7678,8 @@ export default function App() {
       <AuthDrawer
         open={isAuthOpen && !authUser}
         onClose={closeAuthFlow}
+        externalAuthError={externalAuthError}
+        onClearExternalAuthError={() => setExternalAuthError(null)}
         onOpenLegalDoc={(docId) =>
           openDocumentationRoute(docId, {
             fromAuth: true,

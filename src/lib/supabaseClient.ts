@@ -1,5 +1,6 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { resolveApiUrl } from './apiConfig';
+import { hasPendingDirectGoogleCallbackInUrl } from './directGoogleOAuthClient';
 import type { MappedImageMetadata } from './imageCompression';
 
 const DEFAULT_SUPABASE_URL = 'https://nhofuamltqglrgfjucof.supabase.co';
@@ -46,7 +47,10 @@ export const supabase: SupabaseClient | null = isSupabaseClientConfigured
       auth: {
         persistSession: true,
         autoRefreshToken: true,
-        detectSessionInUrl: true,
+        detectSessionInUrl:
+          typeof window === 'undefined'
+            ? true
+            : !hasPendingDirectGoogleCallbackInUrl(),
         flowType: 'pkce',
       },
     })

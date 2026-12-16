@@ -9,6 +9,10 @@ import {
   X,
 } from 'lucide-react';
 import { supabase } from '../lib/supabaseClient';
+import {
+  completeDirectGoogleOAuthFromUrlParams,
+  startDirectGoogleOAuthRequest,
+} from '../lib/directGoogleOAuthClient';
 import { useI18n, type TranslationDictionary } from '../lib/i18n';
 import {
   fetchTurnstileConfig,
@@ -26,9 +30,17 @@ interface AuthDrawerProps {
   open: boolean;
   onClose: () => void;
   onOpenLegalDoc?: (docId: LegalDocId) => void;
+  externalAuthError?: string | null;
+  onClearExternalAuthError?: () => void;
 }
 
-export function AuthDrawer({ open, onClose, onOpenLegalDoc }: AuthDrawerProps) {
+export function AuthDrawer({
+  open,
+  onClose,
+  onOpenLegalDoc,
+  externalAuthError,
+  onClearExternalAuthError,
+}: AuthDrawerProps) {
   const { t, locale } = useI18n();
   const [googleLoading, setGoogleLoading] = useState(false);
   const [acceptedTerms, setAcceptedTerms] = useState(false);
@@ -88,6 +100,21 @@ export function AuthDrawer({ open, onClose, onOpenLegalDoc }: AuthDrawerProps) {
       const refreshToken = hashParams.get('refresh_token');
 
       try {
+        const directResult = await completeDirectGoogleOAuthFromUrlParams(
+          search,
+          hash,
+          supabase,
+        );
+        if (directResult.handled) {
+          if (directResult.ok) {
+            setAuthSuccess(t.auth.googleSignedInSuccess);
+            setOauthFallbackUrl(null);
+          } else {
+            setAuthError(translateSupabaseAuthError(directResult.error, t));
+          }
+          return;
+        }
+
         if (authCode) {
           const { error } = await supabase.auth.exchangeCodeForSession(authCode);
           if (error) {
@@ -156,6 +183,9 @@ export function AuthDrawer({ open, onClose, onOpenLegalDoc }: AuthDrawerProps) {
 
   useEffect(() => {
     if (open) {
+      if (externalAuthError) {
+        setAuthError(translateSupabaseAuthError(externalAuthError, t));
+      }
       void fetchTurnstileConfig().then((config) => {
         setTurnstileConfig(config);
         if (config.enabled) {
@@ -176,7 +206,7 @@ export function AuthDrawer({ open, onClose, onOpenLegalDoc }: AuthDrawerProps) {
     setOauthFallbackUrl(null);
     setTurnstileStage('idle');
     setTurnstileError(null);
-  }, [open]);
+  }, [open, externalAuthError, t]);
 
   const launchGoogleOAuth = async () => {
     if (!supabase) {
@@ -184,6 +214,7 @@ export function AuthDrawer({ open, onClose, onOpenLegalDoc }: AuthDrawerProps) {
       return;
     }
 
+    onClearExternalAuthError?.();
     setAuthError(null);
     setAuthSuccess(null);
     setOauthFallbackUrl(null);
@@ -198,6 +229,52 @@ export function AuthDrawer({ open, onClose, onOpenLegalDoc }: AuthDrawerProps) {
     })();
 
     try {
+      const directStart = await startDirectGoogleOAuthRequest();
+      if (directStart.enabled) {
+        if (!directStart.ok) {
+          setGoogleLoading(false);
+          setAuthError(directStart.error);
+          return;
+        }
+
+        if (!isInsideIframe) {
+          window.location.assign(directStart.url);
+          return;
+        }
+
+        const width = 520;
+        const height = 650;
+        const left = Math.max(
+          0,
+          Math.round(window.screenX + (window.outerWidth - width) / 2),
+        );
+        const top = Math.max(
+          0,
+          Math.round(window.screenY + (window.outerHeight - height) / 2),
+        );
+
+        const popup = window.open(
+          directStart.url,
+          'searchlink_google_oauth',
+          `width=${width},height=${height},left=${left},top=${top},menubar=no,toolbar=no,status=no`,
+        );
+
+        if (!popup) {
+          setGoogleLoading(false);
+          setOauthFallbackUrl(directStart.url);
+          setAuthError(t.auth.popupBlockedError);
+          return;
+        }
+
+        const closeWatcher = window.setInterval(() => {
+          if (popup.closed) {
+            window.clearInterval(closeWatcher);
+            setGoogleLoading(false);
+          }
+        }, 500);
+        return;
+      }
+
       if (!isInsideIframe) {
         const { error } = await supabase.auth.signInWithOAuth({
           provider: 'google',
