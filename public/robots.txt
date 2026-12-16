@@ -185,4 +185,4 @@ Disallow: /edicion
 Disallow: /search-ia
 Disallow: /botvex-ia
 
-Sitemap: https://botvexapi.com/sitemap.xml
+Sitemap: https://www.botvexapi.com/sitemap.xml
