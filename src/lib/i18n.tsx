@@ -248,6 +248,7 @@ export interface TranslationDictionary {
     customerPaymentsDocumentation: string;
     extractionDocumentation: string;
     implementationDocumentation: string;
+    contactUs: string;
     comingSoon: string;
     connectServer: string;
     closeConnectServerAria: string;
@@ -1302,6 +1303,7 @@ const ES_DICTIONARY: TranslationDictionary = {
     customerPaymentsDocumentation: 'Documentación de pagos y clientes',
     extractionDocumentation: 'Extracción de catálogo',
     implementationDocumentation: 'Manual de implementación (No-Code y API)',
+    contactUs: 'Contáctanos',
     comingSoon: 'Próximamente',
     connectServer: 'Conecta tu servidor',
     closeConnectServerAria: 'Cerrar Conecta tu servidor',
@@ -2709,6 +2711,7 @@ const EN_DICTIONARY: TranslationDictionary = {
     customerPaymentsDocumentation: 'Customer & Payments Documentation',
     extractionDocumentation: 'Catalog Extraction',
     implementationDocumentation: 'Implementation Manual (No-Code & API)',
+    contactUs: 'Contact us',
     comingSoon: 'Coming soon',
     connectServer: 'Connect your server',
     closeConnectServerAria: 'Close Connect your server',
@@ -4116,6 +4119,7 @@ const PT_DICTIONARY: TranslationDictionary = {
     customerPaymentsDocumentation: 'Documentação de pagamentos e clientes',
     extractionDocumentation: 'Extração de catálogo',
     implementationDocumentation: 'Manual de implementação (No-Code e API)',
+    contactUs: 'Fale conosco',
     comingSoon: 'Em breve',
     connectServer: 'Conecte seu servidor',
     closeConnectServerAria: 'Fechar Conecte seu servidor',

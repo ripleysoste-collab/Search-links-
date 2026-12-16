@@ -15,6 +15,7 @@ export const CATALOG_EXTRACTION_DOC_PATH = '/documentacion-extraccion-de-catalog
 export const IMPLEMENTATION_GUIDE_DOC_PATH = '/manual-de-implementacion';
 export const SUBSCRIPTIONS_DOC_PATH = '/documentacion-suscripciones';
 export const CUSTOMER_PAYMENTS_DOC_PATH = '/documentacion-pagos-y-clientes';
+export const CONTACT_PATH = '/contactanos';
 export const COMPANY_DOC_PATH = '/search-link-core';
 export const PLAN_FREE_DOC_PATH = '/documentacion-plan-gratuito';
 export const PLAN_PLUS_DOC_PATH = '/documentacion-plan-plus';
@@ -307,6 +308,22 @@ const COMPANY_DOC_ALIASES = new Set([
   '/sobre-a-search-link-core',
 ]);
 
+const CONTACT_ALIASES = new Set([
+  '/contactanos',
+  '/contacto',
+  '/soporte',
+  '/ayuda',
+  '/centro-de-ayuda',
+  '/contact',
+  '/contact-us',
+  '/support',
+  '/help',
+  '/contato',
+  '/fale-conosco',
+  '/suporte',
+  '/ajuda',
+]);
+
 const PLANS_ALIASES = new Set([
   '/planes',
   '/planes-botvex-api',
@@ -354,6 +371,7 @@ export function resolveLegalDocRouteFromPathname(pathname: string): LegalDocId |
   if (SUBSCRIPTIONS_DOC_ALIASES.has(normalized)) return 'subscriptions';
   if (CUSTOMER_PAYMENTS_DOC_ALIASES.has(normalized)) return 'customer-payments';
   if (COMPANY_DOC_ALIASES.has(normalized)) return 'company';
+  if (CONTACT_ALIASES.has(normalized)) return 'contact';
   if (PLAN_FREE_DOC_ALIASES.has(normalized)) return 'plan-free';
   if (PLAN_PLUS_MAX_DOC_ALIASES.has(normalized)) return 'plan-plus-max';
   if (PLAN_PLUS_DOC_ALIASES.has(normalized)) return 'plan-plus';
@@ -363,6 +381,7 @@ export function resolveLegalDocRouteFromPathname(pathname: string): LegalDocId |
 }
 
 export function getCanonicalLegalDocPath(docId: LegalDocId): string {
+  if (docId === 'contact') return CONTACT_PATH;
   if (docId === 'terms') return TERMS_AND_CONDITIONS_PATH;
   if (docId === 'content') return CONTENT_POLICY_PATH;
   if (docId === 'cookies') return COOKIE_POLICY_PATH;

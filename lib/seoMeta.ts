@@ -268,6 +268,21 @@ const ROUTE_DOC_META: Record<string, RouteSeoMeta> = {
     ogImageAlt: OG_IMAGES.core.alt,
     robots: 'index, follow',
   },
+  '/contactanos': {
+    title: 'Contact Us & Support Center — BotVex API',
+    description:
+      'Get direct technical, account, billing, and integration help from BotVex API & Search Link Core. Review common solutions or email support@botvexapi.com.',
+    keywords: [
+      'BotVex API support',
+      'BotVex API contact',
+      'Search Link Core customer support',
+      'visual catalog API help',
+    ],
+    canonicalPath: '/contactanos',
+    ogImagePath: OG_IMAGES.core.path,
+    ogImageAlt: OG_IMAGES.core.alt,
+    robots: 'index, follow',
+  },
   '/documentacion-plan-gratuito': {
     title: 'Free Plan ($0/mo): Quotas & Specs — BotVex API',
     description:
@@ -507,6 +522,19 @@ const ALIAS_TO_CANONICAL_PATH: Record<string, string> = {
   '/company': '/search-link-core',
   '/about-search-link-core': '/search-link-core',
   '/sobre-a-search-link-core': '/search-link-core',
+
+  '/contacto': '/contactanos',
+  '/soporte': '/contactanos',
+  '/ayuda': '/contactanos',
+  '/centro-de-ayuda': '/contactanos',
+  '/contact': '/contactanos',
+  '/contact-us': '/contactanos',
+  '/support': '/contactanos',
+  '/help': '/contactanos',
+  '/contato': '/contactanos',
+  '/fale-conosco': '/contactanos',
+  '/suporte': '/contactanos',
+  '/ajuda': '/contactanos',
 };
 
 const PLANS_ALIASES = new Set([
@@ -728,6 +756,13 @@ function buildBreadcrumbList(
       name: 'Search Link Core',
       item: `${cleanOrigin}/search-link-core`,
     });
+  } else if (meta.canonicalPath === '/contactanos') {
+    items.push({
+      '@type': 'ListItem',
+      position: 2,
+      name: 'Contact Us & Support',
+      item: `${cleanOrigin}/contactanos`,
+    });
   } else if (meta.canonicalPath !== '/') {
     items.push(
       {
@@ -804,6 +839,7 @@ export function buildRouteJsonLd(
     contactPoint: {
       '@type': 'ContactPoint',
       contactType: 'customer support',
+      email: 'support@botvexapi.com',
       availableLanguage: ['English', 'Spanish', 'Portuguese'],
     },
   };
@@ -921,6 +957,24 @@ export function buildRouteJsonLd(
   } else if (meta.canonicalPath === '/search-link-core') {
     graph.push({
       '@type': 'AboutPage',
+      '@id': `${canonicalUrl}#webpage`,
+      url: canonicalUrl,
+      name: meta.title,
+      description: meta.description,
+      ...(routeKeywords ? { keywords: routeKeywords } : {}),
+      isPartOf: { '@id': websiteId },
+      mainEntity: { '@id': organizationId },
+      primaryImageOfPage: {
+        '@type': 'ImageObject',
+        url: fullImageUrl,
+        width: 1200,
+        height: 630,
+      },
+      breadcrumb: { '@id': `${canonicalUrl}#breadcrumb` },
+    });
+  } else if (meta.canonicalPath === '/contactanos') {
+    graph.push({
+      '@type': 'ContactPage',
       '@id': `${canonicalUrl}#webpage`,
       url: canonicalUrl,
       name: meta.title,

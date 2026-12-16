@@ -1323,6 +1323,18 @@ export function DesktopAccountMenu({
                                   type="button"
                                   onClick={() => {
                                     onClose();
+                                    onOpenDocumentation('contact');
+                                  }}
+                                  className="w-full py-1.5 px-2 text-left text-[13px] font-medium text-slate-900 hover:text-black hover:bg-slate-100/75 rounded-lg transition-colors cursor-pointer"
+                                >
+                                  {t.menu.contactUs}
+                                </button>
+                              </li>
+                              <li>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    onClose();
                                     onOpenDocumentation('company');
                                   }}
                                   className="w-full py-1.5 px-2 text-left text-[13px] font-medium text-slate-900 hover:text-black hover:bg-slate-100/75 rounded-lg transition-colors cursor-pointer"

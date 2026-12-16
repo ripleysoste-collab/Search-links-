@@ -37,6 +37,7 @@ export type LegalDocId =
   | 'subscriptions'
   | 'customer-payments'
   | 'company'
+  | 'contact'
   | PlanDocId;
 
 const INTERNAL_PLAN_DOC_IDS = new Set<LegalDocId>([
@@ -130,6 +131,9 @@ const DOC_LINK_PHRASES: Array<{ phrase: string; docId: LegalDocId }> = [
   { phrase: 'Documentação de pagamentos e clientes', docId: 'customer-payments' },
   { phrase: 'Search Link Core — Empresa oficial', docId: 'company' },
   { phrase: 'Search Link Core — Official Company', docId: 'company' },
+  { phrase: 'Contáctanos', docId: 'contact' },
+  { phrase: 'Contact us', docId: 'contact' },
+  { phrase: 'Fale conosco', docId: 'contact' },
   { phrase: 'Documentación de plan gratuito', docId: 'plan-free' },
   { phrase: 'Free plan documentation', docId: 'plan-free' },
   { phrase: 'Documentação do plano gratuito', docId: 'plan-free' },
@@ -289,6 +293,7 @@ export function LegalDocumentPage({
   };
 
   const legalDocuments: Array<{ id: LegalDocId; label: string }> = [
+    { id: 'contact', label: t.menu.contactUs },
     { id: 'company', label: t.menu.companyDocumentation },
     { id: 'privacy', label: t.menu.privacyAndUse },
     { id: 'terms', label: t.menu.termsAndConditions },

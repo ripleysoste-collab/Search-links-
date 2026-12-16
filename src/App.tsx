@@ -30,6 +30,7 @@ import { MobileAccountMenu } from './components/MobileAccountMenu';
 import type { ProductImageUpdatedEvent } from './components/ServiceEditView';
 import type { ProductImageDeletedEvent } from './components/ServiceImagesView';
 import { LegalDocumentPage, type LegalDocId } from './components/LegalDocumentPage';
+import { ContactSupportPage } from './components/ContactSupportPage';
 import { MobilePlatformSketchTour } from './components/MobilePlatformSketchTour';
 import { MobileHomeLegalFooter } from './components/MobileHomeLegalFooter';
 const LazyPlansSection = lazy(() =>
@@ -5940,6 +5941,17 @@ export default function App() {
           data={browserEndpointPayload}
           onGoHome={handleReturnHomeFromStatus}
         />
+      ) : activeDocRoute === 'contact' ? (
+        <ContactSupportPage
+          onClose={closeDocumentationRoute}
+          onNavigateDoc={(nextDocId) =>
+            openDocumentationRoute(nextDocId, {
+              fromAuth: docReturnToAuthRef.current,
+              fromPlans: docReturnToPlansRef.current,
+              fromDashboard: docReturnToDashboardRef.current,
+            })
+          }
+        />
       ) : activeDocRoute ? (
         <LegalDocumentPage
           docId={activeDocRoute}
@@ -5948,6 +5960,7 @@ export default function App() {
             openDocumentationRoute(nextDocId, {
               fromAuth: docReturnToAuthRef.current,
               fromPlans: docReturnToPlansRef.current,
+              fromDashboard: docReturnToDashboardRef.current,
             })
           }
         />

@@ -203,6 +203,13 @@ export function PlansSection({
               >
                 {t.menu.refundPolicies}
               </button>
+              <button
+                type="button"
+                onClick={() => onOpenDocumentation('contact')}
+                className="text-left text-[13.5px] font-medium text-sky-400 hover:text-sky-300 hover:underline decoration-sky-400/45 underline-offset-2 drop-shadow-[0_1px_6px_rgba(0,0,0,0.85)] transition-colors cursor-pointer focus-visible:outline-none focus-visible:underline"
+              >
+                {t.menu.contactUs}
+              </button>
             </div>
 
             <ul className="mt-3 flex flex-col items-start gap-2">

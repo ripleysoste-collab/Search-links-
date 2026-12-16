@@ -2144,6 +2144,7 @@ function FaqSpotlightSection({
 }
 
 const FOOTER_LEGAL_LINKS: Array<{ id: LegalDocId; label: string }> = [
+  { id: 'contact', label: 'Contact Us & Support' },
   { id: 'privacy', label: 'Privacy & Usage Policy' },
   { id: 'terms', label: 'Terms & Conditions' },
   { id: 'content', label: 'Content Policy' },
@@ -2434,6 +2435,16 @@ export function DashboardPresentationPage({
               className="py-2 hover:text-slate-950 hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:underline"
             >
               Terms
+            </a>
+            <a
+              href={getCanonicalLegalDocPath('contact')}
+              onClick={(e) => {
+                e.preventDefault();
+                onOpenDocumentation('contact');
+              }}
+              className="py-2 hover:text-slate-950 hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:underline"
+            >
+              Contact
             </a>
           </nav>
 

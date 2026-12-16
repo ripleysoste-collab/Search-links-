@@ -43,6 +43,7 @@ export function MobileHomeLegalFooter({
   const copy = FOOTER_LABELS[locale] ?? FOOTER_LABELS.es;
 
   const legalLinks: Array<{ id: LegalDocId; label: string }> = [
+    { id: 'contact', label: t.menu.contactUs },
     { id: 'company', label: t.menu.companyDocumentation },
     { id: 'privacy', label: t.menu.privacyAndUse },
     { id: 'terms', label: t.menu.termsAndConditions },
