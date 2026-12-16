@@ -2,11 +2,13 @@ import type { SupportedLocale } from '../lib/i18n';
 import type { LegalDocId } from '../components/LegalDocumentPage';
 
 export const SUPPORT_EMAIL = 'support@botvexapi.com';
+export const REPORT_EMAIL = 'report@botvexapi.com';
 
 export type SupportTopicCategory =
   | 'account'
   | 'billing'
   | 'api'
+  | 'reports'
   | 'suggestions';
 
 export interface ContactSupportTopic {
@@ -19,6 +21,7 @@ export interface ContactSupportTopic {
   checklist: string[];
   relatedDocId?: LegalDocId;
   relatedDocLabel?: string;
+  emailRecipient?: 'support' | 'report';
   emailSubject: string;
   emailBodyTemplate: string;
 }
@@ -43,6 +46,8 @@ export interface ContactSupportLocaleCopy {
   directEmailNote: string;
   generalSubject: string;
   generalBody: string;
+  reportGeneralSubject: string;
+  reportGeneralBody: string;
   generalButtonLabel: string;
   responseExpectationLabel: string;
   topics: ContactSupportTopic[];
@@ -55,20 +60,21 @@ export const CONTACT_SUPPORT_CONTENT: Record<
   es: {
     documentTitle: 'Contáctanos y centro de ayuda',
     documentSubtitle:
-      'Selecciona la situación que mejor describe lo que ocurrió o lo que necesitas consultar. Cada caso incluye qué revisar primero y un enlace directo para escribirnos a support@botvexapi.com con el asunto preparado.',
+      'Selecciona la situación que mejor describe lo que ocurrió o lo que necesitas consultar. Cada caso incluye qué revisar primero y un enlace directo a support@botvexapi.com o, en casos de denuncias, a report@botvexapi.com.',
     backLabel: 'Cerrar',
     searchPlaceholder: 'Buscar problema, duda o palabra clave...',
     searchAriaLabel: 'Buscar situación o problema',
     clearSearchLabel: 'Limpiar búsqueda',
     emptyStateTitle: 'No encontramos coincidencias para esa búsqueda',
     emptyStateDescription:
-      'Prueba con otra palabra o escríbenos directamente a support@botvexapi.com contando tu caso.',
-    resetFiltersLabel: 'Ver los 20 casos',
-    allCategoriesLabel: 'Todas (20)',
+      'Prueba con otra palabra o escríbenos directamente a support@botvexapi.com o report@botvexapi.com contando tu caso.',
+    resetFiltersLabel: 'Ver los 22 casos',
+    allCategoriesLabel: 'Todas (22)',
     categoryLabels: {
       account: 'Cuenta y acceso',
       billing: 'Pagos y planes',
       api: 'API, extracción e IA',
+      reports: 'Denuncias',
       suggestions: 'Sugerencias y datos',
     },
     whatToCheckLabel: 'Qué tener en cuenta y qué enviarnos',
@@ -77,12 +83,15 @@ export const CONTACT_SUPPORT_CONTENT: Record<
     copiedEmailLabel: 'Copiado',
     directEmailHeading: '¿Tu caso es diferente o prefieres escribir directo?',
     directEmailNote:
-      'Atendemos soporte técnico, cuentas, facturación y sugerencias de nuevas funciones por correo electrónico.',
+      'Atendemos soporte técnico, cuentas y facturación en support@botvexapi.com, y denuncias de derechos de autor o identidad en report@botvexapi.com.',
     generalSubject: '[BotVex API] Consulta general de soporte',
     generalBody:
       'Hola equipo de BotVex API,\n\nCorreo de mi cuenta: \nMotivo de mi consulta: \nDetalles adicionales: \n',
+    reportGeneralSubject: '[BotVex API · Denuncia] Reporte formal de infracción',
+    reportGeneralBody:
+      'Hola equipo de Cumplimiento y Denuncias de BotVex API,\n\nMotivo de la denuncia (derechos de autor / suplantación de identidad o rostro): \nURL, slug o imagen afectada: \nPruebas o detalles verificables: \n',
     generalButtonLabel: 'Enviar correo general',
-    responseExpectationLabel: 'Canal oficial: support@botvexapi.com',
+    responseExpectationLabel: 'Canales oficiales: support@botvexapi.com · report@botvexapi.com',
     topics: [
       {
         id: 'acceso-cuenta-google',
@@ -436,28 +445,75 @@ export const CONTACT_SUPPORT_CONTENT: Record<
           'Hola equipo de BotVex API,\n\nEl banco público de imágenes no me permite buscar o guardar.\nCorreo de mi cuenta: \nNavegador utilizado: \nMensaje mostrado: \n',
       },
       {
-        id: 'privacidad-contenido-derechos-dmca',
+        id: 'denuncia-identidad-o-rostro',
         number: '18',
-        category: 'suggestions',
-        title: 'Privacidad, reporte de contenido indebido o derechos de autor (DMCA)',
+        category: 'reports',
+        title: 'Denuncia por uso de tu identidad o tu rostro sin autorización',
         summary:
-          'Quieres ejercer derechos sobre tus datos personales o reportar uso no autorizado de imágenes.',
+          'Alguien utilizó tu rostro, identidad personal o retrato falsificado dentro de un catálogo o imagen.',
         details: [
-          'Atendemos solicitudes de privacidad, rectificación de datos y avisos formales de propiedad intelectual o contenido prohibido conforme a nuestras políticas publicadas.',
+          'En BotVex API repudiamos de forma absoluta la falsificación de rostros y cualquier uso no autorizado de la identidad de una persona. Mantenemos cero tolerancia frente a este tipo de denuncias.',
+          'Toda cuenta denunciada con evidencia verificada entra de inmediato en etapa de revisión. Si se comprueba la falsificación o el uso indebido de tu rostro o identidad, no habrá apelaciones ni forma alguna de reactivar la cuenta: queda bloqueada en revisión y se elimina de manera definitiva junto con todo su contenido.',
         ],
         checklist: [
-          'URL específica o identificador del recurso reportado.',
-          'Explicación clara de tu solicitud o acreditación de titularidad si es DMCA.',
+          'URL exacta, slug del servicio o enlace donde aparece tu rostro o identidad.',
+          'Evidencia clara o enlace verificable que acredite tu identidad y la falsificación o falta de permiso.',
+          'Envía la denuncia directamente a report@botvexapi.com para revisión prioritaria.',
+        ],
+        relatedDocId: 'content',
+        relatedDocLabel: 'Políticas de contenido',
+        emailRecipient: 'report',
+        emailSubject: '[BotVex API · Denuncia] Uso no autorizado de rostro o identidad',
+        emailBodyTemplate:
+          'Hola equipo de Denuncias de BotVex API,\n\nPresento una denuncia formal por uso no autorizado o falsificación de rostro/identidad.\nURL o slug del catálogo implicado: \nEnlace o detalle de la imagen afectada: \nPruebas de identidad / explicación del caso: \n',
+      },
+      {
+        id: 'denuncia-derechos-de-autor-imagenes',
+        number: '19',
+        category: 'reports',
+        title: 'Denuncia por derechos de autor o uso de tus imágenes sin permiso (DMCA)',
+        summary:
+          'Un usuario o catálogo extrajo, copió o publicó tus fotografías, marcas o productos sin autorización.',
+        details: [
+          'Mantenemos cero tolerancia frente al robo de catálogos y la infracción intencional de derechos de autor. Si alguien utilizó tus imágenes sin permiso, atendemos tu denuncia con prioridad.',
+          'Una vez recibida y verificada la denuncia, la cuenta implicada entra en etapa de revisión; si se comprueba la apropiación fraudulenta o reincidente, no habrá apelaciones ni reactivación posible y la cuenta será eliminada definitivamente tras retirar los archivos.',
+        ],
+        checklist: [
+          'URL específica o identificador del catálogo denunciado en BotVex API.',
+          'Acreditación de titularidad (sitio oficial de la marca, registro o pruebas de autoría original).',
+          'Declaración breve confirmando que el uso denunciado no cuenta con autorización.',
         ],
         relatedDocId: 'liability',
         relatedDocLabel: 'Propiedad intelectual y responsabilidad',
-        emailSubject: '[BotVex API] Solicitud de privacidad / contenido / DMCA',
+        emailRecipient: 'report',
+        emailSubject: '[BotVex API · Denuncia DMCA] Uso de imágenes sin permiso',
         emailBodyTemplate:
-          'Hola equipo de BotVex API,\n\nEscribo por una solicitud de privacidad, contenido o derechos de autor.\nCorreo de contacto: \nURL o recurso implicado: \nDetalle de la solicitud: \n',
+          'Hola equipo de Denuncias de BotVex API,\n\nPresento una denuncia por uso no autorizado de imágenes / derechos de autor (DMCA).\nURL o catálogo denunciado: \nURL original de mi tienda o material propio: \nAcreditación de titularidad y detalle: \n',
+      },
+      {
+        id: 'privacidad-datos-personales',
+        number: '20',
+        category: 'suggestions',
+        title: 'Privacidad, rectificación o eliminación de datos personales',
+        summary:
+          'Quieres ejercer derechos sobre tus datos personales, acceso, rectificación o borrado.',
+        details: [
+          'Atendemos solicitudes de privacidad, rectificación de información y supresión definitiva de datos personales conforme a nuestras Políticas de privacidad y uso vigentes.',
+        ],
+        checklist: [
+          'Correo de tu cuenta o contacto afectado.',
+          'Explicación clara de la solicitud sobre tus datos.',
+        ],
+        relatedDocId: 'privacy',
+        relatedDocLabel: 'Políticas de privacidad y uso',
+        emailRecipient: 'support',
+        emailSubject: '[BotVex API] Solicitud de privacidad y datos personales',
+        emailBodyTemplate:
+          'Hola equipo de BotVex API,\n\nEscribo por una solicitud sobre privacidad o datos personales.\nCorreo de contacto: \nDetalle de la solicitud: \n',
       },
       {
         id: 'sugerir-nueva-funcion-tecnica',
-        number: '19',
+        number: '21',
         category: 'suggestions',
         title: '¿Pueden agregar esta función? Sugerencias y mejoras técnicas',
         summary:
@@ -475,7 +531,7 @@ export const CONTACT_SUPPORT_CONTENT: Record<
       },
       {
         id: 'consulta-comercial-agencia-o-general',
-        number: '20',
+        number: '22',
         category: 'suggestions',
         title: 'Otra consulta técnica, soporte para agencias o alianzas',
         summary:
@@ -499,20 +555,21 @@ export const CONTACT_SUPPORT_CONTENT: Record<
   en: {
     documentTitle: 'Contact Us & Support Center',
     documentSubtitle:
-      'Choose the situation that best matches what happened or what you want to ask. Each topic shows quick checks first and a direct button to email support@botvexapi.com with the subject ready.',
+      'Choose the situation that best matches what happened or what you want to ask. Each topic shows quick checks first and a direct link to email support@botvexapi.com or, for formal abuse reports, report@botvexapi.com.',
     backLabel: 'Close',
     searchPlaceholder: 'Search an issue, question, or keyword...',
     searchAriaLabel: 'Search support topic',
     clearSearchLabel: 'Clear search',
     emptyStateTitle: 'No topics matched your search',
     emptyStateDescription:
-      'Try another keyword or email support@botvexapi.com directly with the details of your case.',
-    resetFiltersLabel: 'Show all 20 topics',
-    allCategoriesLabel: 'All (20)',
+      'Try another keyword or email support@botvexapi.com or report@botvexapi.com directly with the details of your case.',
+    resetFiltersLabel: 'Show all 22 topics',
+    allCategoriesLabel: 'All (22)',
     categoryLabels: {
       account: 'Account & Access',
       billing: 'Billing & Plans',
       api: 'API, Extraction & AI',
+      reports: 'Reports',
       suggestions: 'Requests & Data',
     },
     whatToCheckLabel: 'What to check and what to include',
@@ -521,12 +578,15 @@ export const CONTACT_SUPPORT_CONTENT: Record<
     copiedEmailLabel: 'Copied',
     directEmailHeading: 'Different question or prefer to write directly?',
     directEmailNote:
-      'We handle technical support, account access, billing reviews, and feature requests directly by email.',
+      'We handle technical support, account access, and billing at support@botvexapi.com, and copyright or identity abuse reports at report@botvexapi.com.',
     generalSubject: '[BotVex API] General Support Inquiry',
     generalBody:
       'Hello BotVex API team,\n\nAccount email: \nTopic: \nDetails: \n',
+    reportGeneralSubject: '[BotVex API · Report] Formal Violation Report',
+    reportGeneralBody:
+      'Hello BotVex API Trust & Safety team,\n\nReport reason (copyright / unauthorized face or identity use): \nAffected URL, slug, or image: \nVerifiable evidence or details: \n',
     generalButtonLabel: 'Send general email',
-    responseExpectationLabel: 'Official channel: support@botvexapi.com',
+    responseExpectationLabel: 'Official channels: support@botvexapi.com · report@botvexapi.com',
     topics: [
       {
         id: 'google-sign-in-issue',
@@ -875,28 +935,75 @@ export const CONTACT_SUPPORT_CONTENT: Record<
           'Hello BotVex API team,\n\nThe public image bank is not working properly.\nAccount email: \nBrowser: \nMessage shown: \n',
       },
       {
-        id: 'privacy-content-or-dmca',
+        id: 'report-identity-or-face-impersonation',
         number: '18',
-        category: 'suggestions',
-        title: 'Privacy request, content report, or copyright notice (DMCA)',
+        category: 'reports',
+        title: 'Report unauthorized use of your face or personal identity',
         summary:
-          'Request personal data actions or report unauthorized catalog content.',
+          'Someone uploaded your face, falsified portrait, or personal identity inside a catalog or image.',
         details: [
-          'We process data privacy requests, prohibited content reports, and formal DMCA copyright notices promptly under our published policies.',
+          'BotVex API strictly condemns face falsification and any unauthorized use of another person’s identity. We enforce a zero-tolerance policy on all identity and face impersonation reports.',
+          'Every reported account with verified evidence enters an immediate review stage. Once falsification or unauthorized identity use is confirmed, there are no appeals and no possibility of account reactivation: the account remains locked under review and is permanently deleted along with all associated media.',
         ],
         checklist: [
-          'Specific URL or resource identifier.',
-          'Clear description or ownership details for DMCA claims.',
+          'Exact catalog URL, service slug, or link where your face or identity appears.',
+          'Verifiable proof of identity and details showing the falsification or lack of authorization.',
+          'Send your report directly to report@botvexapi.com for priority enforcement review.',
+        ],
+        relatedDocId: 'content',
+        relatedDocLabel: 'Content Policies',
+        emailRecipient: 'report',
+        emailSubject: '[BotVex API · Report] Unauthorized Face or Identity Use',
+        emailBodyTemplate:
+          'Hello BotVex API Reports team,\n\nI am reporting unauthorized use or falsification of my face/identity.\nReported catalog URL or slug: \nAffected image link or details: \nIdentity verification and details: \n',
+      },
+      {
+        id: 'report-copyright-infringement-dmca',
+        number: '19',
+        category: 'reports',
+        title: 'Report copyright infringement or unauthorized image use (DMCA)',
+        summary:
+          'A user or catalog extracted, copied, or published your product photos or brand assets without permission.',
+        details: [
+          'We enforce zero tolerance against catalog theft and intentional copyright infringement. If your images were used without permission, our compliance team prioritizes verified reports.',
+          'Once a report is verified, the reported account enters a review stage; if infringement or falsification is confirmed, there are no appeals and no reactivation possible—the account is permanently deleted after purging the unauthorized files.',
+        ],
+        checklist: [
+          'Specific BotVex API catalog URL or asset identifier.',
+          'Proof of ownership (official store URL, brand registration, or original photography evidence).',
+          'Good-faith statement confirming the reported use is unauthorized.',
         ],
         relatedDocId: 'liability',
         relatedDocLabel: 'Intellectual Property and Liability',
-        emailSubject: '[BotVex API] Privacy / Content / DMCA Request',
+        emailRecipient: 'report',
+        emailSubject: '[BotVex API · DMCA Report] Unauthorized Image Use',
         emailBodyTemplate:
-          'Hello BotVex API team,\n\nI am writing regarding privacy, content moderation, or copyright.\nContact email: \nAffected URL or resource: \nDetails: \n',
+          'Hello BotVex API Reports team,\n\nI am submitting a copyright / DMCA report for unauthorized image usage.\nReported URL or catalog: \nOriginal store URL or source proof: \nOwnership details and statement: \n',
+      },
+      {
+        id: 'privacy-personal-data-request',
+        number: '20',
+        category: 'suggestions',
+        title: 'Privacy, access, or personal data deletion request',
+        summary:
+          'Request personal data access, correction, or erasure under applicable privacy rights.',
+        details: [
+          'We handle personal data privacy requests, rectifications, and permanent erasure requests promptly under our published Privacy and Usage Policies.',
+        ],
+        checklist: [
+          'Affected account email or contact address.',
+          'Clear description of your personal data request.',
+        ],
+        relatedDocId: 'privacy',
+        relatedDocLabel: 'Privacy and Usage Policies',
+        emailRecipient: 'support',
+        emailSubject: '[BotVex API] Privacy / Personal Data Request',
+        emailBodyTemplate:
+          'Hello BotVex API team,\n\nI am writing regarding a privacy or personal data request.\nContact email: \nDetails: \n',
       },
       {
         id: 'suggest-new-feature',
-        number: '19',
+        number: '21',
         category: 'suggestions',
         title: 'Can you add this feature? Technical suggestions & requests',
         summary:
@@ -914,7 +1021,7 @@ export const CONTACT_SUPPORT_CONTENT: Record<
       },
       {
         id: 'agency-sales-or-general-inquiry',
-        number: '20',
+        number: '22',
         category: 'suggestions',
         title: 'Agency onboarding, high-volume needs, or other questions',
         summary:
@@ -938,20 +1045,21 @@ export const CONTACT_SUPPORT_CONTENT: Record<
   pt: {
     documentTitle: 'Fale conosco e central de suporte',
     documentSubtitle:
-      'Escolha a situação que melhor descreve o que aconteceu ou o que você precisa perguntar. Cada item mostra o que verificar primeiro e um botão direto para enviar e-mail para support@botvexapi.com.',
+      'Escolha a situação que melhor descreve o que aconteceu ou o que você precisa perguntar. Cada item mostra o que verificar primeiro e um link direto para support@botvexapi.com ou, para denúncias, report@botvexapi.com.',
     backLabel: 'Fechar',
     searchPlaceholder: 'Buscar problema, dúvida ou palavra-chave...',
     searchAriaLabel: 'Buscar tópico de suporte',
     clearSearchLabel: 'Limpar busca',
     emptyStateTitle: 'Nenhum resultado encontrado',
     emptyStateDescription:
-      'Tente outra palavra ou envie um e-mail direto para support@botvexapi.com explicando seu caso.',
-    resetFiltersLabel: 'Ver todos os 20 casos',
-    allCategoriesLabel: 'Todos (20)',
+      'Tente outra palavra ou envie um e-mail direto para support@botvexapi.com ou report@botvexapi.com explicando seu caso.',
+    resetFiltersLabel: 'Ver todos os 22 casos',
+    allCategoriesLabel: 'Todos (22)',
     categoryLabels: {
       account: 'Conta e acesso',
       billing: 'Pagamentos e planos',
       api: 'API, extração e IA',
+      reports: 'Denúncias',
       suggestions: 'Sugestões e dados',
     },
     whatToCheckLabel: 'O que verificar e o que enviar',
@@ -960,12 +1068,15 @@ export const CONTACT_SUPPORT_CONTENT: Record<
     copiedEmailLabel: 'Copiado',
     directEmailHeading: 'Seu caso é diferente ou prefere escrever direto?',
     directEmailNote:
-      'Atendemos suporte técnico, acesso à conta, cobranças e sugestões de novas funções por e-mail.',
+      'Atendemos suporte técnico, contas e faturamento em support@botvexapi.com, e denúncias de direitos autorais ou identidade em report@botvexapi.com.',
     generalSubject: '[BotVex API] Contato geral de suporte',
     generalBody:
       'Olá equipe BotVex API,\n\nE-mail da conta: \nMotivo do contato: \nDetalhes: \n',
+    reportGeneralSubject: '[BotVex API · Denúncia] Relato formal de violação',
+    reportGeneralBody:
+      'Olá equipe de Denúncias da BotVex API,\n\nMotivo da denúncia (direitos autorais / falsificação de rosto ou identidade): \nURL, slug ou imagem afetada: \nProvas ou detalhes verificáveis: \n',
     generalButtonLabel: 'Enviar e-mail geral',
-    responseExpectationLabel: 'Canal oficial: support@botvexapi.com',
+    responseExpectationLabel: 'Canais oficiais: support@botvexapi.com · report@botvexapi.com',
     topics: [
       {
         id: 'erro-acesso-google',
@@ -1303,28 +1414,75 @@ export const CONTACT_SUPPORT_CONTENT: Record<
           'Olá equipe BotVex API,\n\nO banco público não está funcionando.\nE-mail da conta: \nNavegador: \nMensagem: \n',
       },
       {
-        id: 'privacidade-conteudo-dmca',
+        id: 'denuncia-identidade-ou-rosto',
         number: '18',
-        category: 'suggestions',
-        title: 'Privacidade, denúncia de conteúdo ou direitos autorais (DMCA)',
+        category: 'reports',
+        title: 'Denúncia por uso da sua identidade ou rosto sem autorização',
         summary:
-          'Solicitações sobre dados pessoais ou remoção por direitos autorais.',
+          'Alguém utilizou seu rosto, retrato falsificado ou identidade pessoal dentro de um catálogo.',
         details: [
-          'Atendemos pedidos de privacidade e notificações formais DMCA conforme nossas políticas publicadas.',
+          'A BotVex API repudia integralmente a falsificação de rostos e o uso não autorizado da identidade de terceiros. Aplicamos tolerância zero para esse tipo de denúncia.',
+          'Toda conta denunciada com evidência verificada entra imediatamente em etapa de revisão. Comprovada a falsificação ou o uso indevido do seu rosto ou identidade, não haverá recursos nem possibilidade alguma de reativação: a conta é bloqueada e excluída definitivamente junto com todos os arquivos.',
         ],
         checklist: [
-          'URL específica ou recurso envolvido.',
-          'Descrição clara da solicitação.',
+          'URL exata, slug do serviço ou link onde seu rosto ou identidade aparece.',
+          'Provas verificáveis de identidade e explicação da falsificação ou falta de autorização.',
+          'Envie sua denúncia diretamente para report@botvexapi.com para análise prioritária.',
+        ],
+        relatedDocId: 'content',
+        relatedDocLabel: 'Políticas de conteúdo',
+        emailRecipient: 'report',
+        emailSubject: '[BotVex API · Denúncia] Uso não autorizado de rosto ou identidade',
+        emailBodyTemplate:
+          'Olá equipe de Denúncias da BotVex API,\n\nEnvio denúncia formal por uso não autorizado ou falsificação de rosto/identidade.\nURL ou slug do catálogo: \nImagem ou recurso afetado: \nComprovação e detalhes: \n',
+      },
+      {
+        id: 'denuncia-direitos-autorais-dmca',
+        number: '19',
+        category: 'reports',
+        title: 'Denúncia por direitos autorais ou uso de imagens sem permissão (DMCA)',
+        summary:
+          'Alguém extraiu, copiou ou publicou suas fotos, marcas ou produtos sem autorização.',
+        details: [
+          'Aplicamos tolerância zero contra roubo de catálogos e violação intencional de direitos autorais. Caso suas imagens tenham sido usadas sem permissão, tratamos sua denúncia com prioridade.',
+          'Após o recebimento e verificação da denúncia, a conta denunciada entra em etapa de revisão; comprovada a violação ou falsificação, não haverá apelação nem reativação possível, resultando na exclusão definitiva da conta.',
+        ],
+        checklist: [
+          'URL específica ou identificador do catálogo denunciado na BotVex API.',
+          'Comprovação de titularidade (site oficial da loja, registro ou provas das fotos originais).',
+          'Declaração confirmando que o uso contestado não possui autorização.',
         ],
         relatedDocId: 'liability',
         relatedDocLabel: 'Propriedade intelectual e responsabilidade',
-        emailSubject: '[BotVex API] Solicitação de Privacidade / DMCA',
+        emailRecipient: 'report',
+        emailSubject: '[BotVex API · Denúncia DMCA] Uso de imagens sem permissão',
         emailBodyTemplate:
-          'Olá equipe BotVex API,\n\nEscrevo sobre privacidade, conteúdo ou direitos autorais.\nE-mail de contato: \nURL ou recurso: \nDetalhes: \n',
+          'Olá equipe de Denúncias da BotVex API,\n\nEnvio denúncia DMCA por uso de imagens sem autorização.\nURL ou catálogo denunciado: \nURL original da minha loja ou material: \nComprovação de titularidade: \n',
+      },
+      {
+        id: 'privacidade-dados-pessoais',
+        number: '20',
+        category: 'suggestions',
+        title: 'Privacidade, correção ou exclusão de dados pessoais',
+        summary:
+          'Solicitações sobre acesso, retificação ou eliminação definitiva de dados pessoais.',
+        details: [
+          'Atendemos pedidos de privacidade e proteção de dados pessoais conforme nossas Políticas de privacidade e uso publicadas.',
+        ],
+        checklist: [
+          'E-mail da conta ou contato envolvido.',
+          'Descrição clara da solicitação.',
+        ],
+        relatedDocId: 'privacy',
+        relatedDocLabel: 'Políticas de privacidade e uso',
+        emailRecipient: 'support',
+        emailSubject: '[BotVex API] Solicitação de Privacidade e Dados',
+        emailBodyTemplate:
+          'Olá equipe BotVex API,\n\nEscrevo sobre privacidade ou dados pessoais.\nE-mail de contato: \nDetalhes: \n',
       },
       {
         id: 'sugerir-nova-funcao',
-        number: '19',
+        number: '21',
         category: 'suggestions',
         title: 'Podem adicionar esta função? Sugestões e melhorias técnicas',
         summary:
@@ -1342,7 +1500,7 @@ export const CONTACT_SUPPORT_CONTENT: Record<
       },
       {
         id: 'consulta-comercial-ou-geral',
-        number: '20',
+        number: '22',
         category: 'suggestions',
         title: 'Outras dúvidas técnicas, parcerias ou suporte para agências',
         summary:

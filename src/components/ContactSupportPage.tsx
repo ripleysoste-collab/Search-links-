@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { ArrowUpRight, ChevronDown, X } from 'lucide-react';
 import {
   CONTACT_SUPPORT_CONTENT,
+  REPORT_EMAIL,
   SUPPORT_EMAIL,
   type ContactSupportTopic,
   type SupportTopicCategory,
@@ -28,7 +29,11 @@ const FOOTER_TEXT_BY_LOCALE: Record<
     contentHeading: string;
     madeByLine: string;
     topicPromptLead: string;
+    topicPromptLeadReport: string;
     bottomPromptLead: string;
+    supportChannelLabel: string;
+    reportChannelLabel: string;
+    orConnector: string;
     categoriesHeading: string;
   }
 > = {
@@ -37,8 +42,13 @@ const FOOTER_TEXT_BY_LOCALE: Record<
     contentHeading: 'Contenido y guías',
     madeByLine: '2026 · Hecho por Search Link Core',
     topicPromptLead: 'Para este caso, escríbenos al correo de soporte:',
+    topicPromptLeadReport:
+      'Para denuncias verificadas (cero tolerancia), escríbenos al correo de denuncias:',
     bottomPromptLead:
-      '¿Tienes otra duda o prefieres escribir directamente? Escríbenos a',
+      '¿Tienes otra duda, prefieres escribir directamente o necesitas enviar una denuncia? Escríbenos a',
+    supportChannelLabel: 'soporte',
+    reportChannelLabel: 'denuncias',
+    orConnector: 'o a',
     categoriesHeading: 'Categorías',
   },
   en: {
@@ -46,8 +56,13 @@ const FOOTER_TEXT_BY_LOCALE: Record<
     contentHeading: 'Content & Guides',
     madeByLine: '2026 · Made by Search Link Core',
     topicPromptLead: 'For this case, write to our support email:',
+    topicPromptLeadReport:
+      'For verified abuse or infringement reports (zero tolerance), write to our reports email:',
     bottomPromptLead:
-      'Have a different question or prefer to write directly? Email us at',
+      'Have a different question, prefer to write directly, or need to submit a report? Email us at',
+    supportChannelLabel: 'support',
+    reportChannelLabel: 'reports',
+    orConnector: 'or',
     categoriesHeading: 'Categories',
   },
   pt: {
@@ -55,20 +70,30 @@ const FOOTER_TEXT_BY_LOCALE: Record<
     contentHeading: 'Conteúdo e guias',
     madeByLine: '2026 · Feito por Search Link Core',
     topicPromptLead: 'Para este caso, escreva para nosso e-mail de suporte:',
+    topicPromptLeadReport:
+      'Para denúncias verificadas (tolerância zero), escreva para nosso e-mail de denúncias:',
     bottomPromptLead:
-      'Tem outra dúvida ou prefere escrever diretamente? Envie para',
+      'Tem outra dúvida, prefere escrever diretamente ou precisa enviar uma denúncia? Escreva para',
+    supportChannelLabel: 'suporte',
+    reportChannelLabel: 'denúncias',
+    orConnector: 'ou para',
     categoriesHeading: 'Categorias',
   },
 };
 
-function buildMailtoHref(subject: string, body: string): string {
-  return `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+function buildMailtoHref(
+  subject: string,
+  body: string,
+  recipientEmail: string = SUPPORT_EMAIL,
+): string {
+  return `mailto:${recipientEmail}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 }
 
 const CATEGORY_ORDER: SupportTopicCategory[] = [
   'account',
   'billing',
   'api',
+  'reports',
   'suggestions',
 ];
 
@@ -115,6 +140,7 @@ export function ContactSupportPage({
       account: 0,
       billing: 0,
       api: 0,
+      reports: 0,
       suggestions: 0,
     };
     for (const item of copy.topics) {
@@ -127,6 +153,18 @@ export function ContactSupportPage({
     if (selectedCategory === 'all') return copy.topics;
     return copy.topics.filter((topic) => topic.category === selectedCategory);
   }, [copy.topics, selectedCategory]);
+
+  const handleSelectCategory = (category: 'all' | SupportTopicCategory) => {
+    setSelectedCategory(category);
+    if (category === 'all') {
+      setExpandedTopicNumber(copy.topics[0]?.number ?? '01');
+      return;
+    }
+    const firstMatch = copy.topics.find((item) => item.category === category);
+    if (firstMatch) {
+      setExpandedTopicNumber(firstMatch.number);
+    }
+  };
 
   const handleToggleTopic = (topic: ContactSupportTopic) => {
     setExpandedTopicNumber((current) =>
@@ -256,7 +294,7 @@ export function ContactSupportPage({
 
       {/* Main Content */}
       <main className="relative z-10 max-w-[1100px] mx-auto px-5 pt-6 pb-14 lg:px-10 lg:pt-10 lg:pb-20">
-        <div className="lg:grid lg:grid-cols-[224px_minmax(0,1fr)] lg:gap-14 items-start">
+        <div className="lg:grid lg:grid-cols-[240px_minmax(0,1fr)] lg:gap-14 items-start">
           {/* Desktop Left Rail: Clean Editorial Category Links */}
           <aside className="hidden lg:block sticky top-24 self-start pr-2">
             <p className="text-[12px] font-medium text-neutral-400">
@@ -268,7 +306,7 @@ export function ContactSupportPage({
                 <li>
                   <button
                     type="button"
-                    onClick={() => setSelectedCategory('all')}
+                    onClick={() => handleSelectCategory('all')}
                     className={`w-full flex items-baseline justify-between gap-2 py-1 text-left text-[12.5px] leading-snug transition-colors cursor-pointer ${
                       selectedCategory === 'all'
                         ? 'font-semibold text-slate-950 underline underline-offset-4'
@@ -285,7 +323,7 @@ export function ContactSupportPage({
                     <li key={category}>
                       <button
                         type="button"
-                        onClick={() => setSelectedCategory(category)}
+                        onClick={() => handleSelectCategory(category)}
                         className={`w-full flex items-baseline justify-between gap-2 py-1 text-left text-[12.5px] leading-snug transition-colors cursor-pointer ${
                           active
                             ? 'font-semibold text-slate-950 underline underline-offset-4'
@@ -304,12 +342,28 @@ export function ContactSupportPage({
             </nav>
 
             <div className="mt-7 pt-5 border-t border-neutral-200/75 text-[12.5px] text-neutral-500">
-              <a
-                href={buildMailtoHref(copy.generalSubject, copy.generalBody)}
-                className="font-medium text-blue-600 hover:text-blue-700 hover:underline underline-offset-2 break-all"
-              >
-                {SUPPORT_EMAIL}
-              </a>
+              <div className="flex flex-col items-start gap-1.5">
+                <a
+                  href={buildMailtoHref(
+                    copy.generalSubject,
+                    copy.generalBody,
+                    SUPPORT_EMAIL,
+                  )}
+                  className="font-medium text-blue-600 hover:text-blue-700 hover:underline underline-offset-2 whitespace-nowrap"
+                >
+                  {SUPPORT_EMAIL}
+                </a>
+                <a
+                  href={buildMailtoHref(
+                    copy.reportGeneralSubject,
+                    copy.reportGeneralBody,
+                    REPORT_EMAIL,
+                  )}
+                  className="font-medium text-blue-600 hover:text-blue-700 hover:underline underline-offset-2 whitespace-nowrap"
+                >
+                  {REPORT_EMAIL}
+                </a>
+              </div>
             </div>
           </aside>
 
@@ -333,7 +387,7 @@ export function ContactSupportPage({
                   type="button"
                   role="tab"
                   aria-selected={selectedCategory === 'all'}
-                  onClick={() => setSelectedCategory('all')}
+                  onClick={() => handleSelectCategory('all')}
                   className={`py-1.5 text-[12.5px] whitespace-nowrap shrink-0 border-b-2 transition-colors cursor-pointer ${
                     selectedCategory === 'all'
                       ? 'border-slate-950 font-semibold text-slate-950'
@@ -350,7 +404,7 @@ export function ContactSupportPage({
                       type="button"
                       role="tab"
                       aria-selected={active}
-                      onClick={() => setSelectedCategory(category)}
+                      onClick={() => handleSelectCategory(category)}
                       className={`py-1.5 text-[12.5px] whitespace-nowrap shrink-0 border-b-2 transition-colors cursor-pointer ${
                         active
                           ? 'border-slate-950 font-semibold text-slate-950'
@@ -368,9 +422,13 @@ export function ContactSupportPage({
             <div className="divide-y divide-slate-900/[0.08] lg:divide-neutral-200/80">
               {visibleTopics.map((topic) => {
                 const isOpen = expandedTopicNumber === topic.number;
+                const isReportTopic =
+                  topic.emailRecipient === 'report' || topic.category === 'reports';
+                const recipientEmail = isReportTopic ? REPORT_EMAIL : SUPPORT_EMAIL;
                 const mailtoUrl = buildMailtoHref(
                   topic.emailSubject,
                   topic.emailBodyTemplate,
+                  recipientEmail,
                 );
 
                 return (
@@ -468,12 +526,14 @@ export function ContactSupportPage({
                         )}
 
                         <p className="pt-2 text-[13px] leading-relaxed text-slate-600">
-                          {uiText.topicPromptLead}{' '}
+                          {isReportTopic
+                            ? uiText.topicPromptLeadReport
+                            : uiText.topicPromptLead}{' '}
                           <a
                             href={mailtoUrl}
                             className="font-medium text-blue-600 hover:text-blue-700 underline underline-offset-2"
                           >
-                            {SUPPORT_EMAIL}
+                            {recipientEmail}
                           </a>
                         </p>
                       </div>
@@ -483,16 +543,32 @@ export function ContactSupportPage({
               })}
             </div>
 
-            {/* Clean Unboxed Direct Support Email Line */}
+            {/* Clean Unboxed Direct Support & Report Emails Line */}
             <p className="mt-8 pt-6 border-t border-slate-900/[0.08] lg:border-neutral-200/80 text-[13.5px] leading-relaxed text-slate-600">
               {uiText.bottomPromptLead}{' '}
               <a
-                href={buildMailtoHref(copy.generalSubject, copy.generalBody)}
-                className="font-medium text-blue-600 hover:text-blue-700 underline underline-offset-2"
+                href={buildMailtoHref(
+                  copy.generalSubject,
+                  copy.generalBody,
+                  SUPPORT_EMAIL,
+                )}
+                className="font-medium text-blue-600 hover:text-blue-700 underline underline-offset-2 whitespace-nowrap"
               >
                 {SUPPORT_EMAIL}
-              </a>
-              .
+              </a>{' '}
+              <span className="text-slate-400">({uiText.supportChannelLabel})</span>{' '}
+              {uiText.orConnector}{' '}
+              <a
+                href={buildMailtoHref(
+                  copy.reportGeneralSubject,
+                  copy.reportGeneralBody,
+                  REPORT_EMAIL,
+                )}
+                className="font-medium text-blue-600 hover:text-blue-700 underline underline-offset-2 whitespace-nowrap"
+              >
+                {REPORT_EMAIL}
+              </a>{' '}
+              <span className="text-slate-400">({uiText.reportChannelLabel})</span>.
             </p>
 
             {/* Consistent 2-Column Directory Footer */}

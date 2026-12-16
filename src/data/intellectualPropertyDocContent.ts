@@ -9,9 +9,9 @@ export const INTELLECTUAL_PROPERTY_DOC_CONTENT: Record<
     documentTitle: 'Propiedad intelectual, límites y responsabilidad',
     documentCategory: 'Protección de derechos, exención y límites operativos',
     effectiveLabel: 'Última actualización',
-    effectiveDate: '23 de noviembre de 2026',
+    effectiveDate: '16 de diciembre de 2026',
     versionLabel: 'Versión',
-    version: '1.0',
+    version: '1.1',
     appliesToLabel: 'Ámbito',
     appliesTo:
       'Extracción por URL, Carga local, BotVex API, BotVex Asistente y Modo Agencia',
@@ -61,9 +61,9 @@ export const INTELLECTUAL_PROPERTY_DOC_CONTENT: Record<
           'Respetamos de forma estricta los derechos de propiedad intelectual y el control de los titulares sobre sus propios sitios web. Si eres propietario de una marca, creador de contenido o administrador de un dominio y consideras que un usuario procesó material protegido sin autorización o deseas excluir permanentemente tu dominio del extractor:',
         ],
         bullets: [
-          'Puedes enviar una solicitud formal al canal oficial de contacto y administración de BotVex API (Search Link Core) indicando: (a) tu identidad y acreditación como titular o representante autorizado, (b) el dominio exacto o la URL específica del recurso afectado y (c) una declaración de buena fe de que el uso cuestionado no está autorizado.',
-          'Tras validar la solicitud, BotVex API procederá con carácter prioritario a incorporar el dominio en nuestra lista de bloqueo preventivo inmediato, desactivar el servicio público asociado y eliminar de Cloudflare R2 las copias almacenadas correspondientes.',
-          'Este canal directo tiene como finalidad resolver de manera ágil y amistosa cualquier incidencia relacionada con derechos de autor o exclusión de rastreo sin necesidad de litigio previo.',
+          'Puedes enviar una solicitud formal al canal oficial de denuncias report@botvexapi.com indicando: (a) tu identidad y acreditación como titular o representante autorizado, (b) el dominio exacto o la URL específica del recurso afectado y (c) una declaración de buena fe de que el uso cuestionado no está autorizado.',
+          'Tras validar la solicitud, BotVex API pondrá la cuenta implicada en revisión inmediata, incorporará el dominio en nuestra lista de bloqueo preventivo, desactivará el servicio público asociado y eliminará de Cloudflare R2 las copias almacenadas. Si se comprueba robo deliberado de catálogos, falsificación o suplantación, no habrá apelaciones ni reactivación y la cuenta será eliminada definitivamente.',
+          'Este canal directo (report@botvexapi.com) atiende de manera prioritaria incidencias de derechos de autor, identidad o exclusión de rastreo con tolerancia cero frente a abusos comprobados.',
         ],
       },
       {
@@ -103,9 +103,9 @@ export const INTELLECTUAL_PROPERTY_DOC_CONTENT: Record<
     documentTitle: 'Intellectual Property, Limits, and Liability',
     documentCategory: 'Rights Protection, Disclaimers, and Liability Caps',
     effectiveLabel: 'Last updated',
-    effectiveDate: 'November 23, 2026',
+    effectiveDate: 'December 16, 2026',
     versionLabel: 'Version',
-    version: '1.0',
+    version: '1.1',
     appliesToLabel: 'Scope',
     appliesTo:
       'URL Extraction, Local Upload, BotVex API, BotVex AI, and Agency Mode',
@@ -155,9 +155,9 @@ export const INTELLECTUAL_PROPERTY_DOC_CONTENT: Record<
           'We strictly respect intellectual property rights and website operators’ control over their domains. If you are a brand owner, content creator, or domain administrator and believe protected material was processed without authorization, or wish to exclude your domain permanently from our extractor:',
         ],
         bullets: [
-          'Submit a verifiable request through BotVex API (Search Link Core)’s official administration and legal contact channel specifying: (a) your identity and authority as rights holder or authorized agent, (b) the exact domain or specific URL/asset involved, and (c) a good-faith statement that the disputed use is unauthorized.',
-          'Upon verification, BotVex API will promptly add the domain to our immediate preventive domain blocklist, deactivate affected public service endpoints, and purge corresponding stored copies from Cloudflare R2.',
-          'This direct channel provides fast, good-faith resolution for copyright or crawl-exclusion requests without requiring prior litigation.',
+          'Submit a verifiable report to our official reports channel at report@botvexapi.com specifying: (a) your identity and authority as rights holder or authorized agent, (b) the exact domain or specific URL/asset involved, and (c) a good-faith statement that the disputed use is unauthorized.',
+          'Upon verification, BotVex API places the reported account under immediate review, adds the domain to our preventive blocklist, deactivates affected public services, and purges corresponding copies from Cloudflare R2. Where deliberate theft, impersonation, or falsification is confirmed, no appeals or reactivation are granted and the account is permanently deleted.',
+          'This dedicated channel (report@botvexapi.com) prioritizes copyright, identity, and domain opt-out reports under strict zero-tolerance enforcement.',
         ],
       },
       {
@@ -197,9 +197,9 @@ export const INTELLECTUAL_PROPERTY_DOC_CONTENT: Record<
     documentTitle: 'Propriedade intelectual, limites e responsabilidade',
     documentCategory: 'Proteção de direitos, isenção e limites operacionais',
     effectiveLabel: 'Última atualização',
-    effectiveDate: '23 de novembro de 2026',
+    effectiveDate: '16 de dezembro de 2026',
     versionLabel: 'Versão',
-    version: '1.0',
+    version: '1.1',
     appliesToLabel: 'Escopo',
     appliesTo:
       'Extração por URL, Upload local, BotVex API, BotVex Asistente e Modo Agência',
@@ -249,9 +249,9 @@ export const INTELLECTUAL_PROPERTY_DOC_CONTENT: Record<
           'Respeitamos rigorosamente direitos de propriedade intelectual e o controle de administradores sobre seus sites. Se você é titular de marca, criador ou responsável por um domínio e deseja solicitar remoção de conteúdo ou exclusão definitiva do extrator:',
         ],
         bullets: [
-          'Envie solicitação verificável ao canal oficial de contato e administração da BotVex API (Search Link Core) informando: (a) sua identificação e comprovação de titularidade ou representação, (b) o domínio exato ou URL específica do recurso e (c) declaração de boa-fé de que o uso contestado não foi autorizado.',
-          'Após verificação, a BotVex API incluirá o domínio em nossa lista de bloqueio preventivo imediato, desativará o serviço público afetado e removerá as cópias correspondentes do Cloudflare R2.',
-          'Esse canal direto visa resolver solicitações de direitos autorais ou exclusão de forma ágil e amigável sem necessidade de litígio prévio.',
+          'Envie solicitação verificável ao nosso canal oficial de denúncias report@botvexapi.com informando: (a) sua identificação e comprovação de titularidade ou representação, (b) o domínio exato ou URL específica do recurso e (c) declaração de boa-fé de que o uso contestado não foi autorizado.',
+          'Após verificação, a BotVex API colocará a conta denunciada em revisão imediata, incluirá o domínio em nossa lista de bloqueio preventivo, desativará o serviço público afetado e removerá as cópias correspondentes do Cloudflare R2. Comprovado roubo deliberado, falsificação ou falsidade ideológica, não haverá apelação nem reativação e a conta será excluída definitivamente.',
+          'Esse canal direto (report@botvexapi.com) trata com prioridade denúncias de direitos autorais, identidade e exclusão sob política de tolerância zero.',
         ],
       },
       {
