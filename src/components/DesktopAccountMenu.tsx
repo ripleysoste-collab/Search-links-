@@ -64,10 +64,11 @@ import {
 } from '../lib/schemaExport';
 import {
   formatCreationDate,
-  LANGUAGE_OPTIONS,
   useI18n,
   type SupportedLocale,
 } from '../lib/i18n';
+import { LanguageSelectorList } from './LanguageSelectorList';
+import { SearchLinkLogo } from './SearchLinkLogo';
 import { downloadServiceTrafficReportPdf } from '../lib/trafficPdfExport';
 
 export type DesktopMenuView =
@@ -860,6 +861,13 @@ export function DesktopAccountMenu({
                       </span>
                       <span className="text-xs text-slate-400 truncate">
                         · {formatAgencyUpdateDate(selectedDesktopUpdate.syncedAt, locale)}
+                      </span>
+                    </div>
+                  ) : view === 'language' ? (
+                    <div className="flex items-center gap-2 min-w-0">
+                      <SearchLinkLogo size="sm" showWordmark={false} />
+                      <span className="text-[15px] font-semibold tracking-tight text-slate-950 truncate">
+                        {topTitle}
                       </span>
                     </div>
                   ) : (
@@ -1937,66 +1945,28 @@ export function DesktopAccountMenu({
                   animate={{ opacity: 1, x: 0 }}
                   exit={shouldReduceMotion ? undefined : { opacity: 0, x: 14 }}
                   transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
-                  className="flex-1 overflow-y-auto px-8 py-7 flex flex-col justify-between"
+                  className="flex-1 overflow-y-auto px-8 py-7 flex flex-col justify-between bg-white"
                 >
-                  <div className="space-y-6">
-                    <div>
-                      <h2 className="text-lg font-semibold tracking-tight text-slate-950">
-                        {t.menu.languagesTitle}
-                      </h2>
-                      <p className="text-sm text-slate-500 mt-1">
-                        {t.menu.languageSectionPrompt}
-                      </p>
-                    </div>
+                  <div>
+                    <p className="text-sm text-slate-500 leading-relaxed mb-5">
+                      {t.menu.languageSectionPrompt}
+                    </p>
 
-                    <div
-                      role="radiogroup"
-                      aria-label={t.menu.languageOptionsAria}
-                      className="rounded-2xl border border-slate-200/85 bg-slate-50/70 divide-y divide-slate-200/75 overflow-hidden"
-                    >
-                      {LANGUAGE_OPTIONS.map((option) => {
-                        const isSelected = locale === option.code;
-                        return (
-                          <button
-                            key={option.code}
-                            type="button"
-                            role="radio"
-                            aria-checked={isSelected}
-                            onClick={() => setManualLocale(option.code)}
-                            className={`w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left transition-colors duration-150 cursor-pointer ${
-                              isSelected
-                                ? 'bg-white text-slate-950'
-                                : 'text-slate-700 hover:bg-white/75 hover:text-slate-950'
-                            }`}
-                          >
-                            <div className="min-w-0">
-                              <p className="text-sm font-semibold text-slate-950 truncate">
-                                {option.nativeLabel}
-                              </p>
-                              <p className="text-xs text-slate-500 mt-0.5 truncate">
-                                {option.regionLabel}
-                              </p>
-                            </div>
-
-                            {isSelected && (
-                              <Check
-                                className="w-4 h-4 text-slate-950 shrink-0"
-                                aria-hidden="true"
-                              />
-                            )}
-                          </button>
-                        );
-                      })}
-                    </div>
+                    <LanguageSelectorList
+                      locale={locale}
+                      ariaLabel={t.menu.languageOptionsAria}
+                      onSelect={setManualLocale}
+                      variant="desktop"
+                    />
                   </div>
 
                   <div className="pt-6 mt-8 border-t border-slate-200/75 space-y-1">
-                    <p className="text-xs font-medium text-slate-700">
+                    <p className="text-xs font-medium text-slate-600">
                       {source === 'manual'
                         ? t.menu.languageManualSavedNote
                         : t.menu.languageAutoDetectedNote(countryCode)}
                     </p>
-                    <p className="text-xs text-slate-500">
+                    <p className="text-xs text-slate-400">
                       {t.menu.languageLocalStorageHint}
                     </p>
                   </div>

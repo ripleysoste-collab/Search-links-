@@ -75,10 +75,11 @@ import {
 } from '../lib/schemaExport';
 import {
   formatCreationDate,
-  LANGUAGE_OPTIONS,
   useI18n,
   type SupportedLocale,
 } from '../lib/i18n';
+import { LanguageSelectorList } from './LanguageSelectorList';
+import { SearchLinkLogo } from './SearchLinkLogo';
 import { downloadServiceTrafficReportPdf } from '../lib/trafficPdfExport';
 
 interface MobileAccountMenuProps {
@@ -2315,113 +2316,63 @@ export function MobileAccountMenu({
         )}
       </AnimatePresence>
 
-      {/* 4. Mobile centered floating Idioma modal (exact same frame as Google Account modal) */}
+      {/* 4. Mobile full-screen clean Idioma interface */}
       <AnimatePresence>
         {languageModalOpen && (
-          <div className="fixed inset-0 z-50 lg:hidden flex items-center justify-center p-5">
-            {/* Dimmed backdrop */}
-            <motion.div
-              aria-hidden="true"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: shouldReduceMotion ? 0 : 0.2 }}
-              onClick={onCloseLanguageModal}
-              className="absolute inset-0 bg-slate-950/40 backdrop-blur-[2px]"
-            />
-
-            {/* Centered compact card */}
-            <motion.div
-              role="dialog"
-              aria-modal="true"
-              aria-label={t.menu.languagesTitle}
-              initial={
-                shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.94, y: 10 }
-              }
-              animate={
-                shouldReduceMotion ? { opacity: 1 } : { opacity: 1, scale: 1, y: 0 }
-              }
-              exit={
-                shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.95, y: 8 }
-              }
-              transition={
-                shouldReduceMotion
-                  ? { duration: 0 }
-                  : { duration: 0.24, ease: [0.22, 1, 0.36, 1] }
-              }
-              className="relative w-full max-w-[336px] rounded-3xl bg-white/96 backdrop-blur-xl border border-slate-200/90 shadow-[0_24px_60px_-16px_rgba(15,23,42,0.3)] overflow-visible"
-            >
-              {/* Modal top bar */}
-              <div className="flex items-center justify-between px-5 pt-4 pb-3.5 border-b border-slate-200/75">
-                <span className="text-sm font-semibold tracking-tight text-slate-950">
+          <motion.section
+            role="dialog"
+            aria-modal="true"
+            aria-label={t.menu.language}
+            initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 12 }}
+            animate={shouldReduceMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
+            exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 10 }}
+            transition={{
+              duration: shouldReduceMotion ? 0 : 0.22,
+              ease: [0.22, 1, 0.36, 1],
+            }}
+            className="fixed inset-0 z-50 lg:hidden bg-white flex flex-col"
+          >
+            {/* Full-screen header: BotVex logo + Idioma title */}
+            <header className="flex items-center justify-between px-5 h-14 border-b border-slate-200/80 bg-white/95 backdrop-blur-sm shrink-0 z-20">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <SearchLinkLogo size="sm" showWordmark={false} />
+                <h1 className="text-[16px] font-semibold tracking-tight text-slate-950 truncate">
                   {t.menu.language}
-                </span>
-                <button
-                  type="button"
-                  onClick={onCloseLanguageModal}
-                  aria-label={t.menu.closeMenuAria}
-                  className="w-8 h-8 -mr-1 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-900 hover:bg-slate-100/90 transition-colors cursor-pointer"
-                >
-                  <X className="w-4 h-4" aria-hidden="true" />
-                </button>
+                </h1>
               </div>
 
-              {/* Languages list */}
-              <div className="px-5 py-4 space-y-3">
-                <p className="text-xs font-semibold text-slate-500">
-                  {t.menu.languagesTitle}
+              <button
+                type="button"
+                onClick={onCloseLanguageModal}
+                aria-label={t.menu.closeMenuAria}
+                className="w-11 h-11 -mr-2.5 rounded-full flex items-center justify-center text-slate-500 hover:text-slate-950 hover:bg-slate-100/90 transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+              >
+                <X className="w-5 h-5" aria-hidden="true" />
+              </button>
+            </header>
+
+            {/* Clean unboxed language rows with flags & hairline dividers */}
+            <div className="flex-1 overflow-y-auto px-5 pt-6 pb-8 flex flex-col justify-between">
+              <div>
+                <p className="text-[13.5px] text-slate-500 leading-relaxed mb-4">
+                  {t.menu.languageSectionPrompt}
                 </p>
 
-                <div
-                  role="radiogroup"
-                  aria-label={t.menu.languageOptionsAria}
-                  className="rounded-2xl border border-slate-200/80 bg-slate-50/75 divide-y divide-slate-200/70 overflow-hidden"
-                >
-                  {LANGUAGE_OPTIONS.map((option) => {
-                    const isSelected = locale === option.code;
-                    return (
-                      <button
-                        key={option.code}
-                        type="button"
-                        role="radio"
-                        aria-checked={isSelected}
-                        onClick={() => setManualLocale(option.code)}
-                        className={`w-full px-3.5 py-2.5 flex items-center justify-between gap-2.5 text-left transition-colors cursor-pointer ${
-                          isSelected
-                            ? 'bg-white text-slate-950'
-                            : 'text-slate-700 hover:bg-white/75 hover:text-slate-950'
-                        }`}
-                      >
-                        <div className="min-w-0">
-                          <p className="text-xs font-semibold text-slate-950 truncate">
-                            {option.nativeLabel}
-                          </p>
-                          <p className="text-[11px] text-slate-500 mt-0.5 truncate">
-                            {option.regionLabel}
-                          </p>
-                        </div>
-                        {isSelected && (
-                          <Check
-                            className="w-3.5 h-3.5 text-slate-950 shrink-0"
-                            aria-hidden="true"
-                          />
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
+                <LanguageSelectorList
+                  locale={locale}
+                  ariaLabel={t.menu.languageOptionsAria}
+                  onSelect={setManualLocale}
+                  variant="mobile"
+                />
               </div>
 
-              {/* Bottom auto/manual hint */}
-              <div className="px-5 pt-3 pb-4 border-t border-slate-200/75">
-                <p className="text-[11px] text-slate-500 leading-relaxed">
-                  {source === 'manual'
-                    ? t.menu.languageManualSavedNote
-                    : t.menu.languageAutoDetectedNote(countryCode)}
-                </p>
-              </div>
-            </motion.div>
-          </div>
+              <p className="pt-8 text-xs text-slate-400 leading-relaxed">
+                {source === 'manual'
+                  ? t.menu.languageManualSavedNote
+                  : t.menu.languageAutoDetectedNote(countryCode)}
+              </p>
+            </div>
+          </motion.section>
         )}
       </AnimatePresence>
     </>
