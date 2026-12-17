@@ -82,6 +82,7 @@ import { LanguageSelectorList } from './LanguageSelectorList';
 import { SearchLinkLogo } from './SearchLinkLogo';
 import { downloadServiceTrafficReportPdf } from '../lib/trafficPdfExport';
 import accountRobotBackdropImg from '../assets/images/account_robot_backdrop_1797530998541.webp';
+import languageFlagsBackdropImg from '../assets/images/language_flags_backdrop_1797533184501.webp';
 
 interface MobileAccountMenuProps {
   menuOpen: boolean;
@@ -2340,27 +2341,63 @@ export function MobileAccountMenu({
         )}
       </AnimatePresence>
 
-      {/* 4. Mobile full-screen clean Idioma interface */}
+      {/* 4. Mobile full-screen white studio Idioma interface */}
       <AnimatePresence>
         {languageModalOpen && (
           <motion.section
             role="dialog"
             aria-modal="true"
             aria-label={t.menu.language}
-            initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 12 }}
+            initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 14 }}
             animate={shouldReduceMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
-            exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 10 }}
+            exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 12 }}
             transition={{
-              duration: shouldReduceMotion ? 0 : 0.22,
+              duration: shouldReduceMotion ? 0 : 0.28,
               ease: [0.22, 1, 0.36, 1],
             }}
-            className="fixed inset-0 z-50 lg:hidden bg-white flex flex-col"
+            className="fixed inset-0 z-50 lg:hidden bg-white overflow-y-auto flex flex-col justify-between"
           >
-            {/* Full-screen header: BotVex logo + Idioma title */}
-            <header className="flex items-center justify-between px-5 h-14 border-b border-slate-200/80 bg-white/95 backdrop-blur-sm shrink-0 z-20">
+            {/* Fixed top studio flags backdrop melting seamlessly into pure white */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none select-none fixed inset-0 z-0 overflow-hidden bg-white"
+            >
+              <motion.div
+                initial={
+                  shouldReduceMotion
+                    ? false
+                    : { opacity: 0, scale: 1.03, y: -6 }
+                }
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                transition={
+                  shouldReduceMotion
+                    ? { duration: 0 }
+                    : { duration: 0.72, ease: [0.22, 1, 0.36, 1] }
+                }
+                className="relative w-full h-[43dvh] min-h-[245px] max-h-[380px] overflow-hidden"
+              >
+                <img
+                  src={languageFlagsBackdropImg}
+                  alt=""
+                  aria-hidden="true"
+                  decoding="async"
+                  className="w-full h-full object-cover object-[center_60%]"
+                />
+                <div
+                  className="absolute inset-0"
+                  style={{
+                    background:
+                      'linear-gradient(180deg, rgba(255,255,255,0.2) 0%, rgba(255,255,255,0) 14%, rgba(255,255,255,0) 64%, rgba(255,255,255,0.84) 88%, #ffffff 100%)',
+                  }}
+                />
+              </motion.div>
+            </div>
+
+            {/* Minimal floating top bar */}
+            <header className="sticky top-0 z-30 flex items-center justify-between px-5 pt-[max(0.875rem,env(safe-area-inset-top))] pb-3 bg-gradient-to-b from-white/75 via-white/35 to-transparent shrink-0">
               <div className="flex items-center gap-2.5 min-w-0">
                 <SearchLinkLogo size="sm" showWordmark={false} />
-                <h1 className="text-[16px] font-semibold tracking-tight text-slate-950 truncate">
+                <h1 className="text-[15px] font-semibold tracking-tight text-slate-950 truncate">
                   {t.menu.language}
                 </h1>
               </div>
@@ -2369,16 +2406,16 @@ export function MobileAccountMenu({
                 type="button"
                 onClick={onCloseLanguageModal}
                 aria-label={t.menu.closeMenuAria}
-                className="w-11 h-11 -mr-2.5 rounded-full flex items-center justify-center text-slate-500 hover:text-slate-950 hover:bg-slate-100/90 transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+                className="w-11 h-11 -mr-2.5 rounded-full flex items-center justify-center bg-white/75 backdrop-blur-sm text-slate-600 hover:text-slate-950 hover:bg-white transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
               >
                 <X className="w-5 h-5" aria-hidden="true" />
               </button>
             </header>
 
-            {/* Clean unboxed language rows with flags & hairline dividers */}
-            <div className="flex-1 overflow-y-auto px-5 pt-6 pb-8 flex flex-col justify-between">
+            {/* Airy unboxed language list & bottom note floating on studio floor */}
+            <main className="relative z-10 flex-1 w-full max-w-[460px] mx-auto px-6 pt-[34dvh] sm:pt-[36dvh] pb-[max(1.5rem,env(safe-area-inset-bottom))] flex flex-col justify-between">
               <div>
-                <p className="text-[13.5px] text-slate-500 leading-relaxed mb-4">
+                <p className="text-[14px] text-slate-500 leading-relaxed mb-4">
                   {t.menu.languageSectionPrompt}
                 </p>
 
@@ -2390,12 +2427,12 @@ export function MobileAccountMenu({
                 />
               </div>
 
-              <p className="pt-8 text-xs text-slate-400 leading-relaxed">
+              <p className="pt-8 text-xs text-slate-400 leading-relaxed text-center">
                 {source === 'manual'
                   ? t.menu.languageManualSavedNote
                   : t.menu.languageAutoDetectedNote(countryCode)}
               </p>
-            </div>
+            </main>
           </motion.section>
         )}
       </AnimatePresence>

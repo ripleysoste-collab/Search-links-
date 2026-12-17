@@ -71,6 +71,7 @@ import { LanguageSelectorList } from './LanguageSelectorList';
 import { SearchLinkLogo } from './SearchLinkLogo';
 import { downloadServiceTrafficReportPdf } from '../lib/trafficPdfExport';
 import accountRobotBackdropImg from '../assets/images/account_robot_backdrop_1797530998541.webp';
+import languageFlagsBackdropImg from '../assets/images/language_flags_backdrop_1797533184501.webp';
 
 export type DesktopMenuView =
   | 'menu'
@@ -710,13 +711,18 @@ export function DesktopAccountMenu({
           className="hidden lg:flex shrink-0 h-dvh sticky top-0 overflow-hidden z-20 bg-white/95 backdrop-blur-xl border-l border-slate-200/85 shadow-[-18px_0_48px_-18px_rgba(15,23,42,0.24)] flex-col"
         >
           <div className="w-full min-w-[270px] h-full flex flex-col relative bg-white">
-            {/* White-studio robot profile backdrop when viewing Google Account */}
-            {view === 'google-account' && (
+            {/* White-studio backdrop when viewing Google Account or Language */}
+            {(view === 'google-account' || view === 'language') && (
               <div
                 aria-hidden="true"
-                className="pointer-events-none select-none absolute inset-x-0 top-0 pt-4 h-[49%] min-h-[265px] max-h-[440px] z-0 overflow-hidden bg-white"
+                className={
+                  view === 'language'
+                    ? 'pointer-events-none select-none absolute inset-x-0 top-0 pt-2 h-[45%] min-h-[245px] max-h-[400px] z-0 overflow-hidden bg-white'
+                    : 'pointer-events-none select-none absolute inset-x-0 top-0 pt-4 h-[49%] min-h-[265px] max-h-[440px] z-0 overflow-hidden bg-white'
+                }
               >
                 <motion.div
+                  key={view}
                   initial={
                     shouldReduceMotion
                       ? false
@@ -731,11 +737,19 @@ export function DesktopAccountMenu({
                   className="relative w-full h-full"
                 >
                   <img
-                    src={accountRobotBackdropImg}
+                    src={
+                      view === 'language'
+                        ? languageFlagsBackdropImg
+                        : accountRobotBackdropImg
+                    }
                     alt=""
                     aria-hidden="true"
                     decoding="async"
-                    className="w-full h-full object-contain object-top"
+                    className={
+                      view === 'language'
+                        ? 'w-full h-full object-contain object-[center_64%] scale-[1.06]'
+                        : 'w-full h-full object-contain object-top'
+                    }
                   />
                   <div
                     className="absolute inset-0"
@@ -805,7 +819,7 @@ export function DesktopAccountMenu({
             ) : (
               <div
                 className={
-                  view === 'google-account'
+                  view === 'google-account' || view === 'language'
                     ? 'relative z-20 flex items-center justify-between px-6 pt-5 pb-3 shrink-0 bg-gradient-to-b from-white/75 via-white/30 to-transparent'
                     : 'flex items-center justify-between px-6 pt-5 pb-4 border-b border-slate-200/75 shrink-0'
                 }
@@ -1990,10 +2004,10 @@ export function DesktopAccountMenu({
                   animate={{ opacity: 1, x: 0 }}
                   exit={shouldReduceMotion ? undefined : { opacity: 0, x: 14 }}
                   transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
-                  className="flex-1 overflow-y-auto px-8 py-7 flex flex-col justify-between bg-white"
+                  className="relative z-10 flex-1 overflow-y-auto px-8 xl:px-10 pb-7 flex flex-col justify-between"
                 >
-                  <div>
-                    <p className="text-sm text-slate-500 leading-relaxed mb-5">
+                  <div className="w-full max-w-[520px] mx-auto pt-[clamp(235px,36dvh,335px)]">
+                    <p className="text-[14.5px] text-slate-500 leading-relaxed mb-5">
                       {t.menu.languageSectionPrompt}
                     </p>
 
@@ -2005,7 +2019,7 @@ export function DesktopAccountMenu({
                     />
                   </div>
 
-                  <div className="pt-6 mt-8 border-t border-slate-200/75 space-y-1">
+                  <div className="w-full max-w-[520px] mx-auto pt-8 space-y-1 text-center">
                     <p className="text-xs font-medium text-slate-600">
                       {source === 'manual'
                         ? t.menu.languageManualSavedNote
