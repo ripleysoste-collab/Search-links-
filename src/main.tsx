@@ -1,7 +1,25 @@
 import { createRoot } from 'react-dom/client';
 import App from './App.tsx';
+import { AppErrorBoundary } from './components/AppErrorBoundary.tsx';
 import { I18nProvider } from './lib/i18n.tsx';
 import './index.css';
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('vite:preloadError', (event) => {
+    try {
+      const storageKey = 'botvex_chunk_preload_reload_at';
+      const lastReloadAt = Number(window.sessionStorage.getItem(storageKey) || '0');
+      const now = Date.now();
+      if (!Number.isFinite(lastReloadAt) || now - lastReloadAt > 15_000) {
+        event.preventDefault();
+        window.sessionStorage.setItem(storageKey, String(now));
+        window.location.reload();
+      }
+    } catch {
+      // Ignore storage failures in restricted contexts
+    }
+  });
+}
 
 const hasOAuthPayload =
   typeof window !== 'undefined' &&
@@ -34,8 +52,10 @@ if (hasOAuthPayload) {
   window.close();
 } else {
   createRoot(document.getElementById('root')!).render(
-    <I18nProvider>
-      <App />
-    </I18nProvider>,
+    <AppErrorBoundary>
+      <I18nProvider>
+        <App />
+      </I18nProvider>
+    </AppErrorBoundary>,
   );
 }

@@ -5,6 +5,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 export interface BotVex3DBotProps {
   mode: 'idle' | 'waiting';
   reducedMotion?: boolean;
+  active?: boolean;
   className?: string;
 }
 
@@ -147,11 +148,14 @@ function smoothstep(edge0: number, edge1: number, x: number): number {
 export function BotVex3DBot({
   mode,
   reducedMotion = false,
+  active = true,
   className = '',
 }: BotVex3DBotProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const modeRef = useRef<'idle' | 'waiting'>(mode);
   const reducedMotionRef = useRef<boolean>(reducedMotion);
+  const activeRef = useRef<boolean>(active);
+  const scheduleLoopRef = useRef<(() => void) | null>(null);
   const [webglFailed, setWebglFailed] = useState(false);
 
   useEffect(() => {
@@ -163,6 +167,14 @@ export function BotVex3DBot({
   }, [reducedMotion]);
 
   useEffect(() => {
+    activeRef.current = active;
+    if (active) {
+      scheduleLoopRef.current?.();
+    }
+  }, [active]);
+
+  useEffect(() => {
+    if (webglFailed) return;
     const host = containerRef.current;
     if (!host) return;
 
@@ -173,7 +185,7 @@ export function BotVex3DBot({
       renderer = new THREE.WebGLRenderer({
         antialias: !isSoftwareGl,
         alpha: true,
-        powerPreference: 'high-performance',
+        powerPreference: 'default',
       });
     } catch {
       setWebglFailed(true);
@@ -185,7 +197,7 @@ export function BotVex3DBot({
     renderer.toneMappingExposure = 1.08;
     renderer.setClearColor(0x000000, 0);
     renderer.setPixelRatio(
-      isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2),
+      isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 1.5),
     );
 
     const width = Math.max(host.clientWidth || 240, 120);
@@ -558,29 +570,77 @@ export function BotVex3DBot({
     const resizeObserver = new ResizeObserver(updateSize);
     resizeObserver.observe(host);
 
-    // Context loss safety
+    // Context loss & visibility pause safety
+    let disposed = false;
     let contextLost = false;
+    let rafId = 0;
+    let contextLostFallbackTimer: number | null = null;
+
+    const stopLoop = () => {
+      if (rafId) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    };
+
+    const startLoop = () => {
+      if (disposed || contextLost || !activeRef.current || document.hidden || rafId) {
+        return;
+      }
+      rafId = window.requestAnimationFrame(renderFrame);
+    };
+
+    scheduleLoopRef.current = startLoop;
+
     const onContextLost = (e: Event) => {
       e.preventDefault();
       contextLost = true;
+      stopLoop();
+      if (contextLostFallbackTimer !== null) {
+        window.clearTimeout(contextLostFallbackTimer);
+      }
+      contextLostFallbackTimer = window.setTimeout(() => {
+        contextLostFallbackTimer = null;
+        if (!disposed && contextLost) {
+          setWebglFailed(true);
+        }
+      }, 350);
     };
+
     const onContextRestored = () => {
       contextLost = false;
+      if (contextLostFallbackTimer !== null) {
+        window.clearTimeout(contextLostFallbackTimer);
+        contextLostFallbackTimer = null;
+      }
+      startLoop();
     };
+
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        stopLoop();
+      } else {
+        startLoop();
+      }
+    };
+
     renderer.domElement.addEventListener('webglcontextlost', onContextLost);
     renderer.domElement.addEventListener(
       'webglcontextrestored',
       onContextRestored,
     );
+    document.addEventListener('visibilitychange', onVisibilityChange);
 
     // Autonomous Animation Loop
-    let rafId = 0;
     const startTime = performance.now();
     let waitingBlend = modeRef.current === 'waiting' ? 1 : 0;
 
     const renderFrame = (now: number) => {
+      rafId = 0;
+      if (disposed || contextLost || !activeRef.current || document.hidden) {
+        return;
+      }
       rafId = window.requestAnimationFrame(renderFrame);
-      if (contextLost) return;
 
       const isReduced = reducedMotionRef.current;
       const isWaiting = modeRef.current === 'waiting';
@@ -730,14 +790,29 @@ export function BotVex3DBot({
       const shadowScale = 1 - floatY * 0.4;
       groundShadow.scale.set(shadowScale, shadowScale, 1);
 
-      renderer.render(scene, camera);
+      try {
+        renderer.render(scene, camera);
+      } catch {
+        contextLost = true;
+        stopLoop();
+        if (!disposed) {
+          setWebglFailed(true);
+        }
+      }
     };
 
-    rafId = window.requestAnimationFrame(renderFrame);
+    startLoop();
 
     return () => {
-      window.cancelAnimationFrame(rafId);
+      disposed = true;
+      scheduleLoopRef.current = null;
+      stopLoop();
+      if (contextLostFallbackTimer !== null) {
+        window.clearTimeout(contextLostFallbackTimer);
+        contextLostFallbackTimer = null;
+      }
       resizeObserver.disconnect();
+      document.removeEventListener('visibilitychange', onVisibilityChange);
       renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
       renderer.domElement.removeEventListener(
         'webglcontextrestored',
@@ -752,19 +827,19 @@ export function BotVex3DBot({
         host.removeChild(renderer.domElement);
       }
     };
-  }, []);
+  }, [webglFailed]);
 
   if (webglFailed) {
-    // Graceful frosted-glass CSS/SVG fallback if WebGL is disabled
+    // Graceful frosted-glass CSS/SVG fallback if WebGL is disabled or context is lost
     return (
       <div
-        className={`relative flex items-center justify-center ${className}`}
+        className={`relative w-full h-full flex items-center justify-center ${className}`}
         aria-hidden="true"
       >
         <div className="relative w-3/4 h-3/4 rounded-[28%] bg-gradient-to-br from-emerald-400 via-teal-400 to-blue-600 p-[2px] shadow-[0_18px_40px_-14px_rgba(37,99,235,0.45)]">
-          <div className="w-full h-full rounded-[26%] bg-white/35 backdrop-blur-md flex items-center justify-center gap-2.5">
-            <span className="w-2 h-6 rounded-full bg-white shadow-sm" />
-            <span className="w-2 h-6 rounded-full bg-white shadow-sm" />
+          <div className="w-full h-full rounded-[26%] bg-white/35 backdrop-blur-md flex items-center justify-center gap-3.5">
+            <span className="w-3 h-8 rounded-full bg-white shadow-sm" />
+            <span className="w-3 h-8 rounded-full bg-white shadow-sm" />
           </div>
         </div>
       </div>

@@ -1,6 +1,5 @@
 import {
   Suspense,
-  lazy,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -13,10 +12,12 @@ import { ArrowUp, Loader2, Package, X } from 'lucide-react';
 import { useI18n } from '../lib/i18n';
 import { resolveApiUrl } from '../lib/apiConfig';
 import { getSupabaseAccessToken } from '../lib/supabaseClient';
+import { lazyWithRetry } from '../lib/lazyWithRetry';
+import { AppErrorBoundary } from './AppErrorBoundary';
 import type { OrganizationServiceItem } from './DesktopOrganizationView';
 import type { PlanTier } from '../lib/accountActionsClient';
 
-const LazyBotVex3DBot = lazy(() =>
+const LazyBotVex3DBot = lazyWithRetry(() =>
   import('./BotVex3DBot').then((m) => ({ default: m.BotVex3DBot })),
 );
 
@@ -670,12 +671,26 @@ export function SearchLinkChatDrawer({
                     }
               }
             >
-              <Suspense fallback={null}>
-                <LazyBotVex3DBot
-                  mode={isWaitingVisual || hasMessages ? 'waiting' : 'idle'}
-                  reducedMotion={Boolean(shouldReduceMotion)}
-                />
-              </Suspense>
+              <AppErrorBoundary
+                fallback={
+                  <div className="relative w-full h-full flex items-center justify-center">
+                    <div className="relative w-3/4 h-3/4 rounded-[28%] bg-gradient-to-br from-emerald-400 via-teal-400 to-blue-600 p-[2px] shadow-[0_18px_40px_-14px_rgba(37,99,235,0.45)]">
+                      <div className="w-full h-full rounded-[26%] bg-white/35 backdrop-blur-md flex items-center justify-center gap-3.5">
+                        <span className="w-3 h-8 rounded-full bg-white shadow-sm" />
+                        <span className="w-3 h-8 rounded-full bg-white shadow-sm" />
+                      </div>
+                    </div>
+                  </div>
+                }
+              >
+                <Suspense fallback={null}>
+                  <LazyBotVex3DBot
+                    mode={isWaitingVisual || hasMessages ? 'waiting' : 'idle'}
+                    reducedMotion={Boolean(shouldReduceMotion)}
+                    active={showHeroBot || isWaitingVisual}
+                  />
+                </Suspense>
+              </AppErrorBoundary>
             </motion.div>
           )}
 

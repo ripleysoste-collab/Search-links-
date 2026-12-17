@@ -1,24 +1,25 @@
-import { Suspense, lazy, useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import { Suspense, useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import type { User } from '@supabase/supabase-js';
 import { Bookmark, ChevronDown, Link2, Loader2, PenLine, Upload, X } from 'lucide-react';
 import { PlanCrownBadge } from './components/PlanCrownBadge';
 import desktopDesertBg from './assets/images/bg_desert_desktop_1794853953945.webp';
-const LazyAuthDrawer = lazy(() =>
+import { lazyWithRetry } from './lib/lazyWithRetry';
+const LazyAuthDrawer = lazyWithRetry(() =>
   import('./components/AuthDrawer').then((m) => ({ default: m.AuthDrawer })),
 );
-const LazyAutomationExamplesSection = lazy(() =>
+const LazyAutomationExamplesSection = lazyWithRetry(() =>
   import('./components/AutomationExamplesSection').then((m) => ({
     default: m.AutomationExamplesSection,
   })),
 );
 import type { DesktopMenuView } from './components/DesktopAccountMenu';
-const LazyDesktopAccountMenu = lazy(() =>
+const LazyDesktopAccountMenu = lazyWithRetry(() =>
   import('./components/DesktopAccountMenu').then((m) => ({
     default: m.DesktopAccountMenu,
   })),
 );
-const LazyDesktopImageBankPanel = lazy(() =>
+const LazyDesktopImageBankPanel = lazyWithRetry(() =>
   import('./components/DesktopImageBankPanel').then((m) => ({
     default: m.DesktopImageBankPanel,
   })),
@@ -31,12 +32,12 @@ import type {
   OrganizationServiceSnapshot,
 } from './components/DesktopOrganizationView';
 import type { ServiceCredentialsDisplay } from './components/DualCatalogShowcase';
-const LazyDualCatalogShowcase = lazy(() =>
+const LazyDualCatalogShowcase = lazyWithRetry(() =>
   import('./components/DualCatalogShowcase').then((m) => ({
     default: m.DualCatalogShowcase,
   })),
 );
-const LazyMobileAccountMenu = lazy(() =>
+const LazyMobileAccountMenu = lazyWithRetry(() =>
   import('./components/MobileAccountMenu').then((m) => ({
     default: m.MobileAccountMenu,
   })),
@@ -44,33 +45,33 @@ const LazyMobileAccountMenu = lazy(() =>
 import type { ProductImageUpdatedEvent } from './components/ServiceEditView';
 import type { ProductImageDeletedEvent } from './components/ServiceImagesView';
 import type { LegalDocId } from './components/LegalDocumentPage';
-const LazyLegalDocumentPage = lazy(() =>
+const LazyLegalDocumentPage = lazyWithRetry(() =>
   import('./components/LegalDocumentPage').then((m) => ({
     default: m.LegalDocumentPage,
   })),
 );
-const LazyContactSupportPage = lazy(() =>
+const LazyContactSupportPage = lazyWithRetry(() =>
   import('./components/ContactSupportPage').then((m) => ({
     default: m.ContactSupportPage,
   })),
 );
-const LazyMobilePlatformSketchTour = lazy(() =>
+const LazyMobilePlatformSketchTour = lazyWithRetry(() =>
   import('./components/MobilePlatformSketchTour').then((m) => ({
     default: m.MobilePlatformSketchTour,
   })),
 );
 import { MobileHomeLegalFooter } from './components/MobileHomeLegalFooter';
-const LazyPlansSection = lazy(() =>
+const LazyPlansSection = lazyWithRetry(() =>
   import('./components/PlansSection').then((m) => ({
     default: m.PlansSection,
   })),
 );
-const LazyPlanesPage = lazy(() =>
+const LazyPlanesPage = lazyWithRetry(() =>
   import('./components/PlanesPage').then((m) => ({
     default: m.PlanesPage,
   })),
 );
-const LazyPlanDetailPage = lazy(() =>
+const LazyPlanDetailPage = lazyWithRetry(() =>
   import('./components/PlanDetailPage').then((m) => ({
     default: m.PlanDetailPage,
   })),
@@ -79,12 +80,12 @@ import type { PlanCardId } from './components/PlanCard';
 import { PageCloudLoader, type PageCloudLoaderPlacement } from './components/PageCloudLoader';
 import { HttpStatusView } from './components/HttpStatusView';
 import { BrowserEndpointJsonView } from './components/BrowserEndpointJsonView';
-const LazyDashboardPresentationPage = lazy(() =>
+const LazyDashboardPresentationPage = lazyWithRetry(() =>
   import('./components/DashboardPresentationPage').then((m) => ({
     default: m.DashboardPresentationPage,
   })),
 );
-const LazyWelcomeSurveyOverlay = lazy(() =>
+const LazyWelcomeSurveyOverlay = lazyWithRetry(() =>
   import('./components/WelcomeSurveyOverlay').then((m) => ({
     default: m.WelcomeSurveyOverlay,
   })),
@@ -115,7 +116,7 @@ import type {
   ImageReceiveStatus,
   ImageUploadStatus,
 } from './components/MobileCatalogCarousel';
-const LazyMobileCatalogCarousel = lazy(() =>
+const LazyMobileCatalogCarousel = lazyWithRetry(() =>
   import('./components/MobileCatalogCarousel').then((m) => ({
     default: m.MobileCatalogCarousel,
   })),
@@ -125,7 +126,7 @@ import {
   isCatalogImageUrlLoaded,
   markCatalogImageUrlLoaded,
 } from './components/ResilientCatalogImage';
-const LazySearchLinkChatDrawer = lazy(() =>
+const LazySearchLinkChatDrawer = lazyWithRetry(() =>
   import('./components/SearchLinkChatDrawer').then((m) => ({
     default: m.SearchLinkChatDrawer,
   })),
@@ -1617,197 +1618,207 @@ export default function App() {
 
     let active = true;
     void (async () => {
-      const currentPathnameRoute =
-        typeof window !== 'undefined' ? parseAppRoute(window.location.pathname) : null;
+      let shouldCheckSurvey = false;
+      try {
+        const currentPathnameRoute =
+          typeof window !== 'undefined' ? parseAppRoute(window.location.pathname) : null;
 
-      if (currentPathnameRoute?.kind === 'not-found') {
-        if (!active) return;
-        pendingProtectedRouteRef.current = null;
-        pendingServiceSlugRef.current = null;
-        setBrowserEndpointPayload(null);
-        setHttpStatusPage({ status: 404 });
-        if (pendingInitialHydrationRef.current) {
-          finishRouteBootLoading();
-        }
-        return;
-      }
-
-      if (currentPathnameRoute?.kind === 'api-endpoint') {
-        const endpointSearch =
-          typeof window !== 'undefined' ? window.location.search : '';
-        const [workspaceSync, endpointRes] = await Promise.all([
-          syncAccountWorkspaceFromServer(
-            authUser,
-            localOrgProfile,
-            localServicesList,
-          ),
-          fetchBrowserEndpointResolution(
-            currentPathnameRoute.slug,
-            endpointSearch,
-          ),
-        ]);
-        void workspaceSync;
-        if (!active) return;
-        pendingProtectedRouteRef.current = null;
-        pendingServiceSlugRef.current = null;
-        if (endpointRes.ok) {
-          setHttpStatusPage(null);
-          setBrowserEndpointPayload(endpointRes.data);
-        } else {
-          setBrowserEndpointPayload(null);
-          setHttpStatusPage({
-            status: endpointRes.status,
-            suspendMessage: endpointRes.suspendMessage,
-          });
-        }
-        if (pendingInitialHydrationRef.current) {
-          finishRouteBootLoading();
-        }
-        return;
-      }
-
-      const normalizedEmailKey =
-        authUser.email?.trim().toLowerCase() || authUser.id;
-      const shouldCheckSurvey =
-        checkedSurveyEmailRef.current !== normalizedEmailKey;
-      if (shouldCheckSurvey) {
-        setIsCheckingWelcomeSurvey(true);
-      }
-
-      const shouldCheckBackgroundJob = !activeJobIdRef.current;
-      const [{ resolvedTier, latestServices }, activeJob, surveyStatus] =
-        await Promise.all([
-          syncAccountWorkspaceFromServer(
-            authUser,
-            localOrgProfile,
-            localServicesList,
-          ),
-          shouldCheckBackgroundJob
-            ? fetchActiveMappingJob().catch(() => null)
-            : Promise.resolve(null),
-          shouldCheckSurvey
-            ? fetchMyWelcomeSurveyStatusSafe()
-            : Promise.resolve({ completed: true, checked: false }),
-        ]);
-
-      if (!active) return;
-
-      if (shouldCheckSurvey) {
-        checkedSurveyEmailRef.current = normalizedEmailKey;
-        if (isDevSurveyPreview) {
-          setShowWelcomeSurvey(true);
-        } else if (surveyStatus.checked && !surveyStatus.completed) {
-          setShowWelcomeSurvey(true);
-        } else {
-          setShowWelcomeSurvey(false);
-        }
-      }
-
-      if (resolvedTier !== 'free') {
-        if (pendingProtectedRouteRef.current?.kind === 'connect-server') {
+        if (currentPathnameRoute?.kind === 'not-found') {
+          if (!active) return;
           pendingProtectedRouteRef.current = null;
-          applyRouteToState({ kind: 'connect-server' }, { services: latestServices });
-        }
-      } else if (
-        pendingProtectedRouteRef.current?.kind === 'connect-server' ||
-        currentPathnameRoute?.kind === 'connect-server'
-      ) {
-        pendingProtectedRouteRef.current = null;
-        setIsDesktopMenuOpen(false);
-        setDesktopMenuView('menu');
-        setIsMobileConnectServerOpen(false);
-        pushRouteUrl({ kind: 'home' }, 'replace');
-        setExtractError(tRef.current.menu.connectServerPremiumNotice);
-      }
-
-      // Restore or resume any background mapping job BEFORE dismissing the boot loader
-      if (activeJob && !activeJobIdRef.current) {
-        try {
-          const pendingTrackedId = readUnacknowledgedJobId(authUser.id);
-          const isRunning =
-            activeJob.status === 'queued' ||
-            activeJob.status === 'uploading_r2' ||
-            activeJob.status === 'running' ||
-            activeJob.status === 'cooling_down';
-          const shouldRestoreFinished =
-            pendingTrackedId === activeJob.id &&
-            (activeJob.status === 'completed' ||
-              activeJob.status === 'failed_rolled_back');
-
-          if (isRunning || shouldRestoreFinished) {
-            hydrateStateFromQueueJob(activeJob);
-            if (isRunning) {
-              activeJobIdRef.current = activeJob.id;
-              const controller = new AbortController();
-              compressionAbortRef.current = controller;
-              void monitorBackgroundMappingJob(
-                activeJob,
-                controller.signal,
-                authUser.id,
-              );
-            } else {
-              await finalizeCompletedQueueJob(activeJob, authUser.id);
-            }
+          pendingServiceSlugRef.current = null;
+          setBrowserEndpointPayload(null);
+          setHttpStatusPage({ status: 404 });
+          if (pendingInitialHydrationRef.current) {
+            finishRouteBootLoading();
           }
-        } catch {
-          // Ignore non-critical resume errors
+          return;
         }
-      }
 
-      if (!active) return;
-
-      if (pendingInitialHydrationRef.current) {
-        const pendingRoute = pendingProtectedRouteRef.current;
-        pendingProtectedRouteRef.current = null;
-        const currentPath =
-          typeof window !== 'undefined' ? window.location.pathname : '/';
-        if (
-          isAuthCallbackPathname(currentPath) ||
-          normalizePathname(currentPath) === '/login' ||
-          normalizePathname(currentPath) === DASHBOARD_PATH
-        ) {
-          window.history.replaceState(null, '', '/');
-          applyRouteToState({ kind: 'home' }, { services: latestServices });
-        } else {
-          const routeToApply =
-            pendingRoute ??
-            (currentPathnameRoute && currentPathnameRoute.kind !== 'home'
-              ? currentPathnameRoute
-              : null);
-
-          const explicitSlug =
-            routeToApply && 'slug' in routeToApply ? routeToApply.slug : undefined;
-
-          if (
-            explicitSlug &&
-            !resolveServiceBySlug(explicitSlug, latestServices)
-          ) {
-            pendingServiceSlugRef.current = null;
+        if (currentPathnameRoute?.kind === 'api-endpoint') {
+          const endpointSearch =
+            typeof window !== 'undefined' ? window.location.search : '';
+          const [workspaceSync, endpointRes] = await Promise.all([
+            syncAccountWorkspaceFromServer(
+              authUser,
+              localOrgProfile,
+              localServicesList,
+            ),
+            fetchBrowserEndpointResolution(
+              currentPathnameRoute.slug,
+              endpointSearch,
+            ),
+          ]);
+          void workspaceSync;
+          if (!active) return;
+          pendingProtectedRouteRef.current = null;
+          pendingServiceSlugRef.current = null;
+          if (endpointRes.ok) {
+            setHttpStatusPage(null);
+            setBrowserEndpointPayload(endpointRes.data);
+          } else {
             setBrowserEndpointPayload(null);
             setHttpStatusPage({
-              status: 404,
+              status: endpointRes.status,
+              suspendMessage: endpointRes.suspendMessage,
             });
-          } else if (
-            routeToApply &&
-            isProtectedAppRoute(routeToApply) &&
-            (routeToApply.kind !== 'connect-server' || resolvedTier !== 'free')
-          ) {
-            applyRouteToState(routeToApply, { services: latestServices });
-          } else if (routeToApply && !isProtectedAppRoute(routeToApply)) {
-            applyRouteToState(routeToApply, { services: latestServices });
+          }
+          if (pendingInitialHydrationRef.current) {
+            finishRouteBootLoading();
+          }
+          return;
+        }
+
+        const normalizedEmailKey =
+          authUser.email?.trim().toLowerCase() || authUser.id;
+        shouldCheckSurvey = checkedSurveyEmailRef.current !== normalizedEmailKey;
+        if (shouldCheckSurvey) {
+          setIsCheckingWelcomeSurvey(true);
+        }
+
+        const shouldCheckBackgroundJob = !activeJobIdRef.current;
+        const [{ resolvedTier, latestServices }, activeJob, surveyStatus] =
+          await Promise.all([
+            syncAccountWorkspaceFromServer(
+              authUser,
+              localOrgProfile,
+              localServicesList,
+            ),
+            shouldCheckBackgroundJob
+              ? fetchActiveMappingJob().catch(() => null)
+              : Promise.resolve(null),
+            shouldCheckSurvey
+              ? fetchMyWelcomeSurveyStatusSafe()
+              : Promise.resolve({ completed: true, checked: false }),
+          ]);
+
+        if (!active) return;
+
+        if (shouldCheckSurvey) {
+          checkedSurveyEmailRef.current = normalizedEmailKey;
+          if (isDevSurveyPreview) {
+            setShowWelcomeSurvey(true);
+          } else if (surveyStatus.checked && !surveyStatus.completed) {
+            setShowWelcomeSurvey(true);
+          } else {
+            setShowWelcomeSurvey(false);
           }
         }
-        finishRouteBootLoading();
-      }
-      if (shouldCheckSurvey) {
-        if (typeof window === 'undefined') {
-          setIsCheckingWelcomeSurvey(false);
-        } else {
-          window.requestAnimationFrame(() => {
-            window.requestAnimationFrame(() => {
-              if (active) setIsCheckingWelcomeSurvey(false);
-            });
-          });
+
+        if (resolvedTier !== 'free') {
+          if (pendingProtectedRouteRef.current?.kind === 'connect-server') {
+            pendingProtectedRouteRef.current = null;
+            applyRouteToState({ kind: 'connect-server' }, { services: latestServices });
+          }
+        } else if (
+          pendingProtectedRouteRef.current?.kind === 'connect-server' ||
+          currentPathnameRoute?.kind === 'connect-server'
+        ) {
+          pendingProtectedRouteRef.current = null;
+          setIsDesktopMenuOpen(false);
+          setDesktopMenuView('menu');
+          setIsMobileConnectServerOpen(false);
+          pushRouteUrl({ kind: 'home' }, 'replace');
+          setExtractError(tRef.current.menu.connectServerPremiumNotice);
+        }
+
+        // Restore or resume any background mapping job BEFORE dismissing the boot loader
+        if (activeJob && !activeJobIdRef.current) {
+          try {
+            const pendingTrackedId = readUnacknowledgedJobId(authUser.id);
+            const isRunning =
+              activeJob.status === 'queued' ||
+              activeJob.status === 'uploading_r2' ||
+              activeJob.status === 'running' ||
+              activeJob.status === 'cooling_down';
+            const shouldRestoreFinished =
+              pendingTrackedId === activeJob.id &&
+              (activeJob.status === 'completed' ||
+                activeJob.status === 'failed_rolled_back');
+
+            if (isRunning || shouldRestoreFinished) {
+              hydrateStateFromQueueJob(activeJob);
+              if (isRunning) {
+                activeJobIdRef.current = activeJob.id;
+                const controller = new AbortController();
+                compressionAbortRef.current = controller;
+                void monitorBackgroundMappingJob(
+                  activeJob,
+                  controller.signal,
+                  authUser.id,
+                );
+              } else {
+                await finalizeCompletedQueueJob(activeJob, authUser.id);
+              }
+            }
+          } catch {
+            // Ignore non-critical resume errors
+          }
+        }
+
+        if (!active) return;
+
+        if (pendingInitialHydrationRef.current) {
+          const pendingRoute = pendingProtectedRouteRef.current;
+          pendingProtectedRouteRef.current = null;
+          const currentPath =
+            typeof window !== 'undefined' ? window.location.pathname : '/';
+          if (
+            isAuthCallbackPathname(currentPath) ||
+            normalizePathname(currentPath) === '/login' ||
+            normalizePathname(currentPath) === DASHBOARD_PATH
+          ) {
+            window.history.replaceState(null, '', '/');
+            applyRouteToState({ kind: 'home' }, { services: latestServices });
+          } else {
+            const routeToApply =
+              pendingRoute ??
+              (currentPathnameRoute && currentPathnameRoute.kind !== 'home'
+                ? currentPathnameRoute
+                : null);
+
+            const explicitSlug =
+              routeToApply && 'slug' in routeToApply ? routeToApply.slug : undefined;
+
+            if (
+              explicitSlug &&
+              !resolveServiceBySlug(explicitSlug, latestServices)
+            ) {
+              pendingServiceSlugRef.current = null;
+              setBrowserEndpointPayload(null);
+              setHttpStatusPage({
+                status: 404,
+              });
+            } else if (
+              routeToApply &&
+              isProtectedAppRoute(routeToApply) &&
+              (routeToApply.kind !== 'connect-server' || resolvedTier !== 'free')
+            ) {
+              applyRouteToState(routeToApply, { services: latestServices });
+            } else if (routeToApply && !isProtectedAppRoute(routeToApply)) {
+              applyRouteToState(routeToApply, { services: latestServices });
+            }
+          }
+          finishRouteBootLoading();
+        }
+      } catch {
+        // Ensure boot loader and survey gating always recover cleanly on unexpected failure
+      } finally {
+        if (active) {
+          if (pendingInitialHydrationRef.current) {
+            finishRouteBootLoading();
+          }
+          if (shouldCheckSurvey) {
+            if (typeof window === 'undefined') {
+              setIsCheckingWelcomeSurvey(false);
+            } else {
+              window.requestAnimationFrame(() => {
+                window.requestAnimationFrame(() => {
+                  if (active) setIsCheckingWelcomeSurvey(false);
+                });
+              });
+            }
+          }
         }
       }
     })();
@@ -4592,6 +4603,7 @@ export default function App() {
                 }
                 applyRouteToState(nextRoute, { services: latestServices });
               })
+              .catch(() => undefined)
               .finally(() => {
                 finishInterfaceTransitionLoading(seq);
               });
@@ -6300,7 +6312,7 @@ export default function App() {
           />
         </Suspense>
       ) : showWelcomeSurvey ? (
-        <Suspense fallback={null}>
+        <Suspense fallback={<div className="min-h-dvh w-full bg-[#f4fbf7]" />}>
           <LazyWelcomeSurveyOverlay
             open={showWelcomeSurvey}
             onSubmitAnswers={handleSubmitWelcomeSurvey}

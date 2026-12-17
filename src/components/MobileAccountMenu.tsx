@@ -1082,12 +1082,12 @@ export function MobileAccountMenu({
                 ? { duration: 0 }
                 : { duration: 0.28, ease: [0.22, 1, 0.36, 1] }
             }
-            className="fixed inset-0 z-50 lg:hidden bg-white overflow-y-auto flex flex-col justify-between"
+            className="fixed inset-0 z-50 lg:hidden bg-white overflow-hidden flex flex-col"
           >
-            {/* Fixed top studio robot profile backdrop melting into pure white */}
+            {/* Studio robot profile backdrop melting into pure white */}
             <div
               aria-hidden="true"
-              className="pointer-events-none select-none fixed inset-0 z-0 overflow-hidden bg-white"
+              className="pointer-events-none select-none absolute inset-0 z-0 overflow-hidden bg-white"
             >
               <motion.div
                 initial={
@@ -1120,8 +1120,9 @@ export function MobileAccountMenu({
               </motion.div>
             </div>
 
-            {/* Minimal floating top bar */}
-            <header className="sticky top-0 z-30 flex items-center justify-between px-5 pt-[max(0.875rem,env(safe-area-inset-top))] pb-3 bg-gradient-to-b from-white/75 via-white/35 to-transparent shrink-0">
+            <div className="relative z-10 flex-1 min-h-0 overflow-y-auto flex flex-col justify-between">
+              {/* Minimal floating top bar */}
+              <header className="sticky top-0 z-30 flex items-center justify-between px-5 pt-[max(0.875rem,env(safe-area-inset-top))] pb-3 bg-gradient-to-b from-white/75 via-white/35 to-transparent shrink-0">
               <div className="flex items-center gap-2.5 min-w-0">
                 <SearchLinkLogo size="sm" showWordmark={false} />
                 <span className="text-[15px] font-semibold tracking-tight text-slate-950 truncate">
@@ -1322,6 +1323,7 @@ export function MobileAccountMenu({
                 </button>
               </div>
             </footer>
+            </div>
           </motion.section>
         )}
       </AnimatePresence>
@@ -2355,12 +2357,12 @@ export function MobileAccountMenu({
               duration: shouldReduceMotion ? 0 : 0.28,
               ease: [0.22, 1, 0.36, 1],
             }}
-            className="fixed inset-0 z-50 lg:hidden bg-white overflow-y-auto flex flex-col justify-between"
+            className="fixed inset-0 z-50 lg:hidden bg-white overflow-hidden flex flex-col"
           >
-            {/* Fixed top studio flags backdrop melting seamlessly into pure white */}
+            {/* Studio flags backdrop melting seamlessly into pure white */}
             <div
               aria-hidden="true"
-              className="pointer-events-none select-none fixed inset-0 z-0 overflow-hidden bg-white"
+              className="pointer-events-none select-none absolute inset-0 z-0 overflow-hidden bg-white"
             >
               <motion.div
                 initial={
@@ -2393,8 +2395,9 @@ export function MobileAccountMenu({
               </motion.div>
             </div>
 
-            {/* Minimal floating top bar */}
-            <header className="sticky top-0 z-30 flex items-center justify-between px-5 pt-[max(0.875rem,env(safe-area-inset-top))] pb-3 bg-gradient-to-b from-white/75 via-white/35 to-transparent shrink-0">
+            <div className="relative z-10 flex-1 min-h-0 overflow-y-auto flex flex-col justify-between">
+              {/* Minimal floating top bar */}
+              <header className="sticky top-0 z-30 flex items-center justify-between px-5 pt-[max(0.875rem,env(safe-area-inset-top))] pb-3 bg-gradient-to-b from-white/75 via-white/35 to-transparent shrink-0">
               <div className="flex items-center gap-2.5 min-w-0">
                 <SearchLinkLogo size="sm" showWordmark={false} />
                 <h1 className="text-[15px] font-semibold tracking-tight text-slate-950 truncate">
@@ -2433,6 +2436,7 @@ export function MobileAccountMenu({
                   : t.menu.languageAutoDetectedNote(countryCode)}
               </p>
             </main>
+            </div>
           </motion.section>
         )}
       </AnimatePresence>

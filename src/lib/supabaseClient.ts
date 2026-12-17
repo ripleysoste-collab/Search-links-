@@ -172,31 +172,35 @@ export async function fetchUserOrganizationSafe(): Promise<{
 }> {
   if (!supabase) return { organization: null, tableMissing: false };
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  try {
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
 
-  if (!user) return { organization: null, tableMissing: false };
+    if (!user) return { organization: null, tableMissing: false };
 
-  const { data, error } = await supabase
-    .from('organizacion')
-    .select(
-      'id, user_id, nombre, logo_url, logo_r2_key, has_completed_setup, created_at, updated_at',
-    )
-    .eq('user_id', user.id)
-    .maybeSingle();
+    const { data, error } = await supabase
+      .from('organizacion')
+      .select(
+        'id, user_id, nombre, logo_url, logo_r2_key, has_completed_setup, created_at, updated_at',
+      )
+      .eq('user_id', user.id)
+      .maybeSingle();
 
-  if (error) {
-    if (isMissingTableError(error)) {
-      return { organization: null, tableMissing: true };
+    if (error) {
+      if (isMissingTableError(error)) {
+        return { organization: null, tableMissing: true };
+      }
+      return { organization: null, tableMissing: false };
     }
+
+    return {
+      organization: (data as OrganizationRow | null) ?? null,
+      tableMissing: false,
+    };
+  } catch {
     return { organization: null, tableMissing: false };
   }
-
-  return {
-    organization: (data as OrganizationRow | null) ?? null,
-    tableMissing: false,
-  };
 }
 
 export async function upsertUserOrganization(input: {
@@ -272,40 +276,46 @@ export async function fetchUserCoreServicesSafe(): Promise<{
 }> {
   if (!supabase) return { services: [], tableMissing: false };
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  try {
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
 
-  if (!user) return { services: [], tableMissing: false };
+    if (!user) return { services: [], tableMissing: false };
 
-  const { data, error } = await supabase
-    .from('servicios')
-    .select(
-      'id, user_id, organizacion_id, public_slug, nombre, source_type, source_url, item_count, is_active, snapshot_json, created_at, updated_at, servicio_productos(id, servicio_id, position, nombre, categoria, subcategoria, descripcion, image_url, r2_key, saved_percent, created_at), servicio_api_keys(id, servicio_id, label, key_prefix, is_active, requests_count, last_used_at, created_at)',
-    )
-    .eq('user_id', user.id)
-    .order('created_at', { ascending: false })
-    .limit(50);
+    const { data, error } = await supabase
+      .from('servicios')
+      .select(
+        'id, user_id, organizacion_id, public_slug, nombre, source_type, source_url, item_count, is_active, snapshot_json, created_at, updated_at, servicio_productos(id, servicio_id, position, nombre, categoria, subcategoria, descripcion, image_url, r2_key, saved_percent, created_at), servicio_api_keys(id, servicio_id, label, key_prefix, is_active, requests_count, last_used_at, created_at)',
+      )
+      .eq('user_id', user.id)
+      .order('created_at', { ascending: false })
+      .limit(50);
 
-  if (error) {
-    if (isMissingTableError(error)) {
-      return { services: [], tableMissing: true };
+    if (error) {
+      if (isMissingTableError(error)) {
+        return { services: [], tableMissing: true };
+      }
+      return { services: [], tableMissing: false };
     }
+
+    const rows = Array.isArray(data) ? (data as CoreServiceRow[]) : [];
+
+    return {
+      services: rows.map((srv) => ({
+        ...srv,
+        servicio_productos: [
+          ...(Array.isArray(srv.servicio_productos) ? srv.servicio_productos : []),
+        ].sort((a, b) => a.position - b.position),
+        servicio_api_keys: [
+          ...(Array.isArray(srv.servicio_api_keys) ? srv.servicio_api_keys : []),
+        ].sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || ''))),
+      })),
+      tableMissing: false,
+    };
+  } catch {
     return { services: [], tableMissing: false };
   }
-
-  return {
-    services: ((data || []) as CoreServiceRow[]).map((srv) => ({
-      ...srv,
-      servicio_productos: [...(srv.servicio_productos || [])].sort(
-        (a, b) => a.position - b.position,
-      ),
-      servicio_api_keys: [...(srv.servicio_api_keys || [])].sort((a, b) =>
-        b.created_at.localeCompare(a.created_at),
-      ),
-    })),
-    tableMissing: false,
-  };
 }
 
 export async function createCoreServiceInSupabase(
@@ -523,31 +533,35 @@ export async function fetchExternalServerConfigSafe(): Promise<{
 }> {
   if (!supabase) return { config: null, tableMissing: false };
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  try {
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
 
-  if (!user) return { config: null, tableMissing: false };
+    if (!user) return { config: null, tableMissing: false };
 
-  const { data, error } = await supabase
-    .from('servidores_externos')
-    .select(
-      'id, user_id, user_email, server_url, service_scope, secret_key, auto_sync_enabled, last_synced_at, last_event, last_remote_status, last_duration_ms, created_at, updated_at',
-    )
-    .eq('user_id', user.id)
-    .maybeSingle();
+    const { data, error } = await supabase
+      .from('servidores_externos')
+      .select(
+        'id, user_id, user_email, server_url, service_scope, secret_key, auto_sync_enabled, last_synced_at, last_event, last_remote_status, last_duration_ms, created_at, updated_at',
+      )
+      .eq('user_id', user.id)
+      .maybeSingle();
 
-  if (error) {
-    if (isMissingTableError(error)) {
-      return { config: null, tableMissing: true };
+    if (error) {
+      if (isMissingTableError(error)) {
+        return { config: null, tableMissing: true };
+      }
+      return { config: null, tableMissing: false };
     }
+
+    return {
+      config: (data as ExternalServerConfigRow | null) ?? null,
+      tableMissing: false,
+    };
+  } catch {
     return { config: null, tableMissing: false };
   }
-
-  return {
-    config: (data as ExternalServerConfigRow | null) ?? null,
-    tableMissing: false,
-  };
 }
 
 export async function upsertExternalServerConfigSafe(input: {
