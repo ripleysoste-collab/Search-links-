@@ -81,6 +81,7 @@ import {
 import { LanguageSelectorList } from './LanguageSelectorList';
 import { SearchLinkLogo } from './SearchLinkLogo';
 import { downloadServiceTrafficReportPdf } from '../lib/trafficPdfExport';
+import accountRobotBackdropImg from '../assets/images/account_robot_backdrop_1797530998541.webp';
 
 interface MobileAccountMenuProps {
   menuOpen: boolean;
@@ -1065,65 +1066,85 @@ export function MobileAccountMenu({
         )}
       </AnimatePresence>
 
-      {/* 2. Mobile centered compact Google Account modal */}
+      {/* 2. Mobile full-screen white studio Google Account view */}
       <AnimatePresence>
         {accountModalOpen && (
-          <div className="fixed inset-0 z-50 lg:hidden flex items-center justify-center p-5">
-            {/* Dimmed backdrop */}
-            <motion.div
+          <motion.section
+            role="dialog"
+            aria-modal="true"
+            aria-label={t.menu.googleAccountDetailsAria}
+            initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 14 }}
+            animate={shouldReduceMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
+            exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 12 }}
+            transition={
+              shouldReduceMotion
+                ? { duration: 0 }
+                : { duration: 0.28, ease: [0.22, 1, 0.36, 1] }
+            }
+            className="fixed inset-0 z-50 lg:hidden bg-white overflow-y-auto flex flex-col justify-between"
+          >
+            {/* Fixed top studio robot profile backdrop melting into pure white */}
+            <div
               aria-hidden="true"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: shouldReduceMotion ? 0 : 0.2 }}
-              onClick={() => {
-                if (!signingOut) onCloseAccountModal();
-              }}
-              className="absolute inset-0 bg-slate-950/40 backdrop-blur-[2px]"
-            />
-
-            {/* Centered compact card */}
-            <motion.div
-              role="dialog"
-              aria-modal="true"
-              aria-label={t.menu.googleAccountDetailsAria}
-              initial={
-                shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.94, y: 10 }
-              }
-              animate={
-                shouldReduceMotion ? { opacity: 1 } : { opacity: 1, scale: 1, y: 0 }
-              }
-              exit={
-                shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.95, y: 8 }
-              }
-              transition={
-                shouldReduceMotion
-                  ? { duration: 0 }
-                  : { duration: 0.24, ease: [0.22, 1, 0.36, 1] }
-              }
-              className="relative w-full max-w-[336px] rounded-3xl bg-white/96 backdrop-blur-xl border border-slate-200/90 shadow-[0_24px_60px_-16px_rgba(15,23,42,0.3)] overflow-visible"
+              className="pointer-events-none select-none fixed inset-0 z-0 overflow-hidden bg-white"
             >
-              {/* Modal top bar */}
-              <div className="flex items-center justify-between px-5 pt-4 pb-3.5 border-b border-slate-200/75">
-                <span className="text-sm font-semibold tracking-tight text-slate-950">
+              <motion.div
+                initial={
+                  shouldReduceMotion
+                    ? false
+                    : { opacity: 0, scale: 1.03, y: -6 }
+                }
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                transition={
+                  shouldReduceMotion
+                    ? { duration: 0 }
+                    : { duration: 0.72, ease: [0.22, 1, 0.36, 1] }
+                }
+                className="relative w-full h-[46dvh] min-h-[260px] max-h-[410px] overflow-hidden"
+              >
+                <img
+                  src={accountRobotBackdropImg}
+                  alt=""
+                  aria-hidden="true"
+                  decoding="async"
+                  className="w-full h-full object-cover object-[center_0%]"
+                />
+                <div
+                  className="absolute inset-0"
+                  style={{
+                    background:
+                      'linear-gradient(180deg, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0) 14%, rgba(255,255,255,0) 56%, rgba(255,255,255,0.8) 82%, #ffffff 100%)',
+                  }}
+                />
+              </motion.div>
+            </div>
+
+            {/* Minimal floating top bar */}
+            <header className="sticky top-0 z-30 flex items-center justify-between px-5 pt-[max(0.875rem,env(safe-area-inset-top))] pb-3 bg-gradient-to-b from-white/75 via-white/35 to-transparent shrink-0">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <SearchLinkLogo size="sm" showWordmark={false} />
+                <span className="text-[15px] font-semibold tracking-tight text-slate-950 truncate">
                   {t.menu.googleAccount}
                 </span>
-                <button
-                  type="button"
-                  disabled={signingOut}
-                  onClick={onCloseAccountModal}
-                  aria-label={t.menu.closeAccountModalAria}
-                  className="w-8 h-8 -mr-1 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-900 hover:bg-slate-100/90 transition-colors cursor-pointer disabled:opacity-50"
-                >
-                  <X className="w-4 h-4" aria-hidden="true" />
-                </button>
               </div>
 
-              {/* Account summary + details */}
-              <div className="px-5 py-4 space-y-4">
-                <div className="flex items-center gap-3.5">
+              <button
+                type="button"
+                disabled={signingOut}
+                onClick={onCloseAccountModal}
+                aria-label={t.menu.closeAccountModalAria}
+                className="w-11 h-11 -mr-2.5 rounded-full flex items-center justify-center bg-white/75 backdrop-blur-sm text-slate-600 hover:text-slate-950 hover:bg-white transition-colors cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 shrink-0"
+              >
+                <X className="w-5 h-5" aria-hidden="true" />
+              </button>
+            </header>
+
+            {/* Airy account identity & details floating on white studio floor */}
+            <main className="relative z-10 flex-1 w-full max-w-[460px] mx-auto px-6 pt-[29dvh] sm:pt-[31dvh] pb-4 flex flex-col justify-end">
+              <div>
+                <div className="flex items-center gap-4">
                   <div className="relative shrink-0 group">
-                    <div className="w-12 h-12 rounded-full border border-slate-200/90 bg-slate-100 overflow-hidden flex items-center justify-center">
+                    <div className="w-16 h-16 rounded-full border border-slate-200/90 bg-slate-100 overflow-hidden flex items-center justify-center shadow-sm">
                       {info.photoUrl && !imgFailed ? (
                         <img
                           src={info.photoUrl}
@@ -1133,7 +1154,7 @@ export function MobileAccountMenu({
                           className="w-full h-full object-cover"
                         />
                       ) : (
-                        <span className="text-base font-semibold text-slate-800">
+                        <span className="text-xl font-semibold text-slate-800">
                           {info.initialLetter}
                         </span>
                       )}
@@ -1141,76 +1162,79 @@ export function MobileAccountMenu({
                     {isPaidPlan && (
                       <PlanCrownBadge
                         planTier={planTier}
-                        size="md"
+                        size="lg"
                         variant="light"
                         label={t.menu.paidAccountCrownAria}
                       />
                     )}
                   </div>
+
                   <div className="min-w-0">
-                    <p className="text-[15px] font-semibold text-slate-950 truncate">
+                    <h1 className="text-[1.4rem] sm:text-[1.55rem] font-bold tracking-[-0.025em] leading-tight text-slate-950 truncate">
                       {info.fullName}
-                    </p>
+                    </h1>
                     {info.email && (
-                      <p className="text-xs text-slate-500 truncate mt-0.5">
+                      <p className="text-[13.5px] text-slate-500 truncate mt-0.5">
                         {info.email}
                       </p>
                     )}
                   </div>
                 </div>
 
-                <div className="rounded-2xl border border-slate-200/80 bg-slate-50/75 divide-y divide-slate-200/70">
-                  <div className="px-3.5 py-2.5 flex items-start gap-2.5">
+                <dl className="mt-6 divide-y divide-slate-900/[0.08] border-y border-slate-900/[0.08]">
+                  <div className="py-3.5 flex items-start gap-3.5">
                     <UserIcon
-                      className="w-3.5 h-3.5 text-slate-400 mt-0.5 shrink-0"
+                      className="w-4 h-4 text-slate-400 mt-0.5 shrink-0"
                       aria-hidden="true"
                     />
                     <div className="min-w-0">
-                      <p className="text-[10px] font-medium text-slate-400">
+                      <dt className="text-[11px] font-medium text-slate-400">
                         {t.menu.usernameLabel}
-                      </p>
-                      <p className="text-xs font-medium text-slate-900 mt-0.5 break-words">
+                      </dt>
+                      <dd className="text-[14px] font-medium text-slate-900 mt-0.5 break-words">
                         {info.fullName}
-                      </p>
+                      </dd>
                     </div>
                   </div>
 
                   {info.email && (
-                    <div className="px-3.5 py-2.5 flex items-start gap-2.5">
+                    <div className="py-3.5 flex items-start gap-3.5">
                       <Mail
-                        className="w-3.5 h-3.5 text-slate-400 mt-0.5 shrink-0"
+                        className="w-4 h-4 text-slate-400 mt-0.5 shrink-0"
                         aria-hidden="true"
                       />
                       <div className="min-w-0">
-                        <p className="text-[10px] font-medium text-slate-400">
+                        <dt className="text-[11px] font-medium text-slate-400">
                           {t.menu.googleAccountLabel}
-                        </p>
-                        <p className="text-xs font-medium text-slate-900 mt-0.5 break-all">
+                        </dt>
+                        <dd className="text-[14px] font-medium text-slate-900 mt-0.5 break-all">
                           {info.email}
-                        </p>
+                        </dd>
                       </div>
                     </div>
                   )}
 
-                  <div className="px-3.5 py-2.5 flex items-start gap-2.5">
+                  <div className="py-3.5 flex items-start gap-3.5">
                     <Calendar
-                      className="w-3.5 h-3.5 text-slate-400 mt-0.5 shrink-0"
+                      className="w-4 h-4 text-slate-400 mt-0.5 shrink-0"
                       aria-hidden="true"
                     />
                     <div className="min-w-0">
-                      <p className="text-[10px] font-medium text-slate-400">
+                      <dt className="text-[11px] font-medium text-slate-400">
                         {t.menu.createdAtLabel}
-                      </p>
-                      <p className="text-xs font-medium text-slate-900 mt-0.5">
+                      </dt>
+                      <dd className="text-[14px] font-medium text-slate-900 mt-0.5">
                         {t.menu.accountCreatedOn(info.createdAtFormatted)}
-                      </p>
+                      </dd>
                     </div>
                   </div>
-                </div>
+                </dl>
               </div>
+            </main>
 
-              {/* Bottom Sign Out + small confirmation dialog right above */}
-              <div className="px-5 pt-3 pb-4 border-t border-slate-200/75 relative">
+            {/* Sticky bottom dock: confirmation alert + blue rounded button + sign-out text link */}
+            <footer className="sticky bottom-0 z-20 w-full px-6 pt-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] bg-gradient-to-t from-white via-white/95 to-transparent shrink-0">
+              <div className="max-w-[420px] mx-auto flex flex-col items-center">
                 <AnimatePresence>
                   {confirmSignOut && (
                     <motion.div
@@ -1232,20 +1256,20 @@ export function MobileAccountMenu({
                           : { opacity: 0, y: 6, scale: 0.96 }
                       }
                       transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
-                      className="mb-3 rounded-2xl border border-slate-200/95 bg-white p-3.5 shadow-[0_14px_32px_-10px_rgba(15,23,42,0.22)]"
+                      className="w-full mb-3.5 rounded-2xl border border-slate-200/95 bg-white p-4 shadow-[0_14px_34px_-12px_rgba(15,23,42,0.18)]"
                     >
-                      <p className="text-xs font-medium text-slate-900">
+                      <p className="text-[13px] font-semibold text-slate-900">
                         {t.menu.confirmSignOutTitle}
                       </p>
-                      <p className="text-[11px] text-slate-500 mt-0.5">
+                      <p className="text-xs text-slate-500 mt-1 leading-relaxed">
                         {t.menu.confirmSignOutDescMobile}
                       </p>
 
                       {signOutError && (
-                        <p className="text-[11px] text-rose-600 mt-1.5">{signOutError}</p>
+                        <p className="text-xs text-rose-600 mt-2">{signOutError}</p>
                       )}
 
-                      <div className="mt-3 flex items-center justify-end gap-2">
+                      <div className="mt-3.5 flex items-center justify-end gap-2">
                         <button
                           type="button"
                           disabled={signingOut}
@@ -1253,7 +1277,7 @@ export function MobileAccountMenu({
                             setConfirmSignOut(false);
                             setSignOutError(null);
                           }}
-                          className="px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer disabled:opacity-50"
+                          className="px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer disabled:opacity-50"
                         >
                           {t.common.cancel}
                         </button>
@@ -1261,10 +1285,10 @@ export function MobileAccountMenu({
                           type="button"
                           disabled={signingOut}
                           onClick={() => void handleConfirmSignOut()}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-600 text-white hover:bg-rose-700 transition-colors cursor-pointer disabled:opacity-60"
+                          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-rose-600 text-white hover:bg-rose-700 transition-colors cursor-pointer disabled:opacity-60"
                         >
                           {signingOut && (
-                            <Loader2 className="w-3 h-3 animate-spin" aria-hidden="true" />
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
                           )}
                           {t.common.accept}
                         </button>
@@ -1280,9 +1304,9 @@ export function MobileAccountMenu({
                     setSignOutError(null);
                     onOpenAdvancedSettingsModal();
                   }}
-                  className="block mb-2.5 text-sm font-medium text-blue-600 hover:text-blue-700 transition-colors cursor-pointer"
+                  className="w-full min-h-[46px] inline-flex items-center justify-center rounded-full px-6 py-3 text-[14.5px] font-semibold leading-none bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-blue-600"
                 >
-                  {t.menu.goToAdvancedSettings}
+                  {t.menu.advancedSettings}
                 </button>
 
                 <button
@@ -1291,13 +1315,13 @@ export function MobileAccountMenu({
                     setSignOutError(null);
                     setConfirmSignOut((prev) => !prev);
                   }}
-                  className="text-sm font-medium text-rose-600 hover:text-rose-700 transition-colors cursor-pointer"
+                  className="mt-2 min-h-[40px] px-4 inline-flex items-center justify-center text-[13.5px] font-medium text-rose-600 hover:text-rose-700 transition-colors cursor-pointer focus-visible:outline-none focus-visible:underline"
                 >
                   {t.menu.signOut}
                 </button>
               </div>
-            </motion.div>
-          </div>
+            </footer>
+          </motion.section>
         )}
       </AnimatePresence>
 

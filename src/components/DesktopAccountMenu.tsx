@@ -70,6 +70,7 @@ import {
 import { LanguageSelectorList } from './LanguageSelectorList';
 import { SearchLinkLogo } from './SearchLinkLogo';
 import { downloadServiceTrafficReportPdf } from '../lib/trafficPdfExport';
+import accountRobotBackdropImg from '../assets/images/account_robot_backdrop_1797530998541.webp';
 
 export type DesktopMenuView =
   | 'menu'
@@ -708,7 +709,45 @@ export function DesktopAccountMenu({
           }
           className="hidden lg:flex shrink-0 h-dvh sticky top-0 overflow-hidden z-20 bg-white/95 backdrop-blur-xl border-l border-slate-200/85 shadow-[-18px_0_48px_-18px_rgba(15,23,42,0.24)] flex-col"
         >
-          <div className="w-full min-w-[270px] h-full flex flex-col">
+          <div className="w-full min-w-[270px] h-full flex flex-col relative bg-white">
+            {/* White-studio robot profile backdrop when viewing Google Account */}
+            {view === 'google-account' && (
+              <div
+                aria-hidden="true"
+                className="pointer-events-none select-none absolute inset-x-0 top-0 pt-4 h-[49%] min-h-[265px] max-h-[440px] z-0 overflow-hidden bg-white"
+              >
+                <motion.div
+                  initial={
+                    shouldReduceMotion
+                      ? false
+                      : { opacity: 0, scale: 1.03, y: -6 }
+                  }
+                  animate={{ opacity: 1, scale: 1, y: 0 }}
+                  transition={
+                    shouldReduceMotion
+                      ? { duration: 0 }
+                      : { duration: 0.72, ease: [0.22, 1, 0.36, 1] }
+                  }
+                  className="relative w-full h-full"
+                >
+                  <img
+                    src={accountRobotBackdropImg}
+                    alt=""
+                    aria-hidden="true"
+                    decoding="async"
+                    className="w-full h-full object-contain object-top"
+                  />
+                  <div
+                    className="absolute inset-0"
+                    style={{
+                      background:
+                        'linear-gradient(180deg, rgba(255,255,255,0) 64%, rgba(255,255,255,0.86) 88%, #ffffff 100%)',
+                    }}
+                  />
+                </motion.div>
+              </div>
+            )}
+
             {/* Top bar */}
             {view === 'schema' && selectedSchemaService ? (
               <div className="flex items-center justify-between px-6 pt-5 pb-4 border-b border-slate-200/75 bg-white shrink-0">
@@ -764,7 +803,13 @@ export function DesktopAccountMenu({
                 </div>
               </div>
             ) : (
-              <div className="flex items-center justify-between px-6 pt-5 pb-4 border-b border-slate-200/75 shrink-0">
+              <div
+                className={
+                  view === 'google-account'
+                    ? 'relative z-20 flex items-center justify-between px-6 pt-5 pb-3 shrink-0 bg-gradient-to-b from-white/75 via-white/30 to-transparent'
+                    : 'flex items-center justify-between px-6 pt-5 pb-4 border-b border-slate-200/75 shrink-0'
+                }
+              >
                 <div className="flex items-center gap-2.5 min-w-0">
                   {isExpandedPanelView &&
                     !isDesktopServerTestActive &&
@@ -2047,9 +2092,9 @@ export function DesktopAccountMenu({
                   animate={{ opacity: 1, x: 0 }}
                   exit={shouldReduceMotion ? undefined : { opacity: 0, x: 14 }}
                   transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
-                  className="flex-1 overflow-y-auto px-8 py-7 flex flex-col justify-between"
+                  className="relative z-10 flex-1 overflow-y-auto px-8 xl:px-10 pb-7 flex flex-col justify-between"
                 >
-                  <div className="space-y-6">
+                  <div className="w-full max-w-[520px] mx-auto pt-[clamp(190px,31dvh,280px)]">
                     {/* Profile header */}
                     <div className="flex items-center gap-4">
                       <div className="relative shrink-0 group">
@@ -2079,7 +2124,7 @@ export function DesktopAccountMenu({
                       </div>
 
                       <div className="min-w-0">
-                        <h2 className="text-lg font-semibold tracking-tight text-slate-950 truncate">
+                        <h2 className="text-[1.45rem] font-bold tracking-[-0.025em] leading-tight text-slate-950 truncate">
                           {info.fullName}
                         </h2>
                         {info.email && (
@@ -2090,59 +2135,59 @@ export function DesktopAccountMenu({
                       </div>
                     </div>
 
-                    {/* Account details */}
-                    <div className="rounded-2xl border border-slate-200/85 bg-slate-50/70 divide-y divide-slate-200/75">
-                      <div className="px-4 py-3.5 flex items-start gap-3">
+                    {/* Airy unboxed account details */}
+                    <dl className="mt-6 divide-y divide-slate-900/[0.08] border-y border-slate-900/[0.08]">
+                      <div className="py-3.5 flex items-start gap-3.5">
                         <UserIcon
                           className="w-4 h-4 text-slate-400 mt-0.5 shrink-0"
                           aria-hidden="true"
                         />
                         <div className="min-w-0">
-                          <p className="text-[11px] font-medium text-slate-400">
+                          <dt className="text-[11px] font-medium text-slate-400">
                             {t.menu.usernameLabel}
-                          </p>
-                          <p className="text-sm font-medium text-slate-900 mt-0.5 break-words">
+                          </dt>
+                          <dd className="text-sm font-medium text-slate-900 mt-0.5 break-words">
                             {info.fullName}
-                          </p>
+                          </dd>
                         </div>
                       </div>
 
                       {info.email && (
-                        <div className="px-4 py-3.5 flex items-start gap-3">
+                        <div className="py-3.5 flex items-start gap-3.5">
                           <Mail
                             className="w-4 h-4 text-slate-400 mt-0.5 shrink-0"
                             aria-hidden="true"
                           />
                           <div className="min-w-0">
-                            <p className="text-[11px] font-medium text-slate-400">
+                            <dt className="text-[11px] font-medium text-slate-400">
                               {t.menu.googleAccountLabel}
-                            </p>
-                            <p className="text-sm font-medium text-slate-900 mt-0.5 break-all">
+                            </dt>
+                            <dd className="text-sm font-medium text-slate-900 mt-0.5 break-all">
                               {info.email}
-                            </p>
+                            </dd>
                           </div>
                         </div>
                       )}
 
-                      <div className="px-4 py-3.5 flex items-start gap-3">
+                      <div className="py-3.5 flex items-start gap-3.5">
                         <Calendar
                           className="w-4 h-4 text-slate-400 mt-0.5 shrink-0"
                           aria-hidden="true"
                         />
                         <div className="min-w-0">
-                          <p className="text-[11px] font-medium text-slate-400">
+                          <dt className="text-[11px] font-medium text-slate-400">
                             {t.menu.createdAtLabel}
-                          </p>
-                          <p className="text-sm font-medium text-slate-900 mt-0.5">
+                          </dt>
+                          <dd className="text-sm font-medium text-slate-900 mt-0.5">
                             {t.menu.accountCreatedOn(info.createdAtFormatted)}
-                          </p>
+                          </dd>
                         </div>
                       </div>
-                    </div>
+                    </dl>
                   </div>
 
-                  {/* Bottom Sign-out text action + small confirmation box directly above */}
-                  <div className="relative pt-6 mt-8 border-t border-slate-200/75">
+                  {/* Bottom action dock: confirmation dialog + blue rounded button + centered sign-out text */}
+                  <div className="relative w-full max-w-[400px] mx-auto pt-8 flex flex-col items-center">
                     <AnimatePresence>
                       {confirmSignOut && (
                         <motion.div
@@ -2164,12 +2209,12 @@ export function DesktopAccountMenu({
                               : { opacity: 0, y: 6, scale: 0.97 }
                           }
                           transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
-                          className="mb-3 rounded-2xl border border-slate-200/95 bg-white p-4 shadow-[0_14px_34px_-10px_rgba(15,23,42,0.18)]"
+                          className="w-full mb-3.5 rounded-2xl border border-slate-200/95 bg-white p-4 shadow-[0_14px_34px_-10px_rgba(15,23,42,0.18)]"
                         >
-                          <p className="text-sm font-medium text-slate-900">
+                          <p className="text-sm font-semibold text-slate-900">
                             {t.menu.confirmSignOutTitle}
                           </p>
-                          <p className="text-xs text-slate-500 mt-1">
+                          <p className="text-xs text-slate-500 mt-1 leading-relaxed">
                             {t.menu.confirmSignOutDescDesktop}
                           </p>
 
@@ -2212,9 +2257,9 @@ export function DesktopAccountMenu({
                         setSignOutError(null);
                         onViewChange('advanced-settings');
                       }}
-                      className="block mb-2.5 text-sm font-medium text-blue-600 hover:text-blue-700 transition-colors duration-150 focus-visible:outline-none focus-visible:underline cursor-pointer"
+                      className="w-full min-h-[46px] inline-flex items-center justify-center rounded-full px-6 py-3 text-[14.5px] font-semibold leading-none bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-blue-600"
                     >
-                      {t.menu.goToAdvancedSettings}
+                      {t.menu.advancedSettings}
                     </button>
 
                     <button
@@ -2223,7 +2268,7 @@ export function DesktopAccountMenu({
                         setSignOutError(null);
                         setConfirmSignOut((prev) => !prev);
                       }}
-                      className="text-sm font-medium text-rose-600 hover:text-rose-700 transition-colors duration-150 focus-visible:outline-none focus-visible:underline cursor-pointer"
+                      className="mt-2.5 min-h-[38px] px-4 inline-flex items-center justify-center text-sm font-medium text-rose-600 hover:text-rose-700 transition-colors duration-150 focus-visible:outline-none focus-visible:underline cursor-pointer"
                     >
                       {t.menu.signOut}
                     </button>
