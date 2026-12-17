@@ -1,4 +1,5 @@
 import type { LegalDocId } from '../components/LegalDocumentPage';
+import type { PlanCardId } from '../components/PlanCard';
 
 export const PRIVACY_POLICY_PATH = '/politicas-de-privacidad';
 export const TERMS_AND_CONDITIONS_PATH = '/terminos-y-condiciones';
@@ -24,6 +25,13 @@ export const PLAN_PRO_DOC_PATH = '/documentacion-plan-pro';
 export const PLAN_PRO_MAX_DOC_PATH = '/documentacion-plan-pro-max';
 export const IMAGE_BANK_PATH = '/banco-publico';
 export const PLANS_PATH = '/planes';
+export const PLAN_DETAIL_PATHS: Record<PlanCardId, string> = {
+  free: '/planes/gratuito',
+  plus: '/planes/plus',
+  plusMax: '/planes/plus-max',
+  pro: '/planes/pro',
+  proMax: '/planes/pro-max',
+};
 export const DASHBOARD_PATH = '/dashboard';
 
 export const LOGIN_PATH = '/login';
@@ -56,6 +64,7 @@ export type AppRoute =
   | { kind: 'api-endpoint'; slug: string }
   | { kind: 'login' }
   | { kind: 'plans' }
+  | { kind: 'plan-detail'; planId: PlanCardId }
   | { kind: 'image-bank' }
   | { kind: 'doc'; docId: LegalDocId }
   | { kind: 'notifications' }
@@ -336,6 +345,46 @@ const PLANS_ALIASES = new Set([
   '/planos-search-link',
 ]);
 
+const PLAN_DETAIL_ALIAS_MAP: Record<string, PlanCardId> = {
+  '/planes/gratuito': 'free',
+  '/planes/gratis': 'free',
+  '/planes/free': 'free',
+  '/plan/gratuito': 'free',
+  '/plan/free': 'free',
+  '/plans/free': 'free',
+  '/planos/gratuito': 'free',
+
+  '/planes/plus': 'plus',
+  '/plan/plus': 'plus',
+  '/plans/plus': 'plus',
+  '/planos/plus': 'plus',
+
+  '/planes/plus-max': 'plusMax',
+  '/planes/plus+': 'plusMax',
+  '/planes/plus-plus': 'plusMax',
+  '/plan/plus-max': 'plusMax',
+  '/plan/plus+': 'plusMax',
+  '/plans/plus-max': 'plusMax',
+  '/plans/plus+': 'plusMax',
+  '/planos/plus-max': 'plusMax',
+  '/planos/plus+': 'plusMax',
+
+  '/planes/pro': 'pro',
+  '/plan/pro': 'pro',
+  '/plans/pro': 'pro',
+  '/planos/pro': 'pro',
+
+  '/planes/pro-max': 'proMax',
+  '/planes/pro+': 'proMax',
+  '/planes/pro-plus': 'proMax',
+  '/plan/pro-max': 'proMax',
+  '/plan/pro+': 'proMax',
+  '/plans/pro-max': 'proMax',
+  '/plans/pro+': 'proMax',
+  '/planos/pro-max': 'proMax',
+  '/planos/pro+': 'proMax',
+};
+
 export function normalizePathname(pathname: string): string {
   const trimmed = pathname.replace(/\/+$/, '').replace(/%2b/gi, '+');
   return trimmed ? trimmed.toLowerCase() : '/';
@@ -347,6 +396,16 @@ export function isImageBankPathname(pathname: string): boolean {
 
 export function resolvePlansRouteFromPathname(pathname: string): boolean {
   return PLANS_ALIASES.has(normalizePathname(pathname));
+}
+
+export function resolvePlanDetailRouteFromPathname(
+  pathname: string,
+): PlanCardId | null {
+  return PLAN_DETAIL_ALIAS_MAP[normalizePathname(pathname)] ?? null;
+}
+
+export function getCanonicalPlanDetailPath(planId: PlanCardId): string {
+  return PLAN_DETAIL_PATHS[planId];
 }
 
 export function isAuthCallbackPathname(pathname: string): boolean {
@@ -474,6 +533,9 @@ export function parseAppRoute(pathname: string): AppRoute {
   const docId = resolveLegalDocRouteFromPathname(normalized);
   if (docId) return { kind: 'doc', docId };
 
+  const planDetailId = resolvePlanDetailRouteFromPathname(normalized);
+  if (planDetailId) return { kind: 'plan-detail', planId: planDetailId };
+
   if (PLANS_ALIASES.has(normalized)) return { kind: 'plans' };
   if (normalized === DASHBOARD_PATH) return { kind: 'dashboard' };
   if (normalized === LOGIN_PATH) return { kind: 'login' };
@@ -587,6 +649,8 @@ export function buildAppRoutePath(route: AppRoute): string {
       return LOGIN_PATH;
     case 'plans':
       return PLANS_PATH;
+    case 'plan-detail':
+      return getCanonicalPlanDetailPath(route.planId);
     case 'image-bank':
       return IMAGE_BANK_PATH;
     case 'doc':

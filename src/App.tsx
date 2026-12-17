@@ -39,6 +39,8 @@ const LazyPlansSection = lazy(() =>
   })),
 );
 import { PlanesPage } from './components/PlanesPage';
+import { PlanDetailPage } from './components/PlanDetailPage';
+import type { PlanCardId } from './components/PlanCard';
 import { PageCloudLoader, type PageCloudLoaderPlacement } from './components/PageCloudLoader';
 import { HttpStatusView } from './components/HttpStatusView';
 import { BrowserEndpointJsonView } from './components/BrowserEndpointJsonView';
@@ -52,12 +54,14 @@ import {
   type AppRoute,
   type TrafficFilterPeriod,
   buildAppRoutePath,
+  getCanonicalPlanDetailPath,
   isAuthCallbackPathname,
   isImageBankPathname,
   isProtectedAppRoute,
   normalizePathname,
   parseAppRoute,
   resolveLegalDocRouteFromPathname,
+  resolvePlanDetailRouteFromPathname,
   resolvePlansRouteFromPathname,
 } from './lib/appRoutes';
 import { syncClientRouteSeo } from './lib/clientSeoSync';
@@ -243,6 +247,9 @@ export default function App() {
     initialRoute.kind === 'doc' ? initialRoute.docId : null,
   );
   const [isPlansRoute, setIsPlansRoute] = useState(initialRoute.kind === 'plans');
+  const [activePlanDetailId, setActivePlanDetailId] = useState<PlanCardId | null>(
+    initialRoute.kind === 'plan-detail' ? initialRoute.planId : null,
+  );
   const [isDashboardRoute, setIsDashboardRoute] = useState<boolean>(() =>
     shouldShowLandingDashboard({
       routeKind: initialRoute.kind,
@@ -571,6 +578,7 @@ export default function App() {
   const objectUrlsRef = useRef<string[]>([]);
   const docReturnToAuthRef = useRef(false);
   const docReturnToPlansRef = useRef(false);
+  const docReturnToPlanDetailRef = useRef<PlanCardId | null>(null);
   const docReturnToDashboardRef = useRef(false);
   const plansReturnToDashboardRef = useRef(false);
   const authReturnToDashboardRef = useRef(
@@ -2764,6 +2772,7 @@ export default function App() {
       setIsImageBankSavedView(false);
       setActiveChatServiceId(null);
       setIsPlansRoute(false);
+      setActivePlanDetailId(null);
       setIsDashboardRoute(false);
       setActiveDocRoute(null);
       setBrowserEndpointPayload(null);
@@ -2785,6 +2794,7 @@ export default function App() {
       setIsImageBankSavedView(false);
       setActiveChatServiceId(null);
       setIsPlansRoute(false);
+      setActivePlanDetailId(null);
       setIsDashboardRoute(false);
       setActiveDocRoute(route.docId);
       return;
@@ -2808,11 +2818,34 @@ export default function App() {
       setIsImageBankSavedView(false);
       setActiveChatServiceId(null);
       setIsDashboardRoute(false);
+      setActivePlanDetailId(null);
       setIsPlansRoute(true);
       return;
     }
 
+    if (route.kind === 'plan-detail') {
+      setIsAuthOpen(false);
+      setIsDesktopMenuOpen(false);
+      setDesktopMenuView('menu');
+      setIsMobileMenuOpen(false);
+      setIsMobileNotificationsOpen(false);
+      setIsMobileQuotaOpen(false);
+      setIsMobileAccountModalOpen(false);
+      setIsMobileLanguageModalOpen(false);
+      setIsMobileConnectServerOpen(false);
+      setIsMobileAdvancedSettingsOpen(false);
+      setIsMobilePanelOpen(false);
+      setIsImageBankOpen(false);
+      setIsImageBankSavedView(false);
+      setActiveChatServiceId(null);
+      setIsDashboardRoute(false);
+      setIsPlansRoute(false);
+      setActivePlanDetailId(route.planId);
+      return;
+    }
+
     setIsPlansRoute(false);
+    setActivePlanDetailId(null);
 
     if (route.kind === 'dashboard') {
       if (authUserRef.current) {
@@ -3833,7 +3866,18 @@ export default function App() {
     const returnDashboard = authReturnToDashboardRef.current;
     authReturnToDashboardRef.current = false;
     if (typeof window !== 'undefined' && normalizePathname(window.location.pathname) === LOGIN_PATH) {
-      window.history.replaceState(null, '', returnDashboard ? DASHBOARD_PATH : '/');
+      const targetPath = activePlanDetailId
+        ? getCanonicalPlanDetailPath(activePlanDetailId)
+        : isPlansRoute
+          ? PLANS_PATH
+          : returnDashboard
+            ? DASHBOARD_PATH
+            : '/';
+      window.history.replaceState(null, '', targetPath);
+    }
+    if (activePlanDetailId || isPlansRoute) {
+      setIsDashboardRoute(false);
+      return;
     }
     setIsDashboardRoute(
       shouldShowLandingDashboard({
@@ -3848,10 +3892,17 @@ export default function App() {
     docId: LegalDocId,
     options?:
       | boolean
-      | { fromAuth?: boolean; fromPlans?: boolean; fromDashboard?: boolean },
+      | {
+          fromAuth?: boolean;
+          fromPlans?: boolean;
+          fromPlanDetail?: PlanCardId | null;
+          fromDashboard?: boolean;
+        },
   ) => {
     const fromAuth = typeof options === 'boolean' ? options : Boolean(options?.fromAuth);
     const fromPlans = typeof options === 'object' ? Boolean(options?.fromPlans) : false;
+    const fromPlanDetail =
+      typeof options === 'object' ? (options?.fromPlanDetail ?? null) : null;
     const isExplicitDashboardPath =
       typeof window !== 'undefined' &&
       normalizePathname(window.location.pathname) === DASHBOARD_PATH;
@@ -3865,18 +3916,20 @@ export default function App() {
       setIsMobileMenuOpen(false);
       docReturnToAuthRef.current = fromAuth;
       docReturnToPlansRef.current = fromPlans;
+      docReturnToPlanDetailRef.current = fromPlanDetail;
       docReturnToDashboardRef.current = fromDashboard;
       if (!fromAuth) {
         setIsAuthOpen(false);
       }
       setIsPlansRoute(false);
+      setActivePlanDetailId(null);
       const targetPath = buildAppRoutePath({ kind: 'doc', docId });
       if (
         typeof window !== 'undefined' &&
         resolveLegalDocRouteFromPathname(window.location.pathname) !== docId
       ) {
         window.history.pushState(
-          { docRoute: docId, fromAuth, fromPlans, fromDashboard },
+          { docRoute: docId, fromAuth, fromPlans, fromPlanDetail, fromDashboard },
           '',
           targetPath,
         );
@@ -3888,11 +3941,24 @@ export default function App() {
   const closeDocumentationRoute = () => {
     const returnToAuth = docReturnToAuthRef.current && !authUserRef.current;
     const returnToPlans = docReturnToPlansRef.current;
+    const returnToPlanDetail = docReturnToPlanDetailRef.current;
     const returnToDashboard = docReturnToDashboardRef.current;
     docReturnToAuthRef.current = false;
     docReturnToPlansRef.current = false;
+    docReturnToPlanDetailRef.current = null;
     docReturnToDashboardRef.current = false;
     setActiveDocRoute(null);
+    if (returnToPlanDetail) {
+      const targetPath = getCanonicalPlanDetailPath(returnToPlanDetail);
+      if (
+        typeof window !== 'undefined' &&
+        resolvePlanDetailRouteFromPathname(window.location.pathname) !== returnToPlanDetail
+      ) {
+        window.history.pushState({ planDetailRoute: returnToPlanDetail }, '', targetPath);
+      }
+      setActivePlanDetailId(returnToPlanDetail);
+      return;
+    }
     if (returnToPlans) {
       if (
         typeof window !== 'undefined' &&
@@ -3937,9 +4003,11 @@ export default function App() {
       setIsAuthOpen(false);
       docReturnToAuthRef.current = false;
       docReturnToPlansRef.current = false;
+      docReturnToPlanDetailRef.current = null;
       docReturnToDashboardRef.current = false;
       plansReturnToDashboardRef.current = fromDashboard;
       setActiveDocRoute(null);
+      setActivePlanDetailId(null);
       if (
         typeof window !== 'undefined' &&
         !resolvePlansRouteFromPathname(window.location.pathname)
@@ -3954,6 +4022,7 @@ export default function App() {
     const returnToDashboard = plansReturnToDashboardRef.current;
     plansReturnToDashboardRef.current = false;
     setIsPlansRoute(false);
+    setActivePlanDetailId(null);
     if (
       typeof window !== 'undefined' &&
       resolvePlansRouteFromPathname(window.location.pathname)
@@ -3967,6 +4036,52 @@ export default function App() {
         hasBrowserAccountFlag: hasCreatedAccountInBrowser(),
       }),
     );
+  };
+
+  const openPlanDetailRoute = (planId: PlanCardId) => {
+    const isExplicitDashboardPath =
+      typeof window !== 'undefined' &&
+      normalizePathname(window.location.pathname) === DASHBOARD_PATH;
+    triggerBriefInterfaceLoader(() => {
+      setIsDesktopMenuOpen(false);
+      setDesktopMenuView('menu');
+      setIsMobileMenuOpen(false);
+      setIsAuthOpen(false);
+      docReturnToAuthRef.current = false;
+      docReturnToPlansRef.current = false;
+      docReturnToPlanDetailRef.current = null;
+      docReturnToDashboardRef.current = false;
+      if (isExplicitDashboardPath) {
+        plansReturnToDashboardRef.current = true;
+      }
+      setActiveDocRoute(null);
+      setIsPlansRoute(false);
+      const targetPath = getCanonicalPlanDetailPath(planId);
+      if (
+        typeof window !== 'undefined' &&
+        resolvePlanDetailRouteFromPathname(window.location.pathname) !== planId
+      ) {
+        window.history.pushState({ planDetailRoute: planId }, '', targetPath);
+      }
+      setActivePlanDetailId(planId);
+    });
+  };
+
+  const closePlanDetailRoute = () => {
+    triggerBriefInterfaceLoader(() => {
+      docReturnToAuthRef.current = false;
+      docReturnToPlansRef.current = false;
+      docReturnToPlanDetailRef.current = null;
+      setActiveDocRoute(null);
+      setActivePlanDetailId(null);
+      if (
+        typeof window !== 'undefined' &&
+        !resolvePlansRouteFromPathname(window.location.pathname)
+      ) {
+        window.history.pushState({ plansRoute: true }, '', PLANS_PATH);
+      }
+      setIsPlansRoute(true);
+    });
   };
 
   useEffect(() => {
@@ -4290,6 +4405,16 @@ export default function App() {
       if (nextRoute.kind === 'plans') {
         triggerBriefInterfaceLoader(() => {
           docReturnToPlansRef.current = false;
+          docReturnToPlanDetailRef.current = null;
+          applyRouteToState(nextRoute);
+        });
+        return;
+      }
+
+      if (nextRoute.kind === 'plan-detail') {
+        triggerBriefInterfaceLoader(() => {
+          docReturnToPlansRef.current = false;
+          docReturnToPlanDetailRef.current = null;
           applyRouteToState(nextRoute);
         });
         return;
@@ -5941,6 +6066,8 @@ export default function App() {
       effectivePath = window.location.pathname;
     } else if (activeDocRoute) {
       effectivePath = buildAppRoutePath({ kind: 'doc', docId: activeDocRoute });
+    } else if (activePlanDetailId) {
+      effectivePath = getCanonicalPlanDetailPath(activePlanDetailId);
     } else if (isPlansRoute) {
       effectivePath = PLANS_PATH;
     } else if (isImageBankOpen) {
@@ -5952,10 +6079,11 @@ export default function App() {
     }
 
     syncClientRouteSeo(effectivePath, {
-      preserveTitle: Boolean(activeDocRoute || isPlansRoute),
+      preserveTitle: Boolean(activeDocRoute || isPlansRoute || activePlanDetailId),
     });
   }, [
     activeDocRoute,
+    activePlanDetailId,
     authUser,
     browserEndpointPayload,
     httpStatusPage,
@@ -5994,6 +6122,7 @@ export default function App() {
             openDocumentationRoute(nextDocId, {
               fromAuth: docReturnToAuthRef.current,
               fromPlans: docReturnToPlansRef.current,
+              fromPlanDetail: docReturnToPlanDetailRef.current,
               fromDashboard: docReturnToDashboardRef.current,
             })
           }
@@ -6006,13 +6135,35 @@ export default function App() {
             openDocumentationRoute(nextDocId, {
               fromAuth: docReturnToAuthRef.current,
               fromPlans: docReturnToPlansRef.current,
+              fromPlanDetail: docReturnToPlanDetailRef.current,
               fromDashboard: docReturnToDashboardRef.current,
             })
           }
         />
+      ) : activePlanDetailId ? (
+        <PlanDetailPage
+          planId={activePlanDetailId}
+          onBackToPlans={closePlanDetailRoute}
+          onOpenDocumentation={(docId) =>
+            openDocumentationRoute(docId, {
+              fromPlanDetail: activePlanDetailId,
+              fromDashboard: plansReturnToDashboardRef.current,
+            })
+          }
+          isAuthenticated={Boolean(authUser)}
+          currentPlanTier={accountPlanTier}
+          onRequireAuth={openAuthFlow}
+          onBillingUpdated={async () => {
+            if (authUserRef.current) {
+              await syncAccountWorkspaceFromServer(authUserRef.current);
+              void pullAndIngestServerNotifications(authUserRef.current.id, tRef.current);
+            }
+          }}
+        />
       ) : isPlansRoute ? (
         <PlanesPage
           onClose={closePlansRoute}
+          onOpenPlanDetail={openPlanDetailRoute}
           onOpenDocumentation={(docId) =>
             openDocumentationRoute(docId, {
               fromPlans: true,
@@ -7086,6 +7237,7 @@ export default function App() {
             <Suspense fallback={null}>
               <LazyPlansSection
                 visible
+                onOpenPlanDetail={openPlanDetailRoute}
                 onOpenDocumentation={(docId) => openDocumentationRoute(docId)}
                 isAuthenticated={Boolean(authUser)}
                 currentPlanTier={accountPlanTier}

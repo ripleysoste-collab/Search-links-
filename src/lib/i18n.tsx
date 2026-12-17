@@ -901,6 +901,9 @@ export interface TranslationDictionary {
     scrollNextAria: string;
     docsSectionAria: string;
     subscriptionsDocLabel: string;
+    backToPlansLabel: string;
+    planDetailsAria: string;
+    viewPlanSpecsDoc: string;
     planDocLabels: {
       free: string;
       plus: string;
@@ -2098,6 +2101,9 @@ const ES_DICTIONARY: TranslationDictionary = {
     scrollNextAria: 'Ver siguientes planes',
     docsSectionAria: 'Documentación de suscripciones y planes',
     subscriptionsDocLabel: 'Documentación de suscripciones',
+    backToPlansLabel: 'Volver a planes',
+    planDetailsAria: 'Detalles del plan',
+    viewPlanSpecsDoc: 'Ver documentación técnica de este plan',
     planDocLabels: {
       free: 'Documentación de plan gratuito',
       plus: 'Documentación de plan Plus',
@@ -3506,6 +3512,9 @@ const EN_DICTIONARY: TranslationDictionary = {
     scrollNextAria: 'Next plans',
     docsSectionAria: 'Subscriptions and plan documentation',
     subscriptionsDocLabel: 'Subscriptions documentation',
+    backToPlansLabel: 'Back to plans',
+    planDetailsAria: 'Plan details',
+    viewPlanSpecsDoc: 'View technical plan documentation',
     planDocLabels: {
       free: 'Free plan documentation',
       plus: 'Plus plan documentation',
@@ -4916,6 +4925,9 @@ const PT_DICTIONARY: TranslationDictionary = {
     scrollNextAria: 'Ver próximos planos',
     docsSectionAria: 'Documentação de assinaturas e planos',
     subscriptionsDocLabel: 'Documentação de assinaturas',
+    backToPlansLabel: 'Voltar aos planos',
+    planDetailsAria: 'Detalhes do plano',
+    viewPlanSpecsDoc: 'Ver documentação técnica deste plano',
     planDocLabels: {
       free: 'Documentação do plano gratuito',
       plus: 'Documentação de plano Plus',

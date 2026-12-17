@@ -7,12 +7,13 @@ import {
   getLocalizedPlanName,
   usePlanCheckout,
 } from '../lib/usePlanCheckout';
-import { PlanCard, usePlanCatalog } from './PlanCard';
+import { PlanCard, usePlanCatalog, type PlanCardId } from './PlanCard';
 import type { LegalDocId } from './LegalDocumentPage';
 import { SearchLinkLogo } from './SearchLinkLogo';
 
 interface PlanesPageProps {
   onClose: () => void;
+  onOpenPlanDetail?: (planId: PlanCardId) => void;
   onOpenDocumentation: (docId: LegalDocId) => void;
   isAuthenticated?: boolean;
   currentPlanTier?: PlanTier;
@@ -28,6 +29,7 @@ const LOCALE_SHORT_LABELS: Array<{ code: SupportedLocale; label: string }> = [
 
 export function PlanesPage({
   onClose,
+  onOpenPlanDetail,
   onOpenDocumentation,
   isAuthenticated = false,
   currentPlanTier = 'free',
@@ -551,9 +553,13 @@ export function PlanesPage({
                   feedbackTone={
                     feedback?.planId === plan.id ? feedback.tone : 'info'
                   }
-                  onSelect={(planId, planName) =>
-                    void handleSelectPlan(planId, planName)
-                  }
+                  onSelect={(planId, planName) => {
+                    if (onOpenPlanDetail) {
+                      onOpenPlanDetail(planId);
+                    } else {
+                      void handleSelectPlan(planId, planName);
+                    }
+                  }}
                   className="w-[calc(100vw-88px)] min-w-[260px] max-w-[308px] sm:w-[300px] lg:w-[328px] xl:w-[348px] shrink-0 snap-start"
                 />
               );

@@ -8,11 +8,12 @@ import {
   getLocalizedPlanName,
   usePlanCheckout,
 } from '../lib/usePlanCheckout';
-import { PlanCard, usePlanCatalog } from './PlanCard';
+import { PlanCard, usePlanCatalog, type PlanCardId } from './PlanCard';
 import type { LegalDocId } from './LegalDocumentPage';
 
 interface PlansSectionProps {
   visible: boolean;
+  onOpenPlanDetail?: (planId: PlanCardId) => void;
   onOpenDocumentation: (docId: LegalDocId) => void;
   isAuthenticated?: boolean;
   currentPlanTier?: PlanTier;
@@ -22,6 +23,7 @@ interface PlansSectionProps {
 
 export function PlansSection({
   visible,
+  onOpenPlanDetail,
   onOpenDocumentation,
   isAuthenticated = false,
   currentPlanTier = 'free',
@@ -168,9 +170,13 @@ export function PlansSection({
                   feedbackTone={
                     feedback?.planId === plan.id ? feedback.tone : 'info'
                   }
-                  onSelect={(planId, planName) =>
-                    void handleSelectPlan(planId, planName)
-                  }
+                  onSelect={(planId, planName) => {
+                    if (onOpenPlanDetail) {
+                      onOpenPlanDetail(planId);
+                    } else {
+                      void handleSelectPlan(planId, planName);
+                    }
+                  }}
                   className="w-[330px] xl:w-[355px] shrink-0 snap-start lg:shadow-[0_22px_54px_-12px_rgba(0,0,0,0.45)]"
                 />
               );

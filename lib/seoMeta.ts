@@ -353,6 +353,56 @@ const ROUTE_DOC_META: Record<string, RouteSeoMeta> = {
     ogImageAlt: OG_IMAGES.plans.alt,
     robots: 'index, follow',
   },
+  '/planes/gratuito': {
+    title: 'Free Plan ($0/mo) — BotVex API',
+    description:
+      'Start free with BotVex API ($0/mo): 20 catalog WebP images, 3 active REST services, 1,000 monthly API requests, and 5 daily AI catalog queries.',
+    keywords: ['BotVex API Free plan', 'free catalog API $0/mo'],
+    canonicalPath: '/planes/gratuito',
+    ogImagePath: OG_IMAGES.plans.path,
+    ogImageAlt: OG_IMAGES.plans.alt,
+    robots: 'index, follow',
+  },
+  '/planes/plus': {
+    title: 'Plus Plan ($9/mo) — BotVex API',
+    description:
+      'Upgrade to BotVex API Plus ($9/mo): 80 WebP images, 5 active APIs, 8,000 monthly requests, 12 AI edits/mo, and full server sync.',
+    keywords: ['BotVex API Plus plan', '$9 product catalog API'],
+    canonicalPath: '/planes/plus',
+    ogImagePath: OG_IMAGES.plans.path,
+    ogImageAlt: OG_IMAGES.plans.alt,
+    robots: 'index, follow',
+  },
+  '/planes/plus-max': {
+    title: 'Plus+ Plan ($15/mo) — BotVex API',
+    description:
+      'Scale with BotVex API Plus+ ($15/mo): 160 WebP images, 10 active APIs, 25,000 monthly requests, 30 AI edits/mo, and 50 daily AI queries.',
+    keywords: ['BotVex API Plus+ plan', '$15 product catalog API'],
+    canonicalPath: '/planes/plus-max',
+    ogImagePath: OG_IMAGES.plans.path,
+    ogImageAlt: OG_IMAGES.plans.alt,
+    robots: 'index, follow',
+  },
+  '/planes/pro': {
+    title: 'Pro Plan ($29/mo) — BotVex API',
+    description:
+      'Production performance with BotVex API Pro ($29/mo): 350 WebP images, 20 active APIs, 75,000 monthly requests, and 40 req/s anti-burst.',
+    keywords: ['BotVex API Pro plan', '$29 product catalog API'],
+    canonicalPath: '/planes/pro',
+    ogImagePath: OG_IMAGES.plans.path,
+    ogImageAlt: OG_IMAGES.plans.alt,
+    robots: 'index, follow',
+  },
+  '/planes/pro-max': {
+    title: 'Pro+ Plan ($49/mo) — BotVex API',
+    description:
+      'Maximum agency capacity with BotVex API Pro+ ($49/mo): 600 WebP images, 50 active APIs, 150,000 monthly requests, and 250 daily AI queries.',
+    keywords: ['BotVex API Pro+ plan', '$49 agency catalog API'],
+    canonicalPath: '/planes/pro-max',
+    ogImagePath: OG_IMAGES.plans.path,
+    ogImageAlt: OG_IMAGES.plans.alt,
+    robots: 'index, follow',
+  },
 };
 
 const ALIAS_TO_CANONICAL_PATH: Record<string, string> = {
@@ -535,6 +585,39 @@ const ALIAS_TO_CANONICAL_PATH: Record<string, string> = {
   '/fale-conosco': '/contactanos',
   '/suporte': '/contactanos',
   '/ajuda': '/contactanos',
+
+  '/planes/gratis': '/planes/gratuito',
+  '/planes/free': '/planes/gratuito',
+  '/plan/gratuito': '/planes/gratuito',
+  '/plan/free': '/planes/gratuito',
+  '/plans/free': '/planes/gratuito',
+  '/planos/gratuito': '/planes/gratuito',
+
+  '/plan/plus': '/planes/plus',
+  '/plans/plus': '/planes/plus',
+  '/planos/plus': '/planes/plus',
+
+  '/planes/plus+': '/planes/plus-max',
+  '/planes/plus-plus': '/planes/plus-max',
+  '/plan/plus-max': '/planes/plus-max',
+  '/plan/plus+': '/planes/plus-max',
+  '/plans/plus-max': '/planes/plus-max',
+  '/plans/plus+': '/planes/plus-max',
+  '/planos/plus-max': '/planes/plus-max',
+  '/planos/plus+': '/planes/plus-max',
+
+  '/plan/pro': '/planes/pro',
+  '/plans/pro': '/planes/pro',
+  '/planos/pro': '/planes/pro',
+
+  '/planes/pro+': '/planes/pro-max',
+  '/planes/pro-plus': '/planes/pro-max',
+  '/plan/pro-max': '/planes/pro-max',
+  '/plan/pro+': '/planes/pro-max',
+  '/plans/pro-max': '/planes/pro-max',
+  '/plans/pro+': '/planes/pro-max',
+  '/planos/pro-max': '/planes/pro-max',
+  '/planos/pro+': '/planes/pro-max',
 };
 
 const PLANS_ALIASES = new Set([
