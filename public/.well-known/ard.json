@@ -1,0 +1,60 @@
+{
+  "specVersion": "1.0",
+  "host": {
+    "displayName": "BotVex API by Search Link Core",
+    "url": "https://www.botvexapi.com"
+  },
+  "entries": [
+    {
+      "identifier": "urn:air:www.botvexapi.com:documentation:llms",
+      "displayName": "BotVex API Documentation & Plans Index",
+      "description": "Structured Markdown overview and canonical navigation links for BotVex API visual catalog extraction, three-agent vision indexing, WebP edge delivery, traffic controls, Agency Mode, and Creem billing.",
+      "type": "text/markdown",
+      "url": "https://www.botvexapi.com/llms.txt",
+      "representativeQueries": [
+        "How does BotVex API convert a Shopify or WooCommerce store URL into a WebP JSON catalog API?",
+        "Compare BotVex API pricing plans, request quotas, and Creem billing documentation",
+        "How to connect BotVex API to WhatsApp, Instagram, Telegram, n8n, or Make workflows"
+      ],
+      "trustManifest": {
+        "identity": "https://www.botvexapi.com",
+        "identityType": "https"
+      }
+    },
+    {
+      "identifier": "urn:air:www.botvexapi.com:openapi:catalog-search",
+      "displayName": "BotVex API Visual Catalog REST Contract",
+      "description": "OpenAPI 3.1.0 specification for querying Search Link Core visual product catalogs with normalized titles, categories, descriptions, and fast WebP image URLs.",
+      "type": "application/openapi+json",
+      "data": {
+        "openapi": "3.1.0",
+        "info": {
+          "title": "BotVex API (Search Link Core)",
+          "version": "1.0.0",
+          "description": "Authenticated REST JSON endpoints returning structured e-commerce product cards and WebP media URLs for conversational bots and workflow automation."
+        },
+        "servers": [
+          {
+            "url": "https://www.botvexapi.com"
+          }
+        ],
+        "paths": {
+          "/api/v1/services/{serviceId}/catalog": {
+            "get": {
+              "operationId": "searchCatalogProducts",
+              "summary": "Search structured WebP product catalog items for a published BotVex API service"
+            }
+          }
+        }
+      },
+      "representativeQueries": [
+        "Query structured e-commerce products and WebP image URLs via REST JSON API",
+        "OpenAPI 3.1.0 schema specification for BotVex API conversational commerce bots"
+      ],
+      "trustManifest": {
+        "identity": "https://www.botvexapi.com",
+        "identityType": "https"
+      }
+    }
+  ]
+}

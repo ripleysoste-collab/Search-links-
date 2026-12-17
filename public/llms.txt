@@ -1,0 +1,32 @@
+# BotVex API
+
+> BotVex API (by Search Link Core) converts any e-commerce store URL or product batch into fast, structured REST JSON and edge WebP visual catalog APIs built for AI agents, WhatsApp, Instagram, Telegram, Messenger, Discord, n8n, and Make.
+
+BotVex API automates storefront discovery, runs a three-agent AI vision pipeline to normalize product titles, categories, and descriptions, re-compresses media into lightweight WebP assets, and delivers authenticated OpenAPI 3.1.0 endpoints with traffic controls and Agency Mode.
+
+## Core Documentation
+
+- [Implementation Manual (No-Code & API)](https://www.botvexapi.com/manual-de-implementacion): Connect BotVex API JSON endpoints to WhatsApp bots, ManyChat, n8n, Make, ChatGPT Actions, and custom servers.
+- [Catalog Extraction & URLs](https://www.botvexapi.com/documentacion-extraccion-de-catalogo): Automated product discovery and indexing from Shopify, WooCommerce, and custom store links.
+- [AI Image Editing Docs](https://www.botvexapi.com/documentacion-edicion-de-imagenes): Express single-image enhancement and automatic WebP compression without breaking live endpoint URLs.
+- [Traffic & Security Controls](https://www.botvexapi.com/documentacion-trafico): Protect API endpoints with request quotas, IP filters, suspension toggles, and rotating secret keys.
+- [Agency & Developer Mode](https://www.botvexapi.com/modo-agencia): Provision and manage isolated client store workspaces from a single developer account.
+- [Agency Mode Practical Guide](https://www.botvexapi.com/cosas-a-tener-en-cuenta-modo-agencia): Operational guidelines and deployment considerations for agency teams.
+
+## Plans & Billing
+
+- [Compare Plans & Quotas](https://www.botvexapi.com/planes): Compare Free ($0/mo), Plus, Plus+, Pro, and Pro+ tiers, monthly request limits, and storage allowances.
+- [Subscriptions Documentation](https://www.botvexapi.com/documentacion-suscripciones): Details on billing cycles, upgrades, renewals, and usage limits.
+- [Customer & Payments Documentation](https://www.botvexapi.com/documentacion-pagos-y-clientes): Checkout flow, invoicing, and payment processing via Creem (Merchant of Record).
+- [Refund Policy](https://www.botvexapi.com/politicas-de-reembolso): Cancellation and refund rules for BotVex API subscriptions.
+
+## Company & Legal
+
+- [Search Link Core (Company)](https://www.botvexapi.com/search-link-core): Company profile and platform ownership by Search Link Core.
+- [Contact Us & Support](https://www.botvexapi.com/contactanos): Technical support channels and customer assistance.
+- [Privacy & Usage Policy](https://www.botvexapi.com/politicas-de-privacidad): How BotVex API processes, stores, and protects customer and catalog data.
+- [Terms & Conditions](https://www.botvexapi.com/terminos-y-condiciones): Service agreement and acceptable API usage guidelines.
+
+## Agentic Discovery
+
+- [ARD Manifest](https://www.botvexapi.com/.well-known/ard.json): Agentic Resource Discovery (ARD) JSON manifest describing BotVex API agentic resources.

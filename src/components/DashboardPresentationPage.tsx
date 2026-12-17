@@ -176,7 +176,7 @@ function MiniProductThumb({ src, alt, title, price, dark = false }: MiniThumbPro
         </p>
         <p
           className={`text-[8px] tabular-nums leading-tight ${
-            dark ? 'text-[#949BA4]' : 'text-slate-500'
+            dark ? 'text-[#B5BAC1]' : 'text-slate-600'
           }`}
         >
           {price}
@@ -390,11 +390,11 @@ function StaticChatFanCard({
       case 'whatsapp':
         return 'self-end rounded-xl rounded-tr-xs bg-[#D9FDD3] text-[#111B21] shadow-[0_1px_1px_rgba(15,23,42,0.12)]';
       case 'instagram':
-        return 'self-end rounded-2xl rounded-br-xs bg-gradient-to-br from-[#6D28D9] via-[#C026D3] to-[#EC4899] text-white';
+        return 'self-end rounded-2xl rounded-br-xs bg-[#7E22CE] bg-gradient-to-br from-[#5B21B6] via-[#9D174D] to-[#BE185D] text-white';
       case 'telegram':
         return 'self-end rounded-xl rounded-br-xs bg-[#EEFFDE] text-slate-900 shadow-[0_1px_1px_rgba(15,23,42,0.12)]';
       case 'messenger':
-        return 'self-end rounded-2xl rounded-br-xs bg-[#0084FF] text-white';
+        return 'self-end rounded-2xl rounded-br-xs bg-[#0062CC] text-white';
       case 'discord':
         return 'self-stretch rounded-lg bg-[#383A40] border border-white/[0.06] text-[#DBDEE1]';
     }
@@ -417,6 +417,7 @@ function StaticChatFanCard({
 
   return (
     <motion.div
+      role="group"
       aria-label={`${card.label} visual catalog preview`}
       initial={false}
       animate={{ opacity: 1, y: 0 }}
@@ -450,7 +451,7 @@ function StaticChatFanCard({
           </p>
           <p
             className={`text-[8.5px] leading-tight truncate ${
-              isDiscord ? 'text-[#949BA4]' : 'text-slate-500'
+              isDiscord ? 'text-[#B5BAC1]' : 'text-slate-600'
             }`}
           >
             {card.subline}
@@ -497,7 +498,7 @@ function StaticChatFanCard({
               </p>
               <span
                 className={`text-[7.5px] tabular-nums shrink-0 ${
-                  isDiscord ? 'text-[#949BA4]' : 'text-slate-400'
+                  isDiscord ? 'text-[#B5BAC1]' : 'text-slate-600'
                 }`}
               >
                 {card.timestamp}
@@ -537,23 +538,23 @@ function StaticChatFanCard({
         <div
           className={`h-6 rounded-full px-2 flex items-center justify-between gap-1.5 ${
             isDiscord
-              ? 'bg-[#383A40] text-[#949BA4]'
+              ? 'bg-[#383A40] text-[#B5BAC1]'
               : card.id === 'whatsapp'
-                ? 'bg-white text-slate-400 border border-slate-200/70'
-                : 'bg-[#F3F4F6] text-slate-400'
+                ? 'bg-white text-slate-600 border border-slate-200/70'
+                : 'bg-[#F3F4F6] text-slate-600'
           }`}
         >
           <span className="inline-flex items-center gap-1 min-w-0">
             {card.id === 'telegram' ? (
-              <Paperclip className="w-2.5 h-2.5 shrink-0 text-slate-400" aria-hidden="true" />
+              <Paperclip className="w-2.5 h-2.5 shrink-0 text-slate-600" aria-hidden="true" />
             ) : (
               <Plus
                 className={`w-2.5 h-2.5 shrink-0 ${
                   card.id === 'messenger'
-                    ? 'text-[#0084FF]'
+                    ? 'text-[#0062CC]'
                     : isDiscord
                       ? 'text-[#B5BAC1]'
-                      : 'text-slate-400'
+                      : 'text-slate-600'
                 }`}
                 aria-hidden="true"
               />
@@ -751,6 +752,7 @@ function CloudConsumptionSection({
 
       {/* Large Open Background Cloud Emission Stage */}
       <div
+        role="group"
         aria-label="Continuous cloud ingestion and real product miniature stream animation"
         className="relative w-full max-w-[1440px] mx-auto h-[400px] sm:h-[470px] lg:h-[540px] overflow-hidden [--emit-x:260px] sm:[--emit-x:500px] md:[--emit-x:660px] lg:[--emit-x:840px] xl:[--emit-x:1020px] [--emit-spread:0.7] sm:[--emit-spread:0.86] lg:[--emit-spread:1]"
         style={{
@@ -1220,6 +1222,7 @@ function UrlSearchExtractionSection({
       {/* Large Animated Search Bar + Bottom Magnifying Glass */}
       <div className="max-w-3xl mx-auto flex flex-col items-center">
         <div
+          role="group"
           aria-label="Automated store URL search bar preview"
           className={`w-full rounded-full bg-white border transition-colors duration-300 px-5 sm:px-7 py-3.5 sm:py-4.5 flex items-center gap-3 sm:gap-4 shadow-[0_22px_54px_-18px_rgba(15,23,42,0.14)] ${
             phase === 'searching'
@@ -1242,7 +1245,7 @@ function UrlSearchExtractionSection({
               />
             )}
           </div>
-          <span className="hidden sm:inline-block text-[12px] font-medium text-slate-400 shrink-0">
+          <span className="hidden sm:inline-block text-[12px] font-medium text-slate-600 shrink-0">
             Storefront URL
           </span>
         </div>
@@ -1280,7 +1283,7 @@ function UrlSearchExtractionSection({
             />
           </motion.div>
 
-          <p className="text-[12.5px] font-medium text-slate-500 tabular-nums">
+          <p className="text-[12.5px] font-medium text-slate-600 tabular-nums">
             {searchSubtitle}
           </p>
         </div>
@@ -1288,6 +1291,7 @@ function UrlSearchExtractionSection({
 
       {/* 20 Discovered Product Frames — 10 across x 2 rows on desktop, 5x4 tablet, 4x5 mobile */}
       <div
+        role="group"
         aria-label="Discovered storefront product thumbnails grid"
         className="w-full grid grid-cols-4 sm:grid-cols-5 lg:grid-cols-10 gap-2.5 sm:gap-3 lg:gap-3.5"
       >
@@ -1460,7 +1464,7 @@ function MultiAgentMappingSection({
                 >
                   <span
                     className={`text-[12.5px] font-semibold tabular-nums pt-0.5 shrink-0 transition-colors duration-300 ${
-                      isActive ? 'text-emerald-700' : 'text-slate-400'
+                      isActive ? 'text-emerald-700' : 'text-slate-600'
                     }`}
                   >
                     {stage.index}
@@ -1588,7 +1592,7 @@ function MultiAgentMappingSection({
                   transition={{ duration: reduceMotion ? 0 : 0.28 }}
                   className="font-mono text-[12px] sm:text-[12.5px] leading-[1.7] text-slate-800 space-y-1.5"
                 >
-                  <p className="text-slate-400">{'{'}</p>
+                  <p className="text-slate-600">{'{'}</p>
                   <div className="pl-3 space-y-1.5">
                     <motion.p
                       animate={{
@@ -1598,11 +1602,11 @@ function MultiAgentMappingSection({
                       transition={{ duration: 0.25 }}
                     >
                       <span className="text-emerald-700">"title"</span>
-                      <span className="text-slate-400">: </span>
+                      <span className="text-slate-600">: </span>
                       <span className="text-slate-950 font-medium">
                         "{currentSample.title}"
                       </span>
-                      <span className="text-slate-400">,</span>
+                      <span className="text-slate-600">,</span>
                     </motion.p>
                     <motion.p
                       animate={{
@@ -1612,11 +1616,11 @@ function MultiAgentMappingSection({
                       transition={{ duration: 0.25 }}
                     >
                       <span className="text-emerald-700">"category"</span>
-                      <span className="text-slate-400">: </span>
+                      <span className="text-slate-600">: </span>
                       <span className="text-slate-900">
                         "{currentSample.category}"
                       </span>
-                      <span className="text-slate-400">,</span>
+                      <span className="text-slate-600">,</span>
                     </motion.p>
                     <motion.p
                       animate={{
@@ -1626,11 +1630,11 @@ function MultiAgentMappingSection({
                       transition={{ duration: 0.25 }}
                     >
                       <span className="text-emerald-700">"subcategory"</span>
-                      <span className="text-slate-400">: </span>
+                      <span className="text-slate-600">: </span>
                       <span className="text-slate-900">
                         "{currentSample.subcategory}"
                       </span>
-                      <span className="text-slate-400">,</span>
+                      <span className="text-slate-600">,</span>
                     </motion.p>
                     <motion.p
                       animate={{
@@ -1640,11 +1644,11 @@ function MultiAgentMappingSection({
                       transition={{ duration: 0.25 }}
                     >
                       <span className="text-emerald-700">"description"</span>
-                      <span className="text-slate-400">: </span>
+                      <span className="text-slate-600">: </span>
                       <span className="text-slate-700">
                         "{currentSample.description}"
                       </span>
-                      <span className="text-slate-400">,</span>
+                      <span className="text-slate-600">,</span>
                     </motion.p>
                     <motion.p
                       animate={{
@@ -1655,13 +1659,13 @@ function MultiAgentMappingSection({
                       className="break-all sm:truncate"
                     >
                       <span className="text-emerald-700">"image_url"</span>
-                      <span className="text-slate-400">: </span>
+                      <span className="text-slate-600">: </span>
                       <span className="text-emerald-800">
                         "https://cdn.botvexapi.com/{currentSample.webpSlug}"
                       </span>
                     </motion.p>
                   </div>
-                  <p className="text-slate-400">{'}'}</p>
+                  <p className="text-slate-600">{'}'}</p>
                 </motion.div>
               </AnimatePresence>
 
@@ -2082,7 +2086,7 @@ function FaqSpotlightSection({
                 <button
                   type="button"
                   aria-expanded={isActive}
-                  aria-controls={`faq-panel-${entry.id}`}
+                  aria-controls={isActive ? `faq-panel-${entry.id}` : undefined}
                   onClick={() =>
                     setActiveIndex((prev) => (prev === idx ? null : idx))
                   }
@@ -2097,7 +2101,7 @@ function FaqSpotlightSection({
                       className={`tabular-nums font-mono shrink-0 transition-all duration-300 ${
                         isActive
                           ? 'text-[13.5px] font-semibold text-emerald-700 pt-1'
-                          : 'text-[12px] font-medium text-slate-400 pt-0.5'
+                          : 'text-[12px] font-medium text-slate-600 pt-0.5'
                       }`}
                     >
                       {numLabel}
@@ -2118,7 +2122,7 @@ function FaqSpotlightSection({
                     className={`w-4 h-4 shrink-0 mt-1 transition-all duration-300 ${
                       isActive
                         ? 'rotate-180 text-emerald-700'
-                        : 'text-slate-400'
+                        : 'text-slate-600'
                     }`}
                   />
                 </button>
@@ -2534,6 +2538,7 @@ export function DashboardPresentationPage({
             <div className="min-[1200px]:col-span-8 w-full">
               <div className="-mx-4 px-4 md:mx-0 md:px-0">
                 <div
+                  role="group"
                   aria-label="Supported messaging platforms visual showcase"
                   className="flex flex-nowrap items-center justify-start md:justify-center gap-3 md:gap-2.5 xl:gap-3 overflow-x-auto md:overflow-visible px-2 pt-5 pb-8 md:py-8 snap-x snap-mandatory [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
                 >

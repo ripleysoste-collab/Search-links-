@@ -161,6 +161,8 @@ Disallow: /botvex-ia
 
 User-agent: *
 Allow: /
+Allow: /.well-known/
+Allow: /llms.txt
 Disallow: /api/
 Disallow: /auth/
 Disallow: /login
@@ -185,4 +187,5 @@ Disallow: /edicion
 Disallow: /search-ia
 Disallow: /botvex-ia
 
+Agentmap: https://www.botvexapi.com/.well-known/ard.json
 Sitemap: https://www.botvexapi.com/sitemap.xml

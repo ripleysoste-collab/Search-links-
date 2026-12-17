@@ -507,6 +507,32 @@ async function startServer() {
     return res.sendFile(manifestPath);
   });
 
+  app.get('/llms.txt', (_req, res) => {
+    const publicLlms = path.join(rootDir, 'public', 'llms.txt');
+    const distLlms = path.join(rootDir, 'dist', 'llms.txt');
+    const llmsPath = fs.existsSync(publicLlms) ? publicLlms : distLlms;
+    if (!fs.existsSync(llmsPath)) {
+      return res.status(404).type('text/plain').send('llms.txt not found');
+    }
+    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Cache-Control', 'public, max-age=3600');
+    return res.sendFile(llmsPath);
+  });
+
+  app.get('/.well-known/ard.json', (_req, res) => {
+    const publicArd = path.join(rootDir, 'public', '.well-known', 'ard.json');
+    const distArd = path.join(rootDir, 'dist', '.well-known', 'ard.json');
+    const ardPath = fs.existsSync(publicArd) ? publicArd : distArd;
+    if (!fs.existsSync(ardPath)) {
+      return res.status(404).type('application/json').json({ error: 'ard.json not found' });
+    }
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Cache-Control', 'public, max-age=3600');
+    return res.sendFile(ardPath);
+  });
+
   app.get('/api/turnstile/config', (_req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     const config = getTurnstilePublicConfig();
@@ -3182,7 +3208,9 @@ async function startServer() {
       reqPath.startsWith('/og/') ||
       reqPath === '/sitemap.xml' ||
       reqPath === '/robots.txt' ||
-      reqPath === '/site.webmanifest'
+      reqPath === '/site.webmanifest' ||
+      reqPath === '/llms.txt' ||
+      reqPath.startsWith('/.well-known/')
     ) {
       return false;
     }
