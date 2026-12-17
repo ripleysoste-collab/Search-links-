@@ -3,18 +3,26 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import type { User } from '@supabase/supabase-js';
 import { Bookmark, ChevronDown, Link2, Loader2, PenLine, Upload, X } from 'lucide-react';
 import { PlanCrownBadge } from './components/PlanCrownBadge';
-import desktopDesertBg from './assets/images/bg_desert_desktop_1794853953945.jpg';
-import { AuthDrawer } from './components/AuthDrawer';
+import desktopDesertBg from './assets/images/bg_desert_desktop_1794853953945.webp';
+const LazyAuthDrawer = lazy(() =>
+  import('./components/AuthDrawer').then((m) => ({ default: m.AuthDrawer })),
+);
 const LazyAutomationExamplesSection = lazy(() =>
   import('./components/AutomationExamplesSection').then((m) => ({
     default: m.AutomationExamplesSection,
   })),
 );
-import {
-  DesktopAccountMenu,
-  type DesktopMenuView,
-} from './components/DesktopAccountMenu';
-import { DesktopImageBankPanel } from './components/DesktopImageBankPanel';
+import type { DesktopMenuView } from './components/DesktopAccountMenu';
+const LazyDesktopAccountMenu = lazy(() =>
+  import('./components/DesktopAccountMenu').then((m) => ({
+    default: m.DesktopAccountMenu,
+  })),
+);
+const LazyDesktopImageBankPanel = lazy(() =>
+  import('./components/DesktopImageBankPanel').then((m) => ({
+    default: m.DesktopImageBankPanel,
+  })),
+);
 import { ImageBankResultsGrid, ImageBankSavedGrid } from './components/ImageBankGrid';
 import { ImageBankTurnstileBox } from './components/ImageBankTurnstileBox';
 import type {
@@ -22,30 +30,65 @@ import type {
   OrganizationServiceItem,
   OrganizationServiceSnapshot,
 } from './components/DesktopOrganizationView';
-import {
-  DualCatalogShowcase,
-  type ServiceCredentialsDisplay,
-} from './components/DualCatalogShowcase';
-import { MobileAccountMenu } from './components/MobileAccountMenu';
+import type { ServiceCredentialsDisplay } from './components/DualCatalogShowcase';
+const LazyDualCatalogShowcase = lazy(() =>
+  import('./components/DualCatalogShowcase').then((m) => ({
+    default: m.DualCatalogShowcase,
+  })),
+);
+const LazyMobileAccountMenu = lazy(() =>
+  import('./components/MobileAccountMenu').then((m) => ({
+    default: m.MobileAccountMenu,
+  })),
+);
 import type { ProductImageUpdatedEvent } from './components/ServiceEditView';
 import type { ProductImageDeletedEvent } from './components/ServiceImagesView';
-import { LegalDocumentPage, type LegalDocId } from './components/LegalDocumentPage';
-import { ContactSupportPage } from './components/ContactSupportPage';
-import { MobilePlatformSketchTour } from './components/MobilePlatformSketchTour';
+import type { LegalDocId } from './components/LegalDocumentPage';
+const LazyLegalDocumentPage = lazy(() =>
+  import('./components/LegalDocumentPage').then((m) => ({
+    default: m.LegalDocumentPage,
+  })),
+);
+const LazyContactSupportPage = lazy(() =>
+  import('./components/ContactSupportPage').then((m) => ({
+    default: m.ContactSupportPage,
+  })),
+);
+const LazyMobilePlatformSketchTour = lazy(() =>
+  import('./components/MobilePlatformSketchTour').then((m) => ({
+    default: m.MobilePlatformSketchTour,
+  })),
+);
 import { MobileHomeLegalFooter } from './components/MobileHomeLegalFooter';
 const LazyPlansSection = lazy(() =>
   import('./components/PlansSection').then((m) => ({
     default: m.PlansSection,
   })),
 );
-import { PlanesPage } from './components/PlanesPage';
-import { PlanDetailPage } from './components/PlanDetailPage';
+const LazyPlanesPage = lazy(() =>
+  import('./components/PlanesPage').then((m) => ({
+    default: m.PlanesPage,
+  })),
+);
+const LazyPlanDetailPage = lazy(() =>
+  import('./components/PlanDetailPage').then((m) => ({
+    default: m.PlanDetailPage,
+  })),
+);
 import type { PlanCardId } from './components/PlanCard';
 import { PageCloudLoader, type PageCloudLoaderPlacement } from './components/PageCloudLoader';
 import { HttpStatusView } from './components/HttpStatusView';
 import { BrowserEndpointJsonView } from './components/BrowserEndpointJsonView';
-import { DashboardPresentationPage } from './components/DashboardPresentationPage';
-import { WelcomeSurveyOverlay } from './components/WelcomeSurveyOverlay';
+const LazyDashboardPresentationPage = lazy(() =>
+  import('./components/DashboardPresentationPage').then((m) => ({
+    default: m.DashboardPresentationPage,
+  })),
+);
+const LazyWelcomeSurveyOverlay = lazy(() =>
+  import('./components/WelcomeSurveyOverlay').then((m) => ({
+    default: m.WelcomeSurveyOverlay,
+  })),
+);
 import {
   DASHBOARD_PATH,
   IMAGE_BANK_PATH,
@@ -65,20 +108,28 @@ import {
   resolvePlansRouteFromPathname,
 } from './lib/appRoutes';
 import { syncClientRouteSeo } from './lib/clientSeoSync';
-import {
-  MobileCatalogCarousel,
-  type CompressedImageMeta,
-  type ImageCompressionStatus,
-  type ImageMapStatus,
-  type ImageReceiveStatus,
-  type ImageUploadStatus,
+import type {
+  CompressedImageMeta,
+  ImageCompressionStatus,
+  ImageMapStatus,
+  ImageReceiveStatus,
+  ImageUploadStatus,
 } from './components/MobileCatalogCarousel';
+const LazyMobileCatalogCarousel = lazy(() =>
+  import('./components/MobileCatalogCarousel').then((m) => ({
+    default: m.MobileCatalogCarousel,
+  })),
+);
 import {
   appendImageRetryParam,
   isCatalogImageUrlLoaded,
   markCatalogImageUrlLoaded,
 } from './components/ResilientCatalogImage';
-import { SearchLinkChatDrawer } from './components/SearchLinkChatDrawer';
+const LazySearchLinkChatDrawer = lazy(() =>
+  import('./components/SearchLinkChatDrawer').then((m) => ({
+    default: m.SearchLinkChatDrawer,
+  })),
+);
 import { SearchLinkLogo } from './components/SearchLinkLogo';
 import { CATALOG_SAMPLE_IMAGES, type CatalogImageItem } from './data/catalogSamples';
 import { isBlockedPolicyDomain } from '../lib/blockedDomains';
@@ -242,6 +293,9 @@ export default function App() {
   const [hasAnimatedFirstBg, setHasAnimatedFirstBg] = useState(false);
   const [shouldAnimateBgEntry, setShouldAnimateBgEntry] = useState(false);
   const [isAuthOpen, setIsAuthOpen] = useState(initialRoute.kind === 'login');
+  const [shouldMountAuthDrawer, setShouldMountAuthDrawer] = useState(
+    initialRoute.kind === 'login',
+  );
   const [externalAuthError, setExternalAuthError] = useState<string | null>(null);
   const [activeDocRoute, setActiveDocRoute] = useState<LegalDocId | null>(
     initialRoute.kind === 'doc' ? initialRoute.docId : null,
@@ -622,6 +676,33 @@ export default function App() {
 
   const isMobileImageBankActive = isImageBankOpen && !isDesktopViewport;
   const isDesktopImageBankActive = isImageBankOpen && isDesktopViewport;
+  const [shouldMountImageBankPanel, setShouldMountImageBankPanel] = useState(
+    () => isImageBankOpen && isDesktopViewport,
+  );
+  const [shouldMountChatDrawer, setShouldMountChatDrawer] = useState(
+    () => Boolean(activeChatServiceId) || devChannelsPreview === 'chat',
+  );
+
+  useEffect(() => {
+    if (isAuthOpen && !shouldMountAuthDrawer) {
+      setShouldMountAuthDrawer(true);
+    }
+  }, [isAuthOpen, shouldMountAuthDrawer]);
+
+  useEffect(() => {
+    if (isDesktopImageBankActive && !shouldMountImageBankPanel) {
+      setShouldMountImageBankPanel(true);
+    }
+  }, [isDesktopImageBankActive, shouldMountImageBankPanel]);
+
+  useEffect(() => {
+    if (
+      (activeChatServiceId || devChannelsPreview === 'chat') &&
+      !shouldMountChatDrawer
+    ) {
+      setShouldMountChatDrawer(true);
+    }
+  }, [activeChatServiceId, devChannelsPreview, shouldMountChatDrawer]);
 
   useEffect(() => {
     isDesktopViewportRef.current = isDesktopViewport;
@@ -6143,89 +6224,101 @@ export default function App() {
           onGoHome={handleReturnHomeFromStatus}
         />
       ) : activeDocRoute === 'contact' ? (
-        <ContactSupportPage
-          onClose={closeDocumentationRoute}
-          onNavigateDoc={(nextDocId) =>
-            openDocumentationRoute(nextDocId, {
-              fromAuth: docReturnToAuthRef.current,
-              fromPlans: docReturnToPlansRef.current,
-              fromPlanDetail: docReturnToPlanDetailRef.current,
-              fromDashboard: docReturnToDashboardRef.current,
-            })
-          }
-        />
+        <Suspense fallback={<div className="min-h-dvh w-full bg-[#f4fbf7]" />}>
+          <LazyContactSupportPage
+            onClose={closeDocumentationRoute}
+            onNavigateDoc={(nextDocId) =>
+              openDocumentationRoute(nextDocId, {
+                fromAuth: docReturnToAuthRef.current,
+                fromPlans: docReturnToPlansRef.current,
+                fromPlanDetail: docReturnToPlanDetailRef.current,
+                fromDashboard: docReturnToDashboardRef.current,
+              })
+            }
+          />
+        </Suspense>
       ) : activeDocRoute ? (
-        <LegalDocumentPage
-          docId={activeDocRoute}
-          onClose={closeDocumentationRoute}
-          onNavigateDoc={(nextDocId) =>
-            openDocumentationRoute(nextDocId, {
-              fromAuth: docReturnToAuthRef.current,
-              fromPlans: docReturnToPlansRef.current,
-              fromPlanDetail: docReturnToPlanDetailRef.current,
-              fromDashboard: docReturnToDashboardRef.current,
-            })
-          }
-        />
+        <Suspense fallback={<div className="min-h-dvh w-full bg-[#f4fbf7]" />}>
+          <LazyLegalDocumentPage
+            docId={activeDocRoute}
+            onClose={closeDocumentationRoute}
+            onNavigateDoc={(nextDocId) =>
+              openDocumentationRoute(nextDocId, {
+                fromAuth: docReturnToAuthRef.current,
+                fromPlans: docReturnToPlansRef.current,
+                fromPlanDetail: docReturnToPlanDetailRef.current,
+                fromDashboard: docReturnToDashboardRef.current,
+              })
+            }
+          />
+        </Suspense>
       ) : activePlanDetailId ? (
-        <PlanDetailPage
-          planId={activePlanDetailId}
-          autoRenew={planAutoRenew}
-          onBackToPlans={closePlanDetailRoute}
-          onOpenDocumentation={(docId) =>
-            openDocumentationRoute(docId, {
-              fromPlanDetail: activePlanDetailId,
-              fromDashboard: plansReturnToDashboardRef.current,
-            })
-          }
-          isAuthenticated={Boolean(authUser)}
-          currentPlanTier={accountPlanTier}
-          onRequireAuth={openAuthFlow}
-          onBillingUpdated={async () => {
-            if (authUserRef.current) {
-              await syncAccountWorkspaceFromServer(authUserRef.current);
-              void pullAndIngestServerNotifications(authUserRef.current.id, tRef.current);
+        <Suspense fallback={<div className="min-h-dvh w-full bg-[#f4fbf7]" />}>
+          <LazyPlanDetailPage
+            planId={activePlanDetailId}
+            autoRenew={planAutoRenew}
+            onBackToPlans={closePlanDetailRoute}
+            onOpenDocumentation={(docId) =>
+              openDocumentationRoute(docId, {
+                fromPlanDetail: activePlanDetailId,
+                fromDashboard: plansReturnToDashboardRef.current,
+              })
             }
-          }}
-        />
+            isAuthenticated={Boolean(authUser)}
+            currentPlanTier={accountPlanTier}
+            onRequireAuth={openAuthFlow}
+            onBillingUpdated={async () => {
+              if (authUserRef.current) {
+                await syncAccountWorkspaceFromServer(authUserRef.current);
+                void pullAndIngestServerNotifications(authUserRef.current.id, tRef.current);
+              }
+            }}
+          />
+        </Suspense>
       ) : isPlansRoute ? (
-        <PlanesPage
-          onClose={closePlansRoute}
-          onOpenPlanDetail={openPlanDetailRoute}
-          onOpenDocumentation={(docId) =>
-            openDocumentationRoute(docId, {
-              fromPlans: true,
-              fromDashboard: plansReturnToDashboardRef.current,
-            })
-          }
-          autoRenew={planAutoRenew}
-          onChangeAutoRenew={handleChangePlanAutoRenew}
-          isAuthenticated={Boolean(authUser)}
-          currentPlanTier={accountPlanTier}
-          onRequireAuth={openAuthFlow}
-          onBillingUpdated={async () => {
-            if (authUserRef.current) {
-              await syncAccountWorkspaceFromServer(authUserRef.current);
-              void pullAndIngestServerNotifications(authUserRef.current.id, tRef.current);
+        <Suspense fallback={<div className="min-h-dvh w-full bg-[#f4fbf7]" />}>
+          <LazyPlanesPage
+            onClose={closePlansRoute}
+            onOpenPlanDetail={openPlanDetailRoute}
+            onOpenDocumentation={(docId) =>
+              openDocumentationRoute(docId, {
+                fromPlans: true,
+                fromDashboard: plansReturnToDashboardRef.current,
+              })
             }
-          }}
-        />
+            autoRenew={planAutoRenew}
+            onChangeAutoRenew={handleChangePlanAutoRenew}
+            isAuthenticated={Boolean(authUser)}
+            currentPlanTier={accountPlanTier}
+            onRequireAuth={openAuthFlow}
+            onBillingUpdated={async () => {
+              if (authUserRef.current) {
+                await syncAccountWorkspaceFromServer(authUserRef.current);
+                void pullAndIngestServerNotifications(authUserRef.current.id, tRef.current);
+              }
+            }}
+          />
+        </Suspense>
       ) : showWelcomeSurvey ? (
-        <WelcomeSurveyOverlay
-          open={showWelcomeSurvey}
-          onSubmitAnswers={handleSubmitWelcomeSurvey}
-          onFinishTransition={handleFinishWelcomeSurveyTransition}
-        />
+        <Suspense fallback={null}>
+          <LazyWelcomeSurveyOverlay
+            open={showWelcomeSurvey}
+            onSubmitAnswers={handleSubmitWelcomeSurvey}
+            onFinishTransition={handleFinishWelcomeSurveyTransition}
+          />
+        </Suspense>
       ) : isDashboardRoute ? (
-        <DashboardPresentationPage
-          isAuthenticated={Boolean(authUser)}
-          onOpenAuth={openAuthFlow}
-          onOpenWorkspace={() => navigateToAppRoute({ kind: 'home' })}
-          onOpenPlans={() => openPlansRoute(true)}
-          onOpenDocumentation={(docId) =>
-            openDocumentationRoute(docId, { fromDashboard: true })
-          }
-        />
+        <Suspense fallback={<div className="min-h-dvh w-full bg-[#f4fbf7]" />}>
+          <LazyDashboardPresentationPage
+            isAuthenticated={Boolean(authUser)}
+            onOpenAuth={openAuthFlow}
+            onOpenWorkspace={() => navigateToAppRoute({ kind: 'home' })}
+            onOpenPlans={() => openPlansRoute(true)}
+            onOpenDocumentation={(docId) =>
+              openDocumentationRoute(docId, { fromDashboard: true })
+            }
+          />
+        </Suspense>
       ) : (
         <main
           className={`bg-[#f4fbf7] lg:bg-[#0e1013] relative min-h-dvh w-full overflow-x-hidden flex flex-row items-stretch ${
@@ -6250,7 +6343,10 @@ export default function App() {
         <img
           src={desktopDesertBg}
           alt=""
-          decoding="sync"
+          width={1600}
+          height={900}
+          decoding="async"
+          fetchPriority="high"
           className="w-full h-full object-cover object-center"
         />
         <div className="absolute inset-0 bg-black/20" />
@@ -6309,37 +6405,41 @@ export default function App() {
       )}
 
       {/* Desktop-only left-to-right 50% Image Bank panel with matching background */}
-      <DesktopImageBankPanel
-        open={isDesktopImageBankActive}
-        query={imageBankQuery}
-        onChangeQuery={handleImageBankQueryChange}
-        onSearchSubmit={() => void handleImageBankSearch()}
-        results={imageBankResults}
-        isSearching={isImageBankSearching}
-        hasSearched={hasSearchedImageBank}
-        searchError={imageBankError}
-        cooldownMessage={imageBankCooldownMessage}
-        guestIpBlockedNotice={imageBankGuestIpBlockedNotice}
-        savedImages={savedImageBankItems}
-        savedIds={savedImageBankIds}
-        onToggleSaveImage={handleToggleSaveImageBankItem}
-        onRemoveSavedImage={handleRemoveSavedImageBankItem}
-        showSaved={isImageBankSavedView}
-        onToggleSaved={() => setIsImageBankSavedView((prev) => !prev)}
-        onCloseSaved={() => setIsImageBankSavedView(false)}
-        backgroundUrl={activeBgImage?.url || desktopDesertBg}
-        onClose={closeImageBank}
-        turnstileOpen={Boolean(imageBankTurnstilePrompt)}
-        turnstileSiteKey={imageBankTurnstileConfig.siteKey}
-        turnstileIsSignedIn={Boolean(authUser)}
-        turnstileVerifying={Boolean(imageBankTurnstilePrompt?.verifying)}
-        turnstileError={imageBankTurnstilePrompt?.error ?? null}
-        turnstileResetKey={imageBankTurnstilePrompt?.resetKey ?? 0}
-        onTurnstileToken={handleImageBankTurnstileToken}
-        onTurnstileWidgetError={handleImageBankTurnstileWidgetError}
-        onTurnstileRetry={handleImageBankTurnstileRetry}
-        onTurnstileCancel={handleImageBankTurnstileCancel}
-      />
+      {shouldMountImageBankPanel && (
+        <Suspense fallback={null}>
+          <LazyDesktopImageBankPanel
+            open={isDesktopImageBankActive}
+            query={imageBankQuery}
+            onChangeQuery={handleImageBankQueryChange}
+            onSearchSubmit={() => void handleImageBankSearch()}
+            results={imageBankResults}
+            isSearching={isImageBankSearching}
+            hasSearched={hasSearchedImageBank}
+            searchError={imageBankError}
+            cooldownMessage={imageBankCooldownMessage}
+            guestIpBlockedNotice={imageBankGuestIpBlockedNotice}
+            savedImages={savedImageBankItems}
+            savedIds={savedImageBankIds}
+            onToggleSaveImage={handleToggleSaveImageBankItem}
+            onRemoveSavedImage={handleRemoveSavedImageBankItem}
+            showSaved={isImageBankSavedView}
+            onToggleSaved={() => setIsImageBankSavedView((prev) => !prev)}
+            onCloseSaved={() => setIsImageBankSavedView(false)}
+            backgroundUrl={activeBgImage?.url || desktopDesertBg}
+            onClose={closeImageBank}
+            turnstileOpen={Boolean(imageBankTurnstilePrompt)}
+            turnstileSiteKey={imageBankTurnstileConfig.siteKey}
+            turnstileIsSignedIn={Boolean(authUser)}
+            turnstileVerifying={Boolean(imageBankTurnstilePrompt?.verifying)}
+            turnstileError={imageBankTurnstilePrompt?.error ?? null}
+            turnstileResetKey={imageBankTurnstilePrompt?.resetKey ?? 0}
+            onTurnstileToken={handleImageBankTurnstileToken}
+            onTurnstileWidgetError={handleImageBankTurnstileWidgetError}
+            onTurnstileRetry={handleImageBankTurnstileRetry}
+            onTurnstileCancel={handleImageBankTurnstileCancel}
+          />
+        </Suspense>
+      )}
 
       {/* Primary workspace column: shifts smoothly left/right when either 50% desktop panel opens */}
       <div
@@ -6999,51 +7099,55 @@ export default function App() {
       </header>
 
       {/* Desktop-only dual showcase boxes with cross-gap animations & Stage 5 split workspace */}
-      <DualCatalogShowcase
-        key={`desktop-catalog-${catalogVersion}`}
-        images={catalogImages}
-        activeBackgroundId={activeBgImage?.id ?? null}
-        onSelectBackground={handleSelectBackground}
-        hasUserCatalog={hasSearched || Boolean(devPipelinePreviewProps)}
-        suspendShortcuts={
-          (isAuthOpen && !authUser) ||
-          (isDesktopMenuOpen && Boolean(authUser)) ||
-          isImageBankOpen
-        }
-        isFileUploadFlow={devPipelinePreviewProps ? true : isFileUploadFlow}
-        showCompressionBox={devPipelinePreviewProps ? true : showCompressionBox}
-        compressionStatuses={
-          devPipelinePreviewProps?.compStatuses ?? compressionStatuses
-        }
-        showUploadBox={devPipelinePreviewProps ? true : showUploadBox}
-        uploadStatuses={devPipelinePreviewProps?.upStatuses ?? uploadStatuses}
-        showReceiveBox={devPipelinePreviewProps ? true : showReceiveBox}
-        receiveStatuses={
-          devPipelinePreviewProps?.recStatuses ?? receiveStatuses
-        }
-        showMapBox={devPipelinePreviewProps ? true : showMapBox}
-        mapStatuses={devPipelinePreviewProps?.mStatuses ?? mapStatuses}
-        mappedResults={devPipelinePreviewProps?.mResults ?? mappedResults}
-        compressionResults={
-          devPipelinePreviewProps?.cResults ?? compressionResults
-        }
-        isReadOnlyReplay={devPipelinePreviewProps ? true : isReadOnlyReplay}
-        serviceCredentials={
-          devPipelinePreviewProps?.credentials ?? activeServiceCredentials
-        }
-        organizationName={
-          devPipelinePreviewProps ? 'FastBite Demo' : orgProfile.name
-        }
-        jobStatus={activeJobStatus}
-        planBRolledBack={jobPlanBRolledBack}
-        policyBlocked={jobPolicyBlocked}
-        jobNotice={jobLifecycleNotice}
-        onRemoveImage={
-          pendingDomainBatch && !isFileUploadFlow && !isExtracting
-            ? handleRemovePendingBatchImage
-            : undefined
-        }
-      />
+      {isDesktopViewport && (
+        <Suspense fallback={null}>
+          <LazyDualCatalogShowcase
+            key={`desktop-catalog-${catalogVersion}`}
+            images={catalogImages}
+            activeBackgroundId={activeBgImage?.id ?? null}
+            onSelectBackground={handleSelectBackground}
+            hasUserCatalog={hasSearched || Boolean(devPipelinePreviewProps)}
+            suspendShortcuts={
+              (isAuthOpen && !authUser) ||
+              (isDesktopMenuOpen && Boolean(authUser)) ||
+              isImageBankOpen
+            }
+            isFileUploadFlow={devPipelinePreviewProps ? true : isFileUploadFlow}
+            showCompressionBox={devPipelinePreviewProps ? true : showCompressionBox}
+            compressionStatuses={
+              devPipelinePreviewProps?.compStatuses ?? compressionStatuses
+            }
+            showUploadBox={devPipelinePreviewProps ? true : showUploadBox}
+            uploadStatuses={devPipelinePreviewProps?.upStatuses ?? uploadStatuses}
+            showReceiveBox={devPipelinePreviewProps ? true : showReceiveBox}
+            receiveStatuses={
+              devPipelinePreviewProps?.recStatuses ?? receiveStatuses
+            }
+            showMapBox={devPipelinePreviewProps ? true : showMapBox}
+            mapStatuses={devPipelinePreviewProps?.mStatuses ?? mapStatuses}
+            mappedResults={devPipelinePreviewProps?.mResults ?? mappedResults}
+            compressionResults={
+              devPipelinePreviewProps?.cResults ?? compressionResults
+            }
+            isReadOnlyReplay={devPipelinePreviewProps ? true : isReadOnlyReplay}
+            serviceCredentials={
+              devPipelinePreviewProps?.credentials ?? activeServiceCredentials
+            }
+            organizationName={
+              devPipelinePreviewProps ? 'FastBite Demo' : orgProfile.name
+            }
+            jobStatus={activeJobStatus}
+            planBRolledBack={jobPlanBRolledBack}
+            policyBlocked={jobPolicyBlocked}
+            jobNotice={jobLifecycleNotice}
+            onRemoveImage={
+              pendingDomainBatch && !isFileUploadFlow && !isExtracting
+                ? handleRemovePendingBatchImage
+                : undefined
+            }
+          />
+        </Suspense>
+      )}
 
       {/* Desktop-only bottom-left transparent icon to reveal/collapse below-fold sections on demand */}
       {isDesktopViewport &&
@@ -7147,67 +7251,71 @@ export default function App() {
             transition={{ duration: shouldReduceMotion ? 0 : 0.2 }}
             className="lg:hidden w-full"
           >
-            <MobileCatalogCarousel
-              key={
-                devPipelinePreviewProps || isReadOnlyReplay
-                  ? `mobile-replay-${catalogVersion}-${devChannelsPreview || 'live'}`
-                  : 'mobile-live'
-              }
-              images={catalogImages}
-              isUnified={devPipelinePreviewProps ? true : hasSearched}
-              isExtracting={devPipelinePreviewProps ? false : isExtracting}
-              extractError={extractError}
-              hasExtractedResults={
-                devPipelinePreviewProps ? true : catalogVersion > 0
-              }
-              showCompressionBox={
-                devPipelinePreviewProps ? true : showCompressionBox
-              }
-              compressionStatuses={
-                devPipelinePreviewProps?.compStatuses ?? compressionStatuses
-              }
-              showUploadBox={devPipelinePreviewProps ? true : showUploadBox}
-              uploadStatuses={
-                devPipelinePreviewProps?.upStatuses ?? uploadStatuses
-              }
-              showReceiveBox={devPipelinePreviewProps ? true : showReceiveBox}
-              receiveStatuses={
-                devPipelinePreviewProps?.recStatuses ?? receiveStatuses
-              }
-              showMapBox={devPipelinePreviewProps ? true : showMapBox}
-              mapStatuses={devPipelinePreviewProps?.mStatuses ?? mapStatuses}
-              mappedResults={
-                devPipelinePreviewProps?.mResults ?? mappedResults
-              }
-              compressionResults={
-                devPipelinePreviewProps?.cResults ?? compressionResults
-              }
-              isReadOnlyReplay={
-                devPipelinePreviewProps ? true : isReadOnlyReplay
-              }
-              serviceCredentials={
-                devPipelinePreviewProps?.credentials ?? activeServiceCredentials
-              }
-              organizationName={
-                devPipelinePreviewProps ? 'FastBite Demo' : orgProfile.name
-              }
-              jobStatus={activeJobStatus}
-              planBRolledBack={jobPlanBRolledBack}
-              policyBlocked={jobPolicyBlocked}
-              jobNotice={jobLifecycleNotice}
-              onRemoveImage={
-                pendingDomainBatch && !isFileUploadFlow && !isExtracting
-                  ? handleRemovePendingBatchImage
-                  : undefined
-              }
-              onOpenOrganization={() => {
-                if (authUser) {
-                  navigateToAppRoute({ kind: 'organization' });
-                } else {
-                  openAuthFlow();
-                }
-              }}
-            />
+            {!isDesktopViewport && (
+              <Suspense fallback={null}>
+                <LazyMobileCatalogCarousel
+                  key={
+                    devPipelinePreviewProps || isReadOnlyReplay
+                      ? `mobile-replay-${catalogVersion}-${devChannelsPreview || 'live'}`
+                      : 'mobile-live'
+                  }
+                  images={catalogImages}
+                  isUnified={devPipelinePreviewProps ? true : hasSearched}
+                  isExtracting={devPipelinePreviewProps ? false : isExtracting}
+                  extractError={extractError}
+                  hasExtractedResults={
+                    devPipelinePreviewProps ? true : catalogVersion > 0
+                  }
+                  showCompressionBox={
+                    devPipelinePreviewProps ? true : showCompressionBox
+                  }
+                  compressionStatuses={
+                    devPipelinePreviewProps?.compStatuses ?? compressionStatuses
+                  }
+                  showUploadBox={devPipelinePreviewProps ? true : showUploadBox}
+                  uploadStatuses={
+                    devPipelinePreviewProps?.upStatuses ?? uploadStatuses
+                  }
+                  showReceiveBox={devPipelinePreviewProps ? true : showReceiveBox}
+                  receiveStatuses={
+                    devPipelinePreviewProps?.recStatuses ?? receiveStatuses
+                  }
+                  showMapBox={devPipelinePreviewProps ? true : showMapBox}
+                  mapStatuses={devPipelinePreviewProps?.mStatuses ?? mapStatuses}
+                  mappedResults={
+                    devPipelinePreviewProps?.mResults ?? mappedResults
+                  }
+                  compressionResults={
+                    devPipelinePreviewProps?.cResults ?? compressionResults
+                  }
+                  isReadOnlyReplay={
+                    devPipelinePreviewProps ? true : isReadOnlyReplay
+                  }
+                  serviceCredentials={
+                    devPipelinePreviewProps?.credentials ?? activeServiceCredentials
+                  }
+                  organizationName={
+                    devPipelinePreviewProps ? 'FastBite Demo' : orgProfile.name
+                  }
+                  jobStatus={activeJobStatus}
+                  planBRolledBack={jobPlanBRolledBack}
+                  policyBlocked={jobPolicyBlocked}
+                  jobNotice={jobLifecycleNotice}
+                  onRemoveImage={
+                    pendingDomainBatch && !isFileUploadFlow && !isExtracting
+                      ? handleRemovePendingBatchImage
+                      : undefined
+                  }
+                  onOpenOrganization={() => {
+                    if (authUser) {
+                      navigateToAppRoute({ kind: 'organization' });
+                    } else {
+                      openAuthFlow();
+                    }
+                  }}
+                />
+              </Suspense>
+            )}
           </motion.div>
         )}
       </AnimatePresence>
@@ -7219,22 +7327,24 @@ export default function App() {
           !isFileUploadFlow &&
           !isExtracting &&
           !isMobileImageBankActive && (
-            <MobilePlatformSketchTour
-              key="mobile-sketch-tour"
-              visible
-              paused={
-                isMobileMenuOpen ||
-                isMobileNotificationsOpen ||
-                isMobileQuotaOpen ||
-                isMobileAccountModalOpen ||
-                isMobileLanguageModalOpen ||
-                isMobileConnectServerOpen ||
-                isMobileAdvancedSettingsOpen ||
-                isMobilePanelOpen ||
-                isAuthOpen ||
-                Boolean(activeChatServiceId)
-              }
-            />
+            <Suspense fallback={null}>
+              <LazyMobilePlatformSketchTour
+                key="mobile-sketch-tour"
+                visible
+                paused={
+                  isMobileMenuOpen ||
+                  isMobileNotificationsOpen ||
+                  isMobileQuotaOpen ||
+                  isMobileAccountModalOpen ||
+                  isMobileLanguageModalOpen ||
+                  isMobileConnectServerOpen ||
+                  isMobileAdvancedSettingsOpen ||
+                  isMobilePanelOpen ||
+                  isAuthOpen ||
+                  Boolean(activeChatServiceId)
+                }
+              />
+            </Suspense>
           )}
       </AnimatePresence>
 
@@ -7289,8 +7399,9 @@ export default function App() {
       </div>
 
       {/* Desktop-only push-docked right menu (expands 25% -> 50% rounded on account / organization views) */}
-      {authUser && (
-        <DesktopAccountMenu
+      {authUser && isDesktopViewport && (
+        <Suspense fallback={null}>
+          <LazyDesktopAccountMenu
           open={isDesktopMenuOpen}
           view={desktopMenuView}
           selectedStoreServiceId={selectedStoreServiceId}
@@ -7648,11 +7759,13 @@ export default function App() {
             });
           }}
         />
+        </Suspense>
       )}
 
       {/* Mobile-only slim right menu + centered Google account modal + full-screen Organización & Mi tienda */}
-      {authUser && (
-        <MobileAccountMenu
+      {authUser && !isDesktopViewport && (
+        <Suspense fallback={null}>
+          <LazyMobileAccountMenu
           menuOpen={isMobileMenuOpen}
           notificationsModalOpen={isMobileNotificationsOpen}
           quotaModalOpen={isMobileQuotaOpen}
@@ -7781,41 +7894,46 @@ export default function App() {
             });
           }}
         />
+        </Suspense>
       )}
 
       {/* Search Link IA public chatbot simulator pre-configured with Search Link Core API & Endpoint */}
-      <SearchLinkChatDrawer
-        service={
-          activeChatServiceId
-            ? orgServices.find((srv) => srv.id === activeChatServiceId) ?? null
-            : devChannelsPreview === 'chat'
-              ? {
-                  id: 'dev-preview-fastbite',
-                  name: 'FastBite Menu',
-                  slug: 'fastbite-menu',
-                  apiKey: 'sl_core_preview',
-                  endpointUrl: 'https://botvexapi.com/api/v1/fastbite-menu',
-                  itemCount: CATALOG_SAMPLE_IMAGES.length,
-                  products: CATALOG_SAMPLE_IMAGES.map((img) => ({
-                    id: img.id,
-                    nombre: img.alt,
-                    categoria: 'Fast Food',
-                    subcategoria: 'Fast Food',
-                    descripcion: img.alt,
-                    url: img.cleanUrl,
-                    cleanUrl: img.cleanUrl,
-                  })),
-                  createdAt: new Date().toISOString(),
-                }
-              : null
-        }
-        organizationName={
-          devChannelsPreview === 'chat' ? 'FastBite' : orgProfile.name
-        }
-        userId={authUser?.id}
-        planTier={accountPlanTier}
-        onClose={handleCloseServiceChat}
-      />
+      {shouldMountChatDrawer && (
+        <Suspense fallback={null}>
+          <LazySearchLinkChatDrawer
+            service={
+              activeChatServiceId
+                ? orgServices.find((srv) => srv.id === activeChatServiceId) ?? null
+                : devChannelsPreview === 'chat'
+                  ? {
+                      id: 'dev-preview-fastbite',
+                      name: 'FastBite Menu',
+                      slug: 'fastbite-menu',
+                      apiKey: 'sl_core_preview',
+                      endpointUrl: 'https://botvexapi.com/api/v1/fastbite-menu',
+                      itemCount: CATALOG_SAMPLE_IMAGES.length,
+                      products: CATALOG_SAMPLE_IMAGES.map((img) => ({
+                        id: img.id,
+                        nombre: img.alt,
+                        categoria: 'Fast Food',
+                        subcategoria: 'Fast Food',
+                        descripcion: img.alt,
+                        url: img.cleanUrl,
+                        cleanUrl: img.cleanUrl,
+                      })),
+                      createdAt: new Date().toISOString(),
+                    }
+                  : null
+            }
+            organizationName={
+              devChannelsPreview === 'chat' ? 'FastBite' : orgProfile.name
+            }
+            userId={authUser?.id}
+            planTier={accountPlanTier}
+            onClose={handleCloseServiceChat}
+          />
+        </Suspense>
+      )}
 
       {/* Mobile-only full-screen white Guardado interface opened from the saved icon */}
       <AnimatePresence>
@@ -7857,18 +7975,22 @@ export default function App() {
     </main>
       )}
       {/* Auth view: shared across Home and /dashboard presentation */}
-      <AuthDrawer
-        open={isAuthOpen && !authUser}
-        onClose={closeAuthFlow}
-        externalAuthError={externalAuthError}
-        onClearExternalAuthError={() => setExternalAuthError(null)}
-        onOpenLegalDoc={(docId) =>
-          openDocumentationRoute(docId, {
-            fromAuth: true,
-            fromDashboard: isDashboardRoute,
-          })
-        }
-      />
+      {shouldMountAuthDrawer && (
+        <Suspense fallback={null}>
+          <LazyAuthDrawer
+            open={isAuthOpen && !authUser}
+            onClose={closeAuthFlow}
+            externalAuthError={externalAuthError}
+            onClearExternalAuthError={() => setExternalAuthError(null)}
+            onOpenLegalDoc={(docId) =>
+              openDocumentationRoute(docId, {
+                fromAuth: true,
+                fromDashboard: isDashboardRoute,
+              })
+            }
+          />
+        </Suspense>
+      )}
     </>
   );
 }

@@ -83,7 +83,15 @@ export function shouldShowInitialBootLoader({
   if (hasOAuthCallbackInUrl) {
     return true;
   }
-  if (routeKind === 'dashboard' || routeKind === 'login') {
+  if (
+    routeKind === 'dashboard' ||
+    routeKind === 'login' ||
+    routeKind === 'plans' ||
+    routeKind === 'plan-detail' ||
+    routeKind === 'doc' ||
+    routeKind === 'image-bank' ||
+    routeKind === 'not-found'
+  ) {
     return false;
   }
   if (routeKind === 'home' && !hasBrowserAccountFlag) {

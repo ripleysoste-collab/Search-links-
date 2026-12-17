@@ -15,15 +15,15 @@ export const REFUND_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocumen
     tocHeading: 'Contenido del documento',
     mobileTocToggleLabel: 'Índice de secciones',
     leadSummary:
-      'Estas Políticas de reembolso establecen de manera clara y conforme al derecho internacional del consumidor las condiciones aplicables a cancelaciones, derecho legal de desistimiento y devoluciones de las suscripciones de pago de BotVex API (plataforma operada por Search Link Core), procesadas a través de nuestro Merchant of Record autorizado.',
+      'Estas Políticas de reembolso establecen de manera clara y conforme al derecho internacional del consumidor las condiciones aplicables a cancelaciones, derecho legal de desistimiento y devoluciones de las suscripciones de pago de BotVex API (plataforma operada por Search Link Core), procesadas a través de Creem como nuestro Merchant of Record autorizado.',
     sections: [
       {
         id: 'alcance-y-procesamiento-mor',
         number: '01',
-        title: 'Alcance comercial y procesamiento mediante Merchant of Record',
+        title: 'Alcance comercial y procesamiento mediante Creem (Merchant of Record)',
         paragraphs: [
           'Search Link Core opera la plataforma tecnológica BotVex API y sus planes de suscripción mensual en dólares estadounidenses (USD). El Plan Gratuito ($0/mes) no solicita tarjeta ni genera cargos.',
-          'Todos los cobros de planes de pago (Plus, Plus+, Pro y Pro+), cálculo y liquidación de impuestos locales (IVA, GST o impuestos sobre ventas según el país del comprador), emisión de facturas fiscales y ejecución técnica de reembolsos se procesan a través de nuestro Merchant of Record global autorizado. En consecuencia, las devoluciones aprobadas son ejecutadas directamente por dicho procesador sobre el método de pago original utilizado en la compra.',
+          'Todos los cobros de planes de pago (Plus, Plus+, Pro y Pro+), cálculo y liquidación de impuestos locales (IVA, GST o impuestos sobre ventas según el país del comprador), emisión de facturas fiscales y ejecución técnica de reembolsos se procesan a través de Creem (nuestro Merchant of Record global autorizado). En consecuencia, las devoluciones aprobadas son ejecutadas directamente por Creem sobre el método de pago original utilizado en la compra.',
         ],
       },
       {
@@ -113,7 +113,7 @@ export const REFUND_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocumen
         number: '07',
         title: 'Cómo solicitar un reembolso o gestionar tu facturación',
         paragraphs: [
-          'Puedes gestionar tu suscripción, descargar facturas con impuestos desglosados, cancelar la renovación automática o solicitar una devolución directamente desde el enlace de gestión incluido en tu recibo de compra emitido por el Merchant of Record o escribiendo al canal oficial de soporte de BotVex API indicando el correo asociado a tu cuenta y el identificador de la transacción.',
+          'Puedes gestionar tu suscripción, descargar facturas con impuestos desglosados, cancelar la renovación automática o solicitar una devolución directamente desde el enlace de gestión incluido en tu recibo de compra emitido por Creem o escribiendo al canal oficial de soporte de BotVex API indicando el correo asociado a tu cuenta y el identificador de la transacción.',
           'Los plazos finales en los que el dinero aparece reflejado en tu estado de cuenta pueden variar entre 3 y 5 días hábiles (y excepcionalmente hasta 10 días hábiles) según los tiempos de compensación de tu banco emisor o red de tarjeta.',
         ],
       },
@@ -135,15 +135,15 @@ export const REFUND_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocumen
     tocHeading: 'Document contents',
     mobileTocToggleLabel: 'Section index',
     leadSummary:
-      'This Refund Policy explains, in accordance with international consumer protection laws, how cancellations, mandatory statutory withdrawal rights, and refunds work for paid BotVex API subscriptions (operated by Search Link Core) processed through our authorized Merchant of Record.',
+      'This Refund Policy explains, in accordance with international consumer protection laws, how cancellations, mandatory statutory withdrawal rights, and refunds work for paid BotVex API subscriptions (operated by Search Link Core) processed through Creem as our authorized Merchant of Record.',
     sections: [
       {
         id: 'scope-and-merchant-of-record',
         number: '01',
-        title: 'Scope and Merchant of Record billing framework',
+        title: 'Scope and Creem (Merchant of Record) billing framework',
         paragraphs: [
           'Search Link Core operates the BotVex API platform and offers monthly subscription plans billed in US Dollars (USD). The Free Plan ($0/month) does not require payment details and incurs no charges.',
-          'All paid subscription checkouts (Plus, Plus+, Pro, and Pro+), sales tax/VAT/GST calculation and remittance, official tax invoicing, and refund settlements are handled by our authorized global Merchant of Record. Approved refunds are issued directly by that Merchant of Record back to the original payment method used at checkout.',
+          'All paid subscription checkouts (Plus, Plus+, Pro, and Pro+), sales tax/VAT/GST calculation and remittance, official tax invoicing, and refund settlements are handled by Creem (our authorized global Merchant of Record). Approved refunds are issued directly by Creem back to the original payment method used at checkout.',
         ],
       },
       {
@@ -233,8 +233,8 @@ export const REFUND_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocumen
         number: '07',
         title: 'How to request a refund or manage billing',
         paragraphs: [
-          'You may manage renewals, download tax-compliant invoices, cancel your subscription, or submit a refund request directly via the billing portal link inside your Merchant of Record purchase receipt, or by contacting BotVex API official support with your account email and transaction ID.',
-          'Once issued by our Merchant of Record, refunds typically appear on credit card, debit card, or wallet statements within 3 to 5 business days (and up to 10 business days depending on your issuing bank).',
+          'You may manage renewals, download tax-compliant invoices, cancel your subscription, or submit a refund request directly via the billing portal link inside your Creem purchase receipt, or by contacting BotVex API official support with your account email and transaction ID.',
+          'Once issued by Creem, refunds typically appear on credit card, debit card, or wallet statements within 3 to 5 business days (and up to 10 business days depending on your issuing bank).',
         ],
       },
     ],
@@ -255,15 +255,15 @@ export const REFUND_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocumen
     tocHeading: 'Conteúdo do documento',
     mobileTocToggleLabel: 'Índice de seções',
     leadSummary:
-      'Estas Políticas de reembolso explicam, em conformidade com o direito internacional do consumidor, as regras aplicáveis a cancelamentos, direito legal de arrependimento e devoluções de assinaturas pagas do BotVex API (operado pela Search Link Core), processadas por meio do nosso Merchant of Record autorizado.',
+      'Estas Políticas de reembolso explicam, em conformidade com o direito internacional do consumidor, as regras aplicáveis a cancelamentos, direito legal de arrependimento e devoluções de assinaturas pagas do BotVex API (operado pela Search Link Core), processadas por meio da Creem como nosso Merchant of Record autorizado.',
     sections: [
       {
         id: 'escopo-e-merchant-of-record',
         number: '01',
-        title: 'Escopo comercial e processamento via Merchant of Record',
+        title: 'Escopo comercial e processamento via Creem (Merchant of Record)',
         paragraphs: [
           'A Search Link Core opera a plataforma BotVex API e disponibiliza planos de assinatura mensal cobrados em dólares americanos (USD). O Plano Gratuito ($0/mês) não exige cartão nem gera cobranças.',
-          'Todas as cobranças dos planos pagos (Plus, Plus+, Pro e Pro+), apuração e recolhimento de impostos locais, emissão de faturas fiscais e execução de reembolsos são realizados pelo nosso Merchant of Record global autorizado. Quando aprovado, o estorno é efetuado diretamente por esse processador para o método de pagamento original.',
+          'Todas as cobranças dos planos pagos (Plus, Plus+, Pro e Pro+), apuração e recolhimento de impostos locais, emissão de faturas fiscais e execução de reembolsos são realizados pela Creem (nosso Merchant of Record global autorizado). Quando aprovado, o estorno é efetuado diretamente pela Creem para o método de pagamento original.',
         ],
       },
       {
@@ -353,8 +353,8 @@ export const REFUND_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocumen
         number: '07',
         title: 'Como solicitar reembolso ou gerenciar sua cobrança',
         paragraphs: [
-          'Você pode gerenciar renovações, baixar faturas fiscais, cancelar a assinatura ou pedir reembolso diretamente pelo link do portal de cobrança presente no recibo emitido pelo Merchant of Record, ou entrando em contato com o suporte oficial do BotVex API informando seu e-mail de cadastro e o identificador da transação.',
-          'Após o processamento pelo Merchant of Record, o estorno costuma aparecer na fatura do cartão ou conta em 3 a 5 dias úteis (podendo levar até 10 dias úteis conforme o banco emissor).',
+          'Você pode gerenciar renovações, baixar faturas fiscais, cancelar a assinatura ou pedir reembolso diretamente pelo link do portal de cobrança presente no recibo emitido pela Creem, ou entrando em contato com o suporte oficial do BotVex API informando seu e-mail de cadastro e o identificador da transação.',
+          'Após o processamento pela Creem, o estorno costuma aparecer na fatura do cartão ou conta em 3 a 5 dias úteis (podendo levar até 10 dias úteis conforme o banco emissor).',
         ],
       },
     ],

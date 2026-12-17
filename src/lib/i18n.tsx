@@ -2098,7 +2098,7 @@ const ES_DICTIONARY: TranslationDictionary = {
     sandboxNotConfiguredNotice: () =>
       'Los pagos en línea para este plan aún no están configurados en el servidor. Completa las variables de Creem e inténtalo nuevamente.',
     getPlanPendingNotice: (planName) =>
-      `Los pagos en línea para ${planName} están temporalmente en pausa mientras configuramos la nueva pasarela de pago.`,
+      `El checkout de Creem para ${planName} está temporalmente no disponible. Verifica la configuración del plan e inténtalo nuevamente.`,
     scrollPrevAria: 'Ver planes anteriores',
     scrollNextAria: 'Ver siguientes planes',
     docsSectionAria: 'Documentación de suscripciones y planes',
@@ -3510,7 +3510,7 @@ const EN_DICTIONARY: TranslationDictionary = {
     sandboxNotConfiguredNotice: () =>
       'Online payments for this plan are not configured on the server yet. Complete the Creem settings and try again.',
     getPlanPendingNotice: (planName) =>
-      `Online payments for ${planName} are temporarily paused while we set up our new payment provider.`,
+      `Creem checkout for ${planName} is temporarily unavailable. Verify your plan setup and try again.`,
     scrollPrevAria: 'Previous plans',
     scrollNextAria: 'Next plans',
     docsSectionAria: 'Subscriptions and plan documentation',
@@ -4924,7 +4924,7 @@ const PT_DICTIONARY: TranslationDictionary = {
     sandboxNotConfiguredNotice: () =>
       'Os pagamentos online para este plano ainda não estão configurados no servidor. Conclua a configuração do Creem e tente novamente.',
     getPlanPendingNotice: (planName) =>
-      `Os pagamentos online para o ${planName} estão temporariamente pausados enquanto configuramos o novo provedor de pagamentos.`,
+      `O checkout da Creem para o ${planName} está temporariamente indisponível. Verifique a configuração do plano e tente novamente.`,
     scrollPrevAria: 'Ver planos anteriores',
     scrollNextAria: 'Ver próximos planos',
     docsSectionAria: 'Documentação de assinaturas e planos',

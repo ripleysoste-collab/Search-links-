@@ -1,4 +1,3 @@
-import { jsPDF } from 'jspdf';
 import type { OrganizationServiceItem } from '../components/DesktopOrganizationView';
 import {
   CLIENT_ANTI_BURST_BY_TIER,
@@ -513,6 +512,7 @@ export async function downloadServiceTrafficReportPdf(input: {
     monthlyServiceRequests,
   });
 
+  const { jsPDF } = await import('jspdf');
   const doc = new jsPDF({
     orientation: 'portrait',
     unit: 'mm',

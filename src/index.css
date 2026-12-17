@@ -163,6 +163,20 @@
   will-change: transform, opacity;
 }
 
+.botvex-cloud-stream-paused .botvex-cloud-stream-item {
+  animation-play-state: paused;
+}
+
+.cv-auto {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 680px;
+}
+
+.cv-footer {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 420px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .traffic-card-glow {
     animation: none;

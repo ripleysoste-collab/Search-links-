@@ -23,8 +23,8 @@ import {
 import { SearchLinkLogo } from './SearchLinkLogo';
 import { TurnstileWidget } from './TurnstileWidget';
 import type { LegalDocId } from './LegalDocumentPage';
-import authStudioProductsBackdrop from '../assets/images/auth_studio_backdrop_tall_1796912807788.jpg';
-import authMobileStudioBackdrop from '../assets/images/auth_mobile_studio_backdrop_1797178419252.jpg';
+import authStudioProductsBackdrop from '../assets/images/auth_studio_backdrop_tall_1796912807788.webp';
+import authMobileStudioBackdrop from '../assets/images/auth_mobile_studio_backdrop_1797178419252.webp';
 
 interface AuthDrawerProps {
   open: boolean;

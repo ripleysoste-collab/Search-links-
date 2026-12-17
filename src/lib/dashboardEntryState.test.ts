@@ -189,4 +189,20 @@ test('initial boot loader is skipped for newcomer home, dashboard, and /login ro
     }),
     true,
   );
+  for (const publicRoute of [
+    'plans',
+    'plan-detail',
+    'doc',
+    'image-bank',
+    'not-found',
+  ] as const) {
+    assert.equal(
+      shouldShowInitialBootLoader({
+        routeKind: publicRoute,
+        hasBrowserAccountFlag: true,
+        hasOAuthCallbackInUrl: false,
+      }),
+      false,
+    );
+  }
 });

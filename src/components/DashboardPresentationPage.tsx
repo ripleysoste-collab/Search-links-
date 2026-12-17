@@ -14,48 +14,49 @@ import {
   Search,
   Send,
 } from 'lucide-react';
-import carElectricSedan from '../assets/images/car_electric_sedan_1795004872845.jpg';
-import carLuxurySuv from '../assets/images/car_luxury_suv_1795004873558.jpg';
-import catBurger from '../assets/images/cat_burger_1794774386629.jpg';
-import catChair from '../assets/images/cat_chair_1794774388745.jpg';
-import catHeadphones from '../assets/images/cat_headphones_1794774386382.jpg';
-import catMug from '../assets/images/cat_mug_1794774389939.jpg';
-import catPerfume from '../assets/images/cat_perfume_1794774388613.jpg';
-import catPizza from '../assets/images/cat_pizza_1794774388665.jpg';
-import catPlant from '../assets/images/cat_plant_1794774389702.jpg';
-import catSunglasses from '../assets/images/cat_sunglasses_1794774388676.jpg';
-import catWatch from '../assets/images/cat_watch_1794774386848.jpg';
-import ff01Cheeseburger from '../assets/images/ff_01_cheeseburger.jpg';
-import ff02PepperoniPizza from '../assets/images/ff_02_pepperoni_pizza.jpg';
-import ff03FrenchFries from '../assets/images/ff_03_french_fries.jpg';
-import ff04HotDog from '../assets/images/ff_04_hot_dog.jpg';
-import ff05FriedChicken from '../assets/images/ff_05_fried_chicken.jpg';
-import ff06BuffaloWings from '../assets/images/ff_06_buffalo_wings.jpg';
-import ff07OnionRings from '../assets/images/ff_07_onion_rings.jpg';
-import ff08StreetTacos from '../assets/images/ff_08_street_tacos.jpg';
-import ff09ChickenBurrito from '../assets/images/ff_09_chicken_burrito.jpg';
-import ff10ChickenQuesadilla from '../assets/images/ff_10_chicken_quesadilla.jpg';
-import ff11ChickenWrap from '../assets/images/ff_11_chicken_wrap.jpg';
-import ff12ClubSandwich from '../assets/images/ff_12_club_sandwich.jpg';
-import ff13SubSandwich from '../assets/images/ff_13_sub_sandwich.jpg';
-import ff14ChocolateShake from '../assets/images/ff_14_chocolate_shake.jpg';
-import ff15GlazedDonut from '../assets/images/ff_15_glazed_donut.jpg';
-import gamingKeyboardMate from '../assets/images/gaming_keyboard_mate_1795004873748.jpg';
-import officeErgonomicChair from '../assets/images/office_ergonomic_chair_1795004874135.jpg';
-import prodBotanicalCandle from '../assets/images/prod_botanical_candle_1796855017746.jpg';
-import prodCeramicLamp from '../assets/images/prod_ceramic_lamp_1796855015961.jpg';
-import prodEspressoBag from '../assets/images/prod_espresso_bag_1796855017155.jpg';
-import prodGoldChronograph from '../assets/images/prod_gold_chronograph_1796855461805.jpg';
-import prodLeatherTote from '../assets/images/prod_leather_tote_1796855016650.jpg';
-import prodLinenBackpack from '../assets/images/prod_linen_backpack_1796855461478.jpg';
-import prodMatchaTin from '../assets/images/prod_matcha_tin_1796855460857.jpg';
-import prodOliveOilBottle from '../assets/images/prod_olive_oil_bottle_1796855462261.jpg';
-import prodSculpturalVase from '../assets/images/prod_sculptural_vase_1796855461591.jpg';
-import prodVintageCamera from '../assets/images/prod_vintage_camera_1796855017258.jpg';
-import prodVinylTurntable from '../assets/images/prod_vinyl_turntable_1796855460901.jpg';
-import skincareSerumGlass from '../assets/images/skincare_serum_glass_1795004874985.jpg';
-import whiteCourtSneaker from '../assets/images/white_court_sneaker_1795003832742.jpg';
-import whiteRunnerSneaker from '../assets/images/white_runner_sneaker_1795003832857.jpg';
+import carElectricSedan from '../assets/images/car_electric_sedan_1795004872845.webp';
+import carLuxurySuv from '../assets/images/car_luxury_suv_1795004873558.webp';
+import catBurger from '../assets/images/cat_burger_1794774386629.webp';
+import catChair from '../assets/images/cat_chair_1794774388745.webp';
+import catHeadphones from '../assets/images/cat_headphones_1794774386382.webp';
+import catMug from '../assets/images/cat_mug_1794774389939.webp';
+import catPerfume from '../assets/images/cat_perfume_1794774388613.webp';
+import catPizza from '../assets/images/cat_pizza_1794774388665.webp';
+import catPlant from '../assets/images/cat_plant_1794774389702.webp';
+import catSunglasses from '../assets/images/cat_sunglasses_1794774388676.webp';
+import catWatch from '../assets/images/cat_watch_1794774386848.webp';
+import ff01Cheeseburger from '../assets/images/ff_01_cheeseburger.webp';
+import ff02PepperoniPizza from '../assets/images/ff_02_pepperoni_pizza.webp';
+import ff03FrenchFries from '../assets/images/ff_03_french_fries.webp';
+import ff04HotDog from '../assets/images/ff_04_hot_dog.webp';
+import ff05FriedChicken from '../assets/images/ff_05_fried_chicken.webp';
+import ff06BuffaloWings from '../assets/images/ff_06_buffalo_wings.webp';
+import ff07OnionRings from '../assets/images/ff_07_onion_rings.webp';
+import ff08StreetTacos from '../assets/images/ff_08_street_tacos.webp';
+import ff09ChickenBurrito from '../assets/images/ff_09_chicken_burrito.webp';
+import ff10ChickenQuesadilla from '../assets/images/ff_10_chicken_quesadilla.webp';
+import ff11ChickenWrap from '../assets/images/ff_11_chicken_wrap.webp';
+import ff12ClubSandwich from '../assets/images/ff_12_club_sandwich.webp';
+import ff13SubSandwich from '../assets/images/ff_13_sub_sandwich.webp';
+import ff14ChocolateShake from '../assets/images/ff_14_chocolate_shake.webp';
+import ff15GlazedDonut from '../assets/images/ff_15_glazed_donut.webp';
+import gamingKeyboardMate from '../assets/images/gaming_keyboard_mate_1795004873748.webp';
+import officeErgonomicChair from '../assets/images/office_ergonomic_chair_1795004874135.webp';
+import prodBotanicalCandle from '../assets/images/prod_botanical_candle_1796855017746.webp';
+import prodCeramicLamp from '../assets/images/prod_ceramic_lamp_1796855015961.webp';
+import prodEspressoBag from '../assets/images/prod_espresso_bag_1796855017155.webp';
+import prodGoldChronograph from '../assets/images/prod_gold_chronograph_1796855461805.webp';
+import prodLeatherTote from '../assets/images/prod_leather_tote_1796855016650.webp';
+import prodLinenBackpack from '../assets/images/prod_linen_backpack_1796855461478.webp';
+import prodMatchaTin from '../assets/images/prod_matcha_tin_1796855460857.webp';
+import prodOliveOilBottle from '../assets/images/prod_olive_oil_bottle_1796855462261.webp';
+import prodSculpturalVase from '../assets/images/prod_sculptural_vase_1796855461591.webp';
+import prodVintageCamera from '../assets/images/prod_vintage_camera_1796855017258.webp';
+import prodVinylTurntable from '../assets/images/prod_vinyl_turntable_1796855460901.webp';
+import skincareSerumGlass from '../assets/images/skincare_serum_glass_1795004874985.webp';
+import whiteCourtSneaker from '../assets/images/white_court_sneaker_1795003832742.webp';
+import whiteRunnerSneaker from '../assets/images/white_runner_sneaker_1795003832857.webp';
+import whatsappWallpaperSubtle from '../assets/images/whatsapp_wallpaper_subtle.webp';
 import {
   InstagramLogoIcon,
   TelegramLogoIcon,
@@ -66,8 +67,7 @@ import { HOME_FAQ_ENTRIES as FAQ_ENTRIES } from '../../lib/homeFaq';
 import type { LegalDocId } from './LegalDocumentPage';
 import { SearchLinkLogo } from './SearchLinkLogo';
 
-const WHATSAPP_WALLPAPER_URL =
-  '/assets/aistudio/IMG_20261118_070436_08aaef60.jpg';
+const WHATSAPP_WALLPAPER_URL = whatsappWallpaperSubtle;
 
 interface DashboardPresentationPageProps {
   isAuthenticated: boolean;
@@ -156,8 +156,10 @@ function MiniProductThumb({ src, alt, title, price, dark = false }: MiniThumbPro
           <img
             src={src}
             alt={alt}
+            width={120}
+            height={120}
             loading="eager"
-            decoding="sync"
+            decoding="async"
             referrerPolicy="no-referrer"
             onError={() => setFailed(true)}
             className="w-full h-full object-cover"
@@ -416,7 +418,7 @@ function StaticChatFanCard({
   return (
     <motion.div
       aria-label={`${card.label} visual catalog preview`}
-      initial={reduceMotion ? { opacity: 1 } : { opacity: 0, y: 16 }}
+      initial={false}
       animate={{ opacity: 1, y: 0 }}
       transition={{
         duration: reduceMotion ? 0 : 0.45,
@@ -465,8 +467,10 @@ function StaticChatFanCard({
             src={WHATSAPP_WALLPAPER_URL}
             alt=""
             aria-hidden="true"
+            width={160}
+            height={280}
             loading="eager"
-            decoding="sync"
+            decoding="async"
             referrerPolicy="no-referrer"
             onError={() => setWaBgFailed(true)}
             className="pointer-events-none select-none absolute inset-0 w-full h-full object-cover opacity-[0.34]"
@@ -690,8 +694,10 @@ function CloudStreamTile({ particle }: { particle: CloudStreamParticle }) {
         <img
           src={particle.src}
           alt={particle.alt}
-          loading="eager"
-          decoding="sync"
+          width={60}
+          height={60}
+          loading="lazy"
+          decoding="async"
           referrerPolicy="no-referrer"
           onError={() => setFailed(true)}
           className="w-full h-full rounded-[10px] object-cover"
@@ -706,8 +712,12 @@ function CloudConsumptionSection({
 }: {
   reduceMotion: boolean | null;
 }) {
+  const cloudSectionRef = useRef<HTMLElement | null>(null);
+  const isCloudInView = useInView(cloudSectionRef, { amount: 0.04 });
+
   return (
     <motion.section
+      ref={cloudSectionRef}
       id="cloud-stream"
       aria-labelledby="cloud-stream-heading"
       initial={reduceMotion ? { opacity: 1 } : { opacity: 0, y: 36 }}
@@ -717,7 +727,9 @@ function CloudConsumptionSection({
         duration: reduceMotion ? 0 : 0.65,
         ease: [0.22, 1, 0.36, 1],
       }}
-      className="relative w-full py-10 sm:py-14 lg:py-16"
+      className={`cv-auto relative w-full py-10 sm:py-14 lg:py-16 ${
+        isCloudInView ? '' : 'botvex-cloud-stream-paused'
+      }`}
     >
       <div className="max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 mb-6 sm:mb-8">
         <div className="max-w-2xl space-y-2.5">
@@ -809,14 +821,14 @@ function CloudConsumptionSection({
         <div className="pointer-events-none select-none absolute left-1 sm:left-6 lg:left-12 xl:left-16 top-1/2 -translate-y-1/2 z-30">
           <motion.div
             animate={
-              reduceMotion
+              reduceMotion || !isCloudInView
                 ? undefined
                 : {
                     scale: [1, 1.028, 1],
                   }
             }
             transition={
-              reduceMotion
+              reduceMotion || !isCloudInView
                 ? undefined
                 : {
                     duration: 3.4,
@@ -826,7 +838,7 @@ function CloudConsumptionSection({
             }
             className="relative w-[178px] sm:w-[258px] md:w-[300px] lg:w-[355px] xl:w-[395px] will-change-transform"
           >
-            {!reduceMotion && (
+            {!reduceMotion && isCloudInView && (
               <motion.div
                 aria-hidden="true"
                 animate={{
@@ -1064,8 +1076,10 @@ function SearchExtractionTile({
           <img
             src={item.src}
             alt={item.alt}
-            loading="eager"
-            decoding="sync"
+            width={220}
+            height={220}
+            loading="lazy"
+            decoding="async"
             referrerPolicy="no-referrer"
             onError={() => setFailed(true)}
             className="w-full h-full object-cover"
@@ -1184,7 +1198,7 @@ function UrlSearchExtractionSection({
         duration: reduceMotion ? 0 : 0.65,
         ease: [0.22, 1, 0.36, 1],
       }}
-      className="relative w-full max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-14 sm:pt-10 sm:pb-16 lg:pt-12 lg:pb-20"
+      className="cv-auto relative w-full max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-14 sm:pt-10 sm:pb-16 lg:pt-12 lg:pb-20"
     >
       {/* Editorial Heading */}
       <div className="max-w-2xl mx-auto text-center space-y-3 mb-8 sm:mb-10">
@@ -1414,7 +1428,7 @@ function MultiAgentMappingSection({
         duration: reduceMotion ? 0 : 0.65,
         ease: [0.22, 1, 0.36, 1],
       }}
-      className="relative w-full max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-20"
+      className="cv-auto relative w-full max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-20"
     >
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
         {/* Left Column: Editorial Explanation & 3-Stage Agent Flow */}
@@ -1512,8 +1526,10 @@ function MultiAgentMappingSection({
                       <img
                         src={currentSample.src}
                         alt={currentSample.alt}
-                        loading="eager"
-                        decoding="sync"
+                        width={300}
+                        height={300}
+                        loading="lazy"
+                        decoding="async"
                         referrerPolicy="no-referrer"
                         onError={() => setImgFailed(true)}
                         className="w-full h-full object-cover"
@@ -1775,7 +1791,7 @@ function StudioImageEditingSection({
         duration: reduceMotion ? 0 : 0.65,
         ease: [0.22, 1, 0.36, 1],
       }}
-      className="relative w-full max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 pt-10 pb-20 sm:pt-14 sm:pb-28"
+      className="cv-auto relative w-full max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 pt-10 pb-20 sm:pt-14 sm:pb-28"
     >
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
         {/* Left Column on Desktop: Floating 3D Studio Deck Directly on Mint Canvas */}
@@ -1870,8 +1886,10 @@ function StudioImageEditingSection({
                       src={item.src}
                       alt={isFront ? item.alt : ''}
                       aria-hidden={!isFront}
-                      loading="eager"
-                      decoding="sync"
+                      width={390}
+                      height={292}
+                      loading="lazy"
+                      decoding="async"
                       referrerPolicy="no-referrer"
                       onError={() => markFailed(item.id)}
                       className={`w-full h-full object-cover transition-[filter] duration-500 ${
@@ -1995,7 +2013,7 @@ function FaqSpotlightSection({
         duration: reduceMotion ? 0 : 0.65,
         ease: [0.22, 1, 0.36, 1],
       }}
-      className="relative w-full max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-20 sm:pt-10 sm:pb-28"
+      className="cv-auto relative w-full max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-20 sm:pt-10 sm:pb-28"
     >
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start">
         {/* Left Sticky Column: Editorial Context & Action */}
@@ -2186,7 +2204,7 @@ function DashboardFooter({
   return (
     <footer
       aria-label="BotVex API documentation, legal policies, and credits"
-      className="relative z-10 w-full border-t border-emerald-900/[0.09]"
+      className="cv-footer relative z-10 w-full border-t border-emerald-900/[0.09]"
     >
       <div className="max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-16">
         <div className="flex flex-col lg:flex-row lg:items-start gap-12 lg:gap-20">
@@ -2333,16 +2351,6 @@ export function DashboardPresentationPage({
 }: DashboardPresentationPageProps) {
   const shouldReduceMotion = useReducedMotion();
 
-  // Eagerly decode all bundled product photos so animations never flash empty frames
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    ALL_PRODUCT_ASSETS.forEach((asset) => {
-      const preloader = new window.Image();
-      preloader.decoding = 'async';
-      preloader.src = asset.src;
-    });
-  }, []);
-
   const handlePrimaryStart = () => {
     if (isAuthenticated) {
       onOpenWorkspace();
@@ -2469,7 +2477,7 @@ export function DashboardPresentationPage({
         >
           <div className="w-full grid grid-cols-1 min-[1200px]:grid-cols-12 items-center gap-10 min-[1200px]:gap-8">
             <motion.div
-              initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: 14 }}
+              initial={false}
               animate={{ opacity: 1, y: 0 }}
               transition={{
                 duration: shouldReduceMotion ? 0 : 0.45,

@@ -1,4 +1,4 @@
-import { jsPDF } from 'jspdf';
+import type { jsPDF as JsPdfInstance } from 'jspdf';
 import type { CatalogImageItem } from '../data/catalogSamples';
 import type { MappedImageMetadata } from './imageCompression';
 import type { CompressedImageMeta } from '../components/MobileCatalogCarousel';
@@ -99,7 +99,7 @@ async function fetchImageForPdf(url: string): Promise<LoadedCanvasImage | null> 
   return null;
 }
 
-function addDocumentHeader(doc: jsPDF, title: string, subtitle: string): number {
+function addDocumentHeader(doc: JsPdfInstance, title: string, subtitle: string): number {
   const marginX = 16;
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(16);
@@ -240,6 +240,7 @@ export async function generateAndDownloadCatalogPdf({
   locale = 'es',
 }: CatalogPdfExportInput): Promise<void> {
   const copy = PDF_COPY[locale] ?? PDF_COPY.es;
+  const { jsPDF } = await import('jspdf');
   const doc = new jsPDF({
     orientation: 'portrait',
     unit: 'mm',

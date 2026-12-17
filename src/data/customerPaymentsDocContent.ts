@@ -15,7 +15,7 @@ export const CUSTOMER_PAYMENTS_DOC_CONTENT: Record<
     version: '1.1',
     appliesToLabel: 'Ámbito',
     appliesTo:
-      'Clientes y suscriptores de BotVex API · Pagos mediante Merchant of Record (Search Link Core)',
+      'Clientes y suscriptores de BotVex API · Pagos mediante Creem (Merchant of Record · Search Link Core)',
     backLabel: 'Cerrar',
     tocHeading: 'Contenido del documento',
     mobileTocToggleLabel: 'Índice de secciones',
@@ -27,8 +27,8 @@ export const CUSTOMER_PAYMENTS_DOC_CONTENT: Record<
         number: '01',
         title: 'Quién procesa los pagos, moneda, impuestos y portal del cliente',
         paragraphs: [
-          'BotVex API comercializa sus suscripciones mensuales en dólares estadounidenses (USD) y opera sus cobros globales a través de un Merchant of Record autorizado. Dicho proveedor gestiona de manera segura la transacción, calcula y liquida los impuestos locales aplicables (como IVA, GST o impuestos sobre ventas según tu país), emite tu recibo y factura fiscal oficial y procesa cualquier devolución.',
-          'Desde el enlace de gestión incluido en tu recibo de compra por correo o desde tu cuenta dentro de la plataforma puedes abrir el portal de facturación del cliente de nuestro procesador para actualizar tu tarjeta o medio de pago, descargar tus facturas fiscales con impuestos desglosados o cancelar futuras renovaciones en cualquier momento sin penalizaciones.',
+          'BotVex API comercializa sus suscripciones mensuales en dólares estadounidenses (USD) y opera sus cobros globales a través de Creem (nuestro Merchant of Record autorizado). Creem gestiona de manera segura la transacción, calcula y liquida los impuestos locales aplicables (como IVA, GST o impuestos sobre ventas según tu país), emite tu recibo y factura fiscal oficial y procesa cualquier devolución.',
+          'Desde el enlace de gestión incluido en tu recibo de compra por correo o desde tu cuenta dentro de la plataforma puedes abrir el portal de facturación del cliente de Creem para actualizar tu tarjeta o medio de pago, descargar tus facturas fiscales con impuestos desglosados o cancelar futuras renovaciones en cualquier momento sin penalizaciones.',
         ],
       },
       {
@@ -37,7 +37,7 @@ export const CUSTOMER_PAYMENTS_DOC_CONTENT: Record<
         title: 'Qué pasa cuando subes de plan a mitad de mes (Upgrade)',
         paragraphs: [
           'Si tienes una suscripción activa (por ejemplo Plus o Plus+) y decides escalar a un plan superior (como Pro o Pro+) antes de que termine tu ciclo mensual, el cambio se aplica de forma inmediata sobre tu misma suscripción, sin duplicar suscripciones activas ni alterar tus API Keys, URLs de catálogo o integraciones existentes.',
-          'Al confirmarse la mejora, el procesador aplica el ajuste o prorrateo correspondiente por el tiempo restante del periodo vigente y desbloquea al instante los nuevos límites de imágenes, servicios activos, peticiones en BotVex API, tolerancia anti-ráfagas, ediciones de imagen y consultas diarias en BotVex Asistente.',
+          'Al confirmarse la mejora, Creem aplica el ajuste o prorrateo correspondiente por el tiempo restante del periodo vigente y desbloquea al instante los nuevos límites de imágenes, servicios activos, peticiones en BotVex API, tolerancia anti-ráfagas, ediciones de imagen y consultas diarias en BotVex Asistente.',
         ],
       },
       {
@@ -119,11 +119,11 @@ export const CUSTOMER_PAYMENTS_DOC_CONTENT: Record<
         title:
           'Reembolsos: a quién se solicitan, quién devuelve el dinero y qué ocurre en tu cuenta',
         paragraphs: [
-          'Todas las devoluciones monetarias siguen nuestras Políticas de reembolso y las reglas obligatorias de protección al consumidor del Merchant of Record:',
+          'Todas las devoluciones monetarias siguen nuestras Políticas de reembolso y las reglas obligatorias de protección al consumidor aplicadas por Creem:',
         ],
         bullets: [
-          'A quién se solicita: puedes pedir un reembolso directamente desde el enlace de gestión incluido en el correo de recibo de compra emitido por el Merchant of Record, o escribiendo al canal oficial de soporte de BotVex API indicando tu correo de cuenta y el identificador de la transacción.',
-          'Quién procesa y devuelve el dinero: siempre es el Merchant of Record autorizado quien ejecuta el abono de vuelta hacia la misma tarjeta, monedero o método de pago original. El reflejo bancario suele tardar entre 3 y 5 días hábiles (y excepcionalmente hasta 10 días hábiles según el banco emisor).',
+          'A quién se solicita: puedes pedir un reembolso directamente desde el enlace de gestión incluido en el correo de recibo de compra emitido por Creem, o escribiendo al canal oficial de soporte de BotVex API indicando tu correo de cuenta y el identificador de la transacción.',
+          'Quién procesa y devuelve el dinero: siempre es Creem (nuestro Merchant of Record autorizado) quien ejecuta el abono de vuelta hacia la misma tarjeta, monedero o método de pago original. El reflejo bancario suele tardar entre 3 y 5 días hábiles (y excepcionalmente hasta 10 días hábiles según el banco emisor).',
           'Cuándo procede: aplica el derecho legal obligatorio de desistimiento de 14 días sobre la compra inicial para consumidores individuales (en la UE, EEE, Reino Unido y jurisdicciones equivalentes), cargos duplicados o errores técnicos verificables y fallas críticas no resueltas. Las renovaciones mensuales recurrentes ya cobradas no tienen devolución prorrateada por días no usados.',
           'Efecto inmediato en la plataforma: desde que se solicita o se aprueba un reembolso, el acceso del plan de pago se suspende de inmediato y tu cuenta regresa a los límites del Plan Gratuito (si el reembolso fuera rechazado manteniendo la suscripción activa, el plan se restablece automáticamente).',
         ],
@@ -137,9 +137,9 @@ export const CUSTOMER_PAYMENTS_DOC_CONTENT: Record<
         ],
         bullets: [
           '¿Las peticiones o ediciones que no consumí este mes se acumulan para el siguiente? No. Tanto las cuotas mensuales (peticiones BotVex API y ediciones) como los límites diarios UTC (ediciones diarias y BotVex Asistente) se reinician en cada periodo y nunca se acumulan.',
-          '¿Puedo cancelar en cualquier momento? Sí. Puedes cancelar sin multas ni cargos de salida desde el portal del cliente de nuestro proveedor de pagos antes de la fecha de renovación, y seguirás usando tu plan hasta el cierre del ciclo ya pagado.',
+          '¿Puedo cancelar en cualquier momento? Sí. Puedes cancelar sin multas ni cargos de salida desde el portal del cliente de Creem antes de la fecha de renovación, y seguirás usando tu plan hasta el cierre del ciclo ya pagado.',
           '¿Qué pasa si dejo de pagar un tiempo y vuelvo a contratar meses después? Si habías conservado servicios o imágenes por encima del límite gratuito, en cuanto actives nuevamente un plan acorde recuperas de inmediato tus herramientas de pago, el volumen mensual de peticiones y la posibilidad de seguir agregando contenido.',
-          '¿Puedo contratar solo un mes sin cobros automáticos el mes siguiente? Sí. Antes de abrir la pasarela de pago puedes elegir «No, solo este mes»; usarás tu plan pagado durante todo ese mes y la renovación automática quedará desactivada desde el primer momento para no volver a cobrarte.',
+          '¿Puedo contratar solo un mes sin cobros automáticos el mes siguiente? Sí. Antes de abrir el checkout de Creem puedes elegir «No, solo este mes»; usarás tu plan pagado durante todo ese mes y la renovación automática quedará desactivada desde el primer momento para no volver a cobrarte.',
           '¿Qué pasa si elimino mi cuenta teniendo un plan pagado activo? Antes de confirmar te mostramos un aviso específico: al eliminar tu cuenta cancelamos inmediatamente cualquier suscripción activa vinculada para garantizar que nunca más se te cobre nada por sorpresa, pierdes el plan pagado restante y, si vuelves a entrar en el futuro, iniciarás en el Plan Gratuito.',
           '¿Por qué solicitar el reembolso por el recibo oficial y no abrir un contracargo bancario directo? Iniciar una disputa o contracargo directamente en el banco sin usar el portal del recibo oficial activa alertas automáticas antifraude y puede restringir la cuenta; gestionarlo por el canal oficial permite resolver los casos elegibles en 3 a 5 días hábiles sin fricciones.',
         ],
@@ -159,7 +159,7 @@ export const CUSTOMER_PAYMENTS_DOC_CONTENT: Record<
     version: '1.1',
     appliesToLabel: 'Scope',
     appliesTo:
-      'BotVex API customers & subscribers · Merchant of Record billing (Search Link Core)',
+      'BotVex API customers & subscribers · Creem billing (Merchant of Record · Search Link Core)',
     backLabel: 'Close',
     tocHeading: 'Document contents',
     mobileTocToggleLabel: 'Section index',
@@ -171,8 +171,8 @@ export const CUSTOMER_PAYMENTS_DOC_CONTENT: Record<
         number: '01',
         title: 'Who processes payments, currency, taxes, and customer billing portal',
         paragraphs: [
-          'BotVex API offers monthly subscriptions billed in US Dollars (USD) and processes all global checkouts through our authorized Merchant of Record. The Merchant of Record securely handles payment collection, calculates and remits local sales taxes or VAT/GST based on your location, issues official tax invoices, and settles approved refunds.',
-          'Through the billing management link in your email receipt or inside your account portal, you can update your payment card, download tax invoices, or cancel automatic renewals at any time with zero exit penalties.',
+          'BotVex API offers monthly subscriptions billed in US Dollars (USD) and processes all global checkouts through Creem, our authorized Merchant of Record. Creem securely handles payment collection, calculates and remits local sales taxes or VAT/GST based on your location, issues official tax invoices, and settles approved refunds.',
+          'Through the billing management link in your email receipt or inside your account portal, you can open Creem’s customer portal to update your payment card, download tax invoices, or cancel automatic renewals at any time with zero exit penalties.',
         ],
       },
       {
@@ -181,7 +181,7 @@ export const CUSTOMER_PAYMENTS_DOC_CONTENT: Record<
         title: 'What happens when you upgrade mid-month',
         paragraphs: [
           'If you have an active paid subscription (such as Plus or Plus+) and upgrade to a higher tier (such as Pro or Pro+) before your billing period ends, the change applies immediately to your existing subscription without creating a duplicate subscription or breaking your existing API Keys, slugs, or endpoints.',
-          'Upon confirmation, our billing provider calculates the applicable mid-cycle adjustment/proration and your expanded allowances for images, active services, BotVex API monthly requests, anti-burst throughput, image edits, and daily BotVex AI queries take effect immediately.',
+          'Upon confirmation, Creem calculates the applicable mid-cycle adjustment/proration and your expanded allowances for images, active services, BotVex API monthly requests, anti-burst throughput, image edits, and daily BotVex AI queries take effect immediately.',
         ],
       },
       {
@@ -265,8 +265,8 @@ export const CUSTOMER_PAYMENTS_DOC_CONTENT: Record<
           'All refund evaluations and payouts follow our Refund Policy and mandatory international consumer rules:',
         ],
         bullets: [
-          'Where to request a refund: use the billing portal link inside your Merchant of Record purchase receipt email, or write to official BotVex API support with your account email and transaction ID.',
-          'Who issues the money: our authorized Merchant of Record always processes approved refunds directly back to your original card, wallet, or payment method. Bank posting typically takes 3 to 5 business days (up to 10 business days depending on your issuing bank).',
+          'Where to request a refund: use the billing portal link inside your Creem purchase receipt email, or write to official BotVex API support with your account email and transaction ID.',
+          'Who issues the money: Creem (our authorized Merchant of Record) always processes approved refunds directly back to your original card, wallet, or payment method. Bank posting typically takes 3 to 5 business days (up to 10 business days depending on your issuing bank).',
           'When refunds apply: eligible consumers receive the mandatory 14-day statutory withdrawal right on initial purchases (EU, EEA, UK, and equivalent jurisdictions), plus coverage for duplicate charges, verified billing errors, or unresolved critical failures. Recurring monthly charges already started are not refunded pro-rata for unused days.',
           'Immediate account effect: as soon as a refund is requested or approved, paid plan access is suspended immediately and your account returns straight to Free tier limits (if a request is later rejected while the subscription remains active, paid access is restored).',
         ],
@@ -302,7 +302,7 @@ export const CUSTOMER_PAYMENTS_DOC_CONTENT: Record<
     version: '1.1',
     appliesToLabel: 'Escopo',
     appliesTo:
-      'Clientes e assinantes do BotVex API · Pagamentos via Merchant of Record (Search Link Core)',
+      'Clientes e assinantes do BotVex API · Pagamentos via Creem (Merchant of Record · Search Link Core)',
     backLabel: 'Fechar',
     tocHeading: 'Conteúdo do documento',
     mobileTocToggleLabel: 'Índice de seções',
@@ -314,8 +314,8 @@ export const CUSTOMER_PAYMENTS_DOC_CONTENT: Record<
         number: '01',
         title: 'Quem processa os pagamentos, moeda, impostos e portal do cliente',
         paragraphs: [
-          'O BotVex API oferece assinaturas mensais cobradas em dólares americanos (USD) com processamento global realizado pelo nosso Merchant of Record autorizado. Esse provedor processa a cobrança, calcula e recolhe impostos locais aplicáveis, emite recibos e faturas fiscais e realiza eventuais estornos.',
-          'Pelo link de gerenciamento presente no recibo enviado por e-mail ou pelo painel da conta, você acessa o portal do cliente para atualizar seu cartão, baixar faturas ou cancelar renovações automáticas sem multa.',
+          'O BotVex API oferece assinaturas mensais cobradas em dólares americanos (USD) com processamento global realizado pela Creem (nosso Merchant of Record autorizado). A Creem processa a cobrança, calcula e recolhe impostos locais aplicáveis, emite recibos e faturas fiscais e realiza eventuais estornos.',
+          'Pelo link de gerenciamento presente no recibo enviado por e-mail ou pelo painel da conta, você acessa o portal do cliente da Creem para atualizar seu cartão, baixar faturas ou cancelar renovações automáticas sem multa.',
         ],
       },
       {
@@ -324,7 +324,7 @@ export const CUSTOMER_PAYMENTS_DOC_CONTENT: Record<
         title: 'O que acontece quando você sobe de plano no meio do mês (Upgrade)',
         paragraphs: [
           'Se você possui uma assinatura ativa e decide migrar para um plano superior antes do término do mês, a atualização é aplicada imediatamente na mesma assinatura, sem criar cobrança duplicada nem alterar suas API Keys, URLs ou catálogos existentes.',
-          'Na confirmação, nosso provedor de pagamentos aplica o ajuste proporcional aplicável ao período restante e seus novos limites de imagens, serviços, requisições mensais, edições e BotVex Asistente passam a valer na hora.',
+          'Na confirmação, a Creem aplica o ajuste proporcional aplicável ao período restante e seus novos limites de imagens, serviços, requisições mensais, edições e BotVex Asistente passam a valer na hora.',
         ],
       },
       {
@@ -409,7 +409,7 @@ export const CUSTOMER_PAYMENTS_DOC_CONTENT: Record<
         ],
         bullets: [
           'Onde solicitar: pelo link do portal de cobrança no recibo oficial ou junto ao suporte oficial do BotVex API informando e-mail da conta e ID da transação.',
-          'Quem realiza a devolução: sempre o Merchant of Record autorizado, diretamente para o meio de pagamento original, com crédito bancário habitual em 3 a 5 dias úteis (até 10 dias úteis conforme o banco emissor).',
+          'Quem realiza a devolução: sempre a Creem (nosso Merchant of Record autorizado), diretamente para o meio de pagamento original, com crédito bancário habitual em 3 a 5 dias úteis (até 10 dias úteis conforme o banco emissor).',
           'Quando se aplica: direito legal obrigatório na compra inicial de consumidor conforme sua jurisdição, cobranças duplicadas ou falhas técnicas críticas não solucionadas.',
           'Efeito imediato na conta: assim que um reembolso é solicitado ou aprovado, os recursos pagos são suspensos na hora e a conta volta aos limites do Plano Gratuito (caso o pedido seja recusado com a assinatura ativa, o plano é restabelecido).',
         ],

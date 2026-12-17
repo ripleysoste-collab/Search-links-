@@ -160,9 +160,9 @@ export const CONTACT_SUPPORT_CONTENT: Record<
         category: 'billing',
         title: 'No pude validar o completar mi pago',
         summary:
-          'La pasarela rechazó tu tarjeta, falló la verificación 3D Secure / Google Pay o marcó error.',
+          'Creem rechazó tu tarjeta, falló la verificación 3D Secure / Google Pay o marcó error.',
         details: [
-          'Los pagos se procesan mediante nuestro Merchant of Record autorizado. Algunos bancos en Latinoamérica requieren habilitar compras internacionales en USD o autorizar el cobro desde la app bancaria.',
+          'Los pagos se procesan mediante Creem (nuestro Merchant of Record autorizado). Algunos bancos en Latinoamérica requieren habilitar compras internacionales en USD o autorizar el cobro desde la app bancaria.',
           'Si el formulario mostró un mensaje de error técnico o el botón de pago no avanzó en tu navegador o plan, cuéntanos exactamente qué plan elegiste para revisarlo enseguida.',
         ],
         checklist: [
@@ -183,7 +183,7 @@ export const CONTACT_SUPPORT_CONTENT: Record<
         summary:
           'El banco realizó el débito o recibiste el comprobante, pero los límites no se desbloquearon.',
         details: [
-          'Al finalizar un pago exitoso, nuestra pasarela envía una confirmación automática que actualiza tu plan al instante. Cierra sesión y vuelve a entrar o recarga /planes para refrescar tu estado.',
+          'Al finalizar un pago exitoso, Creem envía una confirmación automática que actualiza tu plan al instante. Cierra sesión y vuelve a entrar o recarga /planes para refrescar tu estado.',
           'Si tras unos minutos tu cuenta continúa en Plan Gratuito, envíanos el correo o número de orden de tu recibo para sincronizar tu suscripción manualmente.',
         ],
         checklist: [
@@ -206,7 +206,7 @@ export const CONTACT_SUPPORT_CONTENT: Record<
           'Necesitas revisar un cargo elegible para devolución o asistencia con una compra reciente.',
         details: [
           'Recuerda que puedes gestionar devoluciones elegibles desde el enlace incluido en tu recibo oficial o consultarnos según nuestras Políticas de reembolso (derecho de desistimiento de 14 días en compra inicial o fallas técnicas verificables).',
-          'Siempre es nuestro Merchant of Record quien ejecuta el abono de vuelta hacia el medio de pago original en un plazo habitual de 3 a 5 días hábiles.',
+          'Siempre es Creem quien ejecuta el abono de vuelta hacia el medio de pago original en un plazo habitual de 3 a 5 días hábiles.',
         ],
         checklist: [
           'Correo de la cuenta con la que pagaste.',
@@ -657,7 +657,7 @@ export const CONTACT_SUPPORT_CONTENT: Record<
         summary:
           'Checkout declined your card, 3D Secure / Google Pay failed, or the form showed an error.',
         details: [
-          'Payments run in USD through our authorized Merchant of Record. Some banks require enabling international USD online purchases or approving the charge in your banking app.',
+          'Payments run in USD through Creem (our authorized Merchant of Record). Some banks require enabling international USD online purchases or approving the charge in your banking app.',
           'If the checkout page returned a technical validation error, let us know which plan you selected.',
         ],
         checklist: [
@@ -701,7 +701,7 @@ export const CONTACT_SUPPORT_CONTENT: Record<
           'You need assistance reviewing a recent charge or requesting an eligible refund.',
         details: [
           'You can submit eligible refund requests via the link inside your official receipt or write to us under our Refund Policy (14-day initial withdrawal right for consumers or verified technical issues).',
-          'All refunds are issued back to your original payment method by our Merchant of Record, typically appearing in 3 to 5 business days.',
+          'All refunds are issued back to your original payment method by Creem, typically appearing in 3 to 5 business days.',
         ],
         checklist: [
           'Account email used for the purchase.',
@@ -1145,7 +1145,7 @@ export const CONTACT_SUPPORT_CONTENT: Record<
         summary:
           'O cartão foi recusado, o Google Pay falhou ou apareceu erro no checkout.',
         details: [
-          'Os pagamentos são processados em USD pelo nosso Merchant of Record. Alguns bancos exigem liberar compras internacionais online no aplicativo do banco.',
+          'Os pagamentos são processados em USD pela Creem (nosso Merchant of Record autorizado). Alguns bancos exigem liberar compras internacionais online no aplicativo do banco.',
         ],
         checklist: [
           'E-mail da conta e plano selecionado.',

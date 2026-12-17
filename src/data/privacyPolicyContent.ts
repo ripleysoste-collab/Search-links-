@@ -70,7 +70,7 @@ export const PRIVACY_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocume
           'Dependiendo de si interactúas como visitante no autenticado o como titular de una cuenta registrada, recopilamos las siguientes categorías de datos:',
         ],
         bullets: [
-          'Datos de identidad, autenticación y facturación (Google OAuth vía Supabase Auth y pasarela de pago): identificador único de usuario (UUID), dirección de correo electrónico verificada, nombre completo visible en tu perfil de Google, URL de fotografía de avatar, marcas temporales de sesión y estado de suscripción junto con identificadores técnicos no sensibles de facturación emitidos por nuestro proveedor de pagos (customerId, subscriptionId, transactionId, plan activo y fechas de ciclo). BotVex API nunca solicita ni almacena números completos de tarjeta, CVV, contraseñas bancarias, documentos nacionales de identidad ni contraseñas directas de Google; los métodos de pago son procesados directamente por nuestro Merchant of Record autorizado.',
+          'Datos de identidad, autenticación y facturación (Google OAuth vía Supabase Auth y Creem): identificador único de usuario (UUID), dirección de correo electrónico verificada, nombre completo visible en tu perfil de Google, URL de fotografía de avatar, marcas temporales de sesión y estado de suscripción junto con identificadores técnicos no sensibles de facturación emitidos por Creem (customerId, subscriptionId, transactionId, plan activo y fechas de ciclo). BotVex API nunca solicita ni almacena números completos de tarjeta, CVV, contraseñas bancarias, documentos nacionales de identidad ni contraseñas directas de Google; los métodos de pago son procesados directamente por Creem (nuestro Merchant of Record autorizado).',
           'Datos de Organización y Mi tienda: nombre comercial de la organización, logotipo institucional (almacenado en formato optimizado dentro de nuestro almacenamiento de objetos cuando decides subirlo), nombres asignados a tus servicios o catálogos, identificadores públicos únicos (slugs), estado de activación del servicio y metadatos estructurados del catálogo (nombre de producto, categoría, descripción, atributos detectados y enlaces de referencia).',
           'Credenciales de acceso a BotVex API: al generar o rotar una clave API con prefijo slk_, la clave completa se muestra una única vez al titular en la sesión del navegador. En la base de datos persistimos únicamente un hash criptográfico unidireccional SHA-256 junto con un prefijo abreviado de identificación visual; nunca conservamos la clave secreta en texto plano.',
           'Entradas de URLs y archivos multimedia aportados por el usuario: direcciones web pegadas en el extractor público o autenticado, archivos de imagen cargados desde el dispositivo local, dimensiones, peso en bytes y proporción de compresión WebP resultante.',
@@ -120,7 +120,7 @@ export const PRIVACY_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocume
             {
               category: 'Facturación y suscripciones',
               collectedData: 'Identificadores de facturación (customerId, subscriptionId, transactionId), plan vigente y fechas de ciclo',
-              processor: 'Merchant of Record autorizado y Supabase Auth (metadatos)',
+              processor: 'Creem (Merchant of Record autorizado) y Supabase Auth (metadatos)',
               retention: 'Mientras exista la cuenta; las suscripciones activas se cancelan de inmediato al eliminar la cuenta',
             },
             {
@@ -179,7 +179,7 @@ export const PRIVACY_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocume
           'Render Services Inc.: ejecución del servidor API Node.js, trabajador de colas en segundo plano y cachés volátiles en memoria RAM.',
           'Google LLC (Google Gemini API): inspección multimodal de seguridad y extracción semántica de atributos de producto a partir de las imágenes enviadas al flujo de mapeo.',
           'Groq Inc.: inferencia lingüística de baja latencia para responder consultas sobre el catálogo del servicio activo en BotVex Asistente.',
-          'Proveedor de pagos (Merchant of Record autorizado): encargado del cobro seguro, cálculo de impuestos locales, facturación fiscal, gestión de suscripciones (renovación automática u opción de un solo mes) y procesamiento de reembolsos cuando la pasarela de pago esté habilitada.',
+          'Creem (Merchant of Record autorizado): encargado del cobro seguro en línea, cálculo de impuestos locales, facturación fiscal, gestión de suscripciones (renovación automática u opción de un solo mes) y procesamiento de reembolsos.',
         ],
       },
       {
@@ -250,7 +250,7 @@ export const PRIVACY_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocume
           'Depending on whether you browse as an unauthenticated visitor or operate a registered account, we process the following data categories:',
         ],
         bullets: [
-          'Identity, authentication, and billing metadata (Google OAuth via Supabase Auth and payment provider): unique user identifier (UUID), verified email address, full display name returned by your Google profile, avatar image URL, session timestamps, and non-sensitive subscription status/identifiers issued by our payment processor (customerId, subscriptionId, transactionId, active plan tier, and billing cycle dates). BotVex API never collects or stores payment card numbers, CVVs, banking passwords, government IDs, or raw Google passwords; payment methods are handled directly by our authorized Merchant of Record.',
+          'Identity, authentication, and billing metadata (Google OAuth via Supabase Auth and Creem): unique user identifier (UUID), verified email address, full display name returned by your Google profile, avatar image URL, session timestamps, and non-sensitive subscription status/identifiers issued by Creem (customerId, subscriptionId, transactionId, active plan tier, and billing cycle dates). BotVex API never collects or stores payment card numbers, CVVs, banking passwords, government IDs, or raw Google passwords; payment methods are handled directly by Creem as our authorized Merchant of Record.',
           'Organization and My Store workspace data: organization display name, optional custom logo (stored as an optimized asset in object storage when uploaded), service names, public URL slugs, active/inactive service flags, and structured catalog metadata (product titles, categories, descriptions, extracted attributes, and reference URLs).',
           'BotVex API credentials: when you issue or rotate an API key with the slk_ prefix, the plaintext secret is displayed once in your browser session. Our database stores only a one-way SHA-256 cryptographic digest together with a short 12-character display prefix; raw secret keys cannot be recovered after issuance.',
           'User-submitted URLs and media files: public webpage addresses pasted into the extraction bar, image files uploaded from your device, pixel dimensions, file sizes, and resulting WebP compression ratios.',
@@ -300,7 +300,7 @@ export const PRIVACY_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocume
             {
               category: 'Billing & subscriptions',
               collectedData: 'Billing IDs (customerId, subscriptionId, transactionId), active plan tier, and cycle dates',
-              processor: 'Authorized Merchant of Record and Supabase Auth metadata',
+              processor: 'Creem (Authorized Merchant of Record) and Supabase Auth metadata',
               retention: 'While account remains active; active subscriptions are canceled immediately on account deletion',
             },
             {
@@ -359,7 +359,7 @@ export const PRIVACY_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocume
           'Render Services Inc.: Node.js API hosting, background mapping workers, and volatile in-memory caches.',
           'Google LLC (Google Gemini API): multimodal safety screening and structured product attribute generation.',
           'Groq Inc.: low-latency language model inference scoped strictly to the queried service catalog.',
-          'Authorized Payment Provider (Merchant of Record): processes checkout payments, local tax/VAT calculation, tax invoices, subscription lifecycle (automatic renewal or single-month opt-out), and refunds when online billing is enabled.',
+          'Creem (Authorized Merchant of Record): processes online checkout payments, local tax/VAT calculation, tax invoices, subscription lifecycle (automatic renewal or single-month opt-out), and refunds.',
         ],
       },
       {
@@ -430,7 +430,7 @@ export const PRIVACY_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocume
           'Conforme sua interação ocorra como visitante não autenticado ou como titular de conta registrada, tratamos as seguintes categorias:',
         ],
         bullets: [
-          'Dados de identidade, autenticação e faturamento (Google OAuth via Supabase Auth e provedor de pagamentos): identificador único de usuário (UUID), e-mail verificado, nome completo do perfil Google, URL da foto de avatar, registros de sessão e status de assinatura com identificadores não sensíveis emitidos pelo nosso provedor de cobrança (customerId, subscriptionId, transactionId, plano vigente e datas de ciclo). A BotVex API nunca coleta números completos de cartão, CVV, senhas bancárias, documentos civis ou senhas do Google; os meios de pagamento são processados diretamente pelo nosso Merchant of Record autorizado.',
+          'Dados de identidade, autenticação e faturamento (Google OAuth via Supabase Auth e Creem): identificador único de usuário (UUID), e-mail verificado, nome completo do perfil Google, URL da foto de avatar, registros de sessão e status de assinatura com identificadores não sensíveis emitidos pela Creem (customerId, subscriptionId, transactionId, plano vigente e datas de ciclo). A BotVex API nunca coleta números completos de cartão, CVV, senhas bancárias, documentos civis ou senhas do Google; os meios de pagamento são processados diretamente pela Creem como nosso Merchant of Record autorizado.',
           'Dados de Organização e Minha loja: nome comercial da organização, logotipo institucional (armazenado de forma otimizada em nosso armazenamento de objetos quando enviado), nomes atribuídos aos serviços, slugs públicos, estado de ativação e metadados estruturados do catálogo (nome do produto, categoria, descrição, atributos detectados e referências).',
           'Credenciais de acesso BotVex API: ao gerar ou rotacionar uma API Key com prefixo slk_, a chave completa é exibida uma única vez na sessão do navegador. No banco de dados armazenamos exclusivamente um hash criptográfico unidirecional SHA-256 acompanhado de um prefixo curto de identificação; nunca guardamos a chave secreta em texto simples.',
           'URLs e arquivos de mídia fornecidos pelo usuário: endereços web inseridos no extrator, arquivos de imagem carregados do dispositivo local, dimensões, tamanho em bytes e taxa de compressão WebP.',
@@ -480,7 +480,7 @@ export const PRIVACY_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocume
             {
               category: 'Faturamento e assinaturas',
               collectedData: 'IDs de faturamento (customerId, subscriptionId, transactionId), plano ativo e datas de ciclo',
-              processor: 'Merchant of Record autorizado e metadados do Supabase Auth',
+              processor: 'Creem (Merchant of Record autorizado) e metadados do Supabase Auth',
               retention: 'Enquanto a conta permanecer ativa; assinaturas ativas são canceladas na hora ao excluir a conta',
             },
             {
@@ -539,7 +539,7 @@ export const PRIVACY_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocume
           'Render Services Inc.: execução do servidor API Node.js, processamento em segundo plano e caches voláteis em RAM.',
           'Google LLC (Google Gemini API): inspeção multimodal de segurança e extração semântica de atributos de catálogo.',
           'Groq Inc.: inferência linguística de baixa latência restrita ao catálogo do serviço ativo.',
-          'Provedor de pagamentos autorizado (Merchant of Record): responsável pelos pagamentos, recolhimento de impostos locais, faturas fiscais, gestão de assinaturas (renovação automática ou contratação por um único mês) e reembolsos quando o checkout online estiver ativo.',
+          'Creem (Merchant of Record autorizado): responsável pelos pagamentos online, recolhimento de impostos locais, faturas fiscais, gestão de assinaturas (renovação automática ou contratação por um único mês) e reembolsos.',
         ],
       },
       {

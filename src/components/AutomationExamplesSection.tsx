@@ -1,26 +1,26 @@
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Check, CheckCheck, Package } from 'lucide-react';
-import carElectricSedan from '../assets/images/car_electric_sedan_1795004872845.jpg';
-import carLuxurySuv from '../assets/images/car_luxury_suv_1795004873558.jpg';
-import catBurger from '../assets/images/cat_burger_1794774386629.jpg';
-import catChair from '../assets/images/cat_chair_1794774388745.jpg';
-import catHeadphones from '../assets/images/cat_headphones_1794774386382.jpg';
-import catMug from '../assets/images/cat_mug_1794774389939.jpg';
-import catPerfume from '../assets/images/cat_perfume_1794774388613.jpg';
-import catPizza from '../assets/images/cat_pizza_1794774388665.jpg';
-import catPlant from '../assets/images/cat_plant_1794774389702.jpg';
-import catSunglasses from '../assets/images/cat_sunglasses_1794774388676.jpg';
-import catWatch from '../assets/images/cat_watch_1794774386848.jpg';
-import gamingKeyboardMate from '../assets/images/gaming_keyboard_mate_1795004873748.jpg';
-import officeErgonomicChair from '../assets/images/office_ergonomic_chair_1795004874135.jpg';
-import skincareSerumGlass from '../assets/images/skincare_serum_glass_1795004874985.jpg';
-import whiteCourtSneaker from '../assets/images/white_court_sneaker_1795003832742.jpg';
-import whiteRunnerSneaker from '../assets/images/white_runner_sneaker_1795003832857.jpg';
+import carElectricSedan from '../assets/images/car_electric_sedan_1795004872845.webp';
+import carLuxurySuv from '../assets/images/car_luxury_suv_1795004873558.webp';
+import catBurger from '../assets/images/cat_burger_1794774386629.webp';
+import catChair from '../assets/images/cat_chair_1794774388745.webp';
+import catHeadphones from '../assets/images/cat_headphones_1794774386382.webp';
+import catMug from '../assets/images/cat_mug_1794774389939.webp';
+import catPerfume from '../assets/images/cat_perfume_1794774388613.webp';
+import catPizza from '../assets/images/cat_pizza_1794774388665.webp';
+import catPlant from '../assets/images/cat_plant_1794774389702.webp';
+import catSunglasses from '../assets/images/cat_sunglasses_1794774388676.webp';
+import catWatch from '../assets/images/cat_watch_1794774386848.webp';
+import gamingKeyboardMate from '../assets/images/gaming_keyboard_mate_1795004873748.webp';
+import officeErgonomicChair from '../assets/images/office_ergonomic_chair_1795004874135.webp';
+import skincareSerumGlass from '../assets/images/skincare_serum_glass_1795004874985.webp';
+import whiteCourtSneaker from '../assets/images/white_court_sneaker_1795003832742.webp';
+import whiteRunnerSneaker from '../assets/images/white_runner_sneaker_1795003832857.webp';
+import whatsappWallpaperSubtle from '../assets/images/whatsapp_wallpaper_subtle.webp';
 import { useI18n } from '../lib/i18n';
 
-const WHATSAPP_WALLPAPER_URL =
-  '/assets/aistudio/IMG_20261118_070436_08aaef60.jpg';
+const WHATSAPP_WALLPAPER_URL = whatsappWallpaperSubtle;
 
 interface AutomationExamplesSectionProps {
   visible: boolean;

@@ -11,11 +11,11 @@ import {
 import { usePlanCatalog, type PlanCardId } from './PlanCard';
 import type { LegalDocId } from './LegalDocumentPage';
 import { SearchLinkLogo } from './SearchLinkLogo';
-import planBackdropFree from '../assets/images/plan_backdrop_free_1797505301852.jpg';
-import planBackdropPlus from '../assets/images/plan_backdrop_plus_1797505301725.jpg';
-import planBackdropPlusMax from '../assets/images/plan_backdrop_plus_max_1797505302839.jpg';
-import planBackdropPro from '../assets/images/plan_backdrop_pro_1797505302152.jpg';
-import planBackdropProMax from '../assets/images/plan_backdrop_pro_max_1797505303102.jpg';
+import planBackdropFree from '../assets/images/plan_backdrop_free_1797505301852.webp';
+import planBackdropPlus from '../assets/images/plan_backdrop_plus_1797505301725.webp';
+import planBackdropPlusMax from '../assets/images/plan_backdrop_plus_max_1797505302839.webp';
+import planBackdropPro from '../assets/images/plan_backdrop_pro_1797505302152.webp';
+import planBackdropProMax from '../assets/images/plan_backdrop_pro_max_1797505303102.webp';
 
 interface PlanDetailPageProps {
   planId: PlanCardId;

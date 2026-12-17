@@ -185,6 +185,8 @@ const ROUTE_DOC_META: Record<string, RouteSeoMeta> = {
       'AI product photo studio API',
       'clean product photo background WebP',
       'catalog image re-indexing',
+      'mejorar fotos de productos con IA',
+      'estudio fotografico IA para ecommerce',
     ],
     canonicalPath: '/documentacion-edicion-de-imagenes',
     ogImagePath: OG_IMAGES.catalog.path,
@@ -200,6 +202,8 @@ const ROUTE_DOC_META: Record<string, RouteSeoMeta> = {
       'WooCommerce image extractor API',
       'store URL to WebP JSON API',
       'R2 product catalog storage',
+      'extraer catalogo de tienda a JSON API',
+      'extrair catalogo Shopify WooCommerce API',
     ],
     canonicalPath: '/documentacion-extraccion-de-catalogo',
     ogImagePath: OG_IMAGES.catalog.path,
@@ -217,6 +221,9 @@ const ROUTE_DOC_META: Record<string, RouteSeoMeta> = {
       'WhatsApp catalog bot API',
       'OpenAPI 3.1.0 catalog schema',
       'ChatGPT Actions product API',
+      'conectar catalogo de tienda a WhatsApp bot',
+      'API de productos para n8n Make ManyChat',
+      'integrar catalogo e-commerce WhatsApp n8n',
     ],
     canonicalPath: '/manual-de-implementacion',
     ogImagePath: OG_IMAGES.channels.path,
@@ -232,6 +239,7 @@ const ROUTE_DOC_META: Record<string, RouteSeoMeta> = {
       'monthly API request quotas',
       'zero overage HTTP 429 protection',
       'BotVex AI daily limits',
+      'cuotas mensuales API de catalogo',
     ],
     canonicalPath: '/documentacion-suscripciones',
     ogImagePath: OG_IMAGES.plans.path,
@@ -239,14 +247,16 @@ const ROUTE_DOC_META: Record<string, RouteSeoMeta> = {
     robots: 'index, follow',
   },
   '/documentacion-pagos-y-clientes': {
-    title: 'Customer Payments, Upgrades, Downgrades & Refunds — BotVex API',
+    title: 'Customer Payments & Creem Billing Docs — BotVex API',
     description:
-      'Understand Merchant of Record billing, mid-cycle upgrades, scheduled downgrades, unpaid month-2 behavior, keeping your existing services live, and 3–5 day refunds.',
+      'Understand Creem billing (Merchant of Record), upgrades, scheduled downgrades, keeping existing API services live, and 3–5 day refunds in BotVex API.',
     keywords: [
       'BotVex API customer payments',
-      'Merchant of Record billing',
+      'Creem billing BotVex API',
+      'Creem Merchant of Record SaaS payments',
       'plan downgrade existing services policy',
       'BotVex API refund guide',
+      'pagos y suscripciones Creem BotVex API',
     ],
     canonicalPath: '/documentacion-pagos-y-clientes',
     ogImagePath: OG_IMAGES.plans.path,
@@ -262,6 +272,7 @@ const ROUTE_DOC_META: Record<string, RouteSeoMeta> = {
       'BotVex API company',
       'BotVex AI visual catalog infrastructure',
       'conversational commerce API platform',
+      'infraestructura API catalogo visual IA',
     ],
     canonicalPath: '/search-link-core',
     ogImagePath: OG_IMAGES.core.path,
@@ -640,11 +651,21 @@ const HOME_META: RouteSeoMeta = {
     'visual catalog API',
     'store URL to JSON API',
     'WebP product API',
+    'Shopify to WhatsApp catalog API',
+    'WooCommerce product feed WebP JSON API',
     'WhatsApp catalog bot API',
-    'n8n ecommerce API',
-    'Make product catalog integration',
+    'ManyChat product gallery API',
+    'n8n ecommerce automation API',
+    'Make.com product catalog integration',
+    'OpenAPI 3.1.0 ecommerce catalog',
     'multi-agent AI catalog indexing',
+    'conversational commerce catalog API',
+    'API de catalogo visual para bots',
+    'API de productos para WhatsApp y n8n',
+    'catalogo e-commerce para WhatsApp WebP',
     'BotVex API',
+    'BotVex AI',
+    'Search Link Core',
   ],
   canonicalPath: '/',
   ogImagePath: OG_IMAGES.home.path,
@@ -662,6 +683,9 @@ const PLANS_META: RouteSeoMeta = {
     'free product catalog API $0',
     'WebP catalog storage pricing',
     'bot API subscription tiers',
+    'Creem SaaS billing BotVex API',
+    'planes API de catalogo visual WhatsApp',
+    'precios API productos ecommerce bots',
   ],
   canonicalPath: '/planes',
   ogImagePath: OG_IMAGES.plans.path,
@@ -678,6 +702,8 @@ const IMAGE_BANK_META: RouteSeoMeta = {
     'stock product photos',
     'royalty-free catalog photos',
     'ecommerce catalog media',
+    'banco de imagenes de productos gratis',
+    'fotos de catalogo sin regalias para bots',
   ],
   canonicalPath: '/banco-publico',
   ogImagePath: OG_IMAGES.catalog.path,
@@ -892,7 +918,7 @@ export function buildRouteJsonLd(
     '@type': 'Organization',
     '@id': organizationId,
     name: 'Search Link Core',
-    alternateName: ['BotVex API', 'BotVex AI'],
+    alternateName: ['BotVex API', 'BotVex AI', 'Search Link Core BotVex'],
     url: `${cleanOrigin}/search-link-core`,
     logo: {
       '@type': 'ImageObject',
@@ -914,10 +940,13 @@ export function buildRouteJsonLd(
     knowsAbout: [
       'Visual Catalog REST API',
       'WebP Image Optimization',
+      'Shopify & WooCommerce Catalog Extraction',
       'WhatsApp & Instagram Bot Automation',
-      'n8n and Make HTTP Integrations',
+      'n8n, Make & ManyChat HTTP Integrations',
       'OpenAPI 3.1.0 Schemas',
       'Multi-Agent AI Vision Indexing',
+      'API de Catalogo Visual para WhatsApp y n8n',
+      'Creem Merchant of Record Billing',
     ],
     contactPoint: {
       '@type': 'ContactPoint',
@@ -934,6 +963,7 @@ export function buildRouteJsonLd(
     name: 'BotVex API',
     alternateName: 'Search Link Core',
     description: HOME_META.description,
+    keywords: HOME_META.keywords?.join(', '),
     publisher: { '@id': organizationId },
     inLanguage: ['en', 'es', 'pt'],
   };
@@ -1264,6 +1294,7 @@ export function injectRouteSeoMeta(
   // Strip any existing dynamic SEO tags if present before re-injecting cleanly
   updated = updated
     .replace(/\s*<meta\s+name="robots"\s+content="[^"]*"\s*\/?>/gi, '')
+    .replace(/\s*<meta\s+name="keywords"\s+content="[^"]*"\s*\/?>/gi, '')
     .replace(/\s*<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>/gi, '')
     .replace(/\s*<meta\s+property="og:site_name"\s+content="[^"]*"\s*\/?>/gi, '')
     .replace(/\s*<meta\s+property="og:locale(?::alternate)?"\s+content="[^"]*"\s*\/?>/gi, '')
@@ -1278,8 +1309,16 @@ export function injectRouteSeoMeta(
       ]
     : [];
 
+  const routeKeywordsAttr =
+    meta.keywords && meta.keywords.length > 0
+      ? escapeHtmlAttr(meta.keywords.join(', '))
+      : null;
+
   const injectedTags = [
     `    <meta name="robots" content="${meta.robots}" />`,
+    ...(routeKeywordsAttr
+      ? [`    <meta name="keywords" content="${routeKeywordsAttr}" />`]
+      : []),
     `    <link rel="canonical" href="${escapedUrlAttr}" />`,
     `    <meta property="og:site_name" content="BotVex API" />`,
     `    <meta property="og:locale" content="en_US" />`,

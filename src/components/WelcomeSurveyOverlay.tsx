@@ -19,7 +19,7 @@ import {
   Users,
   Workflow,
 } from 'lucide-react';
-import desktopDesertBg from '../assets/images/bg_desert_desktop_1794853953945.jpg';
+import desktopDesertBg from '../assets/images/bg_desert_desktop_1794853953945.webp';
 import { useI18n } from '../lib/i18n';
 import {
   WELCOME_SURVEY_QUESTIONS,

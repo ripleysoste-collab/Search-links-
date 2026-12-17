@@ -1,4 +1,6 @@
 import {
+  Suspense,
+  lazy,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -11,9 +13,12 @@ import { ArrowUp, Loader2, Package, X } from 'lucide-react';
 import { useI18n } from '../lib/i18n';
 import { resolveApiUrl } from '../lib/apiConfig';
 import { getSupabaseAccessToken } from '../lib/supabaseClient';
-import { BotVex3DBot } from './BotVex3DBot';
 import type { OrganizationServiceItem } from './DesktopOrganizationView';
 import type { PlanTier } from '../lib/accountActionsClient';
+
+const LazyBotVex3DBot = lazy(() =>
+  import('./BotVex3DBot').then((m) => ({ default: m.BotVex3DBot })),
+);
 
 interface ChatProductCard {
   id: string;
@@ -665,10 +670,12 @@ export function SearchLinkChatDrawer({
                     }
               }
             >
-              <BotVex3DBot
-                mode={isWaitingVisual || hasMessages ? 'waiting' : 'idle'}
-                reducedMotion={Boolean(shouldReduceMotion)}
-              />
+              <Suspense fallback={null}>
+                <LazyBotVex3DBot
+                  mode={isWaitingVisual || hasMessages ? 'waiting' : 'idle'}
+                  reducedMotion={Boolean(shouldReduceMotion)}
+                />
+              </Suspense>
             </motion.div>
           )}
 
