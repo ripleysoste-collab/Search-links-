@@ -186,7 +186,41 @@ import {
 } from './lib/googleOAuth.ts';
 
 const rootDir = fileURLToPath(new URL('.', import.meta.url));
-const PORT = Number(process.env.PORT) || 3000;
+
+function resolveServerPort(): number {
+  const argv = process.argv.slice(2);
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i] ?? '';
+    if (arg === '--port' && argv[i + 1]) {
+      const parsed = Number(argv[i + 1]);
+      if (Number.isInteger(parsed) && parsed > 0 && parsed <= 65535) {
+        return parsed;
+      }
+    }
+    if (arg.startsWith('--port=')) {
+      const parsed = Number(arg.slice('--port='.length));
+      if (Number.isInteger(parsed) && parsed > 0 && parsed <= 65535) {
+        return parsed;
+      }
+    }
+  }
+  const envPort = Number(process.env.PORT);
+  const nginxPort = Number(process.env.NGINX_PORT);
+  const isDev = (process.env.NODE_ENV || '').trim().toLowerCase() !== 'production';
+  if (
+    isDev &&
+    Number.isInteger(nginxPort) &&
+    nginxPort > 0 &&
+    envPort === nginxPort
+  ) {
+    return Number(process.env.DEFAULT_APP_PORT) || 3000;
+  }
+  return Number.isInteger(envPort) && envPort > 0 && envPort <= 65535
+    ? envPort
+    : 3000;
+}
+
+const PORT = resolveServerPort();
 
 async function startServer() {
   const app = express();
@@ -3018,17 +3052,42 @@ async function startServer() {
     return true;
   };
 
+  let viteServerInstance: import('vite').ViteDevServer | null = null;
+  let viteServerPromise: Promise<import('vite').ViteDevServer> | null = null;
+
   if (process.env.NODE_ENV !== 'production') {
-    const { createServer: createViteServer } = await import('vite');
-    const vite = await createViteServer({
-      server: { middlewareMode: true, allowedHosts: true },
-      appType: 'spa',
+    const disableHmr = process.env.DISABLE_HMR === 'true';
+    const getViteServer = () => {
+      if (!viteServerPromise) {
+        viteServerPromise = import('vite').then(
+          async ({ createServer: createViteServer }) => {
+            const vite = await createViteServer({
+              server: {
+                middlewareMode: true,
+                allowedHosts: true,
+                ...(disableHmr ? { hmr: false, ws: false } : {}),
+              },
+              appType: 'spa',
+            });
+            viteServerInstance = vite;
+            return vite;
+          },
+        );
+      }
+      return viteServerPromise;
+    };
+
+    // Start Vite warm-up concurrently so httpServer binds PORT immediately
+    void getViteServer().catch((err) => {
+      console.error('[Vite] Failed to initialize dev middleware:', err);
     });
+
     app.use(async (req, res, next) => {
       if (!shouldInjectSpaSeoHtml(req)) {
         return next();
       }
       try {
+        const vite = await getViteServer();
         const templatePath = path.join(rootDir, 'index.html');
         const rawTemplate = await fs.promises.readFile(templatePath, 'utf-8');
         const transformedHtml = await vite.transformIndexHtml(
@@ -3050,13 +3109,21 @@ async function startServer() {
         }
         return res.send(finalHtml);
       } catch (err) {
-        if (err instanceof Error) {
-          vite.ssrFixStacktrace(err);
+        if (err instanceof Error && viteServerInstance) {
+          viteServerInstance.ssrFixStacktrace(err);
         }
         return next(err);
       }
     });
-    app.use(vite.middlewares);
+
+    app.use(async (req, res, next) => {
+      try {
+        const vite = await getViteServer();
+        return vite.middlewares(req, res, next);
+      } catch (err) {
+        return next(err);
+      }
+    });
   } else {
     const distDir = path.join(rootDir, 'dist');
     const distIndex = path.join(distDir, 'index.html');
@@ -3154,7 +3221,10 @@ async function startServer() {
       // Closed cleanly
     });
 
-    void flushAndPauseMappingJobsForShutdown(5_000).finally(() => {
+    void Promise.allSettled([
+      flushAndPauseMappingJobsForShutdown(5_000),
+      viteServerInstance ? viteServerInstance.close() : Promise.resolve(),
+    ]).finally(() => {
       process.exit(0);
     });
   };

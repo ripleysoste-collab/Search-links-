@@ -171,7 +171,7 @@ export function PlanCard({
   return (
     <article
       aria-label={plan.cardAria}
-      className={`relative overflow-hidden rounded-[22px] lg:rounded-3xl p-5 sm:p-6 flex flex-col justify-between ${plan.surfaceClass} ${className}`}
+      className={`relative overflow-hidden rounded-[20px] lg:rounded-3xl p-4 sm:p-5 lg:p-6 flex flex-col justify-between ${plan.surfaceClass} ${className}`}
     >
       <div
         aria-hidden="true"
@@ -180,40 +180,40 @@ export function PlanCard({
       />
 
       <div className="relative z-10">
-        <header className={`pb-4 border-b ${plan.headerBorderClass}`}>
+        <header className={`pb-3 lg:pb-4 border-b ${plan.headerBorderClass}`}>
           <h3
-            className={`text-[17px] lg:text-[18px] font-semibold tracking-tight ${plan.titleClass}`}
+            className={`text-[15.5px] lg:text-[18px] font-semibold tracking-tight ${plan.titleClass}`}
           >
             {plan.name}
           </h3>
           <p
-            className={`mt-1 text-[12.5px] lg:text-[13px] font-medium leading-snug ${plan.subtitleClass}`}
+            className={`mt-0.5 lg:mt-1 text-[12px] lg:text-[13px] font-medium leading-snug ${plan.subtitleClass}`}
           >
             {plan.subtitle}
           </p>
-          <div className="mt-3 flex items-baseline gap-1">
+          <div className="mt-2 lg:mt-3 flex items-baseline gap-1">
             <span
-              className={`text-[28px] lg:text-[32px] font-bold tracking-tight tabular-nums leading-none ${plan.priceClass}`}
+              className={`text-[24px] lg:text-[32px] font-bold tracking-tight tabular-nums leading-none ${plan.priceClass}`}
             >
               {plan.price}
             </span>
             <span
-              className={`text-[12.5px] lg:text-[13px] font-medium ${plan.periodClass}`}
+              className={`text-[12px] lg:text-[13px] font-medium ${plan.periodClass}`}
             >
               {t.plans.perMonth}
             </span>
           </div>
         </header>
 
-        <ul className="mt-4 flex flex-col gap-2.5">
+        <ul className="mt-3 lg:mt-4 flex flex-col gap-1.5 lg:gap-2.5">
           {plan.features.map((label) => (
-            <li key={label} className="flex items-start gap-2.5 min-w-0">
+            <li key={label} className="flex items-start gap-2 lg:gap-2.5 min-w-0">
               <Check
-                className={`w-4 h-4 mt-[2px] shrink-0 stroke-[2.3] ${plan.checkClass}`}
+                className={`w-3.5 h-3.5 lg:w-4 lg:h-4 mt-[2px] shrink-0 stroke-[2.3] ${plan.checkClass}`}
                 aria-hidden="true"
               />
               <span
-                className={`text-[13px] lg:text-[13.5px] leading-snug font-medium tabular-nums ${plan.featureTextClass}`}
+                className={`text-[12.5px] lg:text-[13.5px] leading-[1.35] lg:leading-snug font-medium tabular-nums ${plan.featureTextClass}`}
               >
                 {label}
               </span>
@@ -222,9 +222,9 @@ export function PlanCard({
         </ul>
       </div>
 
-      <div className="relative z-10 mt-5 pt-4 border-t border-slate-900/[0.06]">
+      <div className="relative z-10 mt-3.5 lg:mt-5 pt-3 lg:pt-4 border-t border-slate-900/[0.06]">
         {scheduledNotice && (
-          <p className="mb-2.5 text-[11.5px] font-medium text-slate-600 leading-snug">
+          <p className="mb-2 text-[11.5px] font-medium text-slate-600 leading-snug">
             {scheduledNotice}
           </p>
         )}
@@ -234,7 +234,7 @@ export function PlanCard({
           onClick={() => onSelect?.(plan.id, plan.name)}
           disabled={isLoading}
           aria-pressed={selected || isCurrentPlan}
-          className={`inline-flex items-center justify-center rounded-full text-[12px] font-medium leading-none px-4 py-2 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:opacity-65 disabled:cursor-wait ${
+          className={`min-h-[40px] lg:min-h-0 inline-flex items-center justify-center rounded-full text-[12px] font-medium leading-none px-4 py-2 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:opacity-65 disabled:cursor-wait ${
             isCurrentPlan
               ? 'bg-slate-900 text-white hover:bg-slate-800 focus-visible:ring-slate-900'
               : 'bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white focus-visible:ring-blue-600'

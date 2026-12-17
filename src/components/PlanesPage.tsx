@@ -71,6 +71,7 @@ export function PlanesPage({
   const trackRef = useRef<HTMLElement | null>(null);
   const [canScrollPrev, setCanScrollPrev] = useState(false);
   const [canScrollNext, setCanScrollNext] = useState(true);
+  const [activeSlideIndex, setActiveSlideIndex] = useState(0);
   const [isDragging, setIsDragging] = useState(false);
 
   const syncScrollBounds = useCallback(() => {
@@ -79,6 +80,25 @@ export function PlanesPage({
     const maxScroll = Math.max(0, el.scrollWidth - el.clientWidth);
     setCanScrollPrev(el.scrollLeft > 4);
     setCanScrollNext(maxScroll > 4 && el.scrollLeft < maxScroll - 4);
+
+    const cards = Array.from(el.children).filter(
+      (node): node is HTMLElement => node instanceof HTMLElement,
+    );
+    if (cards.length > 0) {
+      const style = window.getComputedStyle(el);
+      const padLeft = parseFloat(style.paddingLeft) || 0;
+      const anchorX = el.scrollLeft + padLeft;
+      let closestIdx = 0;
+      let smallestDist = Infinity;
+      cards.forEach((card, index) => {
+        const dist = Math.abs(card.offsetLeft - anchorX);
+        if (dist < smallestDist) {
+          smallestDist = dist;
+          closestIdx = index;
+        }
+      });
+      setActiveSlideIndex(closestIdx);
+    }
   }, []);
 
   useEffect(() => {
@@ -115,6 +135,22 @@ export function PlanesPage({
     if (!el) return;
     el.scrollBy({
       left: direction * 368,
+      behavior: 'smooth',
+    });
+  };
+
+  const scrollToSlide = (index: number) => {
+    const el = trackRef.current;
+    if (!el) return;
+    const cards = Array.from(el.children).filter(
+      (node): node is HTMLElement => node instanceof HTMLElement,
+    );
+    const targetCard = cards[index];
+    if (!targetCard) return;
+    const style = window.getComputedStyle(el);
+    const padLeft = parseFloat(style.paddingLeft) || 0;
+    el.scrollTo({
+      left: Math.max(0, targetCard.offsetLeft - padLeft),
       behavior: 'smooth',
     });
   };
@@ -156,7 +192,7 @@ export function PlanesPage({
   };
 
   return (
-    <div className="relative min-h-dvh w-full bg-[#f4fbf7] lg:bg-white text-slate-900 antialiased selection:bg-slate-900 selection:text-white">
+    <div className="relative min-h-dvh w-full overflow-x-clip bg-[#f4fbf7] lg:bg-white text-slate-900 antialiased selection:bg-slate-900 selection:text-white">
       {/* Mobile-only unified canvas matching the main home backdrop */}
       <div
         aria-hidden="true"
@@ -245,15 +281,15 @@ export function PlanesPage({
         </div>
       </header>
 
-      {/* Main Content: Vertical on mobile, wide side-by-side horizontal carousel on desktop */}
-      <main className="relative z-10 max-w-[780px] lg:max-w-[1360px] mx-auto px-5 pt-7 pb-16 lg:px-10 lg:pt-5 lg:pb-6">
-        <header className="pb-6 lg:pb-3.5 border-b border-slate-900/[0.07] lg:border-neutral-200/75 lg:flex lg:items-end lg:justify-between lg:gap-8">
+      {/* Main Content: Side-by-side swipeable horizontal carousel on mobile & desktop */}
+      <main className="relative z-10 max-w-[780px] lg:max-w-[1360px] mx-auto px-5 pt-5 pb-12 lg:px-10 lg:pt-5 lg:pb-6">
+        <header className="pb-4 lg:pb-3.5 border-b border-slate-900/[0.07] lg:border-neutral-200/75 lg:flex lg:items-end lg:justify-between lg:gap-8">
           <div>
-            <h1 className="text-[1.5rem] sm:text-[1.7rem] lg:text-[1.95rem] font-semibold tracking-[-0.025em] leading-[1.18] text-slate-950">
+            <h1 className="text-[1.45rem] sm:text-[1.65rem] lg:text-[1.95rem] font-semibold tracking-[-0.025em] leading-[1.18] text-slate-950">
               <span className="lg:hidden">{t.plans.pageTitleMobile}</span>
               <span className="hidden lg:inline">{t.plans.pageTitleDesktop}</span>
             </h1>
-            <p className="mt-2.5 lg:mt-1 text-[13.5px] lg:text-[14px] leading-[1.6] text-slate-600 max-w-[56ch]">
+            <p className="mt-1.5 lg:mt-1 text-[13px] lg:text-[14px] leading-[1.5] lg:leading-[1.6] text-slate-600 max-w-[56ch]">
               {t.plans.pageSubtitle}
             </p>
             {(billingStatus?.hasCustomerPortal ||
@@ -444,16 +480,16 @@ export function PlanesPage({
           )}
         </header>
 
-        <div className="relative mt-7 lg:mt-4">
+        <div className="relative mt-5 lg:mt-4">
           <section
             ref={trackRef}
             aria-label={t.plans.sectionAria}
             onScroll={syncScrollBounds}
             onMouseDown={handleTrackMouseDown}
-            className={`flex flex-col gap-5 lg:flex-row lg:items-stretch lg:gap-5 lg:overflow-x-auto lg:pb-2 lg:[scrollbar-width:none] lg:[&::-webkit-scrollbar]:hidden ${
+            className={`-mx-5 px-5 lg:mx-0 lg:px-0 flex flex-row items-stretch gap-3.5 lg:gap-5 overflow-x-auto snap-x snap-mandatory scroll-px-5 lg:scroll-px-0 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${
               isDragging
                 ? 'lg:cursor-grabbing lg:select-none'
-                : 'lg:snap-x lg:snap-proximity lg:cursor-grab'
+                : 'lg:snap-proximity lg:cursor-grab'
             }`}
           >
             {plans.map((plan) => {
@@ -518,7 +554,7 @@ export function PlanesPage({
                   onSelect={(planId, planName) =>
                     void handleSelectPlan(planId, planName)
                   }
-                  className="w-full lg:w-[328px] xl:w-[348px] lg:shrink-0 lg:snap-start"
+                  className="w-[calc(100vw-88px)] min-w-[260px] max-w-[308px] sm:w-[300px] lg:w-[328px] xl:w-[348px] shrink-0 snap-start"
                 />
               );
             })}
@@ -532,9 +568,37 @@ export function PlanesPage({
           )}
         </div>
 
+        {/* Mobile carousel pagination dots & count */}
+        <div className="lg:hidden mt-2.5 flex items-center justify-between gap-3">
+          <div className="flex items-center -ml-1.5" role="group" aria-label={t.plans.sectionAria}>
+            {plans.map((plan, index) => {
+              const isActive = index === activeSlideIndex;
+              return (
+                <button
+                  key={plan.id}
+                  type="button"
+                  onClick={() => scrollToSlide(index)}
+                  aria-label={plan.name}
+                  aria-current={isActive ? 'true' : undefined}
+                  className="min-w-[26px] min-h-[36px] flex items-center justify-center cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 rounded-full"
+                >
+                  <span
+                    className={`block h-1.5 rounded-full transition-all duration-200 ${
+                      isActive ? 'w-5 bg-slate-900' : 'w-1.5 bg-slate-900/20'
+                    }`}
+                  />
+                </button>
+              );
+            })}
+          </div>
+          <span className="text-[11.5px] font-medium tabular-nums text-slate-500">
+            {activeSlideIndex + 1} / {plans.length}
+          </span>
+        </div>
+
         <nav
           aria-label={t.plans.docsSectionAria}
-          className="mt-9 lg:mt-2.5 pt-6 lg:pt-3.5 border-t border-slate-900/[0.08] lg:border-neutral-200/80 flex flex-col items-start lg:flex-row lg:flex-wrap lg:items-center lg:gap-x-6 lg:gap-y-2"
+          className="mt-5 lg:mt-2.5 pt-5 lg:pt-3.5 border-t border-slate-900/[0.08] lg:border-neutral-200/80 flex flex-col items-start lg:flex-row lg:flex-wrap lg:items-center lg:gap-x-6 lg:gap-y-2"
         >
           <button
             type="button"
