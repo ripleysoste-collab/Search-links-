@@ -13,8 +13,10 @@ import { SearchLinkLogo } from './SearchLinkLogo';
 
 interface PlanesPageProps {
   onClose: () => void;
-  onOpenPlanDetail?: (planId: PlanCardId) => void;
+  onOpenPlanDetail?: (planId: PlanCardId, options?: { autoRenew?: boolean }) => void;
   onOpenDocumentation: (docId: LegalDocId) => void;
+  autoRenew?: boolean;
+  onChangeAutoRenew?: (value: boolean) => void;
   isAuthenticated?: boolean;
   currentPlanTier?: PlanTier;
   onRequireAuth?: () => void;
@@ -31,6 +33,7 @@ export function PlanesPage({
   onClose,
   onOpenPlanDetail,
   onOpenDocumentation,
+  onChangeAutoRenew,
   isAuthenticated = false,
   currentPlanTier = 'free',
   onRequireAuth,
@@ -38,6 +41,7 @@ export function PlanesPage({
 }: PlanesPageProps) {
   const { locale, setManualLocale, t } = useI18n();
   const plans = usePlanCatalog();
+  const [autoRenewPromptPlanId, setAutoRenewPromptPlanId] = useState<PlanCardId | null>(null);
   const {
     billingStatus,
     effectiveTier,
@@ -205,8 +209,8 @@ export function PlanesPage({
         }}
       />
 
-      {/* Desktop Top Header: Clean White Bar (lg+) */}
-      <header className="hidden lg:block sticky top-0 z-30 bg-white/92 backdrop-blur-md border-b border-neutral-200/55">
+      {/* Desktop Top Header: Clean White Bar without separating line (lg+) */}
+      <header className="hidden lg:block sticky top-0 z-30 bg-white/92 backdrop-blur-md">
         <div className="max-w-[1360px] mx-auto px-10 h-15 flex items-center justify-between gap-6">
           <SearchLinkLogo size="sm" />
 
@@ -244,8 +248,8 @@ export function PlanesPage({
         </div>
       </header>
 
-      {/* Mobile Top Header: Frosted Mint Canvas Bar (< lg) */}
-      <header className="lg:hidden sticky top-0 z-30 bg-[#f6fcf9]/82 backdrop-blur-md border-b border-slate-900/[0.06]">
+      {/* Mobile Top Header: Frosted Mint Canvas Bar without separating line (< lg) */}
+      <header className="lg:hidden sticky top-0 z-30 bg-[#f6fcf9]/82 backdrop-blur-md">
         <div className="px-5 h-13.5 flex items-center justify-between gap-3">
           <SearchLinkLogo size="sm" />
 
@@ -283,15 +287,16 @@ export function PlanesPage({
         </div>
       </header>
 
-      {/* Main Content: Side-by-side swipeable horizontal carousel on mobile & desktop */}
-      <main className="relative z-10 max-w-[780px] lg:max-w-[1360px] mx-auto px-5 pt-5 pb-12 lg:px-10 lg:pt-5 lg:pb-6">
-        <header className="pb-4 lg:pb-3.5 border-b border-slate-900/[0.07] lg:border-neutral-200/75 lg:flex lg:items-end lg:justify-between lg:gap-8">
+      {/* Main Content: First screen focuses strictly on plan cards; documentation sits below the fold */}
+      <main className="relative z-10 max-w-[780px] lg:max-w-[1360px] mx-auto px-5 pt-4 pb-12 lg:px-10 lg:pt-3 lg:pb-12">
+        <div className="min-h-[calc(100dvh-3.75rem)] pb-10 flex flex-col justify-start">
+        <header className="pb-2 lg:pb-2 lg:flex lg:items-end lg:justify-between lg:gap-6">
           <div>
             <h1 className="text-[1.45rem] sm:text-[1.65rem] lg:text-[1.95rem] font-semibold tracking-[-0.025em] leading-[1.18] text-slate-950">
               <span className="lg:hidden">{t.plans.pageTitleMobile}</span>
               <span className="hidden lg:inline">{t.plans.pageTitleDesktop}</span>
             </h1>
-            <p className="mt-1.5 lg:mt-1 text-[13px] lg:text-[14px] leading-[1.5] lg:leading-[1.6] text-slate-600 max-w-[56ch]">
+            <p className="mt-1.5 lg:mt-1 text-[13px] lg:text-[14px] leading-[1.5] lg:leading-[1.55] text-slate-600 max-w-[56ch] lg:max-w-none">
               {t.plans.pageSubtitle}
             </p>
             {(billingStatus?.hasCustomerPortal ||
@@ -528,7 +533,25 @@ export function PlanesPage({
                           onConfirm: () => void confirmCancelSubscription(),
                           onCancel: dismissCancelPrompt,
                         }
-                      : null;
+                      : autoRenewPromptPlanId === plan.id
+                        ? {
+                            message: t.plans.autoRenewPromptText(plan.name),
+                            isBusy: loadingPlanId === plan.id,
+                            confirmLabel: t.plans.autoRenewAcceptLabel,
+                            secondaryLabel: t.plans.autoRenewSingleMonthLabel,
+                            onConfirm: () => {
+                              setAutoRenewPromptPlanId(null);
+                              onChangeAutoRenew?.(true);
+                              onOpenPlanDetail?.(plan.id, { autoRenew: true });
+                            },
+                            onSecondary: () => {
+                              setAutoRenewPromptPlanId(null);
+                              onChangeAutoRenew?.(false);
+                              onOpenPlanDetail?.(plan.id, { autoRenew: false });
+                            },
+                            onCancel: () => setAutoRenewPromptPlanId(null),
+                          }
+                        : null;
               const scheduledNotice =
                 billingStatus?.scheduledCardId === plan.id
                   ? t.plans.scheduledTargetBadge(
@@ -555,7 +578,18 @@ export function PlanesPage({
                   }
                   onSelect={(planId, planName) => {
                     if (onOpenPlanDetail) {
-                      onOpenPlanDetail(planId);
+                      if (
+                        planId === 'free' ||
+                        activePlanCardId === planId ||
+                        billingStatus?.hasActiveSubscription
+                      ) {
+                        setAutoRenewPromptPlanId(null);
+                        onOpenPlanDetail(planId);
+                      } else {
+                        setAutoRenewPromptPlanId((prev) =>
+                          prev === planId ? null : planId,
+                        );
+                      }
                     } else {
                       void handleSelectPlan(planId, planName);
                     }
@@ -602,9 +636,11 @@ export function PlanesPage({
           </span>
         </div>
 
+        </div>
+
         <nav
           aria-label={t.plans.docsSectionAria}
-          className="mt-5 lg:mt-2.5 pt-5 lg:pt-3.5 border-t border-slate-900/[0.08] lg:border-neutral-200/80 flex flex-col items-start lg:flex-row lg:flex-wrap lg:items-center lg:gap-x-6 lg:gap-y-2"
+          className="mt-8 pt-6 border-t border-slate-900/[0.08] lg:border-neutral-200/80 flex flex-col items-start lg:flex-row lg:flex-wrap lg:items-center lg:gap-x-6 lg:gap-y-2"
         >
           <button
             type="button"

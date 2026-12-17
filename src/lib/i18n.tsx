@@ -859,6 +859,7 @@ export interface TranslationDictionary {
     closePageAria: string;
     perMonth: string;
     getPlanLabel: string;
+    buyPlanLabel: string;
     currentPlanLabel: string;
     openingCheckoutLabel: string;
     openingPortalLabel: string;
@@ -2018,6 +2019,7 @@ const ES_DICTIONARY: TranslationDictionary = {
     closePageAria: 'Volver al inicio',
     perMonth: '/mes',
     getPlanLabel: 'Obtener',
+    buyPlanLabel: 'Comprar',
     currentPlanLabel: 'Plan actual',
     openingCheckoutLabel: 'Abriendo pago...',
     openingPortalLabel: 'Abriendo portal...',
@@ -3429,6 +3431,7 @@ const EN_DICTIONARY: TranslationDictionary = {
     closePageAria: 'Back to home',
     perMonth: '/mo',
     getPlanLabel: 'Get',
+    buyPlanLabel: 'Buy',
     currentPlanLabel: 'Current plan',
     openingCheckoutLabel: 'Opening checkout...',
     openingPortalLabel: 'Opening portal...',
@@ -4842,6 +4845,7 @@ const PT_DICTIONARY: TranslationDictionary = {
     closePageAria: 'Voltar ao início',
     perMonth: '/mês',
     getPlanLabel: 'Obter',
+    buyPlanLabel: 'Comprar',
     currentPlanLabel: 'Plano atual',
     openingCheckoutLabel: 'Abrindo pagamento...',
     openingPortalLabel: 'Abrindo portal...',

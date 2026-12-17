@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type { PlanTier } from '../lib/accountActionsClient';
@@ -13,7 +13,7 @@ import type { LegalDocId } from './LegalDocumentPage';
 
 interface PlansSectionProps {
   visible: boolean;
-  onOpenPlanDetail?: (planId: PlanCardId) => void;
+  onOpenPlanDetail?: (planId: PlanCardId, options?: { autoRenew?: boolean }) => void;
   onOpenDocumentation: (docId: LegalDocId) => void;
   isAuthenticated?: boolean;
   currentPlanTier?: PlanTier;
@@ -33,6 +33,7 @@ export function PlansSection({
   const { locale, t } = useI18n();
   const shouldReduceMotion = useReducedMotion();
   const plans = usePlanCatalog();
+  const [autoRenewPromptPlanId, setAutoRenewPromptPlanId] = useState<PlanCardId | null>(null);
   const {
     billingStatus,
     effectiveTier,
@@ -145,7 +146,23 @@ export function PlansSection({
                           onConfirm: () => void confirmCancelSubscription(),
                           onCancel: dismissCancelPrompt,
                         }
-                      : null;
+                      : autoRenewPromptPlanId === plan.id
+                        ? {
+                            message: t.plans.autoRenewPromptText(plan.name),
+                            isBusy: loadingPlanId === plan.id,
+                            confirmLabel: t.plans.autoRenewAcceptLabel,
+                            secondaryLabel: t.plans.autoRenewSingleMonthLabel,
+                            onConfirm: () => {
+                              setAutoRenewPromptPlanId(null);
+                              onOpenPlanDetail?.(plan.id, { autoRenew: true });
+                            },
+                            onSecondary: () => {
+                              setAutoRenewPromptPlanId(null);
+                              onOpenPlanDetail?.(plan.id, { autoRenew: false });
+                            },
+                            onCancel: () => setAutoRenewPromptPlanId(null),
+                          }
+                        : null;
               const scheduledNotice =
                 billingStatus?.scheduledCardId === plan.id
                   ? t.plans.scheduledTargetBadge(
@@ -172,7 +189,18 @@ export function PlansSection({
                   }
                   onSelect={(planId, planName) => {
                     if (onOpenPlanDetail) {
-                      onOpenPlanDetail(planId);
+                      if (
+                        planId === 'free' ||
+                        activePlanCardId === planId ||
+                        billingStatus?.hasActiveSubscription
+                      ) {
+                        setAutoRenewPromptPlanId(null);
+                        onOpenPlanDetail(planId);
+                      } else {
+                        setAutoRenewPromptPlanId((prev) =>
+                          prev === planId ? null : planId,
+                        );
+                      }
                     } else {
                       void handleSelectPlan(planId, planName);
                     }

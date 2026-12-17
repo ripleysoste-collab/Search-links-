@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
-import { ArrowLeft, ArrowUpRight, Check, X } from 'lucide-react';
+import { ArrowLeft, ArrowUpRight, Check } from 'lucide-react';
 import type { PlanTier } from '../lib/accountActionsClient';
-import { useI18n, type SupportedLocale } from '../lib/i18n';
+import { useI18n } from '../lib/i18n';
 import {
   formatBillingDateShort,
   getLocalizedPlanName,
@@ -19,6 +19,7 @@ import planBackdropProMax from '../assets/images/plan_backdrop_pro_max_179750530
 
 interface PlanDetailPageProps {
   planId: PlanCardId;
+  autoRenew?: boolean;
   onBackToPlans: () => void;
   onOpenDocumentation: (docId: LegalDocId) => void;
   isAuthenticated?: boolean;
@@ -26,12 +27,6 @@ interface PlanDetailPageProps {
   onRequireAuth?: () => void;
   onBillingUpdated?: () => Promise<void> | void;
 }
-
-const LOCALE_SHORT_LABELS: Array<{ code: SupportedLocale; label: string }> = [
-  { code: 'es', label: 'ES' },
-  { code: 'en', label: 'EN' },
-  { code: 'pt', label: 'PT' },
-];
 
 const PLAN_DOC_MAP: Record<PlanCardId, LegalDocId> = {
   free: 'plan-free',
@@ -84,6 +79,7 @@ const PLAN_BACKDROPS: Record<
 
 export function PlanDetailPage({
   planId,
+  autoRenew = true,
   onBackToPlans,
   onOpenDocumentation,
   isAuthenticated = false,
@@ -91,7 +87,7 @@ export function PlanDetailPage({
   onRequireAuth,
   onBillingUpdated,
 }: PlanDetailPageProps) {
-  const { locale, setManualLocale, t } = useI18n();
+  const { locale, t } = useI18n();
   const shouldReduceMotion = useReducedMotion();
   const plans = usePlanCatalog();
   const plan = plans.find((entry) => entry.id === planId) ?? plans[0];
@@ -106,20 +102,19 @@ export function PlanDetailPage({
     feedback,
     actionFeedback,
     pendingChange,
-    pendingAutoRenewChoice,
     confirmingChange,
     cancelPromptOrigin,
     cancelingSubscription,
     handleSelectPlan,
     confirmPendingPlanChange,
     dismissPendingPlanChange,
-    confirmCheckoutAutoRenew,
-    dismissCheckoutAutoRenew,
     confirmCancelSubscription,
     dismissCancelPrompt,
   } = usePlanCheckout({
     isAuthenticated,
     currentPlanTier,
+    preferredAutoRenew: autoRenew,
+    directCheckout: true,
     onRequireAuth,
     onBillingUpdated,
   });
@@ -176,30 +171,20 @@ export function PlanDetailPage({
           onSecondary: undefined as (() => void) | undefined,
           onCancel: dismissPendingPlanChange,
         }
-      : pendingAutoRenewChoice?.planId === plan.id
+      : plan.id === 'free' && cancelPromptOrigin === 'free_card'
         ? {
-            message: t.plans.autoRenewPromptText(pendingAutoRenewChoice.planName),
-            isBusy: isLoading,
-            confirmLabel: t.plans.autoRenewAcceptLabel,
-            secondaryLabel: t.plans.autoRenewSingleMonthLabel,
-            onConfirm: () => void confirmCheckoutAutoRenew(true),
-            onSecondary: () => void confirmCheckoutAutoRenew(false),
-            onCancel: dismissCheckoutAutoRenew,
+            message: t.plans.cancelPromptText(
+              getLocalizedPlanName(effectiveTier, t),
+              formatBillingDateShort(billingStatus?.currentPeriodEnd, locale),
+            ),
+            isBusy: cancelingSubscription,
+            confirmLabel: t.plans.confirmTextAction,
+            secondaryLabel: undefined as string | undefined,
+            onConfirm: () => void confirmCancelSubscription(),
+            onSecondary: undefined as (() => void) | undefined,
+            onCancel: dismissCancelPrompt,
           }
-        : plan.id === 'free' && cancelPromptOrigin === 'free_card'
-          ? {
-              message: t.plans.cancelPromptText(
-                getLocalizedPlanName(effectiveTier, t),
-                formatBillingDateShort(billingStatus?.currentPeriodEnd, locale),
-              ),
-              isBusy: cancelingSubscription,
-              confirmLabel: t.plans.confirmTextAction,
-              secondaryLabel: undefined as string | undefined,
-              onConfirm: () => void confirmCancelSubscription(),
-              onSecondary: undefined as (() => void) | undefined,
-              onCancel: dismissCancelPrompt,
-            }
-          : null;
+        : null;
 
   const activeFeedback = feedback?.planId === plan.id ? feedback : null;
   const scheduledNotice =
@@ -306,7 +291,7 @@ export function PlanDetailPage({
         )}
       </div>
 
-      {/* Transparent Top Navigation floating cleanly over the studio photo */}
+      {/* Minimal Top Navigation: only Back arrow + Brand logo */}
       <header className="sticky top-0 z-30 bg-gradient-to-b from-white/75 via-white/35 to-transparent lg:from-white/85 lg:via-white/55">
         <div className="max-w-[1240px] mx-auto px-4 sm:px-6 lg:px-10 h-14 lg:h-15 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 sm:gap-4 min-w-0">
@@ -321,42 +306,6 @@ export function PlanDetailPage({
             </button>
 
             <SearchLinkLogo size="sm" />
-          </div>
-
-          <div className="flex items-center gap-2 sm:gap-4 shrink-0">
-            <div
-              role="group"
-              aria-label={t.menu.languageOptionsAria}
-              className="flex items-center gap-0.5 sm:gap-1"
-            >
-              {LOCALE_SHORT_LABELS.map((item) => {
-                const active = locale === item.code;
-                return (
-                  <button
-                    key={item.code}
-                    type="button"
-                    onClick={() => setManualLocale(item.code)}
-                    aria-pressed={active}
-                    className={`min-w-[28px] min-h-[32px] px-1.5 text-[11px] tracking-wide transition-colors cursor-pointer ${
-                      active
-                        ? 'font-semibold text-slate-950 underline underline-offset-4'
-                        : 'font-medium text-slate-500 hover:text-slate-950'
-                    }`}
-                  >
-                    {item.label}
-                  </button>
-                );
-              })}
-            </div>
-
-            <button
-              type="button"
-              onClick={onBackToPlans}
-              aria-label={t.plans.closePageAria}
-              className="w-9 h-9 -mr-1.5 rounded-full flex items-center justify-center bg-white/80 lg:bg-transparent border border-white/90 lg:border-transparent shadow-[0_6px_16px_-6px_rgba(15,23,42,0.16)] lg:shadow-none text-slate-800 lg:text-slate-600 hover:text-slate-950 hover:bg-white lg:hover:bg-slate-900/[0.06] transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900"
-            >
-              <X className="w-4.5 h-4.5" aria-hidden="true" />
-            </button>
           </div>
         </div>
       </header>
@@ -508,7 +457,7 @@ export function PlanDetailPage({
               ? t.plans.openingCheckoutLabel
               : isCurrentPlan
                 ? t.plans.currentPlanLabel
-                : t.plans.getPlanLabel}
+                : t.plans.buyPlanLabel}
           </button>
         </div>
       </footer>

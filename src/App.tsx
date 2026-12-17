@@ -250,6 +250,27 @@ export default function App() {
   const [activePlanDetailId, setActivePlanDetailId] = useState<PlanCardId | null>(
     initialRoute.kind === 'plan-detail' ? initialRoute.planId : null,
   );
+  const [planAutoRenew, setPlanAutoRenew] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return true;
+    try {
+      return window.sessionStorage.getItem('botvex_plan_auto_renew') !== 'false';
+    } catch {
+      return true;
+    }
+  });
+  const handleChangePlanAutoRenew = (nextValue: boolean) => {
+    setPlanAutoRenew(nextValue);
+    if (typeof window !== 'undefined') {
+      try {
+        window.sessionStorage.setItem(
+          'botvex_plan_auto_renew',
+          nextValue ? 'true' : 'false',
+        );
+      } catch {
+        // Ignore sessionStorage restrictions
+      }
+    }
+  };
   const [isDashboardRoute, setIsDashboardRoute] = useState<boolean>(() =>
     shouldShowLandingDashboard({
       routeKind: initialRoute.kind,
@@ -4038,7 +4059,13 @@ export default function App() {
     );
   };
 
-  const openPlanDetailRoute = (planId: PlanCardId) => {
+  const openPlanDetailRoute = (
+    planId: PlanCardId,
+    options?: { autoRenew?: boolean },
+  ) => {
+    if (typeof options?.autoRenew === 'boolean') {
+      handleChangePlanAutoRenew(options.autoRenew);
+    }
     const isExplicitDashboardPath =
       typeof window !== 'undefined' &&
       normalizePathname(window.location.pathname) === DASHBOARD_PATH;
@@ -6143,6 +6170,7 @@ export default function App() {
       ) : activePlanDetailId ? (
         <PlanDetailPage
           planId={activePlanDetailId}
+          autoRenew={planAutoRenew}
           onBackToPlans={closePlanDetailRoute}
           onOpenDocumentation={(docId) =>
             openDocumentationRoute(docId, {
@@ -6170,6 +6198,8 @@ export default function App() {
               fromDashboard: plansReturnToDashboardRef.current,
             })
           }
+          autoRenew={planAutoRenew}
+          onChangeAutoRenew={handleChangePlanAutoRenew}
           isAuthenticated={Boolean(authUser)}
           currentPlanTier={accountPlanTier}
           onRequireAuth={openAuthFlow}

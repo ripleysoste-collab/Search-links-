@@ -103,6 +103,8 @@ function parseTierParamToCardId(tier: string | undefined): PlanCardId {
 export function usePlanCheckout(input: {
   isAuthenticated: boolean;
   currentPlanTier: PlanTier;
+  preferredAutoRenew?: boolean;
+  directCheckout?: boolean;
   onRequireAuth?: () => void;
   onBillingUpdated?: () => Promise<void> | void;
 }) {
@@ -245,6 +247,45 @@ export function usePlanCheckout(input: {
     ? mapPlanTierToCardId(effectiveTier)
     : null;
 
+  const launchCheckoutSession = useCallback(
+    async (planId: PaidPlanCardId, autoRenew = true) => {
+      setLoadingPlanId(planId);
+      setFeedback({
+        planId,
+        message: t.plans.openingCheckoutLabel,
+        tone: 'info',
+      });
+
+      const returnUrl =
+        typeof window !== 'undefined'
+          ? `${window.location.origin}/planes`
+          : undefined;
+
+      const res = await createBillingCheckoutIntent({
+        planCardId: planId,
+        autoRenew,
+        returnUrl,
+      });
+
+      if (!res.ok) {
+        setLoadingPlanId(null);
+        setFeedback({
+          planId,
+          message: res.error,
+          tone: 'error',
+        });
+        return;
+      }
+
+      if (typeof window !== 'undefined') {
+        window.location.assign(res.data.checkoutUrl);
+      } else {
+        setLoadingPlanId(null);
+      }
+    },
+    [t.plans.openingCheckoutLabel],
+  );
+
   const handleSelectPlan = useCallback(
     async (planId: PlanCardId, planDisplayName: string) => {
       if (!input.isAuthenticated) {
@@ -366,6 +407,11 @@ export function usePlanCheckout(input: {
       }
 
       setFeedback(null);
+      if (input.directCheckout) {
+        await launchCheckoutSession(planId, input.preferredAutoRenew ?? true);
+        return;
+      }
+
       setPendingAutoRenewChoice({
         planId,
         planName: planDisplayName,
@@ -377,6 +423,7 @@ export function usePlanCheckout(input: {
       billingStatus,
       effectiveTier,
       input,
+      launchCheckoutSession,
       locale,
       t,
     ],
@@ -433,41 +480,9 @@ export function usePlanCheckout(input: {
       if (!pendingAutoRenewChoice) return;
       const target = pendingAutoRenewChoice;
       setPendingAutoRenewChoice(null);
-      setLoadingPlanId(target.planId);
-      setFeedback({
-        planId: target.planId,
-        message: t.plans.openingCheckoutLabel,
-        tone: 'info',
-      });
-
-      const returnUrl =
-        typeof window !== 'undefined'
-          ? `${window.location.origin}/planes`
-          : undefined;
-
-      const res = await createBillingCheckoutIntent({
-        planCardId: target.planId,
-        autoRenew,
-        returnUrl,
-      });
-
-      if (!res.ok) {
-        setLoadingPlanId(null);
-        setFeedback({
-          planId: target.planId,
-          message: res.error,
-          tone: 'error',
-        });
-        return;
-      }
-
-      if (typeof window !== 'undefined') {
-        window.location.assign(res.data.checkoutUrl);
-      } else {
-        setLoadingPlanId(null);
-      }
+      await launchCheckoutSession(target.planId, autoRenew);
     },
-    [pendingAutoRenewChoice, t.plans.openingCheckoutLabel],
+    [launchCheckoutSession, pendingAutoRenewChoice],
   );
 
   const handleOpenPortal = useCallback(async () => {
