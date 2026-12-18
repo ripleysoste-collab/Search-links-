@@ -156,6 +156,11 @@ import {
   type AgencySyncFallbackService,
 } from './lib/agencySync.ts';
 import {
+  executeSyncPullRequest,
+  getOrCreateAccountSyncSecret,
+  rotateAccountSyncSecret,
+} from './lib/syncSecret.ts';
+import {
   buildClearTurnstileCookieHeader,
   buildUserTurnstileCookieHeader,
   ensureImageBankTurnstileAccess,
@@ -2492,6 +2497,90 @@ async function startServer() {
       return res.status(result.status).json(result);
     }
     return res.json(result);
+  });
+
+  app.get('/api/account/sync-secret', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    const result = await getOrCreateAccountSyncSecret(req.headers);
+    return res.status(result.ok ? 200 : result.status).json(result);
+  });
+
+  app.post('/api/account/sync-secret/rotate', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    const result = await rotateAccountSyncSecret(req.headers);
+    return res.status(result.ok ? 200 : result.status).json(result);
+  });
+
+  app.options('/api/v1/sync/pull', (_req, res) => {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader(
+      'Access-Control-Allow-Headers',
+      'Authorization, x-sync-key, Content-Type',
+    );
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+    res.setHeader('Cache-Control', 'no-store');
+    return res.sendStatus(204);
+  });
+
+  app.get('/api/v1/sync/pull', async (req, res) => {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    const result = await executeSyncPullRequest({
+      headers: req.headers,
+      url: req.originalUrl || req.url,
+    });
+    if (!result.ok) {
+      if (result.retryAfterSeconds) {
+        res.setHeader('Retry-After', String(result.retryAfterSeconds));
+      }
+      return res.status(result.status).json({
+        ok: false,
+        error: result.error,
+        ...(result.retryAfterSeconds
+          ? { retry_after_seconds: result.retryAfterSeconds }
+          : {}),
+      });
+    }
+    return res.json({
+      ok: true,
+      meta: result.meta,
+      ...result.payload,
+    });
+  });
+
+  app.post('/api/v1/sync/pull', express.json({ limit: '16kb' }), async (req, res) => {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    const body =
+      req.body && typeof req.body === 'object' && !Array.isArray(req.body)
+        ? (req.body as Record<string, unknown>)
+        : null;
+    const result = await executeSyncPullRequest({
+      headers: req.headers,
+      url: req.originalUrl || req.url,
+      body,
+    });
+    if (!result.ok) {
+      if (result.retryAfterSeconds) {
+        res.setHeader('Retry-After', String(result.retryAfterSeconds));
+      }
+      return res.status(result.status).json({
+        ok: false,
+        error: result.error,
+        ...(result.retryAfterSeconds
+          ? { retry_after_seconds: result.retryAfterSeconds }
+          : {}),
+      });
+    }
+    return res.json({
+      ok: true,
+      meta: result.meta,
+      ...result.payload,
+    });
   });
 
   app.get('/api/account/quota', async (req, res) => {

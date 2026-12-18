@@ -261,8 +261,48 @@ export interface TranslationDictionary {
     closeAdvancedSettingsAria: string;
     plans: string;
     connectServerPremiumNotice: string;
+    syncSecret: string;
+    closeSyncSecretAria: string;
+    syncSecretPremiumNotice: string;
     premiumFeatureIconAria: string;
     paidAccountCrownAria: string;
+  };
+  syncSecret: {
+    title: string;
+    closeAria: string;
+    fieldLabel: string;
+    fieldAria: string;
+    showAria: string;
+    hideAria: string;
+    copyAria: string;
+    moreInfoLink: string;
+    helpTitle: string;
+    helpBackAria: string;
+    helpCloseAria: string;
+    rotateAction: string;
+    rotatingAction: string;
+    rotateConfirmPrompt: string;
+    rotateConfirmInputAria: string;
+    rotateSuccess: string;
+    rotateError: string;
+    loadError: string;
+    migrationNotice: string;
+    helpPurposeTitle: string;
+    helpPurposeBody: string;
+    helpDifferenceTitle: string;
+    helpDifferenceBody: string;
+    helpPermissionsTitle: string;
+    helpPermissionsItems: string[];
+    helpConnectTitle: string;
+    helpConnectBody: string;
+    helpEndpointLabel: string;
+    helpHeaderLabel: string;
+    helpScopeAllLabel: string;
+    helpScopeSingleLabel: string;
+    helpQuickServerTitle: string;
+    helpQuickServerBody: string;
+    helpExampleTitle: string;
+    helpCopyExampleAria: string;
   };
   quota: {
     title: string;
@@ -1321,8 +1361,63 @@ const ES_DICTIONARY: TranslationDictionary = {
     closeAdvancedSettingsAria: 'Cerrar Ajustes avanzados',
     plans: 'Planes',
     connectServerPremiumNotice: 'Conectar tu servidor es una función premium.',
+    syncSecret: 'Clave secreta',
+    closeSyncSecretAria: 'Cerrar Clave secreta',
+    syncSecretPremiumNotice:
+      'La clave secreta es una función premium disponible desde el plan Plus.',
     premiumFeatureIconAria: 'Función premium',
     paidAccountCrownAria: 'Cuenta con plan de pago',
+  },
+  syncSecret: {
+    title: 'Clave secreta',
+    closeAria: 'Cerrar Clave secreta',
+    fieldLabel: 'Clave secreta de sincronización',
+    fieldAria: 'Clave secreta de sincronización',
+    showAria: 'Ver clave secreta',
+    hideAria: 'Ocultar clave secreta',
+    copyAria: 'Copiar clave secreta',
+    moreInfoLink: 'Más información',
+    helpTitle: 'Acerca de tu clave secreta',
+    helpBackAria: 'Volver a Clave secreta',
+    helpCloseAria: 'Cerrar información de clave secreta',
+    rotateAction: 'Rotar clave',
+    rotatingAction: 'Rotando clave…',
+    rotateConfirmPrompt:
+      'Al rotar tu clave secreta, la anterior dejará de funcionar de inmediato y deberás actualizarla en cualquier servidor que la utilice para recuperarse automáticamente. Para confirmar, escribe:',
+    rotateConfirmInputAria: 'Escribe estoy de acuerdo para rotar tu clave secreta',
+    rotateSuccess:
+      'Clave secreta rotada. Cópiala y actualízala en tu servidor para mantener la auto-recuperación activa.',
+    rotateError:
+      'No pudimos rotar tu clave secreta. Intenta de nuevo.',
+    loadError:
+      'No pudimos cargar tu clave secreta en este momento. Intenta de nuevo.',
+    migrationNotice:
+      'Falta ejecutar el script SQL supabase/claves_sincronizacion.sql en tu base de datos para activar esta función.',
+    helpPurposeTitle: '¿Para qué sirve esta clave secreta?',
+    helpPurposeBody:
+      'Permite que tu propio servidor le pida automáticamente a BotVex API una copia fresca de tus servicios cuando se reinicia, se duerme o pierde su memoria RAM/disco temporal, sin que tengas que entrar al panel a resincronizar.',
+    helpDifferenceTitle: 'Diferencia frente a la Clave de conexión',
+    helpDifferenceBody:
+      'La Clave de conexión (en Conecta tu servidor) se usa cuando BotVex API envía actualizaciones hacia tu servidor. Esta Clave secreta hace el camino inverso: autoriza a tu servidor a pedirnos tus datos para recuperarse.',
+    helpPermissionsTitle: 'Permisos y límites',
+    helpPermissionsItems: [
+      'Solo lectura de recuperación (no puede crear, editar ni borrar servicios ni productos).',
+      'Solo entrega servicios completos o todos tus servicios; no admite consultas por producto individual.',
+      'Descuento justo: descuenta 1 petición de tu plan por cada servicio devuelto en la respuesta.',
+      'Protección anti-bucles: máximo 6 recuperaciones por minuto y enfriamiento de 10 segundos para la misma consulta.',
+    ],
+    helpConnectTitle: 'Cómo conectarla en tu servidor',
+    helpConnectBody:
+      'Envía una petición GET o POST desde tu servidor usando tu clave en el encabezado Authorization: Bearer o en x-sync-key. Guárdala en tus variables de entorno como SEARCHLINK_SYNC_SECRET.',
+    helpEndpointLabel: 'Endpoint:',
+    helpHeaderLabel: 'Encabezado:',
+    helpScopeAllLabel: 'Todos los servicios:',
+    helpScopeSingleLabel: 'Un servicio específico:',
+    helpQuickServerTitle: '¿Usas nuestro código Rápido y ejecutable?',
+    helpQuickServerBody:
+      'La plantilla de servidor descargable ya viene lista para recuperarse automáticamente al arrancar cuando detecta que su memoria está vacía. Solo asegúrate de incluir SEARCHLINK_SYNC_SECRET y SEARCHLINK_API_URL en sus variables de entorno.',
+    helpExampleTitle: 'Ejemplo rápido (Node.js / fetch)',
+    helpCopyExampleAria: 'Copiar ejemplo de código',
   },
   quota: {
     title: 'Cuota de imágenes',
@@ -1814,25 +1909,25 @@ const ES_DICTIONARY: TranslationDictionary = {
     newServicesSelected: 'Nuevos servicios',
     syncNewServicesOption: 'Nuevos servicios',
     noServicesHint: 'Todavía no tienes servicios creados',
-    secretKeyLabel: 'Clave secreta',
-    secretKeyAria: 'Clave secreta del servidor',
-    showSecretAria: 'Ver clave secreta',
-    hideSecretAria: 'Ocultar clave secreta',
-    copySecretAria: 'Copiar clave secreta',
+    secretKeyLabel: 'Clave de conexión',
+    secretKeyAria: 'Clave de conexión del servidor',
+    showSecretAria: 'Ver clave de conexión',
+    hideSecretAria: 'Ocultar clave de conexión',
+    copySecretAria: 'Copiar clave de conexión',
     secretHelpTrigger: '¿No sabes qué hacer? Ayuda',
-    secretHelpTitle: 'Cómo conectar con tu clave secreta',
-    secretHelpCloseAria: 'Cerrar guía de clave secreta',
-    secretHelpWhyTitle: '¿Para qué sirve esta clave secreta?',
+    secretHelpTitle: 'Cómo conectar con tu clave de conexión',
+    secretHelpCloseAria: 'Cerrar guía de clave de conexión',
+    secretHelpWhyTitle: '¿Para qué sirve esta clave de conexión?',
     secretHelpWhyBody:
       'Es la contraseña privada entre tu cuenta de BotVex API y tu servidor propio. Cada vez que BotVex API envía tus productos, firma el envío con esta clave para que tu servidor confirme que los datos son auténticos y bloquee peticiones de desconocidos.',
     secretHelpVarRuleTitle: 'Qué debes configurar en tu servidor',
     secretHelpVarRuleBody:
-      'En casi cualquier plataforma de servidores el proceso es el mismo: entra a las variables de entorno de tu proyecto, crea la variable con el nombre exacto de abajo y pega como valor la clave secreta que copiaste en Conecta tu servidor.',
+      'En casi cualquier plataforma de servidores el proceso es el mismo: entra a las variables de entorno de tu proyecto, crea la variable con el nombre exacto de abajo y pega como valor la clave de conexión que copiaste en Conecta tu servidor.',
     secretHelpVarNameLabel: 'Nombre de la variable:',
-    secretHelpExampleValueLabel: 'Ejemplo de clave secreta:',
+    secretHelpExampleValueLabel: 'Ejemplo de clave de conexión:',
     secretHelpExampleValue: 'sl_whsec_ejemplo9f4a2c8b1d07e6a3c5b2f8e1a9d4c7b0',
     secretHelpExampleHint:
-      '(Solo es un ejemplo de formato; tú debes pegar tu propia clave secreta).',
+      '(Solo es un ejemplo de formato; tú debes pegar tu propia clave de conexión).',
     secretHelpProvidersTitle: 'Cómo hacerlo en los servidores más populares',
     secretHelpProviders: [
       {
@@ -1948,18 +2043,18 @@ const ES_DICTIONARY: TranslationDictionary = {
     updatesTitleServiceUpdated: (name) =>
       name ? `Actualización: ${name}` : 'Servicio actualizado',
     updatesOpenItemAria: (title, date) => `Ver actualización ${title} del ${date}`,
-    secretKeyMenuAction: 'Tu clave secreta',
-    secretKeyViewTitle: 'Tu clave secreta',
-    secretKeyCloseAria: 'Cerrar tu clave secreta',
+    secretKeyMenuAction: 'Tu clave de conexión',
+    secretKeyViewTitle: 'Tu clave de conexión',
+    secretKeyCloseAria: 'Cerrar tu clave de conexión',
     rotateKeyAction: 'Rotar clave',
     rotatingKeyAction: 'Rotando clave…',
     rotateConfirmPrompt:
-      'Al rotar tu clave secreta, la clave actual dejará de funcionar de inmediato y aceptas que tu servidor se desconectará automáticamente para que puedas reconectarlo con la nueva clave secreta. Para confirmar, escribe:',
-    rotateConfirmInputAria: 'Escribe estoy de acuerdo para rotar tu clave secreta',
+      'Al rotar tu clave de conexión, la clave actual dejará de funcionar de inmediato y aceptas que tu servidor se desconectará automáticamente para que puedas reconectarlo con la nueva clave de conexión. Para confirmar, escribe:',
+    rotateConfirmInputAria: 'Escribe estoy de acuerdo para rotar tu clave de conexión',
     rotateSuccess:
-      'Clave secreta rotada. Cópiala, actualízala en tu servidor y vuelve a conectar cuando estés listo.',
+      'Clave de conexión rotada. Cópiala, actualízala en tu servidor y vuelve a conectar cuando estés listo.',
     rotateNetworkError:
-      'No pudimos completar la rotación de tu clave secreta. Intenta de nuevo.',
+      'No pudimos completar la rotación de tu clave de conexión. Intenta de nuevo.',
     resyncAction: 'Reenviar sincronización',
     resyncingAction: 'Reenviando…',
     updatesTitleResync: 'Reenvío de sincronización',
@@ -2733,8 +2828,63 @@ const EN_DICTIONARY: TranslationDictionary = {
     closeAdvancedSettingsAria: 'Close Advanced settings',
     plans: 'Plans',
     connectServerPremiumNotice: 'Connect your server is a premium feature.',
+    syncSecret: 'Secret key',
+    closeSyncSecretAria: 'Close Secret key',
+    syncSecretPremiumNotice:
+      'Secret key is a premium feature available from the Plus plan.',
     premiumFeatureIconAria: 'Premium feature',
     paidAccountCrownAria: 'Paid plan account',
+  },
+  syncSecret: {
+    title: 'Secret key',
+    closeAria: 'Close Secret key',
+    fieldLabel: 'Sync secret key',
+    fieldAria: 'Sync secret key',
+    showAria: 'Show secret key',
+    hideAria: 'Hide secret key',
+    copyAria: 'Copy secret key',
+    moreInfoLink: 'More information',
+    helpTitle: 'About your secret key',
+    helpBackAria: 'Back to Secret key',
+    helpCloseAria: 'Close secret key information',
+    rotateAction: 'Rotate key',
+    rotatingAction: 'Rotating key…',
+    rotateConfirmPrompt:
+      'Rotating your secret key immediately invalidates the previous key, and you must update it on any server using it for automatic recovery. To confirm, type:',
+    rotateConfirmInputAria: 'Type I agree to rotate your secret key',
+    rotateSuccess:
+      'Secret key rotated. Copy it and update your server environment variable to keep auto-recovery active.',
+    rotateError:
+      'Could not rotate your secret key. Please try again.',
+    loadError:
+      'Could not load your secret key right now. Please try again.',
+    migrationNotice:
+      'Please run supabase/claves_sincronizacion.sql in your database to enable this feature.',
+    helpPurposeTitle: 'What is this secret key for?',
+    helpPurposeBody:
+      'It lets your own server automatically request a fresh copy of your services from BotVex API whenever it restarts, wakes up, or loses its RAM/ephemeral disk—without manually re-syncing from the dashboard.',
+    helpDifferenceTitle: 'Difference from the Connection key',
+    helpDifferenceBody:
+      'The Connection key (in Connect your server) is used when BotVex API pushes updates to your server. This Secret key works in reverse: it authorizes your server to pull your data back from us to recover.',
+    helpPermissionsTitle: 'Permissions and limits',
+    helpPermissionsItems: [
+      'Read-only recovery access (cannot create, edit, or delete services or products).',
+      'Returns full services or all services only; single-product queries are blocked.',
+      'Fair usage: deducts 1 plan request per service returned in the response.',
+      'Anti-loop protection: max 6 recoveries per minute and 10-second cooldown for identical requests.',
+    ],
+    helpConnectTitle: 'How to connect it on your server',
+    helpConnectBody:
+      'Send a GET or POST request from your server with your key in Authorization: Bearer or x-sync-key. Store it in your environment variables as SEARCHLINK_SYNC_SECRET.',
+    helpEndpointLabel: 'Endpoint:',
+    helpHeaderLabel: 'Header:',
+    helpScopeAllLabel: 'All services:',
+    helpScopeSingleLabel: 'Single service:',
+    helpQuickServerTitle: 'Using our Quick & runnable server?',
+    helpQuickServerBody:
+      'The downloadable server template now auto-recovers on startup whenever its local store is empty. Just make sure SEARCHLINK_SYNC_SECRET and SEARCHLINK_API_URL are set in its environment variables.',
+    helpExampleTitle: 'Quick example (Node.js / fetch)',
+    helpCopyExampleAria: 'Copy code example',
   },
   quota: {
     title: 'Image quota',
@@ -3226,22 +3376,22 @@ const EN_DICTIONARY: TranslationDictionary = {
     newServicesSelected: 'New services',
     syncNewServicesOption: 'New services',
     noServicesHint: 'You do not have any services yet',
-    secretKeyLabel: 'Secret key',
-    secretKeyAria: 'Server secret key',
-    showSecretAria: 'Show secret key',
-    hideSecretAria: 'Hide secret key',
-    copySecretAria: 'Copy secret key',
+    secretKeyLabel: 'Connection key',
+    secretKeyAria: 'Server connection key',
+    showSecretAria: 'Show connection key',
+    hideSecretAria: 'Hide connection key',
+    copySecretAria: 'Copy connection key',
     secretHelpTrigger: "Don't know what to do? Help",
-    secretHelpTitle: 'How to connect with your secret key',
-    secretHelpCloseAria: 'Close secret key guide',
-    secretHelpWhyTitle: 'What is this secret key for?',
+    secretHelpTitle: 'How to connect with your connection key',
+    secretHelpCloseAria: 'Close connection key guide',
+    secretHelpWhyTitle: 'What is this connection key for?',
     secretHelpWhyBody:
       'It is a private password shared only between BotVex API and your server. Every time BotVex API sends catalog updates, it signs the request with this key so your server can verify it came from your account and block strangers.',
     secretHelpVarRuleTitle: 'What to set on your server',
     secretHelpVarRuleBody:
-      'On almost every server host the setup is identical: open your project environment variables, create the variable with the exact name below, and paste the secret key you copied from Connect your server as its value.',
+      'On almost every server host the setup is identical: open your project environment variables, create the variable with the exact name below, and paste the connection key you copied from Connect your server as its value.',
     secretHelpVarNameLabel: 'Variable name:',
-    secretHelpExampleValueLabel: 'Example secret key:',
+    secretHelpExampleValueLabel: 'Example connection key:',
     secretHelpExampleValue: 'sl_whsec_example9f4a2c8b1d07e6a3c5b2f8e1a9d4c7b0',
     secretHelpExampleHint:
       '(This is just a format example; paste your own secret key there.)',
@@ -3360,18 +3510,18 @@ const EN_DICTIONARY: TranslationDictionary = {
     updatesTitleServiceUpdated: (name) =>
       name ? `Update: ${name}` : 'Service updated',
     updatesOpenItemAria: (title, date) => `View update ${title} from ${date}`,
-    secretKeyMenuAction: 'Your secret key',
-    secretKeyViewTitle: 'Your secret key',
-    secretKeyCloseAria: 'Close your secret key',
+    secretKeyMenuAction: 'Your connection key',
+    secretKeyViewTitle: 'Your connection key',
+    secretKeyCloseAria: 'Close your connection key',
     rotateKeyAction: 'Rotate key',
     rotatingKeyAction: 'Rotating key…',
     rotateConfirmPrompt:
-      'Rotating your secret key immediately invalidates the current key, and you agree that your server will automatically disconnect so you can reconnect it using the new secret key. To confirm, type:',
-    rotateConfirmInputAria: 'Type I agree to rotate your secret key',
+      'Rotating your connection key immediately invalidates the current key, and you agree that your server will automatically disconnect so you can reconnect it using the new connection key. To confirm, type:',
+    rotateConfirmInputAria: 'Type I agree to rotate your connection key',
     rotateSuccess:
-      'Secret key rotated. Copy it, update your server environment variable, and reconnect when ready.',
+      'Connection key rotated. Copy it, update your server environment variable, and reconnect when ready.',
     rotateNetworkError:
-      'Could not complete secret key rotation. Please try again.',
+      'Could not complete connection key rotation. Please try again.',
     resyncAction: 'Re-send sync',
     resyncingAction: 'Re-sending…',
     updatesTitleResync: 'Catalog sync re-sent',
@@ -4145,8 +4295,63 @@ const PT_DICTIONARY: TranslationDictionary = {
     closeAdvancedSettingsAria: 'Fechar Configurações avançadas',
     plans: 'Planos',
     connectServerPremiumNotice: 'Conectar seu servidor é um recurso premium.',
+    syncSecret: 'Chave secreta',
+    closeSyncSecretAria: 'Fechar Chave secreta',
+    syncSecretPremiumNotice:
+      'A chave secreta é um recurso premium disponível a partir do plano Plus.',
     premiumFeatureIconAria: 'Recurso premium',
     paidAccountCrownAria: 'Conta com plano pago',
+  },
+  syncSecret: {
+    title: 'Chave secreta',
+    closeAria: 'Fechar Chave secreta',
+    fieldLabel: 'Chave secreta de sincronização',
+    fieldAria: 'Chave secreta de sincronização',
+    showAria: 'Ver chave secreta',
+    hideAria: 'Ocultar chave secreta',
+    copyAria: 'Copiar chave secreta',
+    moreInfoLink: 'Mais informações',
+    helpTitle: 'Sobre sua chave secreta',
+    helpBackAria: 'Voltar para Chave secreta',
+    helpCloseAria: 'Fechar informações da chave secreta',
+    rotateAction: 'Rotacionar chave',
+    rotatingAction: 'Rotacionando chave…',
+    rotateConfirmPrompt:
+      'Ao rotacionar sua chave secreta, a chave anterior deixará de funcionar imediatamente e você deverá atualizá-la em qualquer servidor que a utilize para recuperação automática. Para confirmar, digite:',
+    rotateConfirmInputAria: 'Digite estou de acordo para rotacionar sua chave secreta',
+    rotateSuccess:
+      'Chave secreta rotacionada. Copie-a e atualize no seu servidor para manter a recuperação automática ativa.',
+    rotateError:
+      'Não foi possível rotacionar sua chave secreta. Tente novamente.',
+    loadError:
+      'Não foi possível carregar sua chave secreta agora. Tente novamente.',
+    migrationNotice:
+      'Execute o script SQL supabase/claves_sincronizacion.sql no banco de dados para ativar este recurso.',
+    helpPurposeTitle: 'Para que serve esta chave secreta?',
+    helpPurposeBody:
+      'Permite que seu próprio servidor peça automaticamente à BotVex API uma cópia atualizada dos seus serviços quando reinicia ou perde a memória RAM/disco temporário, sem precisar resincronizar pelo painel.',
+    helpDifferenceTitle: 'Diferença em relação à Chave de conexão',
+    helpDifferenceBody:
+      'A Chave de conexão (em Conecte seu servidor) é usada quando a BotVex API envia atualizações para o seu servidor. Esta Chave secreta faz o caminho inverso: autoriza seu servidor a buscar os dados de volta.',
+    helpPermissionsTitle: 'Permissões e limites',
+    helpPermissionsItems: [
+      'Apenas leitura de recuperação (não cria, edita nem exclui serviços ou produtos).',
+      'Retorna serviços completos ou todos os serviços; consultas por produto individual são bloqueadas.',
+      'Consumo justo: desconta 1 requisição do seu plano por cada serviço retornado.',
+      'Proteção anti-loop: máximo de 6 recuperações por minuto e pausa de 10 segundos para chamadas idênticas.',
+    ],
+    helpConnectTitle: 'Como conectar no seu servidor',
+    helpConnectBody:
+      'Envie uma requisição GET ou POST do seu servidor usando a chave no cabeçalho Authorization: Bearer ou x-sync-key. Salve-a nas variáveis de ambiente como SEARCHLINK_SYNC_SECRET.',
+    helpEndpointLabel: 'Endpoint:',
+    helpHeaderLabel: 'Cabeçalho:',
+    helpScopeAllLabel: 'Todos os serviços:',
+    helpScopeSingleLabel: 'Um serviço específico:',
+    helpQuickServerTitle: 'Usa nosso código Rápido e executável?',
+    helpQuickServerBody:
+      'O template para download já vem pronto para se recuperar automaticamente ao iniciar quando a memória está vazia. Basta manter SEARCHLINK_SYNC_SECRET e SEARCHLINK_API_URL configuradas.',
+    helpExampleTitle: 'Exemplo rápido (Node.js / fetch)',
+    helpCopyExampleAria: 'Copiar exemplo de código',
   },
   quota: {
     title: 'Cota de imagens',
@@ -4640,22 +4845,22 @@ const PT_DICTIONARY: TranslationDictionary = {
     newServicesSelected: 'Novos serviços',
     syncNewServicesOption: 'Novos serviços',
     noServicesHint: 'Você ainda não tem serviços criados',
-    secretKeyLabel: 'Chave secreta',
-    secretKeyAria: 'Chave secreta do servidor',
-    showSecretAria: 'Ver chave secreta',
-    hideSecretAria: 'Ocultar chave secreta',
-    copySecretAria: 'Copiar chave secreta',
+    secretKeyLabel: 'Chave de conexão',
+    secretKeyAria: 'Chave de conexão do servidor',
+    showSecretAria: 'Ver chave de conexão',
+    hideSecretAria: 'Ocultar chave de conexão',
+    copySecretAria: 'Copiar chave de conexão',
     secretHelpTrigger: 'Não sabe o que fazer? Ajuda',
-    secretHelpTitle: 'Como conectar com sua chave secreta',
-    secretHelpCloseAria: 'Fechar guia da chave secreta',
-    secretHelpWhyTitle: 'Para que serve esta chave secreta?',
+    secretHelpTitle: 'Como conectar com sua chave de conexão',
+    secretHelpCloseAria: 'Fechar guia da chave de conexão',
+    secretHelpWhyTitle: 'Para que serve esta chave de conexão?',
     secretHelpWhyBody:
       'É a senha privada compartilhada apenas entre a BotVex API e o seu servidor. Sempre que a BotVex API envia atualizações, ela assina a requisição com essa chave para que o servidor confirme que veio da sua conta e bloqueie desconhecidos.',
     secretHelpVarRuleTitle: 'O que você precisa configurar no servidor',
     secretHelpVarRuleBody:
-      'Em quase todos os provedores o processo é igual: abra as variáveis de ambiente do projeto, crie a variável com o nome exato abaixo e cole como valor a chave secreta copiada em Conecte seu servidor.',
+      'Em quase todos os provedores o processo é igual: abra as variáveis de ambiente do projeto, crie a variável com o nome exato abaixo e cole como valor a chave de conexão copiada em Conecte seu servidor.',
     secretHelpVarNameLabel: 'Nome da variável:',
-    secretHelpExampleValueLabel: 'Exemplo de chave secreta:',
+    secretHelpExampleValueLabel: 'Exemplo de chave de conexão:',
     secretHelpExampleValue: 'sl_whsec_exemplo9f4a2c8b1d07e6a3c5b2f8e1a9d4c7b0',
     secretHelpExampleHint:
       '(Isto é apenas um exemplo de formato; cole a sua própria chave secreta).',
@@ -4774,18 +4979,18 @@ const PT_DICTIONARY: TranslationDictionary = {
     updatesTitleServiceUpdated: (name) =>
       name ? `Atualização: ${name}` : 'Serviço atualizado',
     updatesOpenItemAria: (title, date) => `Ver atualização ${title} de ${date}`,
-    secretKeyMenuAction: 'Sua chave secreta',
-    secretKeyViewTitle: 'Sua chave secreta',
-    secretKeyCloseAria: 'Fechar sua chave secreta',
+    secretKeyMenuAction: 'Sua chave de conexão',
+    secretKeyViewTitle: 'Sua chave de conexão',
+    secretKeyCloseAria: 'Fechar sua chave de conexão',
     rotateKeyAction: 'Rotacionar chave',
     rotatingKeyAction: 'Rotacionando chave…',
     rotateConfirmPrompt:
-      'Ao rotacionar sua chave secreta, a chave atual deixará de funcionar imediatamente e você aceita que seu servidor será desconectado automaticamente para que você possa reconectá-lo com a nova chave secreta. Para confirmar, digite:',
-    rotateConfirmInputAria: 'Digite estou de acordo para rotacionar sua chave secreta',
+      'Ao rotacionar sua chave de conexão, a chave atual deixará de funcionar imediatamente e você aceita que seu servidor será desconectado automaticamente para que você possa reconectá-lo com a nova chave de conexão. Para confirmar, digite:',
+    rotateConfirmInputAria: 'Digite estou de acordo para rotacionar sua chave de conexão',
     rotateSuccess:
-      'Chave secreta rotacionada. Copie-a, atualize no seu servidor e reconecte quando estiver pronto.',
+      'Chave de conexão rotacionada. Copie-a, atualize no seu servidor e reconecte quando estiver pronto.',
     rotateNetworkError:
-      'Não foi possível concluir a rotação da sua chave secreta. Tente novamente.',
+      'Não foi possível concluir a rotação da sua chave de conexão. Tente novamente.',
     resyncAction: 'Reenviar sincronização',
     resyncingAction: 'Reenviando…',
     updatesTitleResync: 'Reenvio de sincronização',

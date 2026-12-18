@@ -381,6 +381,7 @@ export default function App() {
   const [isMobileAccountModalOpen, setIsMobileAccountModalOpen] = useState(false);
   const [isMobileLanguageModalOpen, setIsMobileLanguageModalOpen] = useState(false);
   const [isMobileConnectServerOpen, setIsMobileConnectServerOpen] = useState(false);
+  const [isMobileSyncSecretOpen, setIsMobileSyncSecretOpen] = useState(false);
   const [isMobileAdvancedSettingsOpen, setIsMobileAdvancedSettingsOpen] = useState(false);
   const [isMobilePanelOpen, setIsMobilePanelOpen] = useState(false);
   const [mobilePanelSubView, setMobilePanelSubView] = useState<
@@ -1709,17 +1710,30 @@ export default function App() {
           if (pendingProtectedRouteRef.current?.kind === 'connect-server') {
             pendingProtectedRouteRef.current = null;
             applyRouteToState({ kind: 'connect-server' }, { services: latestServices });
+          } else if (pendingProtectedRouteRef.current?.kind === 'sync-secret') {
+            pendingProtectedRouteRef.current = null;
+            applyRouteToState({ kind: 'sync-secret' }, { services: latestServices });
           }
         } else if (
           pendingProtectedRouteRef.current?.kind === 'connect-server' ||
-          currentPathnameRoute?.kind === 'connect-server'
+          currentPathnameRoute?.kind === 'connect-server' ||
+          pendingProtectedRouteRef.current?.kind === 'sync-secret' ||
+          currentPathnameRoute?.kind === 'sync-secret'
         ) {
+          const isSyncSecretAttempt =
+            pendingProtectedRouteRef.current?.kind === 'sync-secret' ||
+            currentPathnameRoute?.kind === 'sync-secret';
           pendingProtectedRouteRef.current = null;
           setIsDesktopMenuOpen(false);
           setDesktopMenuView('menu');
           setIsMobileConnectServerOpen(false);
+          setIsMobileSyncSecretOpen(false);
           pushRouteUrl({ kind: 'home' }, 'replace');
-          setExtractError(tRef.current.menu.connectServerPremiumNotice);
+          setExtractError(
+            isSyncSecretAttempt
+              ? tRef.current.menu.syncSecretPremiumNotice
+              : tRef.current.menu.connectServerPremiumNotice,
+          );
         }
 
         // Restore or resume any background mapping job BEFORE dismissing the boot loader
@@ -1792,7 +1806,9 @@ export default function App() {
             } else if (
               routeToApply &&
               isProtectedAppRoute(routeToApply) &&
-              (routeToApply.kind !== 'connect-server' || resolvedTier !== 'free')
+              ((routeToApply.kind !== 'connect-server' &&
+                routeToApply.kind !== 'sync-secret') ||
+                resolvedTier !== 'free')
             ) {
               applyRouteToState(routeToApply, { services: latestServices });
             } else if (routeToApply && !isProtectedAppRoute(routeToApply)) {
@@ -2688,6 +2704,7 @@ export default function App() {
     setIsMobileAccountModalOpen(false);
     setIsMobileLanguageModalOpen(false);
     setIsMobileConnectServerOpen(false);
+    setIsMobileSyncSecretOpen(false);
     setIsMobileAdvancedSettingsOpen(false);
     setIsMobilePanelOpen(false);
     setMobilePanelSubView('organization');
@@ -2802,6 +2819,7 @@ export default function App() {
     setIsMobileAccountModalOpen(false);
     setIsMobileLanguageModalOpen(false);
     setIsMobileConnectServerOpen(false);
+    setIsMobileSyncSecretOpen(false);
     setIsMobileAdvancedSettingsOpen(false);
     setIsMobilePanelOpen(false);
     setMobilePanelSubView('organization');
@@ -2925,6 +2943,7 @@ export default function App() {
       setIsMobileAccountModalOpen(false);
       setIsMobileLanguageModalOpen(false);
       setIsMobileConnectServerOpen(false);
+    setIsMobileSyncSecretOpen(false);
       setIsMobileAdvancedSettingsOpen(false);
       setIsMobilePanelOpen(false);
       setIsImageBankOpen(false);
@@ -2946,6 +2965,7 @@ export default function App() {
       setIsMobileAccountModalOpen(false);
       setIsMobileLanguageModalOpen(false);
       setIsMobileConnectServerOpen(false);
+    setIsMobileSyncSecretOpen(false);
       setIsMobileAdvancedSettingsOpen(false);
       setIsMobilePanelOpen(false);
       setIsImageBankOpen(false);
@@ -2978,6 +2998,7 @@ export default function App() {
         setIsMobileAccountModalOpen(false);
         setIsMobileLanguageModalOpen(false);
         setIsMobileConnectServerOpen(false);
+    setIsMobileSyncSecretOpen(false);
         setIsMobileAdvancedSettingsOpen(false);
         setIsMobilePanelOpen(false);
         setIsImageBankOpen(false);
@@ -2995,6 +3016,7 @@ export default function App() {
       setIsMobileAccountModalOpen(false);
       setIsMobileLanguageModalOpen(false);
       setIsMobileConnectServerOpen(false);
+    setIsMobileSyncSecretOpen(false);
       setIsMobileAdvancedSettingsOpen(false);
       setIsMobilePanelOpen(false);
       setIsImageBankOpen(false);
@@ -3014,6 +3036,7 @@ export default function App() {
       setIsMobileAccountModalOpen(false);
       setIsMobileLanguageModalOpen(false);
       setIsMobileConnectServerOpen(false);
+    setIsMobileSyncSecretOpen(false);
       setIsMobileAdvancedSettingsOpen(false);
       setIsMobilePanelOpen(false);
       setIsDashboardRoute(false);
@@ -3058,6 +3081,7 @@ export default function App() {
       setIsMobileAccountModalOpen(false);
       setIsMobileLanguageModalOpen(false);
       setIsMobileConnectServerOpen(false);
+    setIsMobileSyncSecretOpen(false);
       setIsMobileAdvancedSettingsOpen(false);
       setIsMobilePanelOpen(false);
       setMobilePanelSubView('organization');
@@ -3122,6 +3146,7 @@ export default function App() {
         setIsMobileAccountModalOpen(false);
         setIsMobileLanguageModalOpen(false);
         setIsMobileConnectServerOpen(false);
+    setIsMobileSyncSecretOpen(false);
         setIsMobileAdvancedSettingsOpen(false);
         setIsMobilePanelOpen(true);
         setMobilePanelSubView('store');
@@ -3155,6 +3180,7 @@ export default function App() {
         setIsMobileAccountModalOpen(false);
         setIsMobileLanguageModalOpen(false);
         setIsMobileConnectServerOpen(false);
+    setIsMobileSyncSecretOpen(false);
         setIsMobileAdvancedSettingsOpen(false);
         setIsMobilePanelOpen(true);
         setMobilePanelSubView('organization');
@@ -3188,6 +3214,7 @@ export default function App() {
         setIsMobileAccountModalOpen(false);
         setIsMobileLanguageModalOpen(false);
         setIsMobileConnectServerOpen(false);
+    setIsMobileSyncSecretOpen(false);
         setIsMobileAdvancedSettingsOpen(false);
         setIsMobilePanelOpen(true);
         setMobilePanelSubView('api-key');
@@ -3221,6 +3248,7 @@ export default function App() {
         setIsMobileAccountModalOpen(false);
         setIsMobileLanguageModalOpen(false);
         setIsMobileConnectServerOpen(false);
+    setIsMobileSyncSecretOpen(false);
         setIsMobileAdvancedSettingsOpen(false);
         setIsMobilePanelOpen(true);
         setMobilePanelSubView('endpoint-test');
@@ -3254,6 +3282,7 @@ export default function App() {
         setIsMobileAccountModalOpen(false);
         setIsMobileLanguageModalOpen(false);
         setIsMobileConnectServerOpen(false);
+    setIsMobileSyncSecretOpen(false);
         setIsMobileAdvancedSettingsOpen(false);
         setIsMobilePanelOpen(true);
         setMobilePanelSubView('traffic');
@@ -3287,6 +3316,7 @@ export default function App() {
         setIsMobileAccountModalOpen(false);
         setIsMobileLanguageModalOpen(false);
         setIsMobileConnectServerOpen(false);
+    setIsMobileSyncSecretOpen(false);
         setIsMobileAdvancedSettingsOpen(false);
         setIsMobilePanelOpen(true);
         setMobilePanelSubView('traffic-limit');
@@ -3323,6 +3353,7 @@ export default function App() {
         setIsMobileAccountModalOpen(false);
         setIsMobileLanguageModalOpen(false);
         setIsMobileConnectServerOpen(false);
+    setIsMobileSyncSecretOpen(false);
         setIsMobileAdvancedSettingsOpen(false);
         setIsMobilePanelOpen(true);
         setMobilePanelSubView('traffic-security');
@@ -3357,6 +3388,7 @@ export default function App() {
         setIsMobileAccountModalOpen(false);
         setIsMobileLanguageModalOpen(false);
         setIsMobileConnectServerOpen(false);
+    setIsMobileSyncSecretOpen(false);
         setIsMobileAdvancedSettingsOpen(false);
         setIsMobilePanelOpen(true);
         setMobilePanelSubView('traffic-filter');
@@ -3390,6 +3422,7 @@ export default function App() {
         setIsMobileAccountModalOpen(false);
         setIsMobileLanguageModalOpen(false);
         setIsMobileConnectServerOpen(false);
+    setIsMobileSyncSecretOpen(false);
         setIsMobileAdvancedSettingsOpen(false);
         setIsMobilePanelOpen(true);
         setMobilePanelSubView('traffic-suspend');
@@ -3423,6 +3456,7 @@ export default function App() {
         setIsMobileAccountModalOpen(false);
         setIsMobileLanguageModalOpen(false);
         setIsMobileConnectServerOpen(false);
+    setIsMobileSyncSecretOpen(false);
         setIsMobileAdvancedSettingsOpen(false);
         setIsMobilePanelOpen(true);
         setMobilePanelSubView('service-images');
@@ -3456,6 +3490,7 @@ export default function App() {
         setIsMobileAccountModalOpen(false);
         setIsMobileLanguageModalOpen(false);
         setIsMobileConnectServerOpen(false);
+    setIsMobileSyncSecretOpen(false);
         setIsMobileAdvancedSettingsOpen(false);
         setIsMobilePanelOpen(true);
         setMobilePanelSubView('service-edit');
@@ -3463,7 +3498,7 @@ export default function App() {
       return;
     }
 
-    if (route.kind === 'connect-server') {
+    if (route.kind === 'connect-server' || route.kind === 'sync-secret') {
       if (!isPlanTierResolvedRef.current) {
         pendingProtectedRouteRef.current = route;
         return;
@@ -3477,9 +3512,14 @@ export default function App() {
         setIsMobileAccountModalOpen(false);
         setIsMobileLanguageModalOpen(false);
         setIsMobileConnectServerOpen(false);
+        setIsMobileSyncSecretOpen(false);
         setIsMobileAdvancedSettingsOpen(false);
         setIsMobilePanelOpen(false);
-        setExtractError(tRef.current.menu.connectServerPremiumNotice);
+        setExtractError(
+          route.kind === 'sync-secret'
+            ? tRef.current.menu.syncSecretPremiumNotice
+            : tRef.current.menu.connectServerPremiumNotice,
+        );
         if (typeof window !== 'undefined') {
           window.history.replaceState(null, '', '/');
         }
@@ -3513,6 +3553,7 @@ export default function App() {
     setIsMobileAdvancedSettingsOpen(route.kind === 'advanced-settings');
     setIsMobilePanelOpen(route.kind === 'organization');
     setIsMobileConnectServerOpen(route.kind === 'connect-server');
+    setIsMobileSyncSecretOpen(route.kind === 'sync-secret');
     setIsMobileLanguageModalOpen(route.kind === 'language');
   };
 
@@ -3525,6 +3566,7 @@ export default function App() {
         isMobileAccountModalOpen ||
         isMobileLanguageModalOpen ||
         isMobileConnectServerOpen ||
+        isMobileSyncSecretOpen ||
         isMobileAdvancedSettingsOpen ||
         activeChatServiceId,
     );
@@ -3551,8 +3593,11 @@ export default function App() {
     void syncAccountWorkspaceFromServer(currentUser)
       .then(({ resolvedTier, latestServices }) => {
         if (seq !== interfaceNavSeqRef.current) return;
-        if (route.kind === 'connect-server' && resolvedTier === 'free') {
-          applyRouteToState({ kind: 'connect-server' }, { services: latestServices });
+        if (
+          (route.kind === 'connect-server' || route.kind === 'sync-secret') &&
+          resolvedTier === 'free'
+        ) {
+          applyRouteToState(route, { services: latestServices });
           pushRouteUrl({ kind: 'home' }, 'replace');
           return;
         }
@@ -3576,7 +3621,10 @@ export default function App() {
       return;
     }
 
-    if (route.kind === 'connect-server' && accountPlanTierRef.current === 'free') {
+    if (
+      (route.kind === 'connect-server' || route.kind === 'sync-secret') &&
+      accountPlanTierRef.current === 'free'
+    ) {
       applyRouteToState(route);
       pushRouteUrl({ kind: 'home' }, 'replace');
       return;
@@ -3741,6 +3789,7 @@ export default function App() {
     if (isMobileNotificationsOpen) return { kind: 'notifications' };
     if (isMobileQuotaOpen) return { kind: 'quota' };
     if (isMobileConnectServerOpen) return { kind: 'connect-server' };
+    if (isMobileSyncSecretOpen) return { kind: 'sync-secret' };
     if (isMobileAdvancedSettingsOpen) return { kind: 'advanced-settings' };
     if (isMobileAccountModalOpen) return { kind: 'google-account' };
     if (isMobileLanguageModalOpen) return { kind: 'language' };
@@ -4458,6 +4507,7 @@ export default function App() {
         setIsMobileAccountModalOpen(false);
         setIsMobileLanguageModalOpen(false);
         setIsMobileConnectServerOpen(false);
+        setIsMobileSyncSecretOpen(false);
         setIsMobileAdvancedSettingsOpen(false);
         setIsMobilePanelOpen(false);
         setMobilePanelSubView('organization');
@@ -4584,8 +4634,12 @@ export default function App() {
             void syncAccountWorkspaceFromServer(currentUser)
               .then(async ({ resolvedTier, latestServices }) => {
                 if (seq !== interfaceNavSeqRef.current) return;
-                if (nextRoute.kind === 'connect-server' && resolvedTier === 'free') {
-                  applyRouteToState({ kind: 'connect-server' }, { services: latestServices });
+                if (
+                  (nextRoute.kind === 'connect-server' ||
+                    nextRoute.kind === 'sync-secret') &&
+                  resolvedTier === 'free'
+                ) {
+                  applyRouteToState(nextRoute, { services: latestServices });
                   pushRouteUrl({ kind: 'home' }, 'replace');
                   return;
                 }
@@ -4690,6 +4744,7 @@ export default function App() {
     setIsMobileAccountModalOpen(false);
     setIsMobileLanguageModalOpen(false);
     setIsMobileConnectServerOpen(false);
+    setIsMobileSyncSecretOpen(false);
     setIsMobileAdvancedSettingsOpen(false);
     setIsMobilePanelOpen(false);
     setMobilePanelSubView('organization');
@@ -4859,6 +4914,7 @@ export default function App() {
       !isMobileAccountModalOpen &&
       !isMobileLanguageModalOpen &&
       !isMobileConnectServerOpen &&
+      !isMobileSyncSecretOpen &&
       !isMobileAdvancedSettingsOpen &&
       !isMobilePanelOpen &&
       !activeChatServiceId
@@ -4945,6 +5001,7 @@ export default function App() {
           isMobileAccountModalOpen ||
           isMobileLanguageModalOpen ||
           isMobileConnectServerOpen ||
+          isMobileSyncSecretOpen ||
           isMobileAdvancedSettingsOpen ||
           isMobilePanelOpen
         ) {
@@ -4979,6 +5036,7 @@ export default function App() {
     isMobileAccountModalOpen,
     isMobileLanguageModalOpen,
     isMobileConnectServerOpen,
+    isMobileSyncSecretOpen,
     isMobileAdvancedSettingsOpen,
     isMobilePanelOpen,
     mobilePanelSubView,
@@ -7350,6 +7408,7 @@ export default function App() {
                   isMobileAccountModalOpen ||
                   isMobileLanguageModalOpen ||
                   isMobileConnectServerOpen ||
+                  isMobileSyncSecretOpen ||
                   isMobileAdvancedSettingsOpen ||
                   isMobilePanelOpen ||
                   isAuthOpen ||
@@ -7460,6 +7519,7 @@ export default function App() {
                 nextView === 'organization' ||
                 nextView === 'quota' ||
                 nextView === 'connect-server' ||
+                nextView === 'sync-secret' ||
                 nextView === 'language')
             ) {
               navigateToAppRoute({ kind: nextView });
@@ -7784,6 +7844,7 @@ export default function App() {
           accountModalOpen={isMobileAccountModalOpen}
           languageModalOpen={isMobileLanguageModalOpen}
           connectServerModalOpen={isMobileConnectServerOpen}
+          syncSecretModalOpen={isMobileSyncSecretOpen}
           advancedSettingsModalOpen={isMobileAdvancedSettingsOpen}
           panelOpen={isMobilePanelOpen}
           panelSubView={mobilePanelSubView}
@@ -7825,6 +7886,8 @@ export default function App() {
           onCloseLanguageModal={() => navigateToAppRoute({ kind: 'home' })}
           onOpenConnectServerModal={() => navigateToAppRoute({ kind: 'connect-server' })}
           onCloseConnectServerModal={() => navigateToAppRoute({ kind: 'home' })}
+          onOpenSyncSecretModal={() => navigateToAppRoute({ kind: 'sync-secret' })}
+          onCloseSyncSecretModal={() => navigateToAppRoute({ kind: 'home' })}
           onOpenAdvancedSettingsModal={() =>
             navigateToAppRoute({ kind: 'advanced-settings' })
           }

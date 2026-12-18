@@ -41,6 +41,7 @@ export const ADVANCED_SETTINGS_PATH = '/ajustes-avanzados';
 export const ORGANIZATION_PATH = '/organizacion';
 export const QUOTA_PATH = '/cuota';
 export const CONNECT_SERVER_PATH = '/conectar-servidor';
+export const SYNC_SECRET_PATH = '/clave-secreta';
 export const LANGUAGE_PATH = '/idioma';
 export const STORE_PATH = '/mi-tienda';
 export const SCHEMA_PATH = '/esquema';
@@ -73,6 +74,7 @@ export type AppRoute =
   | { kind: 'organization' }
   | { kind: 'quota' }
   | { kind: 'connect-server' }
+  | { kind: 'sync-secret' }
   | { kind: 'language' }
   | { kind: 'store'; slug?: string }
   | { kind: 'schema'; slug?: string }
@@ -546,6 +548,7 @@ export function parseAppRoute(pathname: string): AppRoute {
   if (normalized === ORGANIZATION_PATH) return { kind: 'organization' };
   if (normalized === QUOTA_PATH) return { kind: 'quota' };
   if (normalized === CONNECT_SERVER_PATH) return { kind: 'connect-server' };
+  if (normalized === SYNC_SECRET_PATH) return { kind: 'sync-secret' };
   if (normalized === LANGUAGE_PATH) return { kind: 'language' };
 
   const storeMatch = parseSingleSlug(normalized, STORE_PATH);
@@ -667,6 +670,8 @@ export function buildAppRoutePath(route: AppRoute): string {
       return QUOTA_PATH;
     case 'connect-server':
       return CONNECT_SERVER_PATH;
+    case 'sync-secret':
+      return SYNC_SECRET_PATH;
     case 'language':
       return LANGUAGE_PATH;
     case 'store':
@@ -730,6 +735,7 @@ export function isProtectedAppRoute(route: AppRoute): boolean {
     route.kind === 'organization' ||
     route.kind === 'quota' ||
     route.kind === 'connect-server' ||
+    route.kind === 'sync-secret' ||
     route.kind === 'language' ||
     route.kind === 'store' ||
     route.kind === 'schema' ||

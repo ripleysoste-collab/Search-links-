@@ -21,6 +21,8 @@ import {
   formatAgencyUpdateTitle,
 } from './ServerUpdatesView';
 import { ServerSecretKeyView } from './ServerSecretKeyView';
+import { SyncSecretKeyView } from './SyncSecretKeyView';
+import { SyncSecretHelpView } from './SyncSecretHelpView';
 import { ServiceApiKeyView } from './ServiceApiKeyView';
 import { ServiceApiHelpView } from './ServiceApiHelpView';
 import { ServiceEndpointTestView } from './ServiceEndpointTestView';
@@ -83,6 +85,7 @@ export type DesktopMenuView =
   | 'organization'
   | 'quota'
   | 'connect-server'
+  | 'sync-secret'
   | 'store'
   | 'schema'
   | 'api-key'
@@ -251,7 +254,11 @@ export function DesktopAccountMenu({
   const [selectedNotificationId, setSelectedNotificationId] = useState<string | null>(
     null,
   );
+  const [isHelpingSyncSecret, setIsHelpingSyncSecret] = useState(false);
   const [connectServerPremiumNotice, setConnectServerPremiumNotice] = useState<string | null>(
+    null,
+  );
+  const [syncSecretPremiumNotice, setSyncSecretPremiumNotice] = useState<string | null>(
     null,
   );
   const [trafficDownloadPremiumNotice, setTrafficDownloadPremiumNotice] = useState<string | null>(
@@ -323,6 +330,9 @@ export function DesktopAccountMenu({
       setIsViewingSecretKey(false);
       setSelectedDesktopUpdate(null);
       setDesktopUpdateCopied(false);
+    }
+    if (!open || view !== 'sync-secret') {
+      setIsHelpingSyncSecret(false);
     }
     if (!open || view !== 'api-key') {
       setIsHelpingApiKey(false);
@@ -528,6 +538,7 @@ export function DesktopAccountMenu({
     view === 'organization' ||
     view === 'quota' ||
     view === 'connect-server' ||
+    view === 'sync-secret' ||
     view === 'store' ||
     view === 'schema' ||
     view === 'api-key' ||
@@ -559,6 +570,8 @@ export function DesktopAccountMenu({
     !isDesktopServerUpdatesActive &&
     !isDesktopSecretKeyActive;
   const isDesktopApiHelpActive = view === 'api-key' && isHelpingApiKey;
+  const isDesktopSyncSecretHelpActive =
+    !isFreePlan && view === 'sync-secret' && isHelpingSyncSecret;
   const isDesktopQuickSecuritySchemaActive =
     !isFreePlan && view === 'traffic-security' && isHelpingQuickSecurity;
   const isConnectSplitView =
@@ -584,7 +597,9 @@ export function DesktopAccountMenu({
             ? t.quota.title
           : view === 'connect-server'
             ? t.connectServer.title
-            : view === 'store'
+            : view === 'sync-secret'
+              ? t.syncSecret.title
+              : view === 'store'
               ? t.menu.myStore
               : view === 'schema'
                 ? t.org.schemaTitle
@@ -639,7 +654,9 @@ export function DesktopAccountMenu({
                     ? t.quota.title
                   : view === 'connect-server'
                     ? t.connectServer.title
-                    : view === 'store'
+                    : view === 'sync-secret'
+                      ? t.syncSecret.title
+                      : view === 'store'
                       ? t.menu.myStore
                       : view === 'api-key'
                         ? t.org.menuViewApi
@@ -852,6 +869,7 @@ export function DesktopAccountMenu({
                     !isDesktopServerTestActive &&
                     !isDesktopSecretHelpActive &&
                     !isDesktopApiHelpActive &&
+                    !isDesktopSyncSecretHelpActive &&
                     !isDesktopQuickSecuritySchemaActive &&
                     !isDesktopSecretKeyActive &&
                     (!isDesktopServerUpdatesActive || Boolean(selectedDesktopUpdate)) && (
@@ -966,9 +984,11 @@ export function DesktopAccountMenu({
                               ? t.connectServer.secretHelpTitle
                               : isDesktopApiHelpActive
                                 ? t.org.apiHelpTitle
-                                : isDesktopQuickSecuritySchemaActive
-                                  ? t.org.trafficLimitQuickSecuritySchemaTitle
-                                  : topTitle}
+                                : isDesktopSyncSecretHelpActive
+                                  ? t.syncSecret.helpTitle
+                                  : isDesktopQuickSecuritySchemaActive
+                                    ? t.org.trafficLimitQuickSecuritySchemaTitle
+                                    : topTitle}
                     </span>
                   )}
                 </div>
@@ -1223,6 +1243,8 @@ export function DesktopAccountMenu({
                         setIsHelpingSecret(false);
                       } else if (isDesktopApiHelpActive) {
                         setIsHelpingApiKey(false);
+                      } else if (isDesktopSyncSecretHelpActive) {
+                        setIsHelpingSyncSecret(false);
                       } else if (isDesktopQuickSecuritySchemaActive) {
                         setIsHelpingQuickSecurity(false);
                       } else {
@@ -1240,9 +1262,11 @@ export function DesktopAccountMenu({
                               ? t.connectServer.secretHelpCloseAria
                               : isDesktopApiHelpActive
                                 ? t.org.apiHelpCloseAria
-                                : isDesktopQuickSecuritySchemaActive
-                                  ? t.org.trafficLimitQuickSecuritySchemaCloseAria
-                                  : t.menu.closeMenuAria
+                                : isDesktopSyncSecretHelpActive
+                                  ? t.syncSecret.helpCloseAria
+                                  : isDesktopQuickSecuritySchemaActive
+                                    ? t.org.trafficLimitQuickSecuritySchemaCloseAria
+                                    : t.menu.closeMenuAria
                     }
                     className="w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-900 hover:bg-slate-100/90 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 cursor-pointer shrink-0"
                   >
@@ -1354,6 +1378,36 @@ export function DesktopAccountMenu({
                           className="pb-2.5 text-xs font-medium text-amber-700 leading-snug"
                         >
                           {connectServerPremiumNotice}
+                        </p>
+                      )}
+                    </li>
+                    <li>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (isFreePlan) {
+                            setSyncSecretPremiumNotice(t.menu.syncSecretPremiumNotice);
+                            return;
+                          }
+                          setSyncSecretPremiumNotice(null);
+                          onViewChange('sync-secret');
+                        }}
+                        className="w-full py-3 flex items-center justify-between gap-2 text-left text-[14px] font-medium text-slate-800 hover:text-slate-950 transition-colors duration-150 focus-visible:outline-none focus-visible:text-slate-950 cursor-pointer"
+                      >
+                        <span>{t.menu.syncSecret}</span>
+                        {isFreePlan && (
+                          <Crown
+                            className="w-3.5 h-3.5 text-amber-500 shrink-0"
+                            aria-label={t.menu.premiumFeatureIconAria}
+                          />
+                        )}
+                      </button>
+                      {isFreePlan && syncSecretPremiumNotice && (
+                        <p
+                          role="status"
+                          className="pb-2.5 text-xs font-medium text-amber-700 leading-snug"
+                        >
+                          {syncSecretPremiumNotice}
                         </p>
                       )}
                     </li>
@@ -1778,6 +1832,29 @@ export function DesktopAccountMenu({
                     </div>
                   </motion.div>
                 )
+              ) : view === 'sync-secret' && !isFreePlan ? (
+                <motion.div
+                  key={
+                    isDesktopSyncSecretHelpActive
+                      ? 'desktop-sync-secret-help-view'
+                      : 'desktop-sync-secret-view'
+                  }
+                  initial={shouldReduceMotion ? undefined : { opacity: 0, x: 16 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={shouldReduceMotion ? undefined : { opacity: 0, x: 16 }}
+                  transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+                  className="flex-1 min-h-0 bg-white flex flex-col"
+                >
+                  {isDesktopSyncSecretHelpActive ? (
+                    <SyncSecretHelpView variant="desktop" />
+                  ) : (
+                    <SyncSecretKeyView
+                      userId={user.id}
+                      variant="desktop"
+                      onOpenHelp={() => setIsHelpingSyncSecret(true)}
+                    />
+                  )}
+                </motion.div>
               ) : view === 'store' && selectedStoreService ? (
                 <motion.div
                   key="desktop-store-view"

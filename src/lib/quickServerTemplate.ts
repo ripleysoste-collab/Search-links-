@@ -14,14 +14,26 @@ import { verifyWebhookSignature } from './security.mjs';
 import {
   applyWebhookSync,
   buildCatalogSchema,
+  getStoreStatus,
   loadStore,
+  needsRecovery,
+  recoverCatalogFromApi,
   searchCatalog,
 } from './storage.mjs';
 
 const PORT = Number(process.env.PORT || 3000);
 const WEBHOOK_SECRET = (process.env.SEARCHLINK_WEBHOOK_SECRET || '').trim();
+const API_BASE_URL = (process.env.SEARCHLINK_API_URL || '').trim();
+const SYNC_SECRET = (process.env.SEARCHLINK_SYNC_SECRET || '').trim();
 const CATALOG_API_KEY = (process.env.CATALOG_API_KEY || '').trim();
 const MAX_BODY_BYTES = 10 * 1024 * 1024;
+
+const AUTO_RECOVERY_ENABLED = Boolean(
+  API_BASE_URL &&
+    SYNC_SECRET &&
+    !API_BASE_URL.includes('your-domain') &&
+    !SYNC_SECRET.includes('replace_with'),
+);
 
 function sendJson(res, statusCode, payload) {
   res.writeHead(statusCode, {
@@ -65,7 +77,25 @@ function isCatalogAuthorized(req, url) {
   return [bearer, headerKey, queryKey].includes(CATALOG_API_KEY);
 }
 
-await loadStore();
+async function ensureCatalogReady() {
+  if (!AUTO_RECOVERY_ENABLED || !needsRecovery()) return;
+  const result = await recoverCatalogFromApi({
+    apiBaseUrl: API_BASE_URL,
+    syncSecret: SYNC_SECRET,
+  });
+  if (result.recovered) {
+    console.log(
+      \`[recovery] Catalog restored automatically (\${result.stored_services} services, \${result.stored_products} products)\`,
+    );
+  } else if (!result.skipped && result.error) {
+    console.warn(\`[recovery] Auto-recovery failed: \${result.error}\`);
+  }
+}
+
+const initialStore = await loadStore();
+if (initialStore.servicesCount === 0 && AUTO_RECOVERY_ENABLED) {
+  await ensureCatalogReady();
+}
 
 const server = http.createServer(async (req, res) => {
   if (req.method === 'OPTIONS') {
@@ -80,7 +110,15 @@ const server = http.createServer(async (req, res) => {
   const url = new URL(req.url || '/', \`http://\${req.headers.host || 'localhost'}\`);
 
   if (req.method === 'GET' && url.pathname === '/health') {
-    return sendJson(res, 200, { ok: true, status: 'ready' });
+    const status = getStoreStatus();
+    return sendJson(res, 200, {
+      ok: true,
+      status: 'ready',
+      auto_recovery_enabled: AUTO_RECOVERY_ENABLED,
+      services_count: status.servicesCount,
+      products_count: status.productsCount,
+      last_synced_at: status.lastSyncedAt,
+    });
   }
 
   if (req.method === 'POST' && (url.pathname === '/webhook' || url.pathname === '/')) {
@@ -119,6 +157,7 @@ const server = http.createServer(async (req, res) => {
     if (!isCatalogAuthorized(req, url)) {
       return sendJson(res, 401, { ok: false, error: 'Unauthorized.' });
     }
+    await ensureCatalogReady();
     const baseUrl = \`\${url.protocol}//\${req.headers.host || 'localhost'}\`;
     return sendJson(res, 200, buildCatalogSchema(baseUrl));
   }
@@ -127,6 +166,7 @@ const server = http.createServer(async (req, res) => {
     if (!isCatalogAuthorized(req, url)) {
       return sendJson(res, 401, { ok: false, error: 'Unauthorized.' });
     }
+    await ensureCatalogReady();
     const result = searchCatalog({
       slug: url.searchParams.get('slug') || url.searchParams.get('service') || '',
       query:
@@ -214,10 +254,117 @@ export async function loadStore() {
         servicios: parsed.servicios,
         lastSyncedAt: parsed.lastSyncedAt || null,
       };
+      return { loadedFromDisk: true, servicesCount: state.servicios.length };
     }
   } catch {
-    // Starts cleanly with empty state before first webhook delivery
+    // Starts cleanly with empty state before first webhook delivery or auto-recovery
   }
+  return { loadedFromDisk: false, servicesCount: state.servicios.length };
+}
+
+const RETRY_COOLDOWN_MS = 60_000;
+const RECOVERY_TIMEOUT_MS = 15_000;
+let inFlightRecovery = null;
+let lastRecoveryAttemptAt = 0;
+
+export function getStoreStatus() {
+  const productsCount = state.servicios.reduce(
+    (sum, srv) => sum + (Array.isArray(srv.productos) ? srv.productos.length : 0),
+    0,
+  );
+  return {
+    servicesCount: state.servicios.length,
+    productsCount,
+    lastSyncedAt: state.lastSyncedAt,
+  };
+}
+
+export function needsRecovery() {
+  return state.servicios.length === 0;
+}
+
+export async function recoverCatalogFromApi({ apiBaseUrl, syncSecret, force = false } = {}) {
+  const cleanBaseUrl = String(apiBaseUrl || '').trim().replace(/\\/+$/, '');
+  const cleanSecret = String(syncSecret || '').trim();
+
+  if (
+    !cleanBaseUrl ||
+    !cleanSecret ||
+    cleanBaseUrl.includes('your-domain') ||
+    cleanSecret.includes('replace_with')
+  ) {
+    return { ok: false, skipped: true, reason: 'missing_credentials' };
+  }
+
+  let endpointUrl;
+  try {
+    const parsed = new URL(cleanBaseUrl);
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+      return { ok: false, skipped: false, error: 'SEARCHLINK_API_URL must use http or https.' };
+    }
+    endpointUrl = \`\${parsed.origin}/api/v1/sync/pull?scope=all\`;
+  } catch {
+    return { ok: false, skipped: false, error: 'Invalid SEARCHLINK_API_URL.' };
+  }
+
+  if (!force && !needsRecovery()) {
+    return { ok: true, skipped: true, reason: 'already_populated' };
+  }
+
+  if (inFlightRecovery) {
+    return inFlightRecovery;
+  }
+
+  const now = Date.now();
+  if (!force && now - lastRecoveryAttemptAt < RETRY_COOLDOWN_MS) {
+    return { ok: false, skipped: true, reason: 'cooldown' };
+  }
+
+  lastRecoveryAttemptAt = now;
+  inFlightRecovery = (async () => {
+    try {
+      const response = await fetch(endpointUrl, {
+        method: 'GET',
+        headers: {
+          Authorization: \`Bearer \${cleanSecret}\`,
+          Accept: 'application/json',
+        },
+        signal: AbortSignal.timeout(RECOVERY_TIMEOUT_MS),
+      });
+
+      const payload = await response.json().catch(() => null);
+      if (!response.ok || !payload || payload.ok !== true || !Array.isArray(payload.servicios)) {
+        return {
+          ok: false,
+          skipped: false,
+          status: response.status,
+          error:
+            (payload && typeof payload.error === 'string' && payload.error.trim()) ||
+            \`Recovery endpoint returned HTTP \${response.status}\`,
+        };
+      }
+
+      const summary = await applyWebhookSync({
+        event: payload.event || 'searchlink.catalog.sync',
+        scope: 'all',
+        organizacion: payload.organizacion,
+        servicios: payload.servicios,
+        synced_at: payload.synced_at || new Date().toISOString(),
+      });
+
+      return { ok: true, recovered: true, ...summary };
+    } catch (err) {
+      return {
+        ok: false,
+        skipped: false,
+        error: err instanceof Error ? err.message : 'Unable to reach recovery API.',
+      };
+    } finally {
+      inFlightRecovery = null;
+    }
+  })();
+
+  return inFlightRecovery;
 }
 
 async function persistStore() {
@@ -499,11 +646,28 @@ const PACKAGE_JSON_CODE = `{
 }
 `;
 
-function buildEnvExampleCode(secretKey?: string): string {
-  const cleanSecret = (secretKey || '').trim() || 'sl_whsec_replace_with_your_secret_key';
+export interface QuickServerTemplateOptions {
+  syncSecretKey?: string;
+  apiBaseUrl?: string;
+}
+
+function buildEnvExampleCode(
+  secretKey?: string,
+  options?: QuickServerTemplateOptions,
+): string {
+  const cleanSecret = (secretKey || '').trim() || 'sl_whsec_replace_with_your_connection_key';
+  const cleanSyncSecret =
+    (options?.syncSecretKey || '').trim() || 'sl_sync_replace_with_your_secret_key';
+  const cleanApiUrl =
+    (options?.apiBaseUrl || '').trim().replace(/\/+$/, '') ||
+    'https://your-domain.com';
   return [
     'PORT=3000',
+    '# Clave de conexión (firma los webhooks entrantes POST /webhook)',
     `SEARCHLINK_WEBHOOK_SECRET=${cleanSecret}`,
+    '# Auto-recuperación automática si el servidor pierde RAM o data/catalog.json',
+    `SEARCHLINK_API_URL=${cleanApiUrl}`,
+    `SEARCHLINK_SYNC_SECRET=${cleanSyncSecret}`,
     'DATA_FILE=./data/catalog.json',
     '# Optional: set a key to protect GET /api/catalog and GET /api/schema',
     'CATALOG_API_KEY=',
@@ -514,12 +678,15 @@ function buildEnvExampleCode(secretKey?: string): string {
 const README_MD_CODE = `# Agency Catalog Server
 
 Lightweight Node.js server with zero external dependencies designed to receive
-signed catalog webhooks and serve live product search to any AI agent or bot.
+signed catalog webhooks, recover automatically when ephemeral RAM/disk resets,
+and serve live product search to any AI agent or bot.
 
 ## Quick Start
 
-1. Copy \`.env.example\` to \`.env\` and ensure \`SEARCHLINK_WEBHOOK_SECRET\`
-   matches your secret key.
+1. Copy \`.env.example\` to \`.env\` and configure:
+   - \`SEARCHLINK_WEBHOOK_SECRET\` — Your **Connection Key** (\`sl_whsec_...\`) to verify incoming webhooks.
+   - \`SEARCHLINK_API_URL\` — Your platform base URL (e.g. \`https://your-platform.com\`).
+   - \`SEARCHLINK_SYNC_SECRET\` — Your **Secret Key** (\`sl_sync_...\`) for automatic recovery on boot.
 2. Start the server:
 
 \`\`\`bash
@@ -529,27 +696,48 @@ npm start
 3. Deploy on any Node.js host (Railway, Render, Fly.io, VPS) and paste your
    public \`https://your-domain.com/webhook\` URL to sync.
 
+## Automatic Recovery
+
+If the server restarts with an empty or missing \`data/catalog.json\`, it
+automatically pulls the full catalog from \`GET /api/v1/sync/pull?scope=all\`
+using \`Authorization: Bearer <SEARCHLINK_SYNC_SECRET>\`.
+
+- Uses a single-flight lock and a 60-second cooldown to prevent duplicate calls.
+- Each recovered service counts as 1 request against your monthly plan quota.
+- Incoming \`POST /webhook\` updates continue working normally with zero extra pull calls.
+
 ## Endpoints
 
 - \`POST /webhook\` — Verifies \`X-SearchLink-Signature\` and updates local storage.
 - \`GET /api/catalog\` — Query products (\`?slug=...&q=...&categoria=...&subcategoria=...&limit=25\`).
 - \`GET /api/schema\` — Returns synced service slugs, categories, and schema info.
-- \`GET /health\` — Simple readiness check.
+- \`GET /health\` — Shows readiness, recovery status, and stored services/products count.
 `;
 
-export function buildQuickServerFiles(secretKey?: string): QuickServerFile[] {
+export function buildQuickServerFiles(
+  secretKey?: string,
+  options?: QuickServerTemplateOptions,
+): QuickServerFile[] {
   return [
     { id: 'server', name: 'server.mjs', lang: 'js', code: SERVER_MJS_CODE },
     { id: 'storage', name: 'storage.mjs', lang: 'js', code: STORAGE_MJS_CODE },
     { id: 'security', name: 'security.mjs', lang: 'js', code: SECURITY_MJS_CODE },
     { id: 'pkg', name: 'package.json', lang: 'json', code: PACKAGE_JSON_CODE },
-    { id: 'env', name: '.env.example', lang: 'env', code: buildEnvExampleCode(secretKey) },
+    {
+      id: 'env',
+      name: '.env.example',
+      lang: 'env',
+      code: buildEnvExampleCode(secretKey, options),
+    },
     { id: 'readme', name: 'README.md', lang: 'md', code: README_MD_CODE },
   ];
 }
 
-export function downloadQuickServerZip(secretKey?: string): void {
-  const files = buildQuickServerFiles(secretKey);
+export function downloadQuickServerZip(
+  secretKey?: string,
+  options?: QuickServerTemplateOptions,
+): void {
+  const files = buildQuickServerFiles(secretKey, options);
   const blob = createZipBlob(
     files.map((file) => ({
       name: `quick-server/${file.name}`,

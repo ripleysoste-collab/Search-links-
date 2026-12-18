@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Check,
   Copy,
@@ -14,6 +14,7 @@ import {
   type QuickServerFile,
   type QuickServerFileLang,
 } from '../lib/quickServerTemplate';
+import { fetchAccountSyncSecret } from '../lib/syncSecretClient';
 import { LIGHT_TOKEN_CLASSES, tokenizeJsonLine } from './MobileJsonEditorModal';
 import { useI18n } from '../lib/i18n';
 
@@ -201,8 +202,35 @@ export function QuickServerCodeViewer({
   const { t } = useI18n();
   const [internalFileId, setInternalFileId] = useState('server');
   const [copiedFile, setCopiedFile] = useState(false);
+  const [syncSecretKey, setSyncSecretKey] = useState('');
 
-  const files = useMemo(() => buildQuickServerFiles(secretKey), [secretKey]);
+  useEffect(() => {
+    let active = true;
+    void fetchAccountSyncSecret().then((res) => {
+      if (active && res.ok && res.data.secretKey) {
+        setSyncSecretKey(res.data.secretKey);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const apiBaseUrl =
+    typeof window !== 'undefined' ? window.location.origin : '';
+
+  const templateOptions = useMemo(
+    () => ({
+      syncSecretKey: syncSecretKey || undefined,
+      apiBaseUrl: apiBaseUrl || undefined,
+    }),
+    [syncSecretKey, apiBaseUrl],
+  );
+
+  const files = useMemo(
+    () => buildQuickServerFiles(secretKey, templateOptions),
+    [secretKey, templateOptions],
+  );
   const activeId = controlledFileId || internalFileId;
   const activeFile = useMemo(
     () => files.find((file) => file.id === activeId) ?? files[0],
@@ -268,7 +296,7 @@ export function QuickServerCodeViewer({
 
             <button
               type="button"
-              onClick={() => downloadQuickServerZip(secretKey)}
+              onClick={() => downloadQuickServerZip(secretKey, templateOptions)}
               aria-label={t.connectServer.downloadQuickServerZipAria}
               title={t.connectServer.downloadQuickServerZipTitle}
               className="w-8 h-8 rounded-full bg-transparent flex items-center justify-center text-slate-500 hover:text-slate-950 hover:bg-slate-100/80 transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"

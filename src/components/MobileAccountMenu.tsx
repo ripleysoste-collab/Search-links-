@@ -29,6 +29,8 @@ import { ServerTestView } from './ServerTestView';
 import { ServerSecretHelpView } from './ServerSecretHelpView';
 import { ServerUpdatesView } from './ServerUpdatesView';
 import { ServerSecretKeyView } from './ServerSecretKeyView';
+import { SyncSecretKeyView } from './SyncSecretKeyView';
+import { SyncSecretHelpView } from './SyncSecretHelpView';
 import { ServiceApiKeyView } from './ServiceApiKeyView';
 import { ServiceApiHelpView } from './ServiceApiHelpView';
 import { ServiceEndpointTestView } from './ServiceEndpointTestView';
@@ -67,6 +69,7 @@ import {
   buildQuickServerFiles,
   downloadQuickServerZip,
 } from '../lib/quickServerTemplate';
+import { fetchAccountSyncSecret } from '../lib/syncSecretClient';
 import {
   buildQuickSecuritySchemaJson,
   buildSchemaInputFromService,
@@ -93,6 +96,7 @@ interface MobileAccountMenuProps {
   accountModalOpen: boolean;
   languageModalOpen: boolean;
   connectServerModalOpen: boolean;
+  syncSecretModalOpen: boolean;
   advancedSettingsModalOpen: boolean;
   panelOpen: boolean;
   panelSubView:
@@ -143,6 +147,8 @@ interface MobileAccountMenuProps {
   onCloseLanguageModal: () => void;
   onOpenConnectServerModal: () => void;
   onCloseConnectServerModal: () => void;
+  onOpenSyncSecretModal: () => void;
+  onCloseSyncSecretModal: () => void;
   onOpenAdvancedSettingsModal: () => void;
   onCloseAdvancedSettingsModal: () => void;
   onBackToAccountFromAdvancedSettings: () => void;
@@ -216,6 +222,7 @@ export function MobileAccountMenu({
   accountModalOpen,
   languageModalOpen,
   connectServerModalOpen,
+  syncSecretModalOpen,
   advancedSettingsModalOpen,
   panelOpen,
   panelSubView,
@@ -255,6 +262,8 @@ export function MobileAccountMenu({
   onCloseLanguageModal,
   onOpenConnectServerModal,
   onCloseConnectServerModal,
+  onOpenSyncSecretModal,
+  onCloseSyncSecretModal,
   onOpenAdvancedSettingsModal,
   onCloseAdvancedSettingsModal,
   onBackToAccountFromAdvancedSettings,
@@ -304,6 +313,7 @@ export function MobileAccountMenu({
   const [connectServerPage, setConnectServerPage] = useState<0 | 1>(0);
   const [quickServerFileId, setQuickServerFileId] = useState('server');
   const [quickServerCopied, setQuickServerCopied] = useState(false);
+  const [quickSyncSecretKey, setQuickSyncSecretKey] = useState('');
   const [mobileTestOpen, setMobileTestOpen] = useState(false);
   const [mobileSecretHelpOpen, setMobileSecretHelpOpen] = useState(false);
   const [mobileApiHelpOpen, setMobileApiHelpOpen] = useState(false);
@@ -317,9 +327,13 @@ export function MobileAccountMenu({
   const [downloadingTrafficPdf, setDownloadingTrafficPdf] = useState(false);
   const [mobileUpdatesOpen, setMobileUpdatesOpen] = useState(false);
   const [mobileSecretKeyOpen, setMobileSecretKeyOpen] = useState(false);
+  const [mobileSyncSecretHelpOpen, setMobileSyncSecretHelpOpen] = useState(false);
   const [selectedMobileNotificationId, setSelectedMobileNotificationId] =
     useState<string | null>(null);
   const [connectServerPremiumNotice, setConnectServerPremiumNotice] = useState<
+    string | null
+  >(null);
+  const [syncSecretPremiumNotice, setSyncSecretPremiumNotice] = useState<
     string | null
   >(null);
   const [trafficDownloadPremiumNotice, setTrafficDownloadPremiumNotice] =
@@ -339,6 +353,12 @@ export function MobileAccountMenu({
       setSelectedMobileNotificationId(null);
     }
   }, [notificationsModalOpen]);
+
+  useEffect(() => {
+    if (!syncSecretModalOpen) {
+      setMobileSyncSecretHelpOpen(false);
+    }
+  }, [syncSecretModalOpen]);
 
   const isServerConnected = serverConnState.autoSyncEnabled;
 
@@ -416,9 +436,17 @@ export function MobileAccountMenu({
     [activeSchemaInput],
   );
 
+  const quickServerTemplateOptions = useMemo(
+    () => ({
+      syncSecretKey: quickSyncSecretKey || undefined,
+      apiBaseUrl: typeof window !== 'undefined' ? window.location.origin : undefined,
+    }),
+    [quickSyncSecretKey],
+  );
+
   const quickServerFiles = useMemo(
-    () => buildQuickServerFiles(serverConnState.secretKey),
-    [serverConnState.secretKey],
+    () => buildQuickServerFiles(serverConnState.secretKey, quickServerTemplateOptions),
+    [serverConnState.secretKey, quickServerTemplateOptions],
   );
 
   const activeQuickServerFile = useMemo(
@@ -462,6 +490,11 @@ export function MobileAccountMenu({
     void hydrateAgencyConnectionFromCloud(user.id).then((cloudState) => {
       if (active && cloudState) {
         setServerConnState(cloudState);
+      }
+    });
+    void fetchAccountSyncSecret().then((res) => {
+      if (active && res.ok && res.data.secretKey) {
+        setQuickSyncSecretKey(res.data.secretKey);
       }
     });
     return () => {
@@ -794,6 +827,37 @@ export function MobileAccountMenu({
                         className="pb-2.5 text-xs font-medium text-amber-700 leading-snug"
                       >
                         {connectServerPremiumNotice}
+                      </p>
+                    )}
+                  </li>
+                  <li>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (isFreePlan) {
+                          setSyncSecretPremiumNotice(t.menu.syncSecretPremiumNotice);
+                          return;
+                        }
+                        setSyncSecretPremiumNotice(null);
+                        onCloseMenu();
+                        onOpenSyncSecretModal();
+                      }}
+                      className="w-full py-3 flex items-center justify-between gap-2 text-left text-[14px] font-medium text-slate-900 hover:text-slate-950 transition-colors cursor-pointer"
+                    >
+                      <span>{t.menu.syncSecret}</span>
+                      {isFreePlan && (
+                        <Crown
+                          className="w-3.5 h-3.5 text-amber-500 shrink-0"
+                          aria-label={t.menu.premiumFeatureIconAria}
+                        />
+                      )}
+                    </button>
+                    {isFreePlan && syncSecretPremiumNotice && (
+                      <p
+                        role="status"
+                        className="pb-2.5 text-xs font-medium text-amber-700 leading-snug"
+                      >
+                        {syncSecretPremiumNotice}
                       </p>
                     )}
                   </li>
@@ -1923,7 +1987,10 @@ export function MobileAccountMenu({
                     <button
                       type="button"
                       onClick={() =>
-                        downloadQuickServerZip(serverConnState.secretKey)
+                        downloadQuickServerZip(
+                          serverConnState.secretKey,
+                          quickServerTemplateOptions,
+                        )
                       }
                       aria-label={t.connectServer.downloadQuickServerZipAria}
                       title={t.connectServer.downloadQuickServerZipTitle}
@@ -2235,6 +2302,75 @@ export function MobileAccountMenu({
             </header>
 
             <ServerSecretKeyView userId={user.id} variant="mobile" />
+          </motion.section>
+        )}
+      </AnimatePresence>
+
+      {/* 3b-sexies. Mobile full-screen standalone Clave secreta (sync secret) dialog */}
+      <AnimatePresence>
+        {syncSecretModalOpen && !isFreePlan && (
+          <motion.section
+            role="dialog"
+            aria-modal="true"
+            aria-label={
+              mobileSyncSecretHelpOpen
+                ? t.syncSecret.helpTitle
+                : t.syncSecret.title
+            }
+            initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 12 }}
+            animate={shouldReduceMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
+            exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 10 }}
+            transition={{ duration: shouldReduceMotion ? 0 : 0.24, ease: [0.22, 1, 0.36, 1] }}
+            className="fixed inset-0 z-50 lg:hidden bg-white flex flex-col"
+          >
+            <header className="flex items-center justify-between px-4 pt-3.5 pb-3 border-b border-slate-200/80 bg-white/95 backdrop-blur-sm shrink-0 z-20">
+              <div className="flex items-center gap-2 min-w-0">
+                {mobileSyncSecretHelpOpen && (
+                  <button
+                    type="button"
+                    onClick={() => setMobileSyncSecretHelpOpen(false)}
+                    aria-label={t.syncSecret.helpBackAria}
+                    className="w-8 h-8 -ml-1 rounded-full flex items-center justify-center text-slate-500 hover:text-slate-900 hover:bg-slate-100/90 transition-colors cursor-pointer shrink-0"
+                  >
+                    <ArrowLeft className="w-4.5 h-4.5" aria-hidden="true" />
+                  </button>
+                )}
+                <span className="text-[15px] font-semibold tracking-tight text-slate-950 truncate">
+                  {mobileSyncSecretHelpOpen
+                    ? t.syncSecret.helpTitle
+                    : t.syncSecret.title}
+                </span>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  if (mobileSyncSecretHelpOpen) {
+                    setMobileSyncSecretHelpOpen(false);
+                  } else {
+                    onCloseSyncSecretModal();
+                  }
+                }}
+                aria-label={
+                  mobileSyncSecretHelpOpen
+                    ? t.syncSecret.helpCloseAria
+                    : t.syncSecret.closeAria
+                }
+                className="w-8 h-8 -mr-1 rounded-full flex items-center justify-center text-slate-500 hover:text-slate-900 hover:bg-slate-100/90 transition-colors cursor-pointer shrink-0"
+              >
+                <X className="w-4.5 h-4.5" aria-hidden="true" />
+              </button>
+            </header>
+
+            {mobileSyncSecretHelpOpen ? (
+              <SyncSecretHelpView variant="mobile" />
+            ) : (
+              <SyncSecretKeyView
+                userId={user.id}
+                variant="mobile"
+                onOpenHelp={() => setMobileSyncSecretHelpOpen(true)}
+              />
+            )}
           </motion.section>
         )}
       </AnimatePresence>
