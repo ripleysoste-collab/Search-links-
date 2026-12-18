@@ -143,7 +143,7 @@ export function MobileOrganizationView({
     const rect = trigger.getBoundingClientRect();
     const vh = window.innerHeight;
     const vw = window.innerWidth;
-    const safeTop = 64; // Keeps menu clear of the mobile header bar
+    const safeTop = 64;
     const edgeMargin = 12;
     const estimatedMenuHeight = 348;
 
@@ -304,10 +304,10 @@ export function MobileOrganizationView({
     }
   };
 
-  // 1. Mobile First-time Onboarding (clean, compact, breathable)
+  // 1. Mobile First-time Onboarding floating gracefully over pure white floor
   if (!orgProfile.hasCompletedSetup) {
     return (
-      <div className="flex-1 overflow-y-auto px-5 py-5 flex flex-col justify-between">
+      <div className="relative z-10 flex-1 min-h-0 overflow-y-auto px-5 sm:px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] flex flex-col justify-between">
         <AnimatePresence mode="wait" initial={false}>
           {onboardingStage === 'welcome' ? (
             <motion.div
@@ -316,14 +316,16 @@ export function MobileOrganizationView({
               animate={{ opacity: 1, y: 0 }}
               exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -6 }}
               transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-              className="flex-1 flex flex-col justify-between gap-5"
+              className="w-full max-w-[460px] mx-auto pt-[26dvh] sm:pt-[28dvh] flex-1 flex flex-col justify-between gap-6"
             >
-              <div className="space-y-6">
-                <div className="text-center pt-1">
-                  <h2 className="text-[16px] font-semibold tracking-tight text-slate-950">
+              <div className="bg-white/95 backdrop-blur-[2px] pt-3 space-y-5">
+                <div>
+                  <h2 className="text-[1.25rem] font-bold tracking-[-0.025em] leading-tight text-slate-950 text-balance">
                     {t.org.welcomeTitle}
                   </h2>
-                  <p className="text-xs text-slate-500 mt-0.5">{t.org.welcomeSubtitle}</p>
+                  <p className="text-[13px] text-slate-500 mt-1 leading-relaxed">
+                    {t.org.welcomeSubtitle}
+                  </p>
                 </div>
 
                 <div>
@@ -342,7 +344,7 @@ export function MobileOrganizationView({
                       disabled={isUploadingLogo}
                       onClick={() => logoInputRef.current?.click()}
                       aria-label={t.org.uploadLogoAria}
-                      className="group relative w-11 h-11 rounded-full border-2 border-dashed border-slate-300 hover:border-blue-500 bg-slate-50 overflow-hidden flex items-center justify-center shrink-0 transition-colors cursor-pointer disabled:cursor-wait"
+                      className="group relative w-12 h-12 rounded-full border-2 border-dashed border-slate-300 hover:border-blue-500 bg-slate-50 overflow-hidden flex items-center justify-center shrink-0 transition-colors cursor-pointer disabled:cursor-wait"
                     >
                       {isUploadingLogo ? (
                         <Loader2
@@ -372,11 +374,10 @@ export function MobileOrganizationView({
                       placeholder={t.org.companyPlaceholder}
                       aria-label={t.org.companyPlaceholder}
                       maxLength={60}
-                      className="flex-1 min-w-0 rounded-xl border border-slate-200/90 bg-slate-50/75 px-3 py-2 text-[13px] font-medium text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-blue-500/70 focus:outline-none transition-colors"
+                      className="flex-1 min-w-0 rounded-2xl border border-slate-200/90 bg-slate-50/75 px-3.5 py-2.5 text-[13.5px] font-medium text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-blue-500/70 focus:outline-none transition-colors"
                     />
                   </div>
 
-                  {/* Curved pointer arrow + prompt */}
                   <div className="mt-2.5 pl-4 flex items-start gap-2 text-slate-500">
                     <svg
                       viewBox="0 0 36 32"
@@ -398,14 +399,14 @@ export function MobileOrganizationView({
                         strokeLinejoin="round"
                       />
                     </svg>
-                    <p className="text-[11.5px] font-medium text-slate-600 leading-snug pt-0.5">
+                    <p className="text-[12px] font-medium text-slate-600 leading-snug pt-0.5">
                       {t.org.helperArrowPrompt}
                     </p>
                   </div>
                   {logoUploadError && (
                     <p
                       role="alert"
-                      className="mt-2 text-[11.5px] font-medium text-rose-600"
+                      className="mt-2 text-[12px] font-medium text-rose-600"
                     >
                       {logoUploadError}
                     </p>
@@ -413,11 +414,15 @@ export function MobileOrganizationView({
                 </div>
               </div>
 
-              <div className="pt-3.5 border-t border-slate-200/75 flex items-center justify-end gap-2">
+              <div className="pt-4 border-t border-slate-900/[0.08] flex items-center justify-end gap-2.5">
                 <button
                   type="button"
                   onClick={handleSkipOnboarding}
-                  className="px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition-colors cursor-pointer"
+                  className={
+                    canProceed
+                      ? 'min-h-[44px] px-4 py-2 rounded-full text-xs font-medium text-slate-500 hover:text-slate-900 cursor-pointer'
+                      : 'min-h-[44px] px-5 py-2.5 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition-colors cursor-pointer'
+                  }
                 >
                   {t.common.skip}
                 </button>
@@ -429,14 +434,14 @@ export function MobileOrganizationView({
                       type="button"
                       onClick={() => setOnboardingStage('congrats')}
                       initial={
-                        shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.92 }
+                        shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.94 }
                       }
                       animate={{ opacity: 1, scale: 1 }}
                       exit={
-                        shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.92 }
+                        shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.94 }
                       }
                       transition={{ duration: 0.16 }}
-                      className="px-3.5 py-1.5 rounded-lg bg-slate-950 hover:bg-slate-800 text-white text-xs font-semibold transition-colors cursor-pointer"
+                      className="min-h-[44px] px-5 py-2.5 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition-colors cursor-pointer"
                     >
                       {t.common.continueBtn}
                     </motion.button>
@@ -451,23 +456,23 @@ export function MobileOrganizationView({
               animate={{ opacity: 1, y: 0 }}
               exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -6 }}
               transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-              className="flex-1 flex flex-col justify-between gap-5"
+              className="w-full max-w-[460px] mx-auto pt-[26dvh] sm:pt-[28dvh] flex-1 flex flex-col justify-between gap-6"
             >
-              <div className="flex-1 flex flex-col items-center justify-center text-center px-2 space-y-4">
-                <div className="text-2xl" aria-hidden="true">
-                  🎉
+              <div className="flex-1 flex flex-col items-center justify-center text-center px-2 space-y-4 bg-white/95 backdrop-blur-[2px]">
+                <div className="w-11 h-11 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center">
+                  <Check className="w-5 h-5 stroke-[2.25]" aria-hidden="true" />
                 </div>
                 <div className="space-y-1.5 max-w-xs">
-                  <h2 className="text-[16px] font-semibold text-slate-950">
+                  <h2 className="text-[1.2rem] font-bold tracking-[-0.025em] text-slate-950 text-balance">
                     {t.org.congratsTitle}
                   </h2>
-                  <p className="text-xs text-slate-600 leading-relaxed">
+                  <p className="text-[13px] text-slate-600 leading-relaxed">
                     {t.org.congratsMobileFallback}
                   </p>
                 </div>
 
-                <div className="inline-flex items-center gap-2.5 px-3.5 py-2 rounded-2xl border border-slate-200/85 bg-slate-50/80">
-                  <div className="w-8 h-8 rounded-full overflow-hidden border border-slate-200 bg-white flex items-center justify-center shrink-0">
+                <div className="inline-flex items-center gap-2.5 px-3.5 py-2 rounded-full border border-slate-200/85 bg-white shadow-[0_2px_10px_-4px_rgba(15,23,42,0.08)]">
+                  <div className="w-7 h-7 rounded-full overflow-hidden border border-slate-200 bg-slate-50 flex items-center justify-center shrink-0">
                     {draftLogoUrl || (googlePhotoUrl && !logoImgFailed) ? (
                       <img
                         src={draftLogoUrl || googlePhotoUrl || ''}
@@ -482,24 +487,24 @@ export function MobileOrganizationView({
                       </span>
                     )}
                   </div>
-                  <span className="text-xs font-semibold text-slate-900">
+                  <span className="text-xs font-semibold text-slate-900 pr-1">
                     {draftName.trim() || t.org.unnamed}
                   </span>
                 </div>
               </div>
 
-              <div className="pt-3.5 border-t border-slate-200/75 flex items-center justify-between">
+              <div className="pt-4 border-t border-slate-900/[0.08] flex items-center justify-between">
                 <button
                   type="button"
                   onClick={() => setOnboardingStage('welcome')}
-                  className="px-3 py-1.5 rounded-lg text-xs font-medium text-slate-500 hover:text-slate-900 cursor-pointer"
+                  className="min-h-[44px] px-4 py-2 rounded-full text-xs font-medium text-slate-500 hover:text-slate-900 cursor-pointer"
                 >
                   {t.common.edit}
                 </button>
                 <button
                   type="button"
                   onClick={handleFinishCongrats}
-                  className="px-4 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold cursor-pointer"
+                  className="min-h-[44px] px-6 py-2.5 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold cursor-pointer"
                 >
                   {t.common.continueBtn}
                 </button>
@@ -511,375 +516,385 @@ export function MobileOrganizationView({
     );
   }
 
-  // 2. Active Mobile Organization Dashboard (smaller, airy, uncrowded)
+  // 2. Active Mobile Organization Dashboard (airy, unboxed pure-white studio layout)
   const activeLogoSrc = orgProfile.logoUrl || googlePhotoUrl;
 
   return (
     <div
       ref={serviceScrollContainerRef}
-      className="relative flex-1 overflow-y-auto px-5 py-4 flex flex-col gap-5"
+      className="relative z-10 flex-1 min-h-0 overflow-y-auto px-5 sm:px-6 pb-[max(2rem,env(safe-area-inset-bottom))]"
     >
-      {/* Compact Org Identity Header + Store Icon */}
-      <div className="flex items-center justify-between gap-3 pb-4 border-b border-slate-200/75">
-        <div className="flex items-center gap-3 min-w-0 flex-1">
-          <input
-            ref={dashboardLogoInputRef}
-            type="file"
-            accept="image/*"
-            onChange={handleDashboardLogoChange}
-            className="sr-only"
-            tabIndex={-1}
-            aria-hidden="true"
-          />
-          <button
-            type="button"
-            disabled={isUploadingLogo}
-            onClick={() => dashboardLogoInputRef.current?.click()}
-            aria-label={t.org.changeLogoAria}
-            className="group relative w-10 h-10 rounded-full border border-slate-200/90 bg-slate-100 overflow-hidden flex items-center justify-center shrink-0 cursor-pointer disabled:cursor-wait"
-          >
-            {activeLogoSrc && !logoImgFailed ? (
-              <img
-                src={activeLogoSrc}
-                alt={orgProfile.name === 'Sin nombre' ? t.org.unnamed : orgProfile.name}
-                referrerPolicy="no-referrer"
-                onError={() => setLogoImgFailed(true)}
-                className="w-full h-full object-cover"
+      <div className="w-full max-w-[460px] mx-auto pt-[25dvh] sm:pt-[27dvh]">
+        <div className="bg-white/95 backdrop-blur-[2px] pt-3 flex flex-col gap-5">
+          {/* Organization Identity Header + Store Button */}
+          <div className="flex items-center justify-between gap-3 pb-4 border-b border-slate-900/[0.08]">
+            <div className="flex items-center gap-3.5 min-w-0 flex-1">
+              <input
+                ref={dashboardLogoInputRef}
+                type="file"
+                accept="image/*"
+                onChange={handleDashboardLogoChange}
+                className="sr-only"
+                tabIndex={-1}
+                aria-hidden="true"
               />
-            ) : (
-              <span className="text-xs font-semibold text-slate-800">
-                {googleInitialLetter}
-              </span>
-            )}
-            {isUploadingLogo ? (
-              <span className="absolute inset-0 bg-slate-950/45 flex items-center justify-center text-white">
-                <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
-              </span>
-            ) : (
-              <span className="absolute inset-0 bg-slate-950/30 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white">
-                <Camera className="w-3 h-3" aria-hidden="true" />
-              </span>
-            )}
-          </button>
-
-          <div className="min-w-0 flex-1">
-            {editingOrgName ? (
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  handleSaveOrgRename();
-                }}
-                className="flex items-center gap-1.5"
+              <button
+                type="button"
+                disabled={isUploadingLogo}
+                onClick={() => dashboardLogoInputRef.current?.click()}
+                aria-label={t.org.changeLogoAria}
+                className="group relative w-11 h-11 rounded-full border border-slate-200/90 bg-slate-100 overflow-hidden flex items-center justify-center shrink-0 cursor-pointer disabled:cursor-wait shadow-xs"
               >
-                <input
-                  type="text"
-                  value={orgNameInput}
-                  onChange={(e) => setOrgNameInput(e.target.value)}
-                  autoFocus
-                  maxLength={60}
-                  placeholder={t.org.orgNameShortPlaceholder}
-                  className="w-full min-w-0 rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-semibold text-slate-900 focus:border-blue-500 focus:outline-none"
-                />
-                <button
-                  type="submit"
-                  aria-label={t.org.saveOrgNameAria}
-                  className="w-6 h-6 rounded-md bg-slate-900 text-white flex items-center justify-center shrink-0 cursor-pointer"
-                >
-                  <Check className="w-3 h-3" aria-hidden="true" />
-                </button>
-              </form>
-            ) : (
-              <div className="flex items-center gap-1.5 min-w-0">
-                <span
-                  className={`text-[13.5px] font-semibold truncate ${
-                    orgProfile.name === 'Sin nombre'
-                      ? 'text-slate-500'
-                      : 'text-slate-950'
-                  }`}
-                >
-                  {orgProfile.name === 'Sin nombre' ? t.org.unnamed : orgProfile.name}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setOrgNameInput(
-                      orgProfile.name === 'Sin nombre' ? '' : orgProfile.name,
-                    );
-                    setEditingOrgName(true);
-                  }}
-                  aria-label={t.org.renameOrgAria}
-                  className="w-5 h-5 rounded-md flex items-center justify-center text-slate-400 hover:text-slate-800 shrink-0 cursor-pointer"
-                >
-                  <Pencil className="w-3 h-3" aria-hidden="true" />
-                </button>
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* Store icon top-right + selector */}
-        <div ref={storeMenuRef} className="relative shrink-0">
-          <button
-            type="button"
-            onClick={() => setStorePickerOpen((prev) => !prev)}
-            aria-expanded={storePickerOpen}
-            aria-label={t.org.openStoreAria}
-            className={`w-8 h-8 rounded-xl border bg-white flex items-center justify-center shadow-[0_2px_8px_rgba(15,23,42,0.06)] transition-all cursor-pointer ${
-              storePickerOpen
-                ? 'border-slate-300 text-slate-950 shadow-[0_4px_12px_rgba(15,23,42,0.1)]'
-                : 'border-slate-200/85 text-slate-600 hover:border-slate-300 hover:text-slate-950'
-            }`}
-          >
-            <Store className="w-3.5 h-3.5" aria-hidden="true" />
-          </button>
-
-          <AnimatePresence>
-            {storePickerOpen && (
-              <motion.div
-                role="menu"
-                initial={
-                  shouldReduceMotion
-                    ? { opacity: 0 }
-                    : { opacity: 0, scale: 0.96, y: -4 }
-                }
-                animate={{ opacity: 1, scale: 1, y: 0 }}
-                exit={
-                  shouldReduceMotion
-                    ? { opacity: 0 }
-                    : { opacity: 0, scale: 0.96, y: -4 }
-                }
-                transition={{ duration: 0.15 }}
-                className="absolute right-0 top-full mt-2 w-56 rounded-2xl border border-slate-200/95 bg-white shadow-[0_16px_40px_-12px_rgba(15,23,42,0.24)] p-1.5 z-30"
-              >
-                <p className="px-2.5 pt-1 pb-1 text-[10.5px] font-medium text-slate-400">
-                  {t.org.viewStoreOf}
-                </p>
-                {services.length === 0 ? (
-                  <p className="px-2.5 py-2 text-[11.5px] text-slate-500">
-                    {t.org.noServicesAvailable}
-                  </p>
+                {activeLogoSrc && !logoImgFailed ? (
+                  <img
+                    src={activeLogoSrc}
+                    alt={orgProfile.name === 'Sin nombre' ? t.org.unnamed : orgProfile.name}
+                    referrerPolicy="no-referrer"
+                    onError={() => setLogoImgFailed(true)}
+                    className="w-full h-full object-cover"
+                  />
                 ) : (
-                  <ul className="max-h-48 overflow-y-auto divide-y divide-slate-100">
-                    {services.map((service) => (
-                      <li key={`mob-store-pick-${service.id}`}>
-                        <button
-                          type="button"
-                          role="menuitem"
-                          onClick={() => {
-                            setStorePickerOpen(false);
-                            onOpenStore(service);
-                          }}
-                          className="w-full px-2.5 py-2 rounded-xl flex items-center justify-between gap-2 text-left active:bg-slate-50 cursor-pointer"
-                        >
-                          <span className="text-xs font-medium text-slate-800 truncate">
-                            {service.name}
-                          </span>
-                          <span className="text-[10px] text-slate-400 tabular-nums shrink-0">
-                            {service.itemCount}
-                          </span>
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
+                  <span className="text-sm font-semibold text-slate-800">
+                    {googleInitialLetter}
+                  </span>
                 )}
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </div>
-      </div>
+                {isUploadingLogo ? (
+                  <span className="absolute inset-0 bg-slate-950/45 flex items-center justify-center text-white">
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                  </span>
+                ) : (
+                  <span className="absolute inset-0 bg-slate-950/30 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white">
+                    <Camera className="w-3.5 h-3.5" aria-hidden="true" />
+                  </span>
+                )}
+              </button>
 
-      {logoUploadError && (
-        <p
-          role="alert"
-          className="-mt-2.5 text-[11.5px] font-medium text-rose-600"
-        >
-          {logoUploadError}
-        </p>
-      )}
-
-      {/* Mis servicios header + Nuevo producto CTA */}
-      <div className="flex flex-col gap-3">
-        <div className="flex items-center justify-between gap-2">
-          <h3 className="text-xs font-semibold tracking-tight text-slate-900">
-            {t.org.myServices}
-          </h3>
-
-          <button
-            type="button"
-            onClick={onNewProduct}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[11.5px] font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
-          >
-            <Plus className="w-3 h-3" aria-hidden="true" />
-            {t.org.newProduct}
-          </button>
-        </div>
-
-        {(() => {
-          const maxServices = getClientPlanLimitsForTier(planTier ?? 'free').maxServices;
-          if (services.length <= maxServices) return null;
-          return (
-            <p className="text-[11.5px] text-slate-600 leading-relaxed">
-              {t.org.servicesOverLimitNotice(services.length, maxServices)}
-              {onOpenPlans && (
-                <button
-                  type="button"
-                  onClick={onOpenPlans}
-                  className="bg-transparent border-0 p-0 ml-1.5 font-semibold text-blue-600 hover:text-blue-700 hover:underline underline-offset-2 cursor-pointer"
-                >
-                  {t.org.viewPlansLink}
-                </button>
-              )}
-            </p>
-          );
-        })()}
-
-        {services.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-slate-200/90 bg-slate-50/55 px-4 py-6 text-center space-y-1.5">
-            <p className="text-xs font-medium text-slate-800">
-              {t.org.noServicesTitleMobile}
-            </p>
-            <p className="text-[11px] text-slate-500 leading-relaxed">
-              {t.org.noServicesDescMobile}
-            </p>
-          </div>
-        ) : (
-          <ul className="space-y-3 pb-36">
-            {services.map((service) => {
-              const isEditingThis = editingServiceId === service.id;
-              const isConfirmingDelete = confirmDeleteServiceId === service.id;
-              const isDeletingThis = deletingServiceId === service.id;
-              const isMenuOpenForThis = openActionMenuServiceId === service.id;
-
-              return (
-                <li
-                  key={`mob-srv-${service.id}`}
-                  className="rounded-3xl border border-slate-200/75 bg-white p-4 space-y-2 shadow-[0_8px_20px_-6px_rgba(15,23,42,0.12),0_2px_6px_-1px_rgba(15,23,42,0.05)]"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    {isEditingThis ? (
-                      <form
-                        onSubmit={(e) => {
-                          e.preventDefault();
-                          handleSaveServiceRename(service.id);
-                        }}
-                        className="flex items-center gap-1.5 flex-1 min-w-0"
-                      >
-                        <input
-                          type="text"
-                          value={serviceNameInput}
-                          onChange={(e) => setServiceNameInput(e.target.value)}
-                          autoFocus
-                          maxLength={70}
-                          className="flex-1 min-w-0 rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-semibold text-slate-900 focus:border-blue-500 focus:outline-none"
-                        />
-                        <button
-                          type="submit"
-                          aria-label={t.org.saveServiceNameAria}
-                          className="w-7 h-7 rounded-md bg-slate-900 text-white flex items-center justify-center shrink-0 cursor-pointer"
-                        >
-                          <Check className="w-3 h-3" aria-hidden="true" />
-                        </button>
-                      </form>
-                    ) : (
-                      <div className="flex items-center gap-1.5 min-w-0 flex-1">
-                        <span className="text-[13.5px] font-semibold text-slate-950 truncate">
-                          {service.name}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setServiceNameInput(service.name);
-                            setEditingServiceId(service.id);
-                          }}
-                          aria-label={t.org.renameServiceAria(service.name)}
-                          className="w-6 h-6 rounded-md flex items-center justify-center text-slate-400 hover:text-slate-900 shrink-0 cursor-pointer"
-                        >
-                          <Pencil className="w-3 h-3" aria-hidden="true" />
-                        </button>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Bottom row: Left = product count | Right = three-dots menu */}
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[11px] font-medium text-slate-400 tabular-nums shrink-0">
-                      {t.org.productCountShort(service.itemCount)}
+              <div className="min-w-0 flex-1">
+                {editingOrgName ? (
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      handleSaveOrgRename();
+                    }}
+                    className="flex items-center gap-1.5"
+                  >
+                    <input
+                      type="text"
+                      value={orgNameInput}
+                      onChange={(e) => setOrgNameInput(e.target.value)}
+                      autoFocus
+                      maxLength={60}
+                      placeholder={t.org.orgNameShortPlaceholder}
+                      className="w-full min-w-0 rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-900 focus:border-blue-500 focus:outline-none"
+                    />
+                    <button
+                      type="submit"
+                      aria-label={t.org.saveOrgNameAria}
+                      className="w-8 h-8 rounded-full bg-slate-900 text-white flex items-center justify-center shrink-0 cursor-pointer"
+                    >
+                      <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                    </button>
+                  </form>
+                ) : (
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <span
+                      className={`text-[1.1rem] font-bold tracking-[-0.02em] truncate ${
+                        orgProfile.name === 'Sin nombre'
+                          ? 'text-slate-500'
+                          : 'text-slate-950'
+                      }`}
+                    >
+                      {orgProfile.name === 'Sin nombre' ? t.org.unnamed : orgProfile.name}
                     </span>
-
-                    <div data-mobile-service-action-menu className="relative shrink-0">
-                      <button
-                        ref={(el) => {
-                          actionMenuTriggerRefs.current[service.id] = el;
-                        }}
-                        type="button"
-                        onClick={() =>
-                          setOpenActionMenuServiceId((prev) =>
-                            prev === service.id ? null : service.id,
-                          )
-                        }
-                        aria-haspopup="menu"
-                        aria-expanded={isMenuOpenForThis}
-                        aria-label={t.org.moreActionsAria(service.name)}
-                        className={`w-8 h-8 rounded-lg flex items-center justify-center transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 ${
-                          isMenuOpenForThis
-                            ? 'bg-slate-100 text-slate-950'
-                            : 'text-slate-400 hover:text-slate-900 hover:bg-slate-100 active:bg-slate-100'
-                        }`}
-                      >
-                        <MoreHorizontal className="w-4 h-4" aria-hidden="true" />
-                      </button>
-                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOrgNameInput(
+                          orgProfile.name === 'Sin nombre' ? '' : orgProfile.name,
+                        );
+                        setEditingOrgName(true);
+                      }}
+                      aria-label={t.org.renameOrgAria}
+                      className="w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-900 hover:bg-slate-100 shrink-0 cursor-pointer"
+                    >
+                      <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
+                    </button>
                   </div>
+                )}
+              </div>
+            </div>
 
-                  {isConfirmingDelete && (
-                    <div className="pt-2.5 border-t border-slate-200/75 space-y-2">
-                      <p className="text-xs leading-relaxed text-slate-700">
-                        {t.org.deleteServiceConfirmText(service.name)}
+            <div ref={storeMenuRef} className="relative shrink-0">
+              <button
+                type="button"
+                onClick={() => setStorePickerOpen((prev) => !prev)}
+                aria-expanded={storePickerOpen}
+                aria-label={t.org.openStoreAria}
+                className={`w-11 h-11 rounded-full border bg-white flex items-center justify-center shadow-[0_2px_10px_-3px_rgba(15,23,42,0.08)] transition-all cursor-pointer ${
+                  storePickerOpen
+                    ? 'border-slate-300 text-slate-950 shadow-[0_4px_12px_rgba(15,23,42,0.12)]'
+                    : 'border-slate-200/85 text-slate-600 active:bg-slate-50'
+                }`}
+              >
+                <Store className="w-4 h-4" aria-hidden="true" />
+              </button>
+
+              <AnimatePresence>
+                {storePickerOpen && (
+                  <motion.div
+                    role="menu"
+                    initial={
+                      shouldReduceMotion
+                        ? { opacity: 0 }
+                        : { opacity: 0, scale: 0.96, y: -4 }
+                    }
+                    animate={{ opacity: 1, scale: 1, y: 0 }}
+                    exit={
+                      shouldReduceMotion
+                        ? { opacity: 0 }
+                        : { opacity: 0, scale: 0.96, y: -4 }
+                    }
+                    transition={{ duration: 0.15 }}
+                    className="absolute right-0 top-full mt-2 w-56 rounded-2xl border border-slate-200/95 bg-white shadow-[0_16px_40px_-12px_rgba(15,23,42,0.24)] p-1.5 z-30"
+                  >
+                    <p className="px-2.5 pt-1 pb-1 text-[10.5px] font-medium text-slate-400">
+                      {t.org.viewStoreOf}
+                    </p>
+                    {services.length === 0 ? (
+                      <p className="px-2.5 py-2 text-[11.5px] text-slate-500">
+                        {t.org.noServicesAvailable}
                       </p>
+                    ) : (
+                      <ul className="max-h-48 overflow-y-auto divide-y divide-slate-100">
+                        {services.map((service) => (
+                          <li key={`mob-store-pick-${service.id}`}>
+                            <button
+                              type="button"
+                              role="menuitem"
+                              onClick={() => {
+                                setStorePickerOpen(false);
+                                onOpenStore(service);
+                              }}
+                              className="w-full px-2.5 py-2.5 rounded-xl flex items-center justify-between gap-2 text-left active:bg-slate-50 cursor-pointer"
+                            >
+                              <span className="text-xs font-medium text-slate-800 truncate">
+                                {service.name}
+                              </span>
+                              <span className="text-[11px] text-slate-400 tabular-nums shrink-0">
+                                {service.itemCount}
+                              </span>
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
+          </div>
 
-                      {deleteServiceError && (
-                        <p role="alert" className="text-xs text-rose-600">
-                          {deleteServiceError}
-                        </p>
-                      )}
+          {logoUploadError && (
+            <p
+              role="alert"
+              className="-mt-2 text-[12px] font-medium text-rose-600"
+            >
+              {logoUploadError}
+            </p>
+          )}
 
-                      <div className="flex items-center gap-5">
-                        <button
-                          type="button"
-                          disabled={isDeletingThis}
-                          onClick={() => {
-                            setConfirmDeleteServiceId(null);
-                            setDeleteServiceError(null);
-                          }}
-                          className="bg-transparent border-0 p-0 min-h-[40px] inline-flex items-center px-1 -ml-1 text-xs font-semibold text-red-600 active:text-red-700 whitespace-nowrap shrink-0 transition-colors cursor-pointer disabled:opacity-45"
-                        >
-                          {t.common.cancel}
-                        </button>
-                        <button
-                          type="button"
-                          disabled={isDeletingThis}
-                          onClick={() => void handleConfirmDeleteService(service.id)}
-                          className="bg-transparent border-0 p-0 min-h-[40px] inline-flex items-center gap-1.5 px-1 text-xs font-semibold text-blue-600 active:text-blue-700 whitespace-nowrap shrink-0 transition-colors cursor-pointer disabled:opacity-60"
-                        >
-                          {isDeletingThis && (
-                            <Loader2
-                              className="w-3 h-3 animate-spin"
-                              aria-hidden="true"
+          {/* Mis servicios toolbar + airy hairline service rows */}
+          <div className="flex flex-col gap-3.5">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-[13px] font-semibold tracking-tight text-slate-950">
+                {t.org.myServices}
+              </h3>
+
+              <button
+                type="button"
+                onClick={onNewProduct}
+                className="min-h-[40px] inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              >
+                <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                {t.org.newProduct}
+              </button>
+            </div>
+
+            {(() => {
+              const maxServices = getClientPlanLimitsForTier(planTier ?? 'free').maxServices;
+              if (services.length <= maxServices) return null;
+              return (
+                <p className="text-[12px] text-slate-600 leading-relaxed">
+                  {t.org.servicesOverLimitNotice(services.length, maxServices)}
+                  {onOpenPlans && (
+                    <button
+                      type="button"
+                      onClick={onOpenPlans}
+                      className="bg-transparent border-0 p-0 ml-1.5 font-semibold text-blue-600 hover:text-blue-700 hover:underline underline-offset-2 cursor-pointer"
+                    >
+                      {t.org.viewPlansLink}
+                    </button>
+                  )}
+                </p>
+              );
+            })()}
+
+            {services.length === 0 ? (
+              <div className="border-y border-slate-900/[0.08] py-8 px-3 text-center space-y-1.5">
+                <p className="text-[14px] font-semibold tracking-tight text-slate-900">
+                  {t.org.noServicesTitleMobile}
+                </p>
+                <p className="text-[12px] text-slate-500 leading-relaxed">
+                  {t.org.noServicesDescMobile}
+                </p>
+              </div>
+            ) : (
+              <ul className="divide-y divide-slate-900/[0.08] border-y border-slate-900/[0.08] bg-white mb-6">
+                {services.map((service) => {
+                  const isEditingThis = editingServiceId === service.id;
+                  const isConfirmingDelete = confirmDeleteServiceId === service.id;
+                  const isDeletingThis = deletingServiceId === service.id;
+                  const isMenuOpenForThis = openActionMenuServiceId === service.id;
+
+                  return (
+                    <li
+                      key={`mob-srv-${service.id}`}
+                      className="py-3.5 px-1 space-y-1.5"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        {isEditingThis ? (
+                          <form
+                            onSubmit={(e) => {
+                              e.preventDefault();
+                              handleSaveServiceRename(service.id);
+                            }}
+                            className="flex items-center gap-1.5 flex-1 min-w-0"
+                          >
+                            <input
+                              type="text"
+                              value={serviceNameInput}
+                              onChange={(e) => setServiceNameInput(e.target.value)}
+                              autoFocus
+                              maxLength={70}
+                              className="flex-1 min-w-0 rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-900 focus:border-blue-500 focus:outline-none"
                             />
-                          )}
-                          {t.common.accept}
+                            <button
+                              type="submit"
+                              aria-label={t.org.saveServiceNameAria}
+                              className="w-8 h-8 rounded-full bg-slate-900 text-white flex items-center justify-center shrink-0 cursor-pointer"
+                            >
+                              <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                            </button>
+                          </form>
+                        ) : (
+                          <div className="flex items-center gap-1.5 min-w-0 flex-1">
+                            <span className="text-[14.5px] font-semibold tracking-tight text-slate-950 truncate">
+                              {service.name}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setServiceNameInput(service.name);
+                                setEditingServiceId(service.id);
+                              }}
+                              aria-label={t.org.renameServiceAria(service.name)}
+                              className="w-7 h-7 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-900 shrink-0 cursor-pointer"
+                            >
+                              <Pencil className="w-3 h-3" aria-hidden="true" />
+                            </button>
+                          </div>
+                        )}
+
+                        <div data-mobile-service-action-menu className="relative shrink-0">
+                          <button
+                            ref={(el) => {
+                              actionMenuTriggerRefs.current[service.id] = el;
+                            }}
+                            type="button"
+                            onClick={() =>
+                              setOpenActionMenuServiceId((prev) =>
+                                prev === service.id ? null : service.id,
+                              )
+                            }
+                            aria-haspopup="menu"
+                            aria-expanded={isMenuOpenForThis}
+                            aria-label={t.org.moreActionsAria(service.name)}
+                            className={`w-10 h-10 -mr-1.5 rounded-full flex items-center justify-center transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 ${
+                              isMenuOpenForThis
+                                ? 'bg-slate-100 text-slate-950'
+                                : 'text-slate-400 hover:text-slate-900 hover:bg-slate-100 active:bg-slate-100'
+                            }`}
+                          >
+                            <MoreHorizontal className="w-4 h-4" aria-hidden="true" />
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11.5px] text-slate-400">
+                        <span className="tabular-nums shrink-0">
+                          {t.org.productCountShort(service.itemCount)}
+                        </span>
+                        <span aria-hidden="true">·</span>
+                        <button
+                          type="button"
+                          onClick={() => onOpenApiKey(service)}
+                          className="bg-transparent border-0 p-0 font-medium text-slate-600 active:text-blue-600 cursor-pointer"
+                        >
+                          {t.org.serviceApiLink}
                         </button>
                       </div>
-                    </div>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        )}
+
+                      {isConfirmingDelete && (
+                        <div className="pt-2.5 border-t border-slate-200/75 space-y-2">
+                          <p className="text-xs leading-relaxed text-slate-700">
+                            {t.org.deleteServiceConfirmText(service.name)}
+                          </p>
+
+                          {deleteServiceError && (
+                            <p role="alert" className="text-xs text-rose-600">
+                              {deleteServiceError}
+                            </p>
+                          )}
+
+                          <div className="flex items-center gap-5">
+                            <button
+                              type="button"
+                              disabled={isDeletingThis}
+                              onClick={() => {
+                                setConfirmDeleteServiceId(null);
+                                setDeleteServiceError(null);
+                              }}
+                              className="bg-transparent border-0 p-0 min-h-[40px] inline-flex items-center px-1 -ml-1 text-xs font-semibold text-red-600 active:text-red-700 whitespace-nowrap shrink-0 transition-colors cursor-pointer disabled:opacity-45"
+                            >
+                              {t.common.cancel}
+                            </button>
+                            <button
+                              type="button"
+                              disabled={isDeletingThis}
+                              onClick={() => void handleConfirmDeleteService(service.id)}
+                              className="bg-transparent border-0 p-0 min-h-[40px] inline-flex items-center gap-1.5 px-1 text-xs font-semibold text-blue-600 active:text-blue-700 whitespace-nowrap shrink-0 transition-colors cursor-pointer disabled:opacity-60"
+                            >
+                              {isDeletingThis && (
+                                <Loader2
+                                  className="w-3 h-3 animate-spin"
+                                  aria-hidden="true"
+                                />
+                              )}
+                              {t.common.accept}
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+        </div>
       </div>
 
-      {/* Portaled service action menu so options are never clipped by card bounds or scroll edges */}
+      {/* Portaled service action menu so options are never clipped by container bounds */}
       {typeof document !== 'undefined' &&
         createPortal(
           <AnimatePresence>

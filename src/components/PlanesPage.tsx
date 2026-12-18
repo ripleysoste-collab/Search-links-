@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
+import { motion, useReducedMotion } from 'motion/react';
 import { ChevronLeft, ChevronRight, ExternalLink, X } from 'lucide-react';
 import type { PlanTier } from '../lib/accountActionsClient';
 import { useI18n, type SupportedLocale } from '../lib/i18n';
@@ -10,6 +11,7 @@ import {
 import { PlanCard, usePlanCatalog, type PlanCardId } from './PlanCard';
 import type { LegalDocId } from './LegalDocumentPage';
 import { SearchLinkLogo } from './SearchLinkLogo';
+import plansStudioBackdropImg from '../assets/images/plans_studio_backdrop_1797596401751.webp';
 
 interface PlanesPageProps {
   onClose: () => void;
@@ -40,7 +42,9 @@ export function PlanesPage({
   onBillingUpdated,
 }: PlanesPageProps) {
   const { locale, setManualLocale, t } = useI18n();
+  const shouldReduceMotion = useReducedMotion();
   const plans = usePlanCatalog();
+  const [backdropFailed, setBackdropFailed] = useState(false);
   const [autoRenewPromptPlanId, setAutoRenewPromptPlanId] = useState<PlanCardId | null>(null);
   const {
     billingStatus,
@@ -198,63 +202,101 @@ export function PlanesPage({
   };
 
   return (
-    <div className="relative min-h-dvh w-full overflow-x-clip bg-[#f4fbf7] lg:bg-white text-slate-900 antialiased selection:bg-slate-900 selection:text-white">
-      {/* Mobile-only unified canvas matching the main home backdrop */}
+    <div className="relative min-h-dvh w-full overflow-x-clip bg-white text-slate-900 antialiased selection:bg-slate-900 selection:text-white">
+      {/* Mobile-only top white-studio backdrop melting cleanly into white floor */}
       <div
         aria-hidden="true"
-        className="pointer-events-none select-none fixed inset-0 z-0 overflow-hidden lg:hidden"
-        style={{
-          background:
-            'radial-gradient(circle at 85% 88%, rgba(16,185,129,0.13) 0%, transparent 56%), radial-gradient(circle at 16% 18%, rgba(16,185,129,0.08) 0%, transparent 54%), linear-gradient(180deg, #f8fcfa 0%, #f4fbf7 52%, #f2fbf6 100%)',
-        }}
-      />
+        className="pointer-events-none select-none absolute inset-x-0 top-10 h-[31dvh] min-h-[185px] max-h-[245px] z-0 overflow-hidden bg-white lg:hidden"
+      >
+        {!backdropFailed && (
+          <motion.div
+            initial={
+              shouldReduceMotion
+                ? false
+                : { opacity: 0, scale: 1.03, y: -6 }
+            }
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            transition={{
+              duration: shouldReduceMotion ? 0 : 0.72,
+              ease: [0.22, 1, 0.36, 1],
+            }}
+            className="relative w-full h-full"
+          >
+            <img
+              src={plansStudioBackdropImg}
+              alt=""
+              aria-hidden="true"
+              decoding="async"
+              referrerPolicy="no-referrer"
+              onError={() => setBackdropFailed(true)}
+              className="w-full h-full object-contain object-center scale-[1.08] brightness-[1.03] contrast-[1.02]"
+            />
+            <div
+              className="absolute inset-0"
+              style={{
+                background:
+                  'linear-gradient(180deg, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0) 14%, rgba(255,255,255,0) 58%, rgba(255,255,255,0.88) 84%, #ffffff 100%)',
+              }}
+            />
+          </motion.div>
+        )}
+      </div>
 
-      {/* Desktop Top Header: Clean White Bar without separating line (lg+) */}
-      <header className="hidden lg:block sticky top-0 z-30 bg-white/92 backdrop-blur-md">
-        <div className="max-w-[1360px] mx-auto px-10 h-15 flex items-center justify-between gap-6">
-          <SearchLinkLogo size="sm" />
-
-          <div className="flex items-center gap-5 shrink-0">
-            <div role="group" aria-label={t.menu.languageOptionsAria} className="flex items-center gap-1">
-              {LOCALE_SHORT_LABELS.map((item) => {
-                const active = locale === item.code;
-                return (
-                  <button
-                    key={item.code}
-                    type="button"
-                    onClick={() => setManualLocale(item.code)}
-                    aria-pressed={active}
-                    className={`px-2 py-1 text-[11.5px] tracking-wide transition-colors cursor-pointer ${
-                      active
-                        ? 'font-semibold text-slate-950 underline underline-offset-4'
-                        : 'font-medium text-neutral-400 hover:text-slate-900'
-                    }`}
-                  >
-                    {item.label}
-                  </button>
-                );
-              })}
+      {/* Desktop upper-right white-studio architectural monolith backdrop */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none select-none absolute inset-x-0 top-12 h-[142px] xl:h-[154px] z-0 hidden lg:block overflow-hidden bg-white"
+      >
+        {!backdropFailed && (
+          <motion.div
+            initial={
+              shouldReduceMotion
+                ? false
+                : { opacity: 0, scale: 1.02 }
+            }
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{
+              duration: shouldReduceMotion ? 0 : 0.72,
+              ease: [0.22, 1, 0.36, 1],
+            }}
+            className="relative max-w-[1360px] mx-auto px-10 h-full flex justify-end"
+          >
+            <div className="relative w-[34%] xl:w-[32%] mr-28 h-full overflow-hidden">
+              <img
+                src={plansStudioBackdropImg}
+                alt=""
+                aria-hidden="true"
+                decoding="async"
+                referrerPolicy="no-referrer"
+                onError={() => setBackdropFailed(true)}
+                className="w-full h-full object-contain object-right-center brightness-[1.03] contrast-[1.02]"
+              />
+              <div
+                className="absolute inset-0"
+                style={{
+                  background:
+                    'linear-gradient(90deg, #ffffff 0%, rgba(255,255,255,0.82) 18%, rgba(255,255,255,0) 42%, rgba(255,255,255,0) 85%, #ffffff 100%)',
+                }}
+              />
+              <div
+                className="absolute inset-0"
+                style={{
+                  background:
+                    'linear-gradient(180deg, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0) 14%, rgba(255,255,255,0) 68%, rgba(255,255,255,0.92) 88%, #ffffff 100%)',
+                }}
+              />
             </div>
+          </motion.div>
+        )}
+      </div>
 
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label={t.plans.closePageAria}
-              className="w-8 h-8 rounded-full flex items-center justify-center text-neutral-500 hover:text-slate-950 hover:bg-neutral-100 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900"
-            >
-              <X className="w-4.5 h-4.5" aria-hidden="true" />
-            </button>
-          </div>
-        </div>
-      </header>
-
-      {/* Mobile Top Header: Frosted Mint Canvas Bar without separating line (< lg) */}
-      <header className="lg:hidden sticky top-0 z-30 bg-[#f6fcf9]/82 backdrop-blur-md">
-        <div className="px-5 h-13.5 flex items-center justify-between gap-3">
+      {/* Unified Minimal Floating Top Header */}
+      <header className="sticky top-0 z-30 bg-white/92 backdrop-blur-md">
+        <div className="max-w-[1360px] mx-auto px-5 sm:px-6 lg:px-10 h-14 lg:h-15 flex items-center justify-between gap-4">
           <SearchLinkLogo size="sm" />
 
-          <div className="flex items-center gap-2 shrink-0">
-            <div role="group" aria-label={t.menu.languageOptionsAria} className="flex items-center gap-0.5">
+          <div className="flex items-center gap-3 lg:gap-5 shrink-0">
+            <div role="group" aria-label={t.menu.languageOptionsAria} className="flex items-center gap-0.5 lg:gap-1">
               {LOCALE_SHORT_LABELS.map((item) => {
                 const active = locale === item.code;
                 return (
@@ -263,7 +305,7 @@ export function PlanesPage({
                     type="button"
                     onClick={() => setManualLocale(item.code)}
                     aria-pressed={active}
-                    className={`min-w-[30px] min-h-[32px] px-1.5 text-[11px] tracking-wide transition-colors cursor-pointer ${
+                    className={`min-w-[30px] min-h-[34px] px-1.5 lg:px-2 py-1 text-[11.5px] tracking-wide transition-colors cursor-pointer ${
                       active
                         ? 'font-semibold text-slate-950 underline underline-offset-4'
                         : 'font-medium text-slate-400 hover:text-slate-900'
@@ -279,30 +321,30 @@ export function PlanesPage({
               type="button"
               onClick={onClose}
               aria-label={t.plans.closePageAria}
-              className="w-10 h-10 -mr-2 rounded-full flex items-center justify-center text-slate-800 hover:bg-slate-900/[0.05] transition-colors cursor-pointer shrink-0"
+              className="w-10 h-10 -mr-2 lg:w-9 lg:h-9 lg:mr-0 rounded-full flex items-center justify-center bg-white/75 backdrop-blur-sm text-slate-600 hover:text-slate-950 hover:bg-slate-100 transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
             >
-              <X className="w-4.5 h-4.5" aria-hidden="true" />
+              <X className="w-5 h-5 lg:w-4.5 lg:h-4.5" aria-hidden="true" />
             </button>
           </div>
         </div>
       </header>
 
-      {/* Main Content: First screen focuses strictly on plan cards; documentation sits below the fold */}
-      <main className="relative z-10 max-w-[780px] lg:max-w-[1360px] mx-auto px-5 pt-4 pb-12 lg:px-10 lg:pt-3 lg:pb-12">
-        <div className="min-h-[calc(100dvh-3.75rem)] pb-10 flex flex-col justify-start">
-        <header className="pb-2 lg:pb-2 lg:flex lg:items-end lg:justify-between lg:gap-6">
-          <div>
-            <h1 className="text-[1.45rem] sm:text-[1.65rem] lg:text-[1.95rem] font-semibold tracking-[-0.025em] leading-[1.18] text-slate-950">
+      {/* Main Content floating cleanly on seamless pure-white studio floor */}
+      <main className="relative z-10 max-w-[780px] lg:max-w-[1360px] mx-auto px-5 pt-[26dvh] sm:pt-[27dvh] pb-12 lg:px-10 lg:pt-12 lg:pb-14">
+        <header className="pb-2 lg:pb-3 lg:flex lg:items-end lg:justify-between lg:gap-8">
+          <div className="min-w-0">
+            <h1 className="text-[1.55rem] sm:text-[1.8rem] lg:text-[2.25rem] font-bold tracking-[-0.03em] leading-[1.12] text-slate-950 text-balance">
               <span className="lg:hidden">{t.plans.pageTitleMobile}</span>
               <span className="hidden lg:inline">{t.plans.pageTitleDesktop}</span>
             </h1>
-            <p className="mt-1.5 lg:mt-1 text-[13px] lg:text-[14px] leading-[1.5] lg:leading-[1.55] text-slate-600 max-w-[56ch] lg:max-w-none">
+            <p className="mt-2 text-[13.5px] lg:text-[15px] leading-[1.55] text-slate-600 max-w-[54ch]">
               {t.plans.pageSubtitle}
             </p>
+
             {(billingStatus?.hasCustomerPortal ||
               billingStatus?.hasActiveSubscription ||
               billingStatus?.billingStatus === 'refund_pending') && (
-              <div className="mt-2.5 space-y-2 text-[12px]">
+              <div className="mt-3 space-y-2 text-[12.5px]">
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
                   {billingStatus?.hasCustomerPortal && (
                     <>
@@ -416,7 +458,7 @@ export function PlanesPage({
 
                 {cancelPromptOrigin === 'header' && (
                   <div className="pt-1.5 space-y-1.5 max-w-[60ch]">
-                    <p className="text-[12px] leading-relaxed text-slate-700">
+                    <p className="text-[12.5px] leading-relaxed text-slate-700">
                       {t.plans.cancelPromptText(
                         getLocalizedPlanName(effectiveTier, t),
                         formatBillingDateShort(billingStatus?.currentPeriodEnd, locale),
@@ -427,7 +469,7 @@ export function PlanesPage({
                         type="button"
                         disabled={cancelingSubscription}
                         onClick={dismissCancelPrompt}
-                        className="bg-transparent border-0 p-0 text-[12px] font-semibold text-rose-600 hover:text-rose-700 hover:underline underline-offset-2 transition-colors cursor-pointer disabled:opacity-45"
+                        className="bg-transparent border-0 p-0 text-[12.5px] font-semibold text-rose-600 hover:text-rose-700 hover:underline underline-offset-2 transition-colors cursor-pointer disabled:opacity-45"
                       >
                         {t.common.cancel}
                       </button>
@@ -435,7 +477,7 @@ export function PlanesPage({
                         type="button"
                         disabled={cancelingSubscription}
                         onClick={() => void confirmCancelSubscription()}
-                        className="bg-transparent border-0 p-0 text-[12px] font-semibold text-blue-600 hover:text-blue-700 hover:underline underline-offset-2 transition-colors cursor-pointer disabled:opacity-50"
+                        className="bg-transparent border-0 p-0 text-[12.5px] font-semibold text-blue-600 hover:text-blue-700 hover:underline underline-offset-2 transition-colors cursor-pointer disabled:opacity-50"
                       >
                         {cancelingSubscription
                           ? t.plans.applyingChangeLabel
@@ -448,7 +490,7 @@ export function PlanesPage({
                 {actionFeedback && (
                   <p
                     role="status"
-                    className={`text-[12px] leading-relaxed ${
+                    className={`text-[12.5px] leading-relaxed ${
                       actionFeedback.tone === 'success'
                         ? 'text-emerald-700 font-medium'
                         : actionFeedback.tone === 'error'
@@ -470,7 +512,7 @@ export function PlanesPage({
                 onClick={() => scrollCarouselBy(-1)}
                 disabled={!canScrollPrev}
                 aria-label={t.plans.scrollPrevAria}
-                className="w-9 h-9 rounded-full border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 hover:border-slate-300 disabled:opacity-35 disabled:cursor-not-allowed flex items-center justify-center shadow-[0_2px_8px_-3px_rgba(15,23,42,0.08)] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900"
+                className="w-9 h-9 rounded-full border border-slate-200/90 bg-white/95 backdrop-blur-sm text-slate-700 hover:bg-slate-50 hover:border-slate-300 disabled:opacity-35 disabled:cursor-not-allowed flex items-center justify-center shadow-[0_2px_10px_-3px_rgba(15,23,42,0.08)] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900"
               >
                 <ChevronLeft className="w-4 h-4" aria-hidden="true" />
               </button>
@@ -479,7 +521,7 @@ export function PlanesPage({
                 onClick={() => scrollCarouselBy(1)}
                 disabled={!canScrollNext}
                 aria-label={t.plans.scrollNextAria}
-                className="w-9 h-9 rounded-full border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 hover:border-slate-300 disabled:opacity-35 disabled:cursor-not-allowed flex items-center justify-center shadow-[0_2px_8px_-3px_rgba(15,23,42,0.08)] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900"
+                className="w-9 h-9 rounded-full border border-slate-200/90 bg-white/95 backdrop-blur-sm text-slate-700 hover:bg-slate-50 hover:border-slate-300 disabled:opacity-35 disabled:cursor-not-allowed flex items-center justify-center shadow-[0_2px_10px_-3px_rgba(15,23,42,0.08)] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900"
               >
                 <ChevronRight className="w-4 h-4" aria-hidden="true" />
               </button>
@@ -487,13 +529,14 @@ export function PlanesPage({
           )}
         </header>
 
-        <div className="relative mt-5 lg:mt-4">
+        {/* Horizontal Plans Track */}
+        <div className="relative mt-6 lg:mt-7">
           <section
             ref={trackRef}
             aria-label={t.plans.sectionAria}
             onScroll={syncScrollBounds}
             onMouseDown={handleTrackMouseDown}
-            className={`-mx-5 px-5 lg:mx-0 lg:px-0 flex flex-row items-stretch gap-3.5 lg:gap-5 overflow-x-auto snap-x snap-mandatory scroll-px-5 lg:scroll-px-0 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${
+            className={`-mx-5 px-5 lg:mx-0 lg:px-0 flex flex-row items-stretch gap-3.5 lg:gap-5 overflow-x-auto snap-x snap-mandatory scroll-px-5 lg:scroll-px-0 pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${
               isDragging
                 ? 'lg:cursor-grabbing lg:select-none'
                 : 'lg:snap-proximity lg:cursor-grab'
@@ -594,7 +637,7 @@ export function PlanesPage({
                       void handleSelectPlan(planId, planName);
                     }
                   }}
-                  className="w-[calc(100vw-88px)] min-w-[260px] max-w-[308px] sm:w-[300px] lg:w-[328px] xl:w-[348px] shrink-0 snap-start"
+                  className="w-[calc(100vw-76px)] min-w-[264px] max-w-[316px] sm:w-[304px] lg:w-[328px] xl:w-[348px] shrink-0 snap-start"
                 />
               );
             })}
@@ -636,37 +679,38 @@ export function PlanesPage({
           </span>
         </div>
 
-        </div>
-
+        {/* Quiet Editorial Policies & Plan Documentation Footer */}
         <nav
           aria-label={t.plans.docsSectionAria}
-          className="mt-8 pt-6 border-t border-slate-900/[0.08] lg:border-neutral-200/80 flex flex-col items-start lg:flex-row lg:flex-wrap lg:items-center lg:gap-x-6 lg:gap-y-2"
+          className="mt-10 pt-6 border-t border-slate-900/[0.08] flex flex-col gap-3.5 lg:flex-row lg:items-center lg:justify-between lg:gap-4"
         >
-          <button
-            type="button"
-            onClick={() => onOpenDocumentation('subscriptions')}
-            className="text-left text-[13.5px] font-medium text-blue-600 hover:text-blue-700 hover:underline decoration-blue-600/35 underline-offset-2 transition-colors cursor-pointer focus-visible:outline-none focus-visible:underline shrink-0"
-          >
-            {t.plans.subscriptionsDocLabel}
-          </button>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => onOpenDocumentation('subscriptions')}
+              className="text-left text-[11.5px] font-medium text-slate-700 hover:text-blue-600 hover:underline underline-offset-4 transition-colors cursor-pointer focus-visible:outline-none focus-visible:underline whitespace-nowrap"
+            >
+              {t.plans.subscriptionsDocLabel}
+            </button>
 
-          <button
-            type="button"
-            onClick={() => onOpenDocumentation('customer-payments')}
-            className="mt-2 lg:mt-0 text-left text-[13.5px] font-medium text-blue-600 hover:text-blue-700 hover:underline decoration-blue-600/35 underline-offset-2 transition-colors cursor-pointer focus-visible:outline-none focus-visible:underline shrink-0"
-          >
-            {t.plans.customerPaymentsDocLabel}
-          </button>
+            <button
+              type="button"
+              onClick={() => onOpenDocumentation('customer-payments')}
+              className="text-left text-[11.5px] font-medium text-slate-700 hover:text-blue-600 hover:underline underline-offset-4 transition-colors cursor-pointer focus-visible:outline-none focus-visible:underline whitespace-nowrap"
+            >
+              {t.plans.customerPaymentsDocLabel}
+            </button>
 
-          <button
-            type="button"
-            onClick={() => onOpenDocumentation('refund')}
-            className="mt-2 lg:mt-0 text-left text-[13.5px] font-medium text-blue-600 hover:text-blue-700 hover:underline decoration-blue-600/35 underline-offset-2 transition-colors cursor-pointer focus-visible:outline-none focus-visible:underline shrink-0"
-          >
-            {t.menu.refundPolicies}
-          </button>
+            <button
+              type="button"
+              onClick={() => onOpenDocumentation('refund')}
+              className="text-left text-[11.5px] font-medium text-slate-700 hover:text-blue-600 hover:underline underline-offset-4 transition-colors cursor-pointer focus-visible:outline-none focus-visible:underline whitespace-nowrap"
+            >
+              {t.menu.refundPolicies}
+            </button>
+          </div>
 
-          <ul className="mt-3 lg:mt-0 flex flex-col items-start gap-2 lg:flex-row lg:flex-wrap lg:items-center lg:gap-x-5 lg:gap-y-2">
+          <ul className="flex flex-wrap items-center gap-x-2.5 gap-y-2 lg:justify-end">
             {(
               [
                 { id: 'plan-free', label: t.plans.planDocLabels.free },
@@ -680,7 +724,7 @@ export function PlanesPage({
                 <button
                   type="button"
                   onClick={() => onOpenDocumentation(item.id)}
-                  className="text-left text-[13px] font-medium text-blue-600 hover:text-blue-700 hover:underline decoration-blue-600/35 underline-offset-2 transition-colors cursor-pointer focus-visible:outline-none focus-visible:underline"
+                  className="text-left text-[11.5px] font-medium text-slate-500 hover:text-blue-600 hover:underline underline-offset-4 transition-colors cursor-pointer focus-visible:outline-none focus-visible:underline whitespace-nowrap"
                 >
                   {item.label}
                 </button>

@@ -83,6 +83,8 @@ import { SearchLinkLogo } from './SearchLinkLogo';
 import { downloadServiceTrafficReportPdf } from '../lib/trafficPdfExport';
 import accountRobotBackdropImg from '../assets/images/account_robot_backdrop_1797530998541.webp';
 import languageFlagsBackdropImg from '../assets/images/language_flags_backdrop_1797533184501.webp';
+import notificationsBellBackdropImg from '../assets/images/notifications_bell_backdrop_1797595262821.webp';
+import organizationStudioBackdropImg from '../assets/images/organization_studio_backdrop_1797597193627.webp';
 
 interface MobileAccountMenuProps {
   menuOpen: boolean;
@@ -1361,10 +1363,57 @@ export function MobileAccountMenu({
             animate={shouldReduceMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
             exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 10 }}
             transition={{ duration: shouldReduceMotion ? 0 : 0.24, ease: [0.22, 1, 0.36, 1] }}
-            className="fixed inset-0 z-50 lg:hidden bg-white flex flex-col"
+            className="fixed inset-0 z-50 lg:hidden bg-white overflow-hidden flex flex-col"
           >
-            <header className="flex items-center justify-between px-4 pt-3.5 pb-3 border-b border-slate-200/80 bg-white/95 backdrop-blur-sm shrink-0 z-20">
-              <div className="flex items-center gap-2 min-w-0">
+            {panelSubView === 'organization' && (
+              <div
+                aria-hidden="true"
+                className="pointer-events-none select-none absolute inset-0 z-0 overflow-hidden bg-white"
+              >
+                <motion.div
+                  initial={
+                    shouldReduceMotion
+                      ? false
+                      : { opacity: 0, scale: 1.03, y: -6 }
+                  }
+                  animate={{ opacity: 1, scale: 1, y: 0 }}
+                  transition={
+                    shouldReduceMotion
+                      ? { duration: 0 }
+                      : { duration: 0.72, ease: [0.22, 1, 0.36, 1] }
+                  }
+                  className="relative w-full h-[38dvh] min-h-[215px] max-h-[320px] overflow-hidden"
+                >
+                  <img
+                    src={organizationStudioBackdropImg}
+                    alt=""
+                    aria-hidden="true"
+                    decoding="async"
+                    referrerPolicy="no-referrer"
+                    className="w-full h-full object-contain object-center brightness-[1.03] contrast-[1.02]"
+                  />
+                  <div
+                    className="absolute inset-0"
+                    style={{
+                      background:
+                        'radial-gradient(ellipse 80% 72% at 50% 44%, rgba(255,255,255,0) 46%, rgba(255,255,255,0.74) 78%, #ffffff 100%), linear-gradient(180deg, rgba(255,255,255,0.2) 0%, rgba(255,255,255,0) 14%, rgba(255,255,255,0) 64%, rgba(255,255,255,0.88) 88%, #ffffff 100%)',
+                    }}
+                  />
+                </motion.div>
+              </div>
+            )}
+
+            <header
+              className={
+                panelSubView === 'organization'
+                  ? 'relative z-20 flex items-center justify-between px-5 pt-[max(0.875rem,env(safe-area-inset-top))] pb-3 bg-white/85 backdrop-blur-md shrink-0'
+                  : 'flex items-center justify-between px-4 pt-3.5 pb-3 border-b border-slate-200/80 bg-white/95 backdrop-blur-sm shrink-0 z-20'
+              }
+            >
+              <div className="flex items-center gap-2.5 min-w-0">
+                {panelSubView === 'organization' && (
+                  <SearchLinkLogo size="sm" showWordmark={false} />
+                )}
                 {(panelSubView === 'store' ||
                   panelSubView === 'api-key' ||
                   panelSubView === 'endpoint-test' ||
@@ -1655,9 +1704,13 @@ export function MobileAccountMenu({
                       ? t.menu.closeStoreAria
                       : t.menu.closeOrgAria
                   }
-                  className="w-8 h-8 -mr-1 rounded-full flex items-center justify-center text-slate-500 hover:text-slate-900 hover:bg-slate-100/90 transition-colors cursor-pointer shrink-0"
+                  className={
+                    panelSubView === 'organization'
+                      ? 'w-11 h-11 -mr-2.5 rounded-full flex items-center justify-center bg-white/75 backdrop-blur-sm text-slate-600 hover:text-slate-950 hover:bg-white transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400'
+                      : 'w-8 h-8 -mr-1 rounded-full flex items-center justify-center text-slate-500 hover:text-slate-900 hover:bg-slate-100/90 transition-colors cursor-pointer shrink-0'
+                  }
                 >
-                  <X className="w-4.5 h-4.5" aria-hidden="true" />
+                  <X className={panelSubView === 'organization' ? 'w-5 h-5' : 'w-4.5 h-4.5'} aria-hidden="true" />
                 </button>
               </div>
             </header>
@@ -2240,64 +2293,116 @@ export function MobileAccountMenu({
         )}
       </AnimatePresence>
 
-      {/* 3c-bis. Mobile full-screen white Notificaciones view */}
+      {/* 3c-bis. Mobile full-screen white studio Notificaciones view */}
       <AnimatePresence>
         {notificationsModalOpen && (
           <motion.section
             role="dialog"
             aria-modal="true"
             aria-label={t.notifications.title}
-            initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 12 }}
+            initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 14 }}
             animate={shouldReduceMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
-            exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 10 }}
-            transition={{ duration: shouldReduceMotion ? 0 : 0.24, ease: [0.22, 1, 0.36, 1] }}
-            className="fixed inset-0 z-50 lg:hidden bg-white flex flex-col"
+            exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 12 }}
+            transition={{
+              duration: shouldReduceMotion ? 0 : 0.28,
+              ease: [0.22, 1, 0.36, 1],
+            }}
+            className="fixed inset-0 z-50 lg:hidden bg-white overflow-hidden flex flex-col"
           >
-            <header className="flex items-center justify-between px-4 pt-3.5 pb-3 border-b border-slate-200/80 bg-white/95 backdrop-blur-sm shrink-0 z-20">
-              <div className="flex items-center gap-2 min-w-0">
-                {selectedMobileNotificationId && (
-                  <button
-                    type="button"
-                    onClick={() => setSelectedMobileNotificationId(null)}
-                    aria-label={t.notifications.backToListAria}
-                    className="w-8 h-8 -ml-1 rounded-full flex items-center justify-center text-slate-600 hover:text-slate-950 hover:bg-slate-100/90 transition-colors cursor-pointer shrink-0"
-                  >
-                    <ArrowLeft className="w-4 h-4" aria-hidden="true" />
-                  </button>
-                )}
-                <span className="text-[15px] font-semibold tracking-tight text-slate-950 truncate">
-                  {t.notifications.title}
-                </span>
-              </div>
-
-              <button
-                type="button"
-                onClick={onCloseNotificationsModal}
-                aria-label={t.notifications.closeAria}
-                className="w-8 h-8 -mr-1 rounded-full flex items-center justify-center text-slate-500 hover:text-slate-900 hover:bg-slate-100/90 transition-colors cursor-pointer shrink-0"
+            {!selectedMobileNotificationId && (
+              <div
+                aria-hidden="true"
+                className="pointer-events-none select-none absolute inset-0 z-0 overflow-hidden bg-white"
               >
-                <X className="w-4.5 h-4.5" aria-hidden="true" />
-              </button>
-            </header>
+                <motion.div
+                  initial={
+                    shouldReduceMotion
+                      ? false
+                      : { opacity: 0, scale: 1.03, y: -6 }
+                  }
+                  animate={{ opacity: 1, scale: 1, y: 0 }}
+                  transition={
+                    shouldReduceMotion
+                      ? { duration: 0 }
+                      : { duration: 0.72, ease: [0.22, 1, 0.36, 1] }
+                  }
+                  className="relative w-full h-[43dvh] min-h-[245px] max-h-[380px] overflow-hidden"
+                >
+                  <img
+                    src={notificationsBellBackdropImg}
+                    alt=""
+                    aria-hidden="true"
+                    decoding="async"
+                    referrerPolicy="no-referrer"
+                    className="w-full h-full object-contain object-center brightness-[1.04] contrast-[1.02]"
+                  />
+                  <div
+                    className="absolute inset-0"
+                    style={{
+                      background:
+                        'radial-gradient(ellipse 80% 72% at 50% 44%, rgba(255,255,255,0) 46%, rgba(255,255,255,0.74) 78%, #ffffff 100%), linear-gradient(180deg, rgba(255,255,255,0.2) 0%, rgba(255,255,255,0) 14%, rgba(255,255,255,0) 64%, rgba(255,255,255,0.88) 88%, #ffffff 100%)',
+                    }}
+                  />
+                </motion.div>
+              </div>
+            )}
 
-            <NotificationsView
-              userId={user.id}
-              variant="mobile"
-              selectedId={selectedMobileNotificationId}
-              onSelectNotification={setSelectedMobileNotificationId}
-              onOpenActionRoute={(path) => {
-                if (path === PLANS_PATH) {
-                  onCloseNotificationsModal();
-                  onOpenPlans();
-                  return;
+            <div className="relative z-10 flex-1 min-h-0 overflow-y-auto flex flex-col">
+              {/* Minimal floating top bar (or crisp reader header when viewing a single notification) */}
+              <header
+                className={
+                  selectedMobileNotificationId
+                    ? 'sticky top-0 z-30 flex items-center justify-between px-5 pt-[max(0.875rem,env(safe-area-inset-top))] pb-3 border-b border-slate-200/75 bg-white/95 backdrop-blur-sm shrink-0'
+                    : 'sticky top-0 z-30 flex items-center justify-between px-5 pt-[max(0.875rem,env(safe-area-inset-top))] pb-3 bg-gradient-to-b from-white/80 via-white/40 to-transparent shrink-0'
                 }
-                const docId = resolveLegalDocRouteFromPathname(path);
-                if (docId) {
-                  onCloseNotificationsModal();
-                  onOpenDocumentation(docId);
-                }
-              }}
-            />
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  {selectedMobileNotificationId ? (
+                    <button
+                      type="button"
+                      onClick={() => setSelectedMobileNotificationId(null)}
+                      aria-label={t.notifications.backToListAria}
+                      className="w-11 h-11 -ml-2.5 rounded-full flex items-center justify-center text-slate-600 hover:text-slate-950 hover:bg-slate-100/90 transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+                    >
+                      <ArrowLeft className="w-5 h-5" aria-hidden="true" />
+                    </button>
+                  ) : (
+                    <SearchLinkLogo size="sm" showWordmark={false} />
+                  )}
+                  <h1 className="text-[15px] font-semibold tracking-tight text-slate-950 truncate">
+                    {t.notifications.title}
+                  </h1>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={onCloseNotificationsModal}
+                  aria-label={t.notifications.closeAria}
+                  className="w-11 h-11 -mr-2.5 rounded-full flex items-center justify-center bg-white/75 backdrop-blur-sm text-slate-600 hover:text-slate-950 hover:bg-white transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+                >
+                  <X className="w-5 h-5" aria-hidden="true" />
+                </button>
+              </header>
+
+              <NotificationsView
+                userId={user.id}
+                variant="mobile"
+                selectedId={selectedMobileNotificationId}
+                onSelectNotification={setSelectedMobileNotificationId}
+                onOpenActionRoute={(path) => {
+                  if (path === PLANS_PATH) {
+                    onCloseNotificationsModal();
+                    onOpenPlans();
+                    return;
+                  }
+                  const docId = resolveLegalDocRouteFromPathname(path);
+                  if (docId) {
+                    onCloseNotificationsModal();
+                    onOpenDocumentation(docId);
+                  }
+                }}
+              />
+            </div>
           </motion.section>
         )}
       </AnimatePresence>

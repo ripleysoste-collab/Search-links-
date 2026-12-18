@@ -171,7 +171,7 @@ export function PlanCard({
   return (
     <article
       aria-label={plan.cardAria}
-      className={`relative overflow-hidden rounded-[20px] lg:rounded-3xl p-4 sm:p-5 lg:p-6 flex flex-col justify-between ${plan.surfaceClass} ${className}`}
+      className={`relative overflow-hidden rounded-[22px] lg:rounded-3xl p-5 lg:p-6 flex flex-col justify-between transition-shadow duration-200 hover:shadow-[0_20px_42px_-14px_rgba(15,23,42,0.14),0_4px_14px_-4px_rgba(15,23,42,0.06)] ${plan.surfaceClass} ${className}`}
     >
       <div
         aria-hidden="true"
@@ -234,7 +234,7 @@ export function PlanCard({
           onClick={() => onSelect?.(plan.id, plan.name)}
           disabled={isLoading}
           aria-pressed={selected || isCurrentPlan}
-          className={`min-h-[40px] lg:min-h-0 inline-flex items-center justify-center rounded-full text-[12px] font-medium leading-none px-4 py-2 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:opacity-65 disabled:cursor-wait ${
+          className={`w-full sm:w-auto min-h-[44px] lg:min-h-[40px] inline-flex items-center justify-center rounded-full text-[13px] lg:text-[12.5px] font-semibold leading-none px-5 py-2.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:opacity-65 disabled:cursor-wait ${
             isCurrentPlan
               ? 'bg-slate-900 text-white hover:bg-slate-800 focus-visible:ring-slate-900'
               : 'bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white focus-visible:ring-blue-600'
