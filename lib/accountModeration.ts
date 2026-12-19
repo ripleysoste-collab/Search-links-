@@ -224,6 +224,7 @@ export async function setAccountUnderReview(input: {
   userId: string;
   email: string;
   adminEmail: string;
+  reasonCode?: string | null;
 }): Promise<ModerationMutationResult> {
   const cleanId = (input.userId || '').trim();
   const cleanEmail = normalizeEmail(input.email);
@@ -260,11 +261,17 @@ export async function setAccountUnderReview(input: {
       ? existing.reviewStartedAt
       : nowIso;
 
+  const nextReasonCode =
+    typeof input.reasonCode === 'string' && input.reasonCode.trim()
+      ? input.reasonCode.trim()
+      : existing.reasonCode;
+
   const { error } = await admin.from('account_moderation').upsert(
     {
       user_id: cleanId,
       email: cleanEmail,
       status: 'review',
+      reason_code: nextReasonCode || null,
       review_started_at: reviewStartedAt,
       blocked_at: null,
       purged_at: null,
@@ -284,7 +291,7 @@ export async function setAccountUnderReview(input: {
 
   const record: AccountModerationRecord = {
     status: 'review',
-    reasonCode: existing.reasonCode,
+    reasonCode: nextReasonCode || null,
     reviewStartedAt,
     blockedAt: null,
     purgedAt: null,
@@ -362,6 +369,7 @@ export async function blockAccountPermanently(input: {
   userId: string;
   email: string;
   adminEmail: string;
+  reasonCode?: string | null;
 }): Promise<ModerationMutationResult> {
   const cleanId = (input.userId || '').trim();
   const cleanEmail = normalizeEmail(input.email);
@@ -391,12 +399,18 @@ export async function blockAccountPermanently(input: {
       : nowIso;
   const reviewStartedAt = existing.reviewStartedAt || null;
 
+  const nextReasonCode =
+    typeof input.reasonCode === 'string' && input.reasonCode.trim()
+      ? input.reasonCode.trim()
+      : existing.reasonCode;
+
   // 1. Cut off access immediately by persisting the permanent tombstone first.
   const { error: upsertError } = await admin.from('account_moderation').upsert(
     {
       user_id: cleanId,
       email: cleanEmail,
       status: 'blocked',
+      reason_code: nextReasonCode || null,
       review_started_at: reviewStartedAt,
       blocked_at: blockedAt,
       updated_by_email: normalizeEmail(input.adminEmail) || null,
@@ -416,7 +430,7 @@ export async function blockAccountPermanently(input: {
   // Immediately poison local cache so every parallel request sees 'blocked'.
   const blockedPendingPurge: AccountModerationRecord = {
     status: 'blocked',
-    reasonCode: existing.reasonCode,
+    reasonCode: nextReasonCode || null,
     reviewStartedAt,
     blockedAt,
     purgedAt: existing.purgedAt,
@@ -507,7 +521,7 @@ export async function blockAccountPermanently(input: {
 
   const finalRecord: AccountModerationRecord = {
     status: 'blocked',
-    reasonCode: existing.reasonCode,
+    reasonCode: nextReasonCode || null,
     reviewStartedAt,
     blockedAt,
     purgedAt,

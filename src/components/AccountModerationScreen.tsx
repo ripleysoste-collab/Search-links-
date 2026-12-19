@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { LogOut } from 'lucide-react';
+import { getModerationReasonByCode } from '../../lib/moderationReasons';
 import type { AccountModerationInfo } from '../lib/accountActionsClient';
 import { SearchLinkLogo } from './SearchLinkLogo';
 
@@ -32,6 +33,7 @@ export function AccountModerationScreen({
 }: AccountModerationScreenProps) {
   const [showMoreInfo, setShowMoreInfo] = useState(false);
   const isBlocked = moderation.status === 'blocked';
+  const reasonDef = getModerationReasonByCode(moderation.reasonCode);
   const formattedReviewStart = formatModerationDateTime(
     moderation.reviewStartedAt,
   );
@@ -74,9 +76,22 @@ export function AccountModerationScreen({
               </button>
 
               {showMoreInfo && (
-                <p className="mt-3 text-[13px] text-slate-500 leading-relaxed max-w-[360px]">
-                  Esta medida responde al incumplimiento de las políticas de uso y seguridad de Search Link Corp. El detalle específico se mostrará aquí y en su notificación por correo.
-                </p>
+                <div className="mt-4 w-full max-w-[380px] rounded-2xl border border-slate-100 bg-slate-50/70 px-5 py-4 text-left">
+                  {reasonDef ? (
+                    <>
+                      <p className="text-[13px] font-semibold text-slate-900">
+                        {reasonDef.titleEs}
+                      </p>
+                      <p className="mt-1.5 text-[12.5px] text-slate-600 leading-relaxed">
+                        {reasonDef.summaryEs}
+                      </p>
+                    </>
+                  ) : (
+                    <p className="text-[12.5px] text-slate-600 leading-relaxed">
+                      Esta medida responde al incumplimiento de las políticas de uso y seguridad de Search Link Corp.
+                    </p>
+                  )}
+                </div>
               )}
             </>
           ) : (
@@ -119,16 +134,28 @@ export function AccountModerationScreen({
               </button>
 
               {showMoreInfo && (
-                <p className="mt-3 text-[13px] text-slate-500 leading-relaxed max-w-[360px]">
-                  Para presentar una apelación puede escribir a{' '}
-                  <a
-                    href={appealHref}
-                    className="font-medium text-blue-600 hover:text-blue-700"
-                  >
-                    {APPEALS_EMAIL}
-                  </a>
-                  . Nuestro equipo de Search Link Corp revisará su caso y le notificará el resultado por correo.
-                </p>
+                <div className="mt-4 w-full max-w-[380px] rounded-2xl border border-slate-100 bg-slate-50/70 px-5 py-4 text-left space-y-2">
+                  {reasonDef && (
+                    <>
+                      <p className="text-[13px] font-semibold text-slate-900">
+                        {reasonDef.titleEs}
+                      </p>
+                      <p className="text-[12.5px] text-slate-600 leading-relaxed">
+                        {reasonDef.summaryEs}
+                      </p>
+                    </>
+                  )}
+                  <p className="text-[12.5px] text-slate-500 leading-relaxed">
+                    Para apelar escribe a{' '}
+                    <a
+                      href={appealHref}
+                      className="font-medium text-blue-600 hover:text-blue-700"
+                    >
+                      {APPEALS_EMAIL}
+                    </a>
+                    . El tiempo de respuesta es indefinido según la complejidad del caso.
+                  </p>
+                </div>
               )}
             </>
           )}

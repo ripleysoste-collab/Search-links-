@@ -406,8 +406,12 @@ export function AdminPanelGateView({
   }, [loadUsersPage]);
 
   const handleModerationAction = useCallback(
-    async (user: PanelUserSummaryItem, action: PanelModerationAction) => {
-      if (!gateToken || !vaultToken || moderationBusyUserId) return;
+    async (
+      user: PanelUserSummaryItem,
+      action: PanelModerationAction,
+      reasonCode?: string,
+    ): Promise<boolean> => {
+      if (!gateToken || !vaultToken || moderationBusyUserId) return false;
       setModerationBusyUserId(user.id);
       setModerationActionError(null);
       setModerationActionNotice(null);
@@ -418,6 +422,7 @@ export function AdminPanelGateView({
         userId: user.id,
         email: user.email,
         action,
+        reasonCode,
       });
 
       setModerationBusyUserId(null);
@@ -427,7 +432,7 @@ export function AdminPanelGateView({
           clearAllSessions();
           setFormError(res.error);
           void loadGateStatus();
-          return;
+          return false;
         }
         if (res.code === 'VAULT_EXPIRED') {
           setVaultToken(null);
@@ -436,10 +441,10 @@ export function AdminPanelGateView({
           resetUsersState();
           setVaultError(res.error);
           void loadVaultStatus(gateToken);
-          return;
+          return false;
         }
         setModerationActionError(res.error);
-        return;
+        return false;
       }
 
       setUsers((prev) =>
@@ -448,6 +453,7 @@ export function AdminPanelGateView({
             ? {
                 ...item,
                 moderationStatus: res.moderation.status,
+                reasonCode: res.moderation.reasonCode,
                 reviewStartedAt: res.moderation.reviewStartedAt,
                 blockedAt: res.moderation.blockedAt,
               }
@@ -455,15 +461,25 @@ export function AdminPanelGateView({
         ),
       );
 
-      if (action === 'review') {
-        setModerationActionNotice(`${user.email} quedó en revisión.`);
-      } else if (action === 'restore') {
+      if (action === 'restore') {
         setModerationActionNotice(`Se quitó la revisión de ${user.email}.`);
+        return true;
+      }
+
+      const emailSuffix = res.emailSent
+        ? ' Correo enviado.'
+        : res.emailError
+          ? ` Correo pendiente: ${res.emailError}`
+          : '';
+
+      if (action === 'review') {
+        setModerationActionNotice(`${user.email} quedó en revisión.${emailSuffix}`);
       } else {
         setModerationActionNotice(
-          `${user.email} fue bloqueada definitivamente y sus datos fueron eliminados.`,
+          `${user.email} fue bloqueada definitivamente y sus datos fueron eliminados.${emailSuffix}`,
         );
       }
+      return true;
     },
     [
       gateToken,
@@ -645,7 +661,9 @@ export function AdminPanelGateView({
                   busyUserId={moderationBusyUserId}
                   actionError={moderationActionError}
                   actionNotice={moderationActionNotice}
-                  onAction={(user, action) => void handleModerationAction(user, action)}
+                  onAction={(user, action, reasonCode) =>
+                    handleModerationAction(user, action, reasonCode)
+                  }
                   onPrevPage={() => void loadUsersPage(Math.max(1, usersPage - 1))}
                   onNextPage={() => void loadUsersPage(usersPage + 1)}
                   onRetry={() => void loadUsersPage(usersPage)}

@@ -427,6 +427,7 @@ export interface PanelUserSummaryItem {
   planTier: PanelUserPlanTier;
   createdAt: string | null;
   moderationStatus: PanelModerationStatus;
+  reasonCode: string | null;
   reviewStartedAt: string | null;
   blockedAt: string | null;
 }
@@ -539,6 +540,10 @@ export async function fetchPanelUsersRequest(input: {
           createdAt:
             typeof item.createdAt === 'string' ? item.createdAt : null,
           moderationStatus,
+          reasonCode:
+            typeof item.reasonCode === 'string' && item.reasonCode.trim()
+              ? item.reasonCode.trim()
+              : null,
           reviewStartedAt:
             typeof item.reviewStartedAt === 'string'
               ? item.reviewStartedAt
@@ -579,6 +584,8 @@ export type PanelModerationMutationResult =
         purgedAt: string | null;
       };
       deletedR2Count?: number;
+      emailSent?: boolean;
+      emailError?: string;
     }
   | { ok: false; status: number; code?: string; error: string };
 
@@ -588,6 +595,7 @@ export async function applyPanelModerationRequest(input: {
   userId: string;
   email: string;
   action: PanelModerationAction;
+  reasonCode?: string;
 }): Promise<PanelModerationMutationResult> {
   const token = await getAccessToken();
   if (!token || !input.gateToken) {
@@ -623,6 +631,7 @@ export async function applyPanelModerationRequest(input: {
           userId: input.userId,
           email: input.email,
           action: input.action,
+          ...(input.reasonCode ? { reasonCode: input.reasonCode } : {}),
         }),
         cache: 'no-store',
       },
@@ -678,6 +687,12 @@ export async function applyPanelModerationRequest(input: {
       deletedR2Count:
         typeof json.deletedR2Count === 'number'
           ? json.deletedR2Count
+          : undefined,
+      emailSent:
+        typeof json.emailSent === 'boolean' ? json.emailSent : undefined,
+      emailError:
+        typeof json.emailError === 'string' && json.emailError.trim()
+          ? json.emailError.trim()
           : undefined,
     };
   } catch {

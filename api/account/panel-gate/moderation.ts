@@ -51,6 +51,7 @@ export default async function handler(
     userId: body.userId,
     email: body.email,
     action: body.action,
+    reasonCode: body.reasonCode,
   });
 
   return sendJson(res, result.ok ? 200 : result.status, result);

@@ -14,6 +14,8 @@ import {
   type AccountModerationRecord,
   type AccountModerationStatus,
 } from './accountModeration.ts';
+import { getModerationReasonByCode } from './moderationReasons.ts';
+import { sendModerationNoticeEmail } from './resendEmail.ts';
 import { getSupabaseAdminClient } from './supabaseServer.ts';
 
 const MAX_FAILED_ATTEMPTS = 5;
@@ -829,6 +831,7 @@ export interface PanelUserSummaryItem {
   planTier: PlanTier;
   createdAt: string | null;
   moderationStatus: AccountModerationStatus;
+  reasonCode: string | null;
   reviewStartedAt: string | null;
   blockedAt: string | null;
 }
@@ -949,6 +952,7 @@ export async function listPanelUsers(input: {
         planTier: resolveUserPlanTier(email, appMeta),
         createdAt: typeof u.created_at === 'string' ? u.created_at : null,
         moderationStatus: mod ? mod.status : 'active',
+        reasonCode: mod?.reasonCode ?? null,
         reviewStartedAt: mod?.reviewStartedAt ?? null,
         blockedAt: mod?.blockedAt ?? null,
       };
@@ -983,12 +987,15 @@ export async function applyPanelModerationAction(input: {
   userId: unknown;
   email: unknown;
   action: unknown;
+  reasonCode?: unknown;
 }): Promise<
   PanelGateApiResult<{
     userId: string;
     email: string;
     moderation: AccountModerationRecord;
     deletedR2Count?: number;
+    emailSent?: boolean;
+    emailError?: string;
   }>
 > {
   const now = Date.now();
@@ -1029,6 +1036,8 @@ export async function applyPanelModerationAction(input: {
     typeof input.email === 'string' ? input.email.trim().toLowerCase() : '';
   const action =
     typeof input.action === 'string' ? input.action.trim().toLowerCase() : '';
+  const reasonCodeRaw =
+    typeof input.reasonCode === 'string' ? input.reasonCode.trim() : '';
 
   if (!targetUserId || !targetEmail) {
     return { ok: false, status: 400, error: 'Falta el usuario o correo.' };
@@ -1042,14 +1051,6 @@ export async function applyPanelModerationAction(input: {
     };
   }
 
-  if (action === 'review') {
-    return setAccountUnderReview({
-      userId: targetUserId,
-      email: targetEmail,
-      adminEmail: authUser.email,
-    });
-  }
-
   if (action === 'restore') {
     return restoreAccountFromReview({
       userId: targetUserId,
@@ -1057,12 +1058,53 @@ export async function applyPanelModerationAction(input: {
     });
   }
 
-  if (action === 'block') {
-    return blockAccountPermanently({
-      userId: targetUserId,
-      email: targetEmail,
-      adminEmail: authUser.email,
+  if (action === 'review' || action === 'block') {
+    const reasonDef = getModerationReasonByCode(reasonCodeRaw);
+    if (!reasonDef || reasonDef.kind !== action) {
+      return {
+        ok: false,
+        status: 400,
+        code: 'INVALID_REASON',
+        error: 'Selecciona un motivo válido en el Centro de motivos.',
+      };
+    }
+
+    const result =
+      action === 'review'
+        ? await setAccountUnderReview({
+            userId: targetUserId,
+            email: targetEmail,
+            adminEmail: authUser.email,
+            reasonCode: reasonDef.code,
+          })
+        : await blockAccountPermanently({
+            userId: targetUserId,
+            email: targetEmail,
+            adminEmail: authUser.email,
+            reasonCode: reasonDef.code,
+          });
+
+    if (!result.ok) {
+      return result;
+    }
+
+    const occurredAtIso =
+      action === 'block'
+        ? result.moderation.blockedAt || new Date().toISOString()
+        : result.moderation.reviewStartedAt || new Date().toISOString();
+
+    const emailResult = await sendModerationNoticeEmail({
+      toEmail: targetEmail,
+      kind: action,
+      occurredAtIso,
+      reason: reasonDef,
     });
+
+    return {
+      ...result,
+      emailSent: emailResult.sent,
+      ...(emailResult.error ? { emailError: emailResult.error } : {}),
+    };
   }
 
   return {

@@ -171,6 +171,7 @@ import {
   verifyPanelGateSession,
 } from './lib/panelGate.ts';
 import { getAccountModerationForUser } from './lib/accountModeration.ts';
+import { verifyAndParseResendWebhook } from './lib/resendEmail.ts';
 import {
   buildClearTurnstileCookieHeader,
   buildUserTurnstileCookieHeader,
@@ -472,6 +473,7 @@ async function startServer() {
       req.path === '/api/chat' ||
       req.path === '/api/creem/webhook' ||
       req.path === '/creem/webhook' ||
+      req.path === '/api/webhooks/resend' ||
       req.path.startsWith('/api/v1/')
     ) {
       return next();
@@ -2616,9 +2618,38 @@ async function startServer() {
       userId: body.userId,
       email: body.email,
       action: body.action,
+      reasonCode: body.reasonCode,
     });
     return res.status(result.ok ? 200 : result.status).json(result);
   });
+
+  app.post(
+    '/api/webhooks/resend',
+    express.raw({ type: '*/*', limit: '256kb' }),
+    (req, res) => {
+      res.setHeader('Cache-Control', 'no-store');
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      const rawBody = Buffer.isBuffer(req.body)
+        ? req.body.toString('utf8')
+        : typeof req.body === 'string'
+          ? req.body
+          : '';
+      const verified = verifyAndParseResendWebhook({
+        headers: req.headers,
+        rawBody,
+      });
+      if (!verified.ok) {
+        return res
+          .status(verified.status)
+          .json({ ok: false, error: verified.error || 'Webhook rechazado.' });
+      }
+      return res.status(200).json({
+        ok: true,
+        received: true,
+        type: verified.eventType || null,
+      });
+    },
+  );
 
   app.get('/api/account/moderation-status', async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
