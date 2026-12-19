@@ -1,4 +1,8 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import {
+  buildSinglePauseError,
+  getCorporatePauses,
+} from '../lib/corporatePauses.ts';
 import { sanitizePublicErrorMessage } from '../lib/errorSanitizer.ts';
 import { countInFlightMappingImagesForUser } from '../lib/mappingQueue.ts';
 import {
@@ -136,6 +140,17 @@ export default async function handler(req: VercelLikeRequest, res: ServerRespons
     }
 
     const { buffer, folder } = await readUploadPayload(req);
+    if (folder === 'catalog') {
+      const pauses = await getCorporatePauses();
+      if (pauses.pauseStorage) {
+        return sendJson(res, 503, {
+          servicePaused: true,
+          pauseKind: 'storage',
+          resumeAt: pauses.storageResumeAt,
+          error: buildSinglePauseError('storage'),
+        });
+      }
+    }
     const planTier = resolveUserPlanTier(authUser.email, authUser.appMetadata);
     const isAdminAccount = isAdminTestEmail(authUser.email);
     if (folder === 'catalog' && !isAdminAccount) {

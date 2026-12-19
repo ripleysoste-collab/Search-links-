@@ -833,3 +833,179 @@ export async function fetchPanelUserDetailRequest(input: {
   }
 }
 
+export interface PanelCorporatePausesState {
+  pauseStorage: boolean;
+  pauseUrl: boolean;
+  storageResumeAt: string | null;
+  urlResumeAt: string | null;
+  updatedAt: string | null;
+}
+
+export type PanelCorporatePausesReadResult =
+  | { ok: true; pauses: PanelCorporatePausesState; tableReady: boolean }
+  | { ok: false; status: number; code?: string; error: string };
+
+export type PanelCorporatePausesSaveResult =
+  | { ok: true; pauses: PanelCorporatePausesState }
+  | { ok: false; status: number; code?: string; error: string };
+
+function normalizePausesPayload(raw: unknown): PanelCorporatePausesState {
+  const obj =
+    raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
+  return {
+    pauseStorage: obj.pauseStorage === true,
+    pauseUrl: obj.pauseUrl === true,
+    storageResumeAt:
+      typeof obj.storageResumeAt === 'string' && obj.storageResumeAt.trim()
+        ? obj.storageResumeAt.trim()
+        : null,
+    urlResumeAt:
+      typeof obj.urlResumeAt === 'string' && obj.urlResumeAt.trim()
+        ? obj.urlResumeAt.trim()
+        : null,
+    updatedAt:
+      typeof obj.updatedAt === 'string' && obj.updatedAt.trim()
+        ? obj.updatedAt.trim()
+        : null,
+  };
+}
+
+export async function fetchPanelCorporatePausesRequest(input: {
+  gateToken: string;
+  vaultToken: string;
+}): Promise<PanelCorporatePausesReadResult> {
+  const token = await getAccessToken();
+  if (!token || !input.gateToken) {
+    return {
+      ok: false,
+      status: 401,
+      code: 'GATE_EXPIRED',
+      error: 'Sesión expirada.',
+    };
+  }
+  if (!input.vaultToken) {
+    return {
+      ok: false,
+      status: 401,
+      code: 'VAULT_EXPIRED',
+      error: 'La verificación de 15 dígitos expiró.',
+    };
+  }
+
+  try {
+    const res = await fetch(resolveApiUrl('/api/account/panel-gate/pauses'), {
+      method: 'GET',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'X-Panel-Gate-Token': input.gateToken,
+        'X-Panel-Vault-Token': input.vaultToken,
+        Accept: 'application/json',
+      },
+      cache: 'no-store',
+    });
+
+    const json = (await res.json().catch(() => null)) as Record<
+      string,
+      unknown
+    > | null;
+
+    if (!res.ok || !json || json.ok !== true) {
+      return {
+        ok: false,
+        status: res.status,
+        code: typeof json?.code === 'string' ? json.code : undefined,
+        error:
+          typeof json?.error === 'string' && json.error.trim()
+            ? json.error.trim()
+            : 'No pudimos cargar las pausas corporativas.',
+      };
+    }
+
+    return {
+      ok: true,
+      pauses: normalizePausesPayload(json.pauses),
+      tableReady: json.tableReady !== false,
+    };
+  } catch {
+    return {
+      ok: false,
+      status: 0,
+      error: 'No pudimos conectar con el servidor.',
+    };
+  }
+}
+
+export async function savePanelCorporatePausesRequest(input: {
+  gateToken: string;
+  vaultToken: string;
+  pauseStorage: boolean;
+  pauseUrl: boolean;
+  storageResumeAt: string | null;
+  urlResumeAt: string | null;
+}): Promise<PanelCorporatePausesSaveResult> {
+  const token = await getAccessToken();
+  if (!token || !input.gateToken) {
+    return {
+      ok: false,
+      status: 401,
+      code: 'GATE_EXPIRED',
+      error: 'Sesión expirada.',
+    };
+  }
+  if (!input.vaultToken) {
+    return {
+      ok: false,
+      status: 401,
+      code: 'VAULT_EXPIRED',
+      error: 'La verificación de 15 dígitos expiró.',
+    };
+  }
+
+  try {
+    const res = await fetch(resolveApiUrl('/api/account/panel-gate/pauses'), {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'X-Panel-Gate-Token': input.gateToken,
+        'X-Panel-Vault-Token': input.vaultToken,
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      body: JSON.stringify({
+        pauseStorage: input.pauseStorage,
+        pauseUrl: input.pauseUrl,
+        storageResumeAt: input.storageResumeAt,
+        urlResumeAt: input.urlResumeAt,
+      }),
+      cache: 'no-store',
+    });
+
+    const json = (await res.json().catch(() => null)) as Record<
+      string,
+      unknown
+    > | null;
+
+    if (!res.ok || !json || json.ok !== true) {
+      return {
+        ok: false,
+        status: res.status,
+        code: typeof json?.code === 'string' ? json.code : undefined,
+        error:
+          typeof json?.error === 'string' && json.error.trim()
+            ? json.error.trim()
+            : 'No pudimos guardar las pausas corporativas.',
+      };
+    }
+
+    return {
+      ok: true,
+      pauses: normalizePausesPayload(json.pauses),
+    };
+  } catch {
+    return {
+      ok: false,
+      status: 0,
+      error: 'No pudimos conectar con el servidor.',
+    };
+  }
+}

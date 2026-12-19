@@ -195,6 +195,13 @@ import {
 } from './lib/accountActionsClient';
 import { AccountModerationScreen } from './components/AccountModerationScreen';
 import {
+  buildCorporatePauseNotice,
+  buildSinglePauseError,
+  DEFAULT_CORPORATE_PAUSES,
+  resolveEffectiveCorporatePauses,
+  type CorporatePausesState,
+} from '../lib/corporatePausesShared';
+import {
   clearAccountCreatedInBrowser,
   hasCreatedAccountInBrowser,
   markAccountCreatedInBrowser,
@@ -297,6 +304,10 @@ export default function App() {
   const [hasSearched, setHasSearched] = useState(false);
   const [isExtracting, setIsExtracting] = useState(false);
   const [extractError, setExtractError] = useState<string | null>(null);
+  const [corporatePauses, setCorporatePauses] = useState<CorporatePausesState>(
+    DEFAULT_CORPORATE_PAUSES,
+  );
+  const [pauseClockMs, setPauseClockMs] = useState<number>(() => Date.now());
   const [activeBgImage, setActiveBgImage] = useState<CatalogImageItem | null>(null);
   const [hasAnimatedFirstBg, setHasAnimatedFirstBg] = useState(false);
   const [shouldAnimateBgEntry, setShouldAnimateBgEntry] = useState(false);
@@ -1120,18 +1131,47 @@ export default function App() {
 
   useEffect(() => {
     let active = true;
+    const applyPauses = (raw: unknown) => {
+      if (!active || !raw || typeof raw !== 'object') return;
+      const obj = raw as Record<string, unknown>;
+      setCorporatePauses({
+        pauseStorage: obj.pauseStorage === true,
+        pauseUrl: obj.pauseUrl === true,
+        storageResumeAt:
+          typeof obj.storageResumeAt === 'string' && obj.storageResumeAt.trim()
+            ? obj.storageResumeAt.trim()
+            : null,
+        urlResumeAt:
+          typeof obj.urlResumeAt === 'string' && obj.urlResumeAt.trim()
+            ? obj.urlResumeAt.trim()
+            : null,
+        updatedAt:
+          typeof obj.updatedAt === 'string' && obj.updatedAt.trim()
+            ? obj.updatedAt.trim()
+            : null,
+      });
+      setPauseClockMs(Date.now());
+    };
     void (async () => {
       if (authUser) {
         setGuestIpBlocked(false);
         setExtractError(null);
         const token = await getSupabaseAccessToken();
         if (token && active) {
-          await fetch(resolveApiUrl('/api/extract'), {
-            method: 'GET',
-            credentials: 'include',
-            headers: { Authorization: `Bearer ${token}` },
-            cache: 'no-store',
-          }).catch(() => {});
+          try {
+            const res = await fetch(resolveApiUrl('/api/extract'), {
+              method: 'GET',
+              credentials: 'include',
+              headers: { Authorization: `Bearer ${token}` },
+              cache: 'no-store',
+            });
+            const data = (await res.json().catch(() => ({}))) as {
+              pauses?: unknown;
+            };
+            applyPauses(data.pauses);
+          } catch {
+            // Ignore initial status check errors
+          }
         }
         return;
       }
@@ -1144,10 +1184,12 @@ export default function App() {
         });
         const data = (await res.json().catch(() => ({}))) as {
           ipBlocked?: boolean;
+          pauses?: unknown;
         };
         if (active && data.ipBlocked) {
           setGuestIpBlocked(true);
         }
+        applyPauses(data.pauses);
       } catch {
         // Ignore initial status check errors
       }
@@ -1157,6 +1199,25 @@ export default function App() {
       active = false;
     };
   }, [authUser]);
+
+  // Only run a timer while a scheduled auto-resume timestamp is active.
+  useEffect(() => {
+    if (!corporatePauses.storageResumeAt && !corporatePauses.urlResumeAt) {
+      return;
+    }
+    const id = window.setInterval(() => {
+      setPauseClockMs(Date.now());
+    }, 15_000);
+    return () => window.clearInterval(id);
+  }, [corporatePauses.storageResumeAt, corporatePauses.urlResumeAt]);
+
+  const effectiveCorporatePauses = resolveEffectiveCorporatePauses(
+    corporatePauses,
+    pauseClockMs,
+  );
+  const corporatePauseNotice = buildCorporatePauseNotice(
+    effectiveCorporatePauses,
+  );
 
   useEffect(() => {
     orgServicesRef.current = orgServices;
@@ -5183,6 +5244,11 @@ export default function App() {
       return;
     }
 
+    if (effectiveCorporatePauses.pauseUrl) {
+      setExtractError(null);
+      return;
+    }
+
     const currentUser = authUserRef.current;
     if (!currentUser && guestIpBlocked) {
       setExtractError(t.app.guestIpBlockedError);
@@ -5266,8 +5332,22 @@ export default function App() {
         extractLimit?: number;
         ipBlocked?: boolean;
         policyBlocked?: boolean;
+        servicePaused?: boolean;
+        resumeAt?: string | null;
         error?: string;
       };
+
+      if (response.status === 503 && data.servicePaused) {
+        setCorporatePauses((prev) => ({
+          ...prev,
+          pauseUrl: true,
+          urlResumeAt:
+            typeof data.resumeAt === 'string' ? data.resumeAt : prev.urlResumeAt,
+        }));
+        setPauseClockMs(Date.now());
+        setExtractError(null);
+        return;
+      }
 
       if (response.status === 403 && data.policyBlocked) {
         setUrl('');
@@ -5787,8 +5867,15 @@ export default function App() {
             }
             if (
               err instanceof PresignUploadRequestError &&
-              (err.quotaExceeded || err.statusCode === 401 || err.statusCode === 400)
+              (err.servicePaused ||
+                err.quotaExceeded ||
+                err.statusCode === 401 ||
+                err.statusCode === 400)
             ) {
+              if (err.servicePaused) {
+                setCorporatePauses((prev) => ({ ...prev, pauseStorage: true }));
+                setPauseClockMs(Date.now());
+              }
               setBatchNotice(err.message);
               setUploadStatuses(
                 Object.fromEntries(items.map((item) => [item.id, 'error' as const])),
@@ -6087,6 +6174,11 @@ export default function App() {
     const fileList = event.target.files;
     if (!authUserRef.current) {
       event.target.value = '';
+      return;
+    }
+    if (effectiveCorporatePauses.pauseStorage) {
+      event.target.value = '';
+      setExtractError(buildSinglePauseError('storage'));
       return;
     }
     if (!fileList || fileList.length === 0) return;
@@ -6961,6 +7053,15 @@ export default function App() {
                 >
                   {t.app.guestIpBlockedError}
                 </p>
+              ) : corporatePauseNotice ? (
+                <div
+                  role="status"
+                  className="mt-2 px-3.5 py-2 rounded-2xl border border-amber-200/85 bg-amber-50/90 lg:border-amber-300/50 lg:bg-amber-950/75 lg:backdrop-blur-md text-center"
+                >
+                  <p className="text-[11.5px] sm:text-xs font-medium leading-snug text-amber-800 lg:text-amber-100">
+                    {corporatePauseNotice}
+                  </p>
+                </div>
               ) : extractError ? (
                 <p
                   role="alert"
@@ -8009,6 +8110,10 @@ export default function App() {
             open={isAdminPanelOpen}
             userEmail={authUser.email || ''}
             onClose={() => setIsAdminPanelOpen(false)}
+            onPausesChanged={(next) => {
+              setCorporatePauses(next);
+              setPauseClockMs(Date.now());
+            }}
           />
         </Suspense>
       )}

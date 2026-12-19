@@ -1,5 +1,9 @@
 import type { ServerResponse } from 'node:http';
 import { isBlockedPolicyDomain } from '../lib/blockedDomains.ts';
+import {
+  buildSinglePauseError,
+  getCorporatePauses,
+} from '../lib/corporatePauses.ts';
 import { sanitizePublicErrorMessage } from '../lib/errorSanitizer.ts';
 import { extractImagesFromUrl } from '../lib/extractor.ts';
 import { ResourceBusyError } from '../lib/resourceLimiter.ts';
@@ -47,7 +51,10 @@ export default async function handler(req: VercelLikeRequest, res: VercelLikeRes
   res.setHeader('X-Content-Type-Options', 'nosniff');
 
   if (req.method === 'GET') {
-    const authUser = await verifySupabaseBearerUser(req.headers);
+    const [authUser, pauses] = await Promise.all([
+      verifySupabaseBearerUser(req.headers),
+      getCorporatePauses(),
+    ]);
     const status = inspectGuestExtractStatus(
       req.headers,
       req.socket?.remoteAddress,
@@ -59,6 +66,7 @@ export default async function handler(req: VercelLikeRequest, res: VercelLikeRes
     return sendJson(res, 200, {
       ipBlocked: status.ipBlocked,
       attemptsUsed: status.attemptsUsed,
+      pauses,
     });
   }
 
@@ -68,6 +76,15 @@ export default async function handler(req: VercelLikeRequest, res: VercelLikeRes
   }
 
   try {
+    const pauses = await getCorporatePauses();
+    if (pauses.pauseUrl) {
+      return sendJson(res, 503, {
+        servicePaused: true,
+        pauseKind: 'url',
+        resumeAt: pauses.urlResumeAt,
+        error: buildSinglePauseError('url'),
+      });
+    }
     let body: Record<string, unknown>;
     try {
       body = await readBoundedJsonRequestBody(req, 128 * 1024);

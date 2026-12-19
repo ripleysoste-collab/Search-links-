@@ -38,11 +38,13 @@ import { AdminProcessedAccountsPanel } from './AdminProcessedAccountsPanel';
 import { AdminRefundsPanel } from './AdminRefundsPanel';
 import { AdminUsersPanel } from './AdminUsersPanel';
 import { SearchLinkLogo } from './SearchLinkLogo';
+import type { CorporatePausesState } from '../../lib/corporatePausesShared';
 
 interface AdminPanelGateViewProps {
   open: boolean;
   userEmail: string;
   onClose: () => void;
+  onPausesChanged?: (pauses: CorporatePausesState) => void;
 }
 
 const VAULT_KEY_LENGTH = 15;
@@ -64,6 +66,7 @@ export function AdminPanelGateView({
   open,
   userEmail,
   onClose,
+  onPausesChanged,
 }: AdminPanelGateViewProps) {
   // Both session tokens live strictly in memory (never storage, cookies, or URL).
   const [gateToken, setGateToken] = useState<string | null>(null);
@@ -833,8 +836,25 @@ export function AdminPanelGateView({
                 />
               )}
 
-              {activeSection === 'pauses' && (
+              {activeSection === 'pauses' && gateToken && vaultToken && (
                 <AdminCorporatePausesPanel
+                  gateToken={gateToken}
+                  vaultToken={vaultToken}
+                  onPausesChanged={onPausesChanged}
+                  onSessionExpired={(kind, errMsg) => {
+                    if (kind === 'gate') {
+                      clearAllSessions();
+                      setFormError(errMsg);
+                      void loadGateStatus();
+                    } else {
+                      setVaultToken(null);
+                      setVaultExpiresAtMs(0);
+                      setVaultKey('');
+                      resetUsersState();
+                      setVaultError(errMsg);
+                      if (gateToken) void loadVaultStatus(gateToken);
+                    }
+                  }}
                   onBack={() => setActiveSection('none')}
                 />
               )}

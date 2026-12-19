@@ -162,16 +162,22 @@ import {
 } from './lib/syncSecret.ts';
 import {
   applyPanelModerationAction,
+  getPanelCorporatePauses,
   getPanelGateStatus,
   getPanelUserDetail,
   getPanelVaultStatus,
   listPanelUsers,
   lockPanelGateSession,
+  savePanelCorporatePauses,
   unlockPanelGate,
   unlockPanelVault,
   verifyPanelGateSession,
 } from './lib/panelGate.ts';
 import { getAccountModerationForUser } from './lib/accountModeration.ts';
+import {
+  buildSinglePauseError,
+  getCorporatePauses,
+} from './lib/corporatePauses.ts';
 import { verifyAndParseResendWebhook } from './lib/resendEmail.ts';
 import {
   buildClearTurnstileCookieHeader,
@@ -723,7 +729,10 @@ async function startServer() {
 
   app.get('/api/extract', async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
-    const authUser = await verifySupabaseBearerUser(req.headers);
+    const [authUser, pauses] = await Promise.all([
+      verifySupabaseBearerUser(req.headers),
+      getCorporatePauses(),
+    ]);
     const status = inspectGuestExtractStatus(
       req.headers,
       req.socket?.remoteAddress,
@@ -735,12 +744,22 @@ async function startServer() {
     return res.json({
       ipBlocked: status.ipBlocked,
       attemptsUsed: status.attemptsUsed,
+      pauses,
     });
   });
 
   app.post('/api/extract', async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     try {
+      const pauses = await getCorporatePauses();
+      if (pauses.pauseUrl) {
+        return res.status(503).json({
+          servicePaused: true,
+          pauseKind: 'url',
+          resumeAt: pauses.urlResumeAt,
+          error: buildSinglePauseError('url'),
+        });
+      }
       const rawUrl = typeof req.body?.url === 'string' ? req.body.url.trim() : '';
       if (!rawUrl || rawUrl.length > 2048 || /[\s\u0000-\u001f\u007f]/.test(rawUrl)) {
         return res.status(400).json({
@@ -1159,6 +1178,17 @@ async function startServer() {
               ? 'org-logos'
               : 'catalog';
         const folder = purpose === 'org-logos' ? 'org-logos' : 'catalog';
+        if (folder === 'catalog') {
+          const pauses = await getCorporatePauses();
+          if (pauses.pauseStorage) {
+            return res.status(503).json({
+              servicePaused: true,
+              pauseKind: 'storage',
+              resumeAt: pauses.storageResumeAt,
+              error: buildSinglePauseError('storage'),
+            });
+          }
+        }
         const rawItems = Array.isArray(body.items) ? body.items : [];
         if (rawItems.length === 0) {
           return res.status(400).json({
@@ -1383,6 +1413,17 @@ async function startServer() {
                 : undefined;
 
         const folder = sanitizeUploadFolderPrefix(rawFolder);
+        if (folder === 'catalog') {
+          const pauses = await getCorporatePauses();
+          if (pauses.pauseStorage) {
+            return res.status(503).json({
+              servicePaused: true,
+              pauseKind: 'storage',
+              resumeAt: pauses.storageResumeAt,
+              error: buildSinglePauseError('storage'),
+            });
+          }
+        }
         const planTier = resolveUserPlanTier(authUser.email, authUser.appMetadata);
         const isAdminAccount = isAdminTestEmail(authUser.email);
         if (folder === 'catalog' && !isAdminAccount) {
@@ -2628,6 +2669,30 @@ async function startServer() {
       email: body.email,
       action: body.action,
       reasonCode: body.reasonCode,
+    });
+    return res.status(result.ok ? 200 : result.status).json(result);
+  });
+
+  app.get('/api/account/panel-gate/pauses', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    const result = await getPanelCorporatePauses({ headers: req.headers });
+    return res.status(result.ok ? 200 : result.status).json(result);
+  });
+
+  app.post('/api/account/panel-gate/pauses', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    const body =
+      req.body && typeof req.body === 'object' && !Array.isArray(req.body)
+        ? (req.body as Record<string, unknown>)
+        : {};
+    const result = await savePanelCorporatePauses({
+      headers: req.headers,
+      pauseStorage: body.pauseStorage,
+      pauseUrl: body.pauseUrl,
+      storageResumeAt: body.storageResumeAt,
+      urlResumeAt: body.urlResumeAt,
     });
     return res.status(result.ok ? 200 : result.status).json(result);
   });

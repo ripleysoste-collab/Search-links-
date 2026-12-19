@@ -18,6 +18,11 @@ import {
 } from './accountModeration.ts';
 import { getModerationReasonByCode } from './moderationReasons.ts';
 import { sendModerationNoticeEmail } from './resendEmail.ts';
+import {
+  readCorporatePausesForAdmin,
+  saveCorporatePauses,
+  type CorporatePausesState,
+} from './corporatePauses.ts';
 import { getSupabaseAdminClient } from './supabaseServer.ts';
 
 const MAX_FAILED_ATTEMPTS = 5;
@@ -1356,3 +1361,90 @@ export async function getPanelUserDetail(input: {
     };
   }
 }
+
+export async function getPanelCorporatePauses(input: {
+  headers: IncomingHttpHeaders;
+}): Promise<
+  PanelGateApiResult<{ pauses: CorporatePausesState; tableReady: boolean }>
+> {
+  const now = Date.now();
+  pruneExpiredMaps(now);
+
+  const authUser = await verifySupabaseBearerUser(input.headers);
+  if (!authUser) {
+    return { ok: false, status: 401, error: 'Inicia sesión para continuar.' };
+  }
+  if (!isPanelAdminEmail(authUser.email)) {
+    return { ok: false, status: 403, error: 'Acceso no autorizado.' };
+  }
+
+  const gateToken = extractGateTokenHeader(input.headers);
+  if (!verifyGateToken(gateToken, authUser.userId, now)) {
+    return {
+      ok: false,
+      status: 401,
+      code: 'GATE_EXPIRED',
+      error: 'La verificación inicial expiró.',
+    };
+  }
+
+  const vaultToken = extractVaultTokenHeader(input.headers);
+  if (!verifyGateToken(vaultToken, authUser.userId, now)) {
+    return {
+      ok: false,
+      status: 401,
+      code: 'VAULT_EXPIRED',
+      error: 'La verificación de 15 dígitos expiró.',
+    };
+  }
+
+  return readCorporatePausesForAdmin();
+}
+
+export async function savePanelCorporatePauses(input: {
+  headers: IncomingHttpHeaders;
+  pauseStorage: unknown;
+  pauseUrl: unknown;
+  storageResumeAt?: unknown;
+  urlResumeAt?: unknown;
+}): Promise<PanelGateApiResult<{ pauses: CorporatePausesState }>> {
+  const now = Date.now();
+  pruneExpiredMaps(now);
+
+  const authUser = await verifySupabaseBearerUser(input.headers);
+  if (!authUser) {
+    return { ok: false, status: 401, error: 'Inicia sesión para continuar.' };
+  }
+  if (!isPanelAdminEmail(authUser.email)) {
+    return { ok: false, status: 403, error: 'Acceso no autorizado.' };
+  }
+
+  const gateToken = extractGateTokenHeader(input.headers);
+  if (!verifyGateToken(gateToken, authUser.userId, now)) {
+    return {
+      ok: false,
+      status: 401,
+      code: 'GATE_EXPIRED',
+      error: 'La verificación inicial expiró.',
+    };
+  }
+
+  const vaultToken = extractVaultTokenHeader(input.headers);
+  if (!verifyGateToken(vaultToken, authUser.userId, now)) {
+    return {
+      ok: false,
+      status: 401,
+      code: 'VAULT_EXPIRED',
+      error: 'La verificación de 15 dígitos expiró.',
+    };
+  }
+
+  return saveCorporatePauses({
+    pauseStorage: input.pauseStorage,
+    pauseUrl: input.pauseUrl,
+    storageResumeAt: input.storageResumeAt,
+    urlResumeAt: input.urlResumeAt,
+    adminEmail: authUser.email,
+  });
+}
+

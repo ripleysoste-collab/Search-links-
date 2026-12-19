@@ -475,7 +475,14 @@ export function ServiceEditView({
         ],
         'edit',
       ).catch((presignErr) => {
-        if (presignErr && typeof presignErr === 'object' && 'quotaExceeded' in presignErr && (presignErr as { quotaExceeded?: boolean }).quotaExceeded) {
+        if (
+          presignErr &&
+          typeof presignErr === 'object' &&
+          (('quotaExceeded' in presignErr &&
+            (presignErr as { quotaExceeded?: boolean }).quotaExceeded) ||
+            ('servicePaused' in presignErr &&
+              (presignErr as { servicePaused?: boolean }).servicePaused))
+        ) {
           throw presignErr;
         }
         return {} as Record<string, never>;

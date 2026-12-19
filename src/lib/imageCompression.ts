@@ -310,6 +310,7 @@ function toAbsoluteMediaUrl(rawUrl: string): string {
 
 export class PresignUploadRequestError extends Error {
   quotaExceeded?: boolean;
+  servicePaused?: boolean;
   editLimitReached?: boolean;
   period?: 'day' | 'month';
   used?: number;
@@ -321,6 +322,7 @@ export class PresignUploadRequestError extends Error {
     statusCode: number,
     meta?: {
       quotaExceeded?: boolean;
+      servicePaused?: boolean;
       editLimitReached?: boolean;
       period?: 'day' | 'month';
       used?: number;
@@ -330,6 +332,7 @@ export class PresignUploadRequestError extends Error {
     super(message);
     this.statusCode = statusCode;
     this.quotaExceeded = meta?.quotaExceeded;
+    this.servicePaused = meta?.servicePaused;
     this.editLimitReached = meta?.editLimitReached;
     this.period = meta?.period;
     this.used = meta?.used;
@@ -367,6 +370,7 @@ export async function presignBrowserR2Uploads(
     uploads?: PresignedBrowserUploadTarget[];
     error?: string;
     quotaExceeded?: boolean;
+    servicePaused?: boolean;
     editLimitReached?: boolean;
     period?: 'day' | 'month';
     used?: number;
@@ -380,6 +384,7 @@ export async function presignBrowserR2Uploads(
       response.status,
       {
         quotaExceeded: payload.quotaExceeded || response.status === 429,
+        servicePaused: payload.servicePaused || response.status === 503,
         editLimitReached: payload.editLimitReached,
         period: payload.period,
         used: payload.used,
