@@ -118,6 +118,9 @@ const server = http.createServer(async (req, res) => {
       services_count: status.servicesCount,
       products_count: status.productsCount,
       last_synced_at: status.lastSyncedAt,
+      last_sync_source: status.lastSyncSource,
+      last_recovery_error: status.lastRecoveryError,
+      last_recovery_status: status.lastRecoveryStatus,
     });
   }
 
@@ -263,9 +266,12 @@ export async function loadStore() {
 }
 
 const RETRY_COOLDOWN_MS = 60_000;
-const RECOVERY_TIMEOUT_MS = 15_000;
+const RECOVERY_TIMEOUT_MS = 25_000;
 let inFlightRecovery = null;
 let lastRecoveryAttemptAt = 0;
+let lastRecoveryError = null;
+let lastRecoveryStatus = null;
+let lastSyncSource = null;
 
 export function getStoreStatus() {
   const productsCount = state.servicios.reduce(
@@ -276,6 +282,9 @@ export function getStoreStatus() {
     servicesCount: state.servicios.length,
     productsCount,
     lastSyncedAt: state.lastSyncedAt,
+    lastSyncSource,
+    lastRecoveryError,
+    lastRecoveryStatus,
   };
 }
 
@@ -334,13 +343,16 @@ export async function recoverCatalogFromApi({ apiBaseUrl, syncSecret, force = fa
 
       const payload = await response.json().catch(() => null);
       if (!response.ok || !payload || payload.ok !== true || !Array.isArray(payload.servicios)) {
+        const errMsg =
+          (payload && typeof payload.error === 'string' && payload.error.trim()) ||
+          \`Recovery endpoint returned HTTP \${response.status}\`;
+        lastRecoveryError = errMsg;
+        lastRecoveryStatus = response.status;
         return {
           ok: false,
           skipped: false,
           status: response.status,
-          error:
-            (payload && typeof payload.error === 'string' && payload.error.trim()) ||
-            \`Recovery endpoint returned HTTP \${response.status}\`,
+          error: errMsg,
         };
       }
 
@@ -351,13 +363,19 @@ export async function recoverCatalogFromApi({ apiBaseUrl, syncSecret, force = fa
         servicios: payload.servicios,
         synced_at: payload.synced_at || new Date().toISOString(),
       });
+      lastSyncSource = 'pull';
+      lastRecoveryError = null;
+      lastRecoveryStatus = 200;
 
       return { ok: true, recovered: true, ...summary };
     } catch (err) {
+      const errMsg = err instanceof Error ? err.message : 'Unable to reach recovery API.';
+      lastRecoveryError = errMsg;
+      lastRecoveryStatus = 0;
       return {
         ok: false,
         skipped: false,
-        error: err instanceof Error ? err.message : 'Unable to reach recovery API.',
+        error: errMsg,
       };
     } finally {
       inFlightRecovery = null;
@@ -400,6 +418,9 @@ export async function applyWebhookSync(payload) {
   }
 
   state.lastSyncedAt = String(payload.synced_at || new Date().toISOString());
+  if (!lastSyncSource) {
+    lastSyncSource = 'webhook';
+  }
   await persistStore();
 
   const totalProducts = state.servicios.reduce(

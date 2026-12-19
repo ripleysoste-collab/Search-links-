@@ -70,6 +70,7 @@ import {
   downloadQuickServerZip,
 } from '../lib/quickServerTemplate';
 import { fetchAccountSyncSecret } from '../lib/syncSecretClient';
+import { getApiBaseUrl } from '../lib/apiConfig';
 import {
   buildQuickSecuritySchemaJson,
   buildSchemaInputFromService,
@@ -439,7 +440,9 @@ export function MobileAccountMenu({
   const quickServerTemplateOptions = useMemo(
     () => ({
       syncSecretKey: quickSyncSecretKey || undefined,
-      apiBaseUrl: typeof window !== 'undefined' ? window.location.origin : undefined,
+      apiBaseUrl:
+        getApiBaseUrl() ||
+        (typeof window !== 'undefined' ? window.location.origin : undefined),
     }),
     [quickSyncSecretKey],
   );

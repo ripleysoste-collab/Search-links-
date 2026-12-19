@@ -15,6 +15,7 @@ import {
   type QuickServerFileLang,
 } from '../lib/quickServerTemplate';
 import { fetchAccountSyncSecret } from '../lib/syncSecretClient';
+import { getApiBaseUrl } from '../lib/apiConfig';
 import { LIGHT_TOKEN_CLASSES, tokenizeJsonLine } from './MobileJsonEditorModal';
 import { useI18n } from '../lib/i18n';
 
@@ -217,7 +218,7 @@ export function QuickServerCodeViewer({
   }, []);
 
   const apiBaseUrl =
-    typeof window !== 'undefined' ? window.location.origin : '';
+    getApiBaseUrl() || (typeof window !== 'undefined' ? window.location.origin : '');
 
   const templateOptions = useMemo(
     () => ({

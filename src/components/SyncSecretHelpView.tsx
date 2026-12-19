@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Check, Copy } from 'lucide-react';
 import { useI18n } from '../lib/i18n';
+import { getApiBaseUrl } from '../lib/apiConfig';
 
 interface SyncSecretHelpViewProps {
   variant: 'desktop' | 'mobile';
@@ -11,6 +12,8 @@ export function SyncSecretHelpView({ variant }: SyncSecretHelpViewProps) {
   const [copiedSnippet, setCopiedSnippet] = useState(false);
 
   const origin = useMemo(() => {
+    const apiBase = getApiBaseUrl();
+    if (apiBase) return apiBase;
     if (typeof window !== 'undefined' && window.location.origin) {
       return window.location.origin;
     }
