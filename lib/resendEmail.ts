@@ -55,15 +55,54 @@ function formatUtcDateTime(iso: string): string {
 
 export interface SendModerationEmailInput {
   toEmail: string;
-  kind: 'review' | 'block';
+  kind: 'review' | 'restored' | 'block';
   occurredAtIso: string;
-  reason: ModerationReasonDefinition;
+  reason?: ModerationReasonDefinition | null;
+  afterReview?: boolean;
 }
 
 export interface SendModerationEmailResult {
   sent: boolean;
   emailId?: string;
   error?: string;
+}
+
+function wrapEmailShell(subject: string, innerHtml: string): string {
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>${escapeHtml(subject)}</title>
+</head>
+<body style="margin:0;padding:0;background-color:#f8fafc;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#0f172a;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#f8fafc;padding:32px 16px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background-color:#ffffff;border:1px solid #e2e8f0;border-radius:16px;overflow:hidden;">
+          <tr>
+            <td align="center" style="padding:36px 32px 20px 32px;">
+              <img src="${BRAND_LOGO_URL}" alt="BotVex API" width="44" height="44" style="display:block;border:0;border-radius:10px;" />
+              <p style="margin:12px 0 0 0;font-size:13px;font-weight:600;letter-spacing:0.01em;color:#475569;">
+                Search Link Corp &middot; BotVex API
+              </p>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:0 32px 36px 32px;">
+              ${innerHtml}
+              <hr style="border:0;border-top:1px solid #f1f5f9;margin:20px 0;" />
+              <p style="margin:0;font-size:12.5px;line-height:1.5;color:#94a3b8;text-align:center;">
+                Sent on behalf of Search Link Corp &middot; Parent company of BotVex API
+              </p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
 }
 
 function buildReviewEmail(input: SendModerationEmailInput): {
@@ -74,8 +113,12 @@ function buildReviewEmail(input: SendModerationEmailInput): {
   const safeEmail = escapeHtml(input.toEmail);
   const formattedDate = formatUtcDateTime(input.occurredAtIso);
   const safeDate = escapeHtml(formattedDate);
-  const safeTitle = escapeHtml(input.reason.titleEn);
-  const safeExplanation = escapeHtml(input.reason.explanationEn);
+  const titleEn = input.reason?.titleEn || 'Policy Compliance Review';
+  const explanationEn =
+    input.reason?.explanationEn ||
+    'Your account has been placed under temporary review by our compliance team to verify adherence to our Terms and Conditions and Content Policies.';
+  const safeTitle = escapeHtml(titleEn);
+  const safeExplanation = escapeHtml(explanationEn);
   const appealHref = `mailto:${APPEALS_EMAIL}?subject=${encodeURIComponent(
     `Appeal - Account Review (${input.toEmail})`,
   )}`;
@@ -92,8 +135,8 @@ function buildReviewEmail(input: SendModerationEmailInput): {
     '',
     'This message is issued by Search Link Corp, parent company of BotVex API. We are writing to formally notify you that your BotVex API account has been placed under temporary review and all access to platform interfaces, tools, and services is currently suspended while our compliance team examines your case.',
     '',
-    `POLICY REASON: ${input.reason.titleEn}`,
-    input.reason.explanationEn,
+    `POLICY REASON: ${titleEn}`,
+    explanationEn,
     '',
     'HOW TO SUBMIT AN APPEAL',
     `If you believe this review was initiated in error or wish to provide supporting documentation, licenses, or context, you may submit a formal appeal exclusively by emailing ${APPEALS_EMAIL} from this account address or via your email provider. Please include your registered email address and any relevant verification evidence in your message.`,
@@ -105,91 +148,115 @@ function buildReviewEmail(input: SendModerationEmailInput): {
     'Search Link Corp — Trust & Safety',
   ].join('\n');
 
-  const html = `<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>${escapeHtml(subject)}</title>
-</head>
-<body style="margin:0;padding:0;background-color:#f8fafc;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#0f172a;">
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#f8fafc;padding:32px 16px;">
-    <tr>
-      <td align="center">
-        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background-color:#ffffff;border:1px solid #e2e8f0;border-radius:16px;overflow:hidden;">
-          <tr>
-            <td align="center" style="padding:36px 32px 20px 32px;">
-              <img src="${BRAND_LOGO_URL}" alt="BotVex API" width="44" height="44" style="display:block;border:0;border-radius:10px;" />
-              <p style="margin:12px 0 0 0;font-size:13px;font-weight:600;letter-spacing:0.01em;color:#475569;">
-                Search Link Corp &middot; BotVex API
-              </p>
-            </td>
-          </tr>
-          <tr>
-            <td style="padding:0 32px 36px 32px;">
-              <h1 style="margin:0 0 18px 0;font-size:21px;line-height:1.3;font-weight:700;letter-spacing:-0.02em;color:#020617;text-align:center;">
-                Your account is under review
-              </h1>
+  const innerHtml = `
+    <h1 style="margin:0 0 18px 0;font-size:21px;line-height:1.3;font-weight:700;letter-spacing:-0.02em;color:#020617;text-align:center;">
+      Your account is under review
+    </h1>
+    <p style="margin:0 0 16px 0;font-size:14.5px;line-height:1.65;color:#334155;">
+      This notification is issued by <strong style="color:#0f172a;">Search Link Corp</strong>, parent company of BotVex API. We are writing to formally inform you that your account (<strong style="color:#0f172a;">${safeEmail}</strong>) has been placed under temporary review, and access to the platform and all associated services is currently suspended while our team evaluates your case.
+    </p>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:20px 0;background-color:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;">
+      <tr>
+        <td style="padding:16px 18px;">
+          <p style="margin:0 0 6px 0;font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:#64748b;">
+            Review started
+          </p>
+          <p style="margin:0 0 14px 0;font-size:14px;font-weight:600;color:#0f172a;">
+            ${safeDate}
+          </p>
+          <p style="margin:0 0 6px 0;font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:#64748b;">
+            Policy reason
+          </p>
+          <p style="margin:0 0 6px 0;font-size:14px;font-weight:600;color:#0f172a;">
+            ${safeTitle}
+          </p>
+          <p style="margin:0;font-size:13.5px;line-height:1.6;color:#475569;">
+            ${safeExplanation}
+          </p>
+        </td>
+      </tr>
+    </table>
+    <p style="margin:0 0 12px 0;font-size:14.5px;line-height:1.65;color:#334155;">
+      Because your account is currently restricted, platform pages are unavailable during this process. If you wish to submit an appeal, provide ownership documentation, or share relevant clarification, please write exclusively to <a href="${appealHref}" style="color:#2563eb;font-weight:600;text-decoration:none;">${APPEALS_EMAIL}</a> directly from your email provider or using the button below.
+    </p>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:22px 0;">
+      <tr>
+        <td align="center">
+          <a href="${appealHref}" style="display:inline-block;padding:11px 28px;background-color:#2563eb;color:#ffffff;font-size:14px;font-weight:600;text-decoration:none;border-radius:999px;">
+            Submit an appeal
+          </a>
+        </td>
+      </tr>
+    </table>
+    <p style="margin:0 0 6px 0;font-size:13.5px;line-height:1.6;color:#475569;">
+      <strong style="color:#0f172a;">Review timeframe:</strong> Appeals are handled manually by our Trust &amp; Safety team on an indefinite timeframe. There is no fixed or limited response window—depending on case complexity and review volume, a response may take one day, several days, or longer. Please refrain from sending duplicate requests while your case is evaluated.
+    </p>`;
 
-              <p style="margin:0 0 16px 0;font-size:14.5px;line-height:1.65;color:#334155;">
-                This notification is issued by <strong style="color:#0f172a;">Search Link Corp</strong>, parent company of BotVex API. We are writing to formally inform you that your account (<strong style="color:#0f172a;">${safeEmail}</strong>) has been placed under temporary review, and access to the platform and all associated services is currently suspended while our team evaluates your case.
-              </p>
+  return { subject, html: wrapEmailShell(subject, innerHtml), text };
+}
 
-              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:20px 0;background-color:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;">
-                <tr>
-                  <td style="padding:16px 18px;">
-                    <p style="margin:0 0 6px 0;font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:#64748b;">
-                      Review started
-                    </p>
-                    <p style="margin:0 0 14px 0;font-size:14px;font-weight:600;color:#0f172a;">
-                      ${safeDate}
-                    </p>
-                    <p style="margin:0 0 6px 0;font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:#64748b;">
-                      Policy reason
-                    </p>
-                    <p style="margin:0 0 6px 0;font-size:14px;font-weight:600;color:#0f172a;">
-                      ${safeTitle}
-                    </p>
-                    <p style="margin:0;font-size:13.5px;line-height:1.6;color:#475569;">
-                      ${safeExplanation}
-                    </p>
-                  </td>
-                </tr>
-              </table>
+function buildRestoredEmail(input: SendModerationEmailInput): {
+  subject: string;
+  html: string;
+  text: string;
+} {
+  const safeEmail = escapeHtml(input.toEmail);
+  const formattedDate = formatUtcDateTime(input.occurredAtIso);
+  const safeDate = escapeHtml(formattedDate);
 
-              <p style="margin:0 0 12px 0;font-size:14.5px;line-height:1.65;color:#334155;">
-                Because your account is currently restricted, platform pages are unavailable during this process. If you wish to submit an appeal, provide ownership documentation, or share relevant clarification, please write exclusively to <a href="${appealHref}" style="color:#2563eb;font-weight:600;text-decoration:none;">${APPEALS_EMAIL}</a> directly from your email provider or using the button below.
-              </p>
+  const subject = 'Review Complete: Your BotVex API Account Has Been Restored';
 
-              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:22px 0;">
-                <tr>
-                  <td align="center">
-                    <a href="${appealHref}" style="display:inline-block;padding:11px 28px;background-color:#2563eb;color:#ffffff;font-size:14px;font-weight:600;text-decoration:none;border-radius:999px;">
-                      Submit an appeal
-                    </a>
-                  </td>
-                </tr>
-              </table>
+  const text = [
+    'Search Link Corp — BotVex API',
+    '',
+    'REVIEW COMPLETE: ACCOUNT RESTORED',
+    '',
+    `Account: ${input.toEmail}`,
+    `Completed on: ${formattedDate}`,
+    '',
+    'This official notice is issued by Search Link Corp, parent company of BotVex API. We are pleased to inform you that the review of your account has been completed and your full access to the platform and all services has been restored.',
+    '',
+    'You may sign in again at any time to continue managing your organization, catalogs, and BotVex API endpoints normally. Please continue ensuring all submitted URLs, images, and metadata comply with our Terms and Conditions and Content Policies.',
+    '',
+    'Thank you for your patience during this review.',
+    '',
+    'Sincerely,',
+    'Search Link Corp — Trust & Safety',
+  ].join('\n');
 
-              <p style="margin:0 0 22px 0;font-size:13.5px;line-height:1.6;color:#475569;">
-                <strong style="color:#0f172a;">Review timeframe:</strong> Appeals are handled manually by our Trust &amp; Safety team on an indefinite timeframe. There is no fixed or limited response window—depending on case complexity and review volume, a response may take one day, several days, or longer. Please refrain from sending duplicate requests while your case is evaluated.
-              </p>
+  const innerHtml = `
+    <h1 style="margin:0 0 18px 0;font-size:21px;line-height:1.3;font-weight:700;letter-spacing:-0.02em;color:#020617;text-align:center;">
+      Your account has been restored
+    </h1>
+    <p style="margin:0 0 16px 0;font-size:14.5px;line-height:1.65;color:#334155;">
+      This notification is issued by <strong style="color:#0f172a;">Search Link Corp</strong>, parent company of BotVex API. Following completion of our review, we are pleased to confirm that your account (<strong style="color:#0f172a;">${safeEmail}</strong>) has been reinstated and full access to the platform has been restored.
+    </p>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:20px 0;background-color:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;">
+      <tr>
+        <td style="padding:16px 18px;">
+          <p style="margin:0 0 6px 0;font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:#64748b;">
+            Review completed
+          </p>
+          <p style="margin:0 0 12px 0;font-size:14px;font-weight:600;color:#0f172a;">
+            ${safeDate}
+          </p>
+          <p style="margin:0 0 6px 0;font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:#64748b;">
+            Account status
+          </p>
+          <p style="margin:0;font-size:14px;font-weight:600;color:#15803d;">
+            Active &amp; Restored
+          </p>
+        </td>
+      </tr>
+    </table>
+    <p style="margin:0 0 14px 0;font-size:14.5px;line-height:1.65;color:#334155;">
+      You may sign in again at any time to resume normal use of your organization, catalogs, and BotVex API endpoints. As a reminder, please ensure that all future submissions and integrations remain in full compliance with our Terms and Conditions and Content Policies.
+    </p>
+    <p style="margin:0;font-size:14px;line-height:1.6;color:#475569;">
+      Thank you for your patience and cooperation throughout the review process.
+    </p>`;
 
-              <hr style="border:0;border-top:1px solid #f1f5f9;margin:20px 0;" />
-
-              <p style="margin:0;font-size:12.5px;line-height:1.5;color:#94a3b8;text-align:center;">
-                Sent on behalf of Search Link Corp &middot; Parent company of BotVex API
-              </p>
-            </td>
-          </tr>
-        </table>
-      </td>
-    </tr>
-  </table>
-</body>
-</html>`;
-
-  return { subject, html, text };
+  return { subject, html: wrapEmailShell(subject, innerHtml), text };
 }
 
 function buildBlockEmail(input: SendModerationEmailInput): {
@@ -200,23 +267,39 @@ function buildBlockEmail(input: SendModerationEmailInput): {
   const safeEmail = escapeHtml(input.toEmail);
   const formattedDate = formatUtcDateTime(input.occurredAtIso);
   const safeDate = escapeHtml(formattedDate);
-  const safeTitle = escapeHtml(input.reason.titleEn);
-  const safeExplanation = escapeHtml(input.reason.explanationEn);
+  const titleEn = input.reason?.titleEn || 'Severe Policy Violation';
+  const explanationEn =
+    input.reason?.explanationEn ||
+    'Following a confirmed severe breach of our Content Policies and Terms and Conditions, your account has been permanently terminated.';
+  const safeTitle = escapeHtml(titleEn);
+  const safeExplanation = escapeHtml(explanationEn);
 
-  const subject = 'Notice of Permanent Account Termination — Search Link Corp';
+  const subject = input.afterReview
+    ? 'Review Decision: Permanent Account Termination — Search Link Corp'
+    : 'Notice of Permanent Account Termination — Search Link Corp';
+
+  const introText = input.afterReview
+    ? 'This official notice is issued by Search Link Corp, parent company of BotVex API. Our review of your account has been completed. Based on our findings, we have determined that a confirmed policy violation occurred, and your account and associated email address have been permanently blocked from all Search Link Corp and BotVex API services.'
+    : 'This official notice is issued by Search Link Corp, parent company of BotVex API. Following a confirmed policy enforcement decision, your account and associated email address have been permanently blocked from accessing all Search Link Corp and BotVex API services.';
+
+  const introHtml = input.afterReview
+    ? `This formal notice is issued by <strong style="color:#0f172a;">Search Link Corp</strong>, parent company of BotVex API. Our review of your account (<strong style="color:#0f172a;">${safeEmail}</strong>) has concluded. Based on our findings, a confirmed policy violation has been established, and your account and email address have been permanently blocked from all services operated by Search Link Corp.`
+    : `This formal notice is issued by <strong style="color:#0f172a;">Search Link Corp</strong>, parent company of BotVex API. Following a confirmed enforcement action, your account (<strong style="color:#0f172a;">${safeEmail}</strong>) and associated email address have been permanently blocked from all services operated by Search Link Corp.`;
 
   const text = [
     'Search Link Corp — BotVex API',
     '',
-    'PERMANENT ACCOUNT TERMINATION NOTICE',
+    input.afterReview
+      ? 'FINAL REVIEW DECISION: PERMANENT ACCOUNT TERMINATION'
+      : 'PERMANENT ACCOUNT TERMINATION NOTICE',
     '',
     `Account: ${input.toEmail}`,
     `Blocked on: ${formattedDate}`,
     '',
-    'This official notice is issued by Search Link Corp, parent company of BotVex API. Following a confirmed policy enforcement decision, your account and associated email address have been permanently blocked from accessing all Search Link Corp and BotVex API services.',
+    introText,
     '',
-    `CONFIRMED VIOLATION: ${input.reason.titleEn}`,
-    input.reason.explanationEn,
+    `CONFIRMED VIOLATION: ${titleEn}`,
+    explanationEn,
     '',
     'PERMANENT DATA REMOVAL',
     'In accordance with our enforcement policies, all services, API keys, catalog entries, database records, and media assets stored in Cloudflare R2 under this account have been permanently deleted and cannot be recovered.',
@@ -227,81 +310,42 @@ function buildBlockEmail(input: SendModerationEmailInput): {
     'Search Link Corp — Trust & Safety',
   ].join('\n');
 
-  const html = `<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>${escapeHtml(subject)}</title>
-</head>
-<body style="margin:0;padding:0;background-color:#f8fafc;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#0f172a;">
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#f8fafc;padding:32px 16px;">
-    <tr>
-      <td align="center">
-        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background-color:#ffffff;border:1px solid #e2e8f0;border-radius:16px;overflow:hidden;">
-          <tr>
-            <td align="center" style="padding:36px 32px 20px 32px;">
-              <img src="${BRAND_LOGO_URL}" alt="BotVex API" width="44" height="44" style="display:block;border:0;border-radius:10px;" />
-              <p style="margin:12px 0 0 0;font-size:13px;font-weight:600;letter-spacing:0.01em;color:#475569;">
-                Search Link Corp &middot; BotVex API
-              </p>
-            </td>
-          </tr>
-          <tr>
-            <td style="padding:0 32px 36px 32px;">
-              <h1 style="margin:0 0 18px 0;font-size:21px;line-height:1.3;font-weight:700;letter-spacing:-0.02em;color:#020617;text-align:center;">
-                Your account has been permanently blocked
-              </h1>
+  const innerHtml = `
+    <h1 style="margin:0 0 18px 0;font-size:21px;line-height:1.3;font-weight:700;letter-spacing:-0.02em;color:#020617;text-align:center;">
+      ${input.afterReview ? 'Final decision: account permanently blocked' : 'Your account has been permanently blocked'}
+    </h1>
+    <p style="margin:0 0 16px 0;font-size:14.5px;line-height:1.65;color:#334155;">
+      ${introHtml}
+    </p>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:20px 0;background-color:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;">
+      <tr>
+        <td style="padding:16px 18px;">
+          <p style="margin:0 0 6px 0;font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:#64748b;">
+            Termination date
+          </p>
+          <p style="margin:0 0 14px 0;font-size:14px;font-weight:600;color:#0f172a;">
+            ${safeDate}
+          </p>
+          <p style="margin:0 0 6px 0;font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:#64748b;">
+            Confirmed violation
+          </p>
+          <p style="margin:0 0 6px 0;font-size:14px;font-weight:600;color:#0f172a;">
+            ${safeTitle}
+          </p>
+          <p style="margin:0;font-size:13.5px;line-height:1.6;color:#475569;">
+            ${safeExplanation}
+          </p>
+        </td>
+      </tr>
+    </table>
+    <p style="margin:0 0 14px 0;font-size:14.5px;line-height:1.65;color:#334155;">
+      <strong style="color:#0f172a;">Permanent deletion of data:</strong> Every service, API key, database entry, catalog index, and file stored in Cloudflare R2 belonging to this account has been permanently erased and cannot be restored.
+    </p>
+    <p style="margin:0;font-size:14.5px;line-height:1.65;color:#334155;">
+      <strong style="color:#0f172a;">No appeals accepted:</strong> This termination is final and absolute. No appeals will be reviewed for permanently blocked accounts, and this email address cannot be reactivated or used to open a new account.
+    </p>`;
 
-              <p style="margin:0 0 16px 0;font-size:14.5px;line-height:1.65;color:#334155;">
-                This formal notice is issued by <strong style="color:#0f172a;">Search Link Corp</strong>, parent company of BotVex API. Following a confirmed enforcement action, your account (<strong style="color:#0f172a;">${safeEmail}</strong>) and associated email address have been permanently blocked from all services operated by Search Link Corp.
-              </p>
-
-              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:20px 0;background-color:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;">
-                <tr>
-                  <td style="padding:16px 18px;">
-                    <p style="margin:0 0 6px 0;font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:#64748b;">
-                      Termination date
-                    </p>
-                    <p style="margin:0 0 14px 0;font-size:14px;font-weight:600;color:#0f172a;">
-                      ${safeDate}
-                    </p>
-                    <p style="margin:0 0 6px 0;font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:#64748b;">
-                      Confirmed violation
-                    </p>
-                    <p style="margin:0 0 6px 0;font-size:14px;font-weight:600;color:#0f172a;">
-                      ${safeTitle}
-                    </p>
-                    <p style="margin:0;font-size:13.5px;line-height:1.6;color:#475569;">
-                      ${safeExplanation}
-                    </p>
-                  </td>
-                </tr>
-              </table>
-
-              <p style="margin:0 0 14px 0;font-size:14.5px;line-height:1.65;color:#334155;">
-                <strong style="color:#0f172a;">Permanent deletion of data:</strong> Every service, API key, database entry, catalog index, and file stored in Cloudflare R2 belonging to this account has been permanently erased and cannot be restored.
-              </p>
-
-              <p style="margin:0 0 22px 0;font-size:14.5px;line-height:1.65;color:#334155;">
-                <strong style="color:#0f172a;">No appeals accepted:</strong> This termination is final and absolute. No appeals will be reviewed for permanently blocked accounts, and this email address cannot be reactivated or used to open a new account.
-              </p>
-
-              <hr style="border:0;border-top:1px solid #f1f5f9;margin:20px 0;" />
-
-              <p style="margin:0;font-size:12.5px;line-height:1.5;color:#94a3b8;text-align:center;">
-                Sent on behalf of Search Link Corp &middot; Parent company of BotVex API
-              </p>
-            </td>
-          </tr>
-        </table>
-      </td>
-    </tr>
-  </table>
-</body>
-</html>`;
-
-  return { subject, html, text };
+  return { subject, html: wrapEmailShell(subject, innerHtml), text };
 }
 
 export async function sendModerationNoticeEmail(
@@ -313,7 +357,11 @@ export async function sendModerationNoticeEmail(
   }
 
   const message =
-    input.kind === 'block' ? buildBlockEmail(input) : buildReviewEmail(input);
+    input.kind === 'block'
+      ? buildBlockEmail(input)
+      : input.kind === 'restored'
+        ? buildRestoredEmail(input)
+        : buildReviewEmail(input);
 
   try {
     const response = await fetch(RESEND_API_ENDPOINT, {

@@ -6,10 +6,21 @@ import {
   type ClipboardEvent,
   type FormEvent,
 } from 'react';
-import { Eye, EyeOff, Loader2, Lock, ShieldAlert, Users, X } from 'lucide-react';
+import {
+  Eye,
+  EyeOff,
+  Loader2,
+  Lock,
+  PauseCircle,
+  RotateCcw,
+  ShieldAlert,
+  Users,
+  X,
+} from 'lucide-react';
 import {
   applyPanelModerationRequest,
   fetchPanelGateStatus,
+  fetchPanelUserDetailRequest,
   fetchPanelUsersRequest,
   fetchPanelVaultStatus,
   lockPanelGateRequest,
@@ -18,10 +29,13 @@ import {
   verifyPanelGateRequest,
   type PanelGateStatusData,
   type PanelModerationAction,
+  type PanelUserDetail,
   type PanelUserSummaryItem,
   type PanelVaultStatusData,
 } from '../lib/panelGateClient';
+import { AdminCorporatePausesPanel } from './AdminCorporatePausesPanel';
 import { AdminProcessedAccountsPanel } from './AdminProcessedAccountsPanel';
+import { AdminRefundsPanel } from './AdminRefundsPanel';
 import { AdminUsersPanel } from './AdminUsersPanel';
 import { SearchLinkLogo } from './SearchLinkLogo';
 
@@ -80,8 +94,10 @@ export function AdminPanelGateView({
   const vaultSubmittingRef = useRef(false);
   const vaultInputRef = useRef<HTMLInputElement>(null);
 
-  // Stage 3: Oficinas Administrativas — Cuentas procesadas & Ver usuarios
-  const [activeSection, setActiveSection] = useState<'none' | 'processed' | 'users'>('none');
+  // Stage 3: Oficinas Administrativas — Cuentas procesadas, Ver usuarios, Reembolsos & Pausas corporativas
+  const [activeSection, setActiveSection] = useState<
+    'none' | 'processed' | 'users' | 'refunds' | 'pauses'
+  >('none');
   const [users, setUsers] = useState<PanelUserSummaryItem[]>([]);
   const [usersPage, setUsersPage] = useState(1);
   const [usersPerPage, setUsersPerPage] = useState(15);
@@ -92,7 +108,18 @@ export function AdminPanelGateView({
   const [moderationBusyUserId, setModerationBusyUserId] = useState<string | null>(null);
   const [moderationActionError, setModerationActionError] = useState<string | null>(null);
   const [moderationActionNotice, setModerationActionNotice] = useState<string | null>(null);
+  const [selectedUserDetail, setSelectedUserDetail] = useState<PanelUserDetail | null>(null);
+  const [userDetailLoading, setUserDetailLoading] = useState(false);
+  const [userDetailError, setUserDetailError] = useState<string | null>(null);
   const usersRequestIdRef = useRef(0);
+  const detailRequestIdRef = useRef(0);
+
+  const resetUserDetailState = useCallback(() => {
+    detailRequestIdRef.current += 1;
+    setSelectedUserDetail(null);
+    setUserDetailLoading(false);
+    setUserDetailError(null);
+  }, []);
 
   const resetUsersState = useCallback(() => {
     usersRequestIdRef.current += 1;
@@ -107,7 +134,8 @@ export function AdminPanelGateView({
     setModerationBusyUserId(null);
     setModerationActionError(null);
     setModerationActionNotice(null);
-  }, []);
+    resetUserDetailState();
+  }, [resetUserDetailState]);
 
   const clearAllSessions = useCallback(() => {
     setGateToken(null);
@@ -405,6 +433,69 @@ export function AdminPanelGateView({
     void loadUsersPage(1);
   }, [loadUsersPage]);
 
+  const handleOpenRefunds = useCallback(() => {
+    setModerationActionError(null);
+    setModerationActionNotice(null);
+    setActiveSection('refunds');
+    void loadUsersPage(1);
+  }, [loadUsersPage]);
+
+  const handleOpenPauses = useCallback(() => {
+    setModerationActionError(null);
+    setModerationActionNotice(null);
+    resetUserDetailState();
+    setActiveSection('pauses');
+  }, [resetUserDetailState]);
+
+  const loadUserDetail = useCallback(
+    async (user: PanelUserSummaryItem) => {
+      if (!gateToken || !vaultToken) return;
+      const reqId = ++detailRequestIdRef.current;
+      setSelectedUserDetail(null);
+      setUserDetailLoading(true);
+      setUserDetailError(null);
+
+      const res = await fetchPanelUserDetailRequest({
+        gateToken,
+        vaultToken,
+        userId: user.id,
+      });
+
+      if (reqId !== detailRequestIdRef.current) return;
+
+      setUserDetailLoading(false);
+      if (!res.ok) {
+        if (res.code === 'GATE_EXPIRED' || res.status === 403) {
+          clearAllSessions();
+          setFormError(res.error);
+          void loadGateStatus();
+          return;
+        }
+        if (res.code === 'VAULT_EXPIRED') {
+          setVaultToken(null);
+          setVaultExpiresAtMs(0);
+          setVaultKey('');
+          resetUsersState();
+          setVaultError(res.error);
+          void loadVaultStatus(gateToken);
+          return;
+        }
+        setUserDetailError(res.error);
+        return;
+      }
+
+      setSelectedUserDetail(res.detail);
+    },
+    [
+      gateToken,
+      vaultToken,
+      clearAllSessions,
+      resetUsersState,
+      loadGateStatus,
+      loadVaultStatus,
+    ],
+  );
+
   const handleModerationAction = useCallback(
     async (
       user: PanelUserSummaryItem,
@@ -461,16 +552,18 @@ export function AdminPanelGateView({
         ),
       );
 
-      if (action === 'restore') {
-        setModerationActionNotice(`Se quitó la revisión de ${user.email}.`);
-        return true;
-      }
-
       const emailSuffix = res.emailSent
         ? ' Correo enviado.'
         : res.emailError
           ? ` Correo pendiente: ${res.emailError}`
           : '';
+
+      if (action === 'restore') {
+        setModerationActionNotice(
+          `Se quitó la revisión de ${user.email}.${emailSuffix}`,
+        );
+        return true;
+      }
 
       if (action === 'review') {
         setModerationActionNotice(`${user.email} quedó en revisión.${emailSuffix}`);
@@ -639,6 +732,34 @@ export function AdminPanelGateView({
                   <Users className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span>Ver usuarios</span>
                 </button>
+
+                <button
+                  type="button"
+                  onClick={handleOpenRefunds}
+                  aria-pressed={activeSection === 'refunds'}
+                  className={`inline-flex items-center gap-2.5 h-10 px-4 rounded-full border text-[13.5px] font-medium transition-colors cursor-pointer ${
+                    activeSection === 'refunds'
+                      ? 'border-blue-200 bg-blue-50/70 text-blue-700'
+                      : 'border-slate-200 bg-white text-slate-800 hover:bg-slate-50 hover:border-slate-300'
+                  }`}
+                >
+                  <RotateCcw className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>Reembolsos</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleOpenPauses}
+                  aria-pressed={activeSection === 'pauses'}
+                  className={`inline-flex items-center gap-2.5 h-10 px-4 rounded-full border text-[13.5px] font-medium transition-colors cursor-pointer ${
+                    activeSection === 'pauses'
+                      ? 'border-blue-200 bg-blue-50/70 text-blue-700'
+                      : 'border-slate-200 bg-white text-slate-800 hover:bg-slate-50 hover:border-slate-300'
+                  }`}
+                >
+                  <PauseCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>Pausas corporativas</span>
+                </button>
               </div>
             </aside>
 
@@ -681,10 +802,39 @@ export function AdminPanelGateView({
                   hasMore={usersHasMore}
                   loading={usersLoading}
                   error={usersError}
+                  selectedDetail={selectedUserDetail}
+                  detailLoading={userDetailLoading}
+                  detailError={userDetailError}
+                  onSelectUser={(user) => void loadUserDetail(user)}
+                  onCloseDetail={resetUserDetailState}
+                  onRetryDetail={(user) => void loadUserDetail(user)}
                   onPrevPage={() => void loadUsersPage(Math.max(1, usersPage - 1))}
                   onNextPage={() => void loadUsersPage(usersPage + 1)}
                   onRetry={() => void loadUsersPage(usersPage)}
                   onRefresh={() => void loadUsersPage(usersPage)}
+                  onBack={() => setActiveSection('none')}
+                />
+              )}
+
+              {activeSection === 'refunds' && (
+                <AdminRefundsPanel
+                  users={users}
+                  page={usersPage}
+                  perPage={usersPerPage}
+                  total={usersTotal}
+                  hasMore={usersHasMore}
+                  loading={usersLoading}
+                  error={usersError}
+                  onPrevPage={() => void loadUsersPage(Math.max(1, usersPage - 1))}
+                  onNextPage={() => void loadUsersPage(usersPage + 1)}
+                  onRetry={() => void loadUsersPage(usersPage)}
+                  onRefresh={() => void loadUsersPage(usersPage)}
+                  onBack={() => setActiveSection('none')}
+                />
+              )}
+
+              {activeSection === 'pauses' && (
+                <AdminCorporatePausesPanel
                   onBack={() => setActiveSection('none')}
                 />
               )}

@@ -213,6 +213,7 @@ export type ModerationMutationResult =
       userId: string;
       email: string;
       moderation: AccountModerationRecord;
+      previousStatus?: AccountModerationStatus;
       deletedR2Count?: number;
     }
   | { ok: false; status: number; code?: string; error: string };
@@ -362,6 +363,7 @@ export async function restoreAccountFromReview(input: {
     userId: cleanId,
     email: cleanEmail,
     moderation: ACTIVE_RECORD,
+    previousStatus: existing.status,
   };
 }
 
@@ -534,6 +536,7 @@ export async function blockAccountPermanently(input: {
     userId: cleanId,
     email: cleanEmail,
     moderation: finalRecord,
+    previousStatus: existing.status,
     deletedR2Count,
   };
 }

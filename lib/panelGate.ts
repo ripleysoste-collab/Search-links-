@@ -2,6 +2,8 @@ import crypto from 'node:crypto';
 import type { IncomingHttpHeaders } from 'node:http';
 import {
   getClientIp,
+  getMonthlyApiRequestsForServiceScope,
+  getPlanLimitsForTier,
   resolveUserPlanTier,
   verifySupabaseBearerUser,
   type PlanTier,
@@ -834,6 +836,8 @@ export interface PanelUserSummaryItem {
   reasonCode: string | null;
   reviewStartedAt: string | null;
   blockedAt: string | null;
+  hasRefund: boolean;
+  refundedAt: string | null;
 }
 
 const USERS_PAGE_SIZE = 15;
@@ -945,16 +949,35 @@ export async function listPanelUsers(input: {
         moderationMap.byEmail.get(normalizedEmail) ||
         null;
 
+      const planTier = resolveUserPlanTier(email, appMeta);
+      const billingMeta =
+        appMeta.billing && typeof appMeta.billing === 'object'
+          ? (appMeta.billing as Record<string, unknown>)
+          : null;
+      const billingStatus =
+        typeof billingMeta?.status === 'string'
+          ? billingMeta.status.trim().toLowerCase()
+          : '';
+      const hasRefund =
+        planTier === 'free' &&
+        (billingStatus === 'refunded' || billingStatus === 'disputed');
+      const refundedAt =
+        hasRefund && typeof billingMeta?.lastEventAt === 'string'
+          ? billingMeta.lastEventAt
+          : null;
+
       return {
         id: u.id,
         email,
         displayName: fullName,
-        planTier: resolveUserPlanTier(email, appMeta),
+        planTier,
         createdAt: typeof u.created_at === 'string' ? u.created_at : null,
         moderationStatus: mod ? mod.status : 'active',
         reasonCode: mod?.reasonCode ?? null,
         reviewStartedAt: mod?.reviewStartedAt ?? null,
         blockedAt: mod?.blockedAt ?? null,
+        hasRefund,
+        refundedAt,
       };
     });
 
@@ -1052,10 +1075,26 @@ export async function applyPanelModerationAction(input: {
   }
 
   if (action === 'restore') {
-    return restoreAccountFromReview({
+    const result = await restoreAccountFromReview({
       userId: targetUserId,
       email: targetEmail,
     });
+    if (!result.ok) return result;
+
+    if (result.previousStatus === 'review') {
+      const emailResult = await sendModerationNoticeEmail({
+        toEmail: targetEmail,
+        kind: 'restored',
+        occurredAtIso: new Date().toISOString(),
+      });
+      return {
+        ...result,
+        emailSent: emailResult.sent,
+        ...(emailResult.error ? { emailError: emailResult.error } : {}),
+      };
+    }
+
+    return result;
   }
 
   if (action === 'review' || action === 'block') {
@@ -1098,6 +1137,7 @@ export async function applyPanelModerationAction(input: {
       kind: action,
       occurredAtIso,
       reason: reasonDef,
+      afterReview: action === 'block' && result.previousStatus === 'review',
     });
 
     return {
@@ -1112,4 +1152,207 @@ export async function applyPanelModerationAction(input: {
     status: 400,
     error: 'Acción inválida. Usa review, restore o block.',
   };
+}
+
+export interface PanelUserDetail {
+  id: string;
+  email: string;
+  displayName: string;
+  planTier: PlanTier;
+  createdAt: string | null;
+  orgLogoUrl: string | null;
+  activeServicesCount: number;
+  apiRequestsLimit: number;
+  apiRequestsUsed: number;
+  apiRequestsRemaining: number;
+  imagesLimit: number;
+  imagesUsed: number;
+  imagesRemaining: number;
+}
+
+const DETAIL_UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function sanitizeLogoUrl(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+      return parsed.toString();
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export async function getPanelUserDetail(input: {
+  headers: IncomingHttpHeaders;
+  userId: unknown;
+}): Promise<PanelGateApiResult<{ detail: PanelUserDetail }>> {
+  const now = Date.now();
+  pruneExpiredMaps(now);
+
+  const authUser = await verifySupabaseBearerUser(input.headers);
+  if (!authUser) {
+    return { ok: false, status: 401, error: 'Inicia sesión para continuar.' };
+  }
+  if (!isPanelAdminEmail(authUser.email)) {
+    return { ok: false, status: 403, error: 'Acceso no autorizado.' };
+  }
+
+  const gateToken = extractGateTokenHeader(input.headers);
+  const gatePayload = verifyGateToken(gateToken, authUser.userId, now);
+  if (!gatePayload) {
+    return {
+      ok: false,
+      status: 401,
+      code: 'GATE_EXPIRED',
+      error: 'La verificación inicial expiró.',
+    };
+  }
+
+  const vaultToken = extractVaultTokenHeader(input.headers);
+  const vaultPayload = verifyGateToken(vaultToken, authUser.userId, now);
+  if (!vaultPayload) {
+    return {
+      ok: false,
+      status: 401,
+      code: 'VAULT_EXPIRED',
+      error: 'La verificación de 15 dígitos expiró.',
+    };
+  }
+
+  const targetUserId = typeof input.userId === 'string' ? input.userId.trim() : '';
+  if (!DETAIL_UUID_REGEX.test(targetUserId)) {
+    return { ok: false, status: 400, error: 'ID de usuario inválido.' };
+  }
+
+  const admin = getSupabaseAdminClient();
+  if (!admin) {
+    return {
+      ok: false,
+      status: 500,
+      error: 'Configuración administrativa de Supabase no disponible.',
+    };
+  }
+
+  try {
+    const [
+      { data: userData, error: userErr },
+      { data: orgRow },
+      { data: serviceRows },
+      { data: keyRows },
+      { count: productCount },
+    ] = await Promise.all([
+      admin.auth.admin.getUserById(targetUserId),
+      admin
+        .from('organizacion')
+        .select('logo_url')
+        .eq('user_id', targetUserId)
+        .maybeSingle(),
+      admin
+        .from('servicios')
+        .select('id, is_active, item_count')
+        .eq('user_id', targetUserId),
+      admin
+        .from('servicio_api_keys')
+        .select('servicio_id, requests_count')
+        .eq('user_id', targetUserId),
+      admin
+        .from('servicio_productos')
+        .select('id', { count: 'exact', head: true })
+        .eq('user_id', targetUserId),
+    ]);
+
+    if (userErr || !userData?.user) {
+      return { ok: false, status: 404, error: 'Usuario no encontrado.' };
+    }
+
+    const u = userData.user;
+    const email = typeof u.email === 'string' ? u.email : '';
+    const meta =
+      u.user_metadata && typeof u.user_metadata === 'object'
+        ? (u.user_metadata as Record<string, unknown>)
+        : {};
+    const appMeta =
+      u.app_metadata && typeof u.app_metadata === 'object'
+        ? (u.app_metadata as Record<string, unknown>)
+        : {};
+    const displayName =
+      (typeof meta.full_name === 'string' && meta.full_name.trim()) ||
+      (typeof meta.name === 'string' && meta.name.trim()) ||
+      email.split('@')[0] ||
+      'Usuario';
+
+    const planTier = resolveUserPlanTier(email, appMeta);
+    const limits = getPlanLimitsForTier(planTier);
+
+    const servicesList = Array.isArray(serviceRows) ? serviceRows : [];
+    const activeServicesCount = servicesList.filter(
+      (srv) => srv?.is_active !== false,
+    ).length;
+
+    const serviceItemsSum = servicesList.reduce((sum, srv) => {
+      const c =
+        typeof srv?.item_count === 'number' && Number.isFinite(srv.item_count)
+          ? Math.max(0, Math.trunc(srv.item_count))
+          : 0;
+      return sum + c;
+    }, 0);
+    const safeProdCount =
+      typeof productCount === 'number' && Number.isFinite(productCount)
+        ? Math.max(0, Math.trunc(productCount))
+        : 0;
+    const imagesUsed = Math.max(serviceItemsSum, safeProdCount);
+    const imagesLimit = limits.maxImages;
+    const imagesRemaining = Math.max(0, imagesLimit - imagesUsed);
+
+    const keysList = Array.isArray(keyRows) ? keyRows : [];
+    let dbRequestsSum = 0;
+    for (const k of keysList) {
+      if (
+        typeof k?.requests_count === 'number' &&
+        Number.isFinite(k.requests_count)
+      ) {
+        dbRequestsSum += Math.max(0, Math.trunc(k.requests_count));
+      }
+    }
+    let memRequestsSum = 0;
+    for (const srv of servicesList) {
+      if (typeof srv?.id === 'string' && srv.id) {
+        memRequestsSum += getMonthlyApiRequestsForServiceScope(srv.id);
+      }
+    }
+    const apiRequestsUsed = Math.max(dbRequestsSum, memRequestsSum);
+    const apiRequestsLimit = limits.maxApiRequestsMonthly;
+    const apiRequestsRemaining = Math.max(0, apiRequestsLimit - apiRequestsUsed);
+
+    return {
+      ok: true,
+      detail: {
+        id: u.id,
+        email,
+        displayName,
+        planTier,
+        createdAt: typeof u.created_at === 'string' ? u.created_at : null,
+        orgLogoUrl: sanitizeLogoUrl(orgRow?.logo_url),
+        activeServicesCount,
+        apiRequestsLimit,
+        apiRequestsUsed,
+        apiRequestsRemaining,
+        imagesLimit,
+        imagesUsed,
+        imagesRemaining,
+      },
+    };
+  } catch {
+    return {
+      ok: false,
+      status: 500,
+      error: 'No se pudo cargar el detalle del usuario.',
+    };
+  }
 }

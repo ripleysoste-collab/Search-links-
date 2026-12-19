@@ -163,6 +163,7 @@ import {
 import {
   applyPanelModerationAction,
   getPanelGateStatus,
+  getPanelUserDetail,
   getPanelVaultStatus,
   listPanelUsers,
   lockPanelGateSession,
@@ -2603,6 +2604,14 @@ async function startServer() {
     const rawPage = Number(req.query.page);
     const page = Number.isFinite(rawPage) && rawPage >= 1 ? Math.floor(rawPage) : 1;
     const result = await listPanelUsers({ headers: req.headers, page });
+    return res.status(result.ok ? 200 : result.status).json(result);
+  });
+
+  app.get('/api/account/panel-gate/user-detail', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    const userId = typeof req.query.userId === 'string' ? req.query.userId : '';
+    const result = await getPanelUserDetail({ headers: req.headers, userId });
     return res.status(result.ok ? 200 : result.status).json(result);
   });
 

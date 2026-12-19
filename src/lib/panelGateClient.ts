@@ -430,6 +430,8 @@ export interface PanelUserSummaryItem {
   reasonCode: string | null;
   reviewStartedAt: string | null;
   blockedAt: string | null;
+  hasRefund: boolean;
+  refundedAt: string | null;
 }
 
 export type PanelUsersListResult =
@@ -550,6 +552,9 @@ export async function fetchPanelUsersRequest(input: {
               : null,
           blockedAt:
             typeof item.blockedAt === 'string' ? item.blockedAt : null,
+          hasRefund: item.hasRefund === true,
+          refundedAt:
+            typeof item.refundedAt === 'string' ? item.refundedAt : null,
         };
       })
       .filter((u) => u.id || u.email);
@@ -694,6 +699,130 @@ export async function applyPanelModerationRequest(input: {
         typeof json.emailError === 'string' && json.emailError.trim()
           ? json.emailError.trim()
           : undefined,
+    };
+  } catch {
+    return {
+      ok: false,
+      status: 0,
+      error: 'No pudimos conectar con el servidor.',
+    };
+  }
+}
+
+export interface PanelUserDetail {
+  id: string;
+  email: string;
+  displayName: string;
+  planTier: PanelUserPlanTier;
+  createdAt: string | null;
+  orgLogoUrl: string | null;
+  activeServicesCount: number;
+  apiRequestsLimit: number;
+  apiRequestsUsed: number;
+  apiRequestsRemaining: number;
+  imagesLimit: number;
+  imagesUsed: number;
+  imagesRemaining: number;
+}
+
+export type PanelUserDetailResult =
+  | { ok: true; detail: PanelUserDetail }
+  | { ok: false; status: number; code?: string; error: string };
+
+export async function fetchPanelUserDetailRequest(input: {
+  gateToken: string;
+  vaultToken: string;
+  userId: string;
+}): Promise<PanelUserDetailResult> {
+  const token = await getAccessToken();
+  if (!token || !input.gateToken) {
+    return {
+      ok: false,
+      status: 401,
+      code: 'GATE_EXPIRED',
+      error: 'Sesión expirada.',
+    };
+  }
+  if (!input.vaultToken) {
+    return {
+      ok: false,
+      status: 401,
+      code: 'VAULT_EXPIRED',
+      error: 'La verificación de 15 dígitos expiró.',
+    };
+  }
+
+  try {
+    const res = await fetch(
+      resolveApiUrl(
+        `/api/account/panel-gate/user-detail?userId=${encodeURIComponent(input.userId)}`,
+      ),
+      {
+        method: 'GET',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'X-Panel-Gate-Token': input.gateToken,
+          'X-Panel-Vault-Token': input.vaultToken,
+          Accept: 'application/json',
+        },
+        cache: 'no-store',
+      },
+    );
+
+    const json = (await res.json().catch(() => null)) as Record<
+      string,
+      unknown
+    > | null;
+
+    if (!res.ok || !json || json.ok !== true || !json.detail) {
+      return {
+        ok: false,
+        status: res.status,
+        code: typeof json?.code === 'string' ? json.code : undefined,
+        error:
+          typeof json?.error === 'string' && json.error.trim()
+            ? json.error.trim()
+            : 'No pudimos cargar el detalle del usuario.',
+      };
+    }
+
+    const d = json.detail as Record<string, unknown>;
+    const tier =
+      typeof d.planTier === 'string' &&
+      VALID_PLAN_TIERS.has(d.planTier as PanelUserPlanTier)
+        ? (d.planTier as PanelUserPlanTier)
+        : 'free';
+
+    return {
+      ok: true,
+      detail: {
+        id: typeof d.id === 'string' ? d.id : input.userId,
+        email: typeof d.email === 'string' ? d.email : '',
+        displayName:
+          typeof d.displayName === 'string' && d.displayName.trim()
+            ? d.displayName.trim()
+            : 'Usuario',
+        planTier: tier,
+        createdAt: typeof d.createdAt === 'string' ? d.createdAt : null,
+        orgLogoUrl:
+          typeof d.orgLogoUrl === 'string' && d.orgLogoUrl.trim()
+            ? d.orgLogoUrl.trim()
+            : null,
+        activeServicesCount:
+          typeof d.activeServicesCount === 'number' ? d.activeServicesCount : 0,
+        apiRequestsLimit:
+          typeof d.apiRequestsLimit === 'number' ? d.apiRequestsLimit : 0,
+        apiRequestsUsed:
+          typeof d.apiRequestsUsed === 'number' ? d.apiRequestsUsed : 0,
+        apiRequestsRemaining:
+          typeof d.apiRequestsRemaining === 'number'
+            ? d.apiRequestsRemaining
+            : 0,
+        imagesLimit: typeof d.imagesLimit === 'number' ? d.imagesLimit : 0,
+        imagesUsed: typeof d.imagesUsed === 'number' ? d.imagesUsed : 0,
+        imagesRemaining:
+          typeof d.imagesRemaining === 'number' ? d.imagesRemaining : 0,
+      },
     };
   } catch {
     return {
