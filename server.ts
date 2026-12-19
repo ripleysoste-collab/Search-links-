@@ -161,6 +161,7 @@ import {
   rotateAccountSyncSecret,
 } from './lib/syncSecret.ts';
 import {
+  applyPanelModerationAction,
   getPanelGateStatus,
   getPanelVaultStatus,
   listPanelUsers,
@@ -169,6 +170,7 @@ import {
   unlockPanelVault,
   verifyPanelGateSession,
 } from './lib/panelGate.ts';
+import { getAccountModerationForUser } from './lib/accountModeration.ts';
 import {
   buildClearTurnstileCookieHeader,
   buildUserTurnstileCookieHeader,
@@ -2600,6 +2602,38 @@ async function startServer() {
     const page = Number.isFinite(rawPage) && rawPage >= 1 ? Math.floor(rawPage) : 1;
     const result = await listPanelUsers({ headers: req.headers, page });
     return res.status(result.ok ? 200 : result.status).json(result);
+  });
+
+  app.post('/api/account/panel-gate/moderation', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    const body =
+      req.body && typeof req.body === 'object' && !Array.isArray(req.body)
+        ? (req.body as Record<string, unknown>)
+        : {};
+    const result = await applyPanelModerationAction({
+      headers: req.headers,
+      userId: body.userId,
+      email: body.email,
+      action: body.action,
+    });
+    return res.status(result.ok ? 200 : result.status).json(result);
+  });
+
+  app.get('/api/account/moderation-status', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    const authUser = await verifySupabaseBearerUser(req.headers);
+    if (!authUser) {
+      return res
+        .status(401)
+        .json({ ok: false, error: 'Inicia sesión para continuar.' });
+    }
+    const moderation = await getAccountModerationForUser({
+      userId: authUser.userId,
+      email: authUser.email,
+    });
+    return res.status(200).json({ ok: true, moderation });
   });
 
   app.options('/api/v1/sync/pull', (_req, res) => {

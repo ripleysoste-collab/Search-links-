@@ -6,8 +6,9 @@ import {
   type ClipboardEvent,
   type FormEvent,
 } from 'react';
-import { Eye, EyeOff, Loader2, Lock, Users, X } from 'lucide-react';
+import { Eye, EyeOff, Loader2, Lock, ShieldAlert, Users, X } from 'lucide-react';
 import {
+  applyPanelModerationRequest,
   fetchPanelGateStatus,
   fetchPanelUsersRequest,
   fetchPanelVaultStatus,
@@ -16,9 +17,11 @@ import {
   unlockPanelVaultRequest,
   verifyPanelGateRequest,
   type PanelGateStatusData,
+  type PanelModerationAction,
   type PanelUserSummaryItem,
   type PanelVaultStatusData,
 } from '../lib/panelGateClient';
+import { AdminProcessedAccountsPanel } from './AdminProcessedAccountsPanel';
 import { AdminUsersPanel } from './AdminUsersPanel';
 import { SearchLinkLogo } from './SearchLinkLogo';
 
@@ -45,6 +48,7 @@ function formatLockDuration(totalSeconds: number): string {
 
 export function AdminPanelGateView({
   open,
+  userEmail,
   onClose,
 }: AdminPanelGateViewProps) {
   // Both session tokens live strictly in memory (never storage, cookies, or URL).
@@ -76,8 +80,8 @@ export function AdminPanelGateView({
   const vaultSubmittingRef = useRef(false);
   const vaultInputRef = useRef<HTMLInputElement>(null);
 
-  // Stage 3: Oficinas Administrativas — Function #1 ("Ver usuarios")
-  const [isUsersViewOpen, setIsUsersViewOpen] = useState(false);
+  // Stage 3: Oficinas Administrativas — Cuentas procesadas & Ver usuarios
+  const [activeSection, setActiveSection] = useState<'none' | 'processed' | 'users'>('none');
   const [users, setUsers] = useState<PanelUserSummaryItem[]>([]);
   const [usersPage, setUsersPage] = useState(1);
   const [usersPerPage, setUsersPerPage] = useState(15);
@@ -85,11 +89,14 @@ export function AdminPanelGateView({
   const [usersHasMore, setUsersHasMore] = useState(false);
   const [usersLoading, setUsersLoading] = useState(false);
   const [usersError, setUsersError] = useState<string | null>(null);
+  const [moderationBusyUserId, setModerationBusyUserId] = useState<string | null>(null);
+  const [moderationActionError, setModerationActionError] = useState<string | null>(null);
+  const [moderationActionNotice, setModerationActionNotice] = useState<string | null>(null);
   const usersRequestIdRef = useRef(0);
 
   const resetUsersState = useCallback(() => {
     usersRequestIdRef.current += 1;
-    setIsUsersViewOpen(false);
+    setActiveSection('none');
     setUsers([]);
     setUsersPage(1);
     setUsersPerPage(15);
@@ -97,6 +104,9 @@ export function AdminPanelGateView({
     setUsersHasMore(false);
     setUsersLoading(false);
     setUsersError(null);
+    setModerationBusyUserId(null);
+    setModerationActionError(null);
+    setModerationActionNotice(null);
   }, []);
 
   const clearAllSessions = useCallback(() => {
@@ -382,9 +392,89 @@ export function AdminPanelGateView({
   );
 
   const handleOpenUsers = useCallback(() => {
-    setIsUsersViewOpen(true);
+    setModerationActionError(null);
+    setModerationActionNotice(null);
+    setActiveSection('users');
     void loadUsersPage(1);
   }, [loadUsersPage]);
+
+  const handleOpenProcessed = useCallback(() => {
+    setModerationActionError(null);
+    setModerationActionNotice(null);
+    setActiveSection('processed');
+    void loadUsersPage(1);
+  }, [loadUsersPage]);
+
+  const handleModerationAction = useCallback(
+    async (user: PanelUserSummaryItem, action: PanelModerationAction) => {
+      if (!gateToken || !vaultToken || moderationBusyUserId) return;
+      setModerationBusyUserId(user.id);
+      setModerationActionError(null);
+      setModerationActionNotice(null);
+
+      const res = await applyPanelModerationRequest({
+        gateToken,
+        vaultToken,
+        userId: user.id,
+        email: user.email,
+        action,
+      });
+
+      setModerationBusyUserId(null);
+
+      if (!res.ok) {
+        if (res.code === 'GATE_EXPIRED' || res.status === 403) {
+          clearAllSessions();
+          setFormError(res.error);
+          void loadGateStatus();
+          return;
+        }
+        if (res.code === 'VAULT_EXPIRED') {
+          setVaultToken(null);
+          setVaultExpiresAtMs(0);
+          setVaultKey('');
+          resetUsersState();
+          setVaultError(res.error);
+          void loadVaultStatus(gateToken);
+          return;
+        }
+        setModerationActionError(res.error);
+        return;
+      }
+
+      setUsers((prev) =>
+        prev.map((item) =>
+          item.id === res.userId
+            ? {
+                ...item,
+                moderationStatus: res.moderation.status,
+                reviewStartedAt: res.moderation.reviewStartedAt,
+                blockedAt: res.moderation.blockedAt,
+              }
+            : item,
+        ),
+      );
+
+      if (action === 'review') {
+        setModerationActionNotice(`${user.email} quedó en revisión.`);
+      } else if (action === 'restore') {
+        setModerationActionNotice(`Se quitó la revisión de ${user.email}.`);
+      } else {
+        setModerationActionNotice(
+          `${user.email} fue bloqueada definitivamente y sus datos fueron eliminados.`,
+        );
+      }
+    },
+    [
+      gateToken,
+      vaultToken,
+      moderationBusyUserId,
+      clearAllSessions,
+      resetUsersState,
+      loadGateStatus,
+      loadVaultStatus,
+    ],
+  );
 
   if (!open) return null;
 
@@ -502,16 +592,30 @@ export function AdminPanelGateView({
             {/* Home / Navigation pane */}
             <aside
               className={`${
-                isUsersViewOpen ? 'hidden lg:flex' : 'flex'
+                activeSection !== 'none' ? 'hidden lg:flex' : 'flex'
               } flex-col w-full lg:w-[280px] lg:shrink-0 lg:border-r lg:border-slate-100 bg-white p-5 sm:p-6`}
             >
               <div className="flex flex-col items-start gap-2.5">
                 <button
                   type="button"
-                  onClick={handleOpenUsers}
-                  aria-pressed={isUsersViewOpen}
+                  onClick={handleOpenProcessed}
+                  aria-pressed={activeSection === 'processed'}
                   className={`inline-flex items-center gap-2.5 h-10 px-4 rounded-full border text-[13.5px] font-medium transition-colors cursor-pointer ${
-                    isUsersViewOpen
+                    activeSection === 'processed'
+                      ? 'border-blue-200 bg-blue-50/70 text-blue-700'
+                      : 'border-slate-200 bg-white text-slate-800 hover:bg-slate-50 hover:border-slate-300'
+                  }`}
+                >
+                  <ShieldAlert className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>Cuentas procesadas</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleOpenUsers}
+                  aria-pressed={activeSection === 'users'}
+                  className={`inline-flex items-center gap-2.5 h-10 px-4 rounded-full border text-[13.5px] font-medium transition-colors cursor-pointer ${
+                    activeSection === 'users'
                       ? 'border-blue-200 bg-blue-50/70 text-blue-700'
                       : 'border-slate-200 bg-white text-slate-800 hover:bg-slate-50 hover:border-slate-300'
                   }`}
@@ -522,13 +626,35 @@ export function AdminPanelGateView({
               </div>
             </aside>
 
-            {/* Detail / Users pane */}
+            {/* Detail pane */}
             <main
               className={`${
-                isUsersViewOpen ? 'flex' : 'hidden lg:flex'
+                activeSection !== 'none' ? 'flex' : 'hidden lg:flex'
               } flex-1 flex-col min-w-0 min-h-0 bg-white`}
             >
-              {isUsersViewOpen && (
+              {activeSection === 'processed' && (
+                <AdminProcessedAccountsPanel
+                  users={users}
+                  adminEmail={userEmail}
+                  page={usersPage}
+                  perPage={usersPerPage}
+                  total={usersTotal}
+                  hasMore={usersHasMore}
+                  loading={usersLoading}
+                  error={usersError}
+                  busyUserId={moderationBusyUserId}
+                  actionError={moderationActionError}
+                  actionNotice={moderationActionNotice}
+                  onAction={(user, action) => void handleModerationAction(user, action)}
+                  onPrevPage={() => void loadUsersPage(Math.max(1, usersPage - 1))}
+                  onNextPage={() => void loadUsersPage(usersPage + 1)}
+                  onRetry={() => void loadUsersPage(usersPage)}
+                  onRefresh={() => void loadUsersPage(usersPage)}
+                  onBack={() => setActiveSection('none')}
+                />
+              )}
+
+              {activeSection === 'users' && (
                 <AdminUsersPanel
                   users={users}
                   page={usersPage}
@@ -541,7 +667,7 @@ export function AdminPanelGateView({
                   onNextPage={() => void loadUsersPage(usersPage + 1)}
                   onRetry={() => void loadUsersPage(usersPage)}
                   onRefresh={() => void loadUsersPage(usersPage)}
-                  onBack={() => setIsUsersViewOpen(false)}
+                  onBack={() => setActiveSection('none')}
                 />
               )}
             </main>

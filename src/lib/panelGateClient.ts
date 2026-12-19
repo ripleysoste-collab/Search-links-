@@ -416,12 +416,19 @@ export async function unlockPanelVaultRequest(
 
 export type PanelUserPlanTier = 'free' | 'plus' | 'plus_max' | 'pro' | 'pro_max';
 
+export type PanelModerationStatus = 'active' | 'review' | 'blocked';
+
+export type PanelModerationAction = 'review' | 'restore' | 'block';
+
 export interface PanelUserSummaryItem {
   id: string;
   email: string;
   displayName: string;
   planTier: PanelUserPlanTier;
   createdAt: string | null;
+  moderationStatus: PanelModerationStatus;
+  reviewStartedAt: string | null;
+  blockedAt: string | null;
 }
 
 export type PanelUsersListResult =
@@ -511,6 +518,16 @@ export async function fetchPanelUsersRequest(input: {
           VALID_PLAN_TIERS.has(item.planTier as PanelUserPlanTier)
             ? (item.planTier as PanelUserPlanTier)
             : 'free';
+        const rawMod =
+          typeof item.moderationStatus === 'string'
+            ? item.moderationStatus.trim().toLowerCase()
+            : '';
+        const moderationStatus: PanelModerationStatus =
+          rawMod === 'blocked'
+            ? 'blocked'
+            : rawMod === 'review'
+              ? 'review'
+              : 'active';
         return {
           id: typeof item.id === 'string' ? item.id : '',
           email: typeof item.email === 'string' ? item.email : '',
@@ -521,6 +538,13 @@ export async function fetchPanelUsersRequest(input: {
           planTier: tier,
           createdAt:
             typeof item.createdAt === 'string' ? item.createdAt : null,
+          moderationStatus,
+          reviewStartedAt:
+            typeof item.reviewStartedAt === 'string'
+              ? item.reviewStartedAt
+              : null,
+          blockedAt:
+            typeof item.blockedAt === 'string' ? item.blockedAt : null,
         };
       })
       .filter((u) => u.id || u.email);
@@ -532,6 +556,129 @@ export async function fetchPanelUsersRequest(input: {
       perPage: typeof json.perPage === 'number' ? json.perPage : 15,
       total: typeof json.total === 'number' ? json.total : null,
       hasMore: json.hasMore === true,
+    };
+  } catch {
+    return {
+      ok: false,
+      status: 0,
+      error: 'No pudimos conectar con el servidor.',
+    };
+  }
+}
+
+export type PanelModerationMutationResult =
+  | {
+      ok: true;
+      userId: string;
+      email: string;
+      moderation: {
+        status: PanelModerationStatus;
+        reasonCode: string | null;
+        reviewStartedAt: string | null;
+        blockedAt: string | null;
+        purgedAt: string | null;
+      };
+      deletedR2Count?: number;
+    }
+  | { ok: false; status: number; code?: string; error: string };
+
+export async function applyPanelModerationRequest(input: {
+  gateToken: string;
+  vaultToken: string;
+  userId: string;
+  email: string;
+  action: PanelModerationAction;
+}): Promise<PanelModerationMutationResult> {
+  const token = await getAccessToken();
+  if (!token || !input.gateToken) {
+    return {
+      ok: false,
+      status: 401,
+      code: 'GATE_EXPIRED',
+      error: 'Sesión expirada.',
+    };
+  }
+  if (!input.vaultToken) {
+    return {
+      ok: false,
+      status: 401,
+      code: 'VAULT_EXPIRED',
+      error: 'La verificación de 15 dígitos expiró.',
+    };
+  }
+
+  try {
+    const res = await fetch(
+      resolveApiUrl('/api/account/panel-gate/moderation'),
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'X-Panel-Gate-Token': input.gateToken,
+          'X-Panel-Vault-Token': input.vaultToken,
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
+        body: JSON.stringify({
+          userId: input.userId,
+          email: input.email,
+          action: input.action,
+        }),
+        cache: 'no-store',
+      },
+    );
+
+    const json = (await res.json().catch(() => null)) as Record<
+      string,
+      unknown
+    > | null;
+
+    if (!res.ok || !json || json.ok !== true) {
+      return {
+        ok: false,
+        status: res.status,
+        code: typeof json?.code === 'string' ? json.code : undefined,
+        error:
+          typeof json?.error === 'string' && json.error.trim()
+            ? json.error.trim()
+            : 'No pudimos actualizar el estado de la cuenta.',
+      };
+    }
+
+    const modObj =
+      json.moderation && typeof json.moderation === 'object'
+        ? (json.moderation as Record<string, unknown>)
+        : {};
+    const rawStatus =
+      typeof modObj.status === 'string' ? modObj.status.toLowerCase() : '';
+    const status: PanelModerationStatus =
+      rawStatus === 'blocked'
+        ? 'blocked'
+        : rawStatus === 'review'
+          ? 'review'
+          : 'active';
+
+    return {
+      ok: true,
+      userId: typeof json.userId === 'string' ? json.userId : input.userId,
+      email: typeof json.email === 'string' ? json.email : input.email,
+      moderation: {
+        status,
+        reasonCode:
+          typeof modObj.reasonCode === 'string' ? modObj.reasonCode : null,
+        reviewStartedAt:
+          typeof modObj.reviewStartedAt === 'string'
+            ? modObj.reviewStartedAt
+            : null,
+        blockedAt:
+          typeof modObj.blockedAt === 'string' ? modObj.blockedAt : null,
+        purgedAt:
+          typeof modObj.purgedAt === 'string' ? modObj.purgedAt : null,
+      },
+      deletedR2Count:
+        typeof json.deletedR2Count === 'number'
+          ? json.deletedR2Count
+          : undefined,
     };
   } catch {
     return {

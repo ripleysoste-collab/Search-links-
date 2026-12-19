@@ -144,6 +144,16 @@ export interface ServiceTrafficSuspendResponse {
   suspend: ServiceTrafficSuspendState;
 }
 
+export type AccountModerationStatus = 'active' | 'review' | 'blocked';
+
+export interface AccountModerationInfo {
+  status: AccountModerationStatus;
+  reasonCode: string | null;
+  reviewStartedAt: string | null;
+  blockedAt: string | null;
+  purgedAt: string | null;
+}
+
 export interface AccountQuotaSummary {
   ok: boolean;
   isAdmin: boolean;
@@ -162,6 +172,7 @@ export interface AccountQuotaSummary {
   dailyEditsLimit?: number;
   totalEditsUsed?: number;
   maxServices?: number;
+  moderation?: AccountModerationInfo;
 }
 
 export interface R2PurgeResponse {

@@ -7,6 +7,10 @@ import {
   countUserImageEdits,
   getUserTotalImageEdits,
 } from './imageEditQueue.ts';
+import {
+  getAccountModerationForUser,
+  type AccountModerationRecord,
+} from './accountModeration.ts';
 import { isPanelAdminEmail } from './panelGate.ts';
 import {
   clearUserVerificationCacheByUserId,
@@ -156,6 +160,7 @@ export interface UserQuotaSummary {
   dailyEditsLimit: number;
   totalEditsUsed: number;
   maxServices: number;
+  moderation: AccountModerationRecord;
 }
 
 export async function getUserQuotaSummary(
@@ -169,14 +174,27 @@ export async function getUserQuotaSummary(
   const hasPlusAccess =
     planTier !== 'free' ||
     hasImageBankPlusAccess(authUser.email, authUser.appMetadata);
-  const [activeImagesCount, ledger, editCounts, totalEditsUsed] = await Promise.all([
-    fetchUserActiveDbImageCount(authUser),
-    !isAdmin && planTier === 'free'
-      ? fetchUserFreeUsageLedger(authUser)
-      : Promise.resolve({ freeImagesUsed: 0, freeChatUsed: 0 }),
-    countUserImageEdits(authUser),
-    getUserTotalImageEdits(authUser),
-  ]);
+  const [activeImagesCount, ledger, editCounts, totalEditsUsed, moderation] =
+    await Promise.all([
+      fetchUserActiveDbImageCount(authUser),
+      !isAdmin && planTier === 'free'
+        ? fetchUserFreeUsageLedger(authUser)
+        : Promise.resolve({ freeImagesUsed: 0, freeChatUsed: 0 }),
+      countUserImageEdits(authUser),
+      getUserTotalImageEdits(authUser),
+      isPanelAdmin
+        ? Promise.resolve<AccountModerationRecord>({
+            status: 'active',
+            reasonCode: null,
+            reviewStartedAt: null,
+            blockedAt: null,
+            purgedAt: null,
+          })
+        : getAccountModerationForUser({
+            userId: authUser.userId,
+            email: authUser.email,
+          }),
+    ]);
   const carriedFreeImagesUsed =
     !isAdmin && planTier === 'free' ? ledger.freeImagesUsed : 0;
   const totalFreeImagesUsed =
@@ -213,6 +231,7 @@ export async function getUserQuotaSummary(
     totalEditsUsed,
     maxServices:
       planTier === 'free' ? FREE_PLAN_MAX_SERVICES : planLimits.maxServices,
+    moderation,
   };
 }
 

@@ -6,6 +6,14 @@ import {
   verifySupabaseBearerUser,
   type PlanTier,
 } from './planLimits.ts';
+import {
+  blockAccountPermanently,
+  listAllAccountModerationMap,
+  restoreAccountFromReview,
+  setAccountUnderReview,
+  type AccountModerationRecord,
+  type AccountModerationStatus,
+} from './accountModeration.ts';
 import { getSupabaseAdminClient } from './supabaseServer.ts';
 
 const MAX_FAILED_ATTEMPTS = 5;
@@ -820,6 +828,9 @@ export interface PanelUserSummaryItem {
   displayName: string;
   planTier: PlanTier;
   createdAt: string | null;
+  moderationStatus: AccountModerationStatus;
+  reviewStartedAt: string | null;
+  blockedAt: string | null;
 }
 
 const USERS_PAGE_SIZE = 15;
@@ -884,10 +895,13 @@ export async function listPanelUsers(input: {
       : 1;
 
   try {
-    const { data, error } = await admin.auth.admin.listUsers({
-      page: safePage,
-      perPage: USERS_PAGE_SIZE,
-    });
+    const [{ data, error }, moderationMap] = await Promise.all([
+      admin.auth.admin.listUsers({
+        page: safePage,
+        perPage: USERS_PAGE_SIZE,
+      }),
+      listAllAccountModerationMap(),
+    ]);
     if (error || !data) {
       return {
         ok: false,
@@ -908,6 +922,7 @@ export async function listPanelUsers(input: {
 
     const users: PanelUserSummaryItem[] = rawUsers.map((u) => {
       const email = typeof u.email === 'string' ? u.email : '';
+      const normalizedEmail = email.trim().toLowerCase();
       const meta =
         u.user_metadata && typeof u.user_metadata === 'object'
           ? (u.user_metadata as Record<string, unknown>)
@@ -922,12 +937,20 @@ export async function listPanelUsers(input: {
         email.split('@')[0] ||
         'Usuario';
 
+      const mod =
+        moderationMap.byUserId.get(u.id) ||
+        moderationMap.byEmail.get(normalizedEmail) ||
+        null;
+
       return {
         id: u.id,
         email,
         displayName: fullName,
         planTier: resolveUserPlanTier(email, appMeta),
         createdAt: typeof u.created_at === 'string' ? u.created_at : null,
+        moderationStatus: mod ? mod.status : 'active',
+        reviewStartedAt: mod?.reviewStartedAt ?? null,
+        blockedAt: mod?.blockedAt ?? null,
       };
     });
 
@@ -953,4 +976,98 @@ export async function listPanelUsers(input: {
       error: 'Error al consultar usuarios.',
     };
   }
+}
+
+export async function applyPanelModerationAction(input: {
+  headers: IncomingHttpHeaders;
+  userId: unknown;
+  email: unknown;
+  action: unknown;
+}): Promise<
+  PanelGateApiResult<{
+    userId: string;
+    email: string;
+    moderation: AccountModerationRecord;
+    deletedR2Count?: number;
+  }>
+> {
+  const now = Date.now();
+  pruneExpiredMaps(now);
+
+  const authUser = await verifySupabaseBearerUser(input.headers);
+  if (!authUser) {
+    return { ok: false, status: 401, error: 'Inicia sesión para continuar.' };
+  }
+  if (!isPanelAdminEmail(authUser.email)) {
+    return { ok: false, status: 403, error: 'Acceso no autorizado.' };
+  }
+
+  const gateToken = extractGateTokenHeader(input.headers);
+  const gatePayload = verifyGateToken(gateToken, authUser.userId, now);
+  if (!gatePayload) {
+    return {
+      ok: false,
+      status: 401,
+      code: 'GATE_EXPIRED',
+      error: 'La verificación inicial expiró.',
+    };
+  }
+
+  const vaultToken = extractVaultTokenHeader(input.headers);
+  const vaultPayload = verifyGateToken(vaultToken, authUser.userId, now);
+  if (!vaultPayload) {
+    return {
+      ok: false,
+      status: 401,
+      code: 'VAULT_EXPIRED',
+      error: 'La verificación de 15 dígitos expiró.',
+    };
+  }
+
+  const targetUserId = typeof input.userId === 'string' ? input.userId.trim() : '';
+  const targetEmail =
+    typeof input.email === 'string' ? input.email.trim().toLowerCase() : '';
+  const action =
+    typeof input.action === 'string' ? input.action.trim().toLowerCase() : '';
+
+  if (!targetUserId || !targetEmail) {
+    return { ok: false, status: 400, error: 'Falta el usuario o correo.' };
+  }
+
+  if (isPanelAdminEmail(targetEmail) || targetUserId === authUser.userId) {
+    return {
+      ok: false,
+      status: 400,
+      error: 'No puedes moderar la cuenta administrativa principal.',
+    };
+  }
+
+  if (action === 'review') {
+    return setAccountUnderReview({
+      userId: targetUserId,
+      email: targetEmail,
+      adminEmail: authUser.email,
+    });
+  }
+
+  if (action === 'restore') {
+    return restoreAccountFromReview({
+      userId: targetUserId,
+      email: targetEmail,
+    });
+  }
+
+  if (action === 'block') {
+    return blockAccountPermanently({
+      userId: targetUserId,
+      email: targetEmail,
+      adminEmail: authUser.email,
+    });
+  }
+
+  return {
+    ok: false,
+    status: 400,
+    error: 'Acción inválida. Usa review, restore o block.',
+  };
 }

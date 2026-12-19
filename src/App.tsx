@@ -182,6 +182,7 @@ import {
   fetchAccountQuotaSummary,
   fetchBrowserEndpointResolution,
   getClientPlanLimitsForTier,
+  type AccountModerationInfo,
   type PlanTier,
   requestClearBrowserData,
   requestDeleteAccountPermanently,
@@ -192,6 +193,7 @@ import {
   wipeAccountLocalStorageEntries,
   wipeAllClientBrowsingStorage,
 } from './lib/accountActionsClient';
+import { AccountModerationScreen } from './components/AccountModerationScreen';
 import {
   clearAccountCreatedInBrowser,
   hasCreatedAccountInBrowser,
@@ -497,6 +499,8 @@ export default function App() {
   const [isPlanTierResolved, setIsPlanTierResolved] = useState(false);
   const [isPanelAdmin, setIsPanelAdmin] = useState(false);
   const [isAdminPanelOpen, setIsAdminPanelOpen] = useState(false);
+  const [accountModeration, setAccountModeration] =
+    useState<AccountModerationInfo | null>(null);
   const [freeEditsUsed, setFreeEditsUsed] = useState(0);
   const [freeEditsLimit, setFreeEditsLimit] = useState(2);
   const [dailyEditsUsed, setDailyEditsUsed] = useState(0);
@@ -1435,6 +1439,9 @@ export default function App() {
     isPlanTierResolvedRef.current = true;
     setIsPlanTierResolved(true);
     setIsPanelAdmin(quotaSummary?.isPanelAdmin === true);
+    if (quotaSummary?.moderation) {
+      setAccountModeration(quotaSummary.moderation);
+    }
 
 
     if (quotaSummary) {
@@ -1574,6 +1581,7 @@ export default function App() {
       setIsPlanTierResolved(false);
       setIsPanelAdmin(false);
       setIsAdminPanelOpen(false);
+      setAccountModeration(null);
       setFreeEditsUsed(0);
       setFreeEditsLimit(2);
       setDailyEditsUsed(0);
@@ -6292,7 +6300,16 @@ export default function App() {
             : cloudLoaderPlacement
         }
       />
-      {isRouteBootLoading || isCheckingWelcomeSurvey ? null : httpStatusPage ? (
+      {isRouteBootLoading || isCheckingWelcomeSurvey ? null : authUser &&
+        accountModeration &&
+        (accountModeration.status === 'review' ||
+          accountModeration.status === 'blocked') ? (
+        <AccountModerationScreen
+          email={authUser.email || ''}
+          moderation={accountModeration}
+          onSignOut={() => void handleSignOut()}
+        />
+      ) : httpStatusPage ? (
         <HttpStatusView
           status={httpStatusPage.status}
           suspendMessage={httpStatusPage.suspendMessage}
