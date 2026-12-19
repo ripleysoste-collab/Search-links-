@@ -161,6 +161,12 @@ import {
   rotateAccountSyncSecret,
 } from './lib/syncSecret.ts';
 import {
+  getPanelGateStatus,
+  lockPanelGateSession,
+  unlockPanelGate,
+  verifyPanelGateSession,
+} from './lib/panelGate.ts';
+import {
   buildClearTurnstileCookieHeader,
   buildUserTurnstileCookieHeader,
   ensureImageBankTurnstileAccess,
@@ -423,7 +429,7 @@ async function startServer() {
         res.setHeader('Access-Control-Allow-Credentials', 'true');
         res.setHeader(
           'Access-Control-Allow-Headers',
-          'Authorization, Content-Type, X-Upload-Folder, x-api-key, X-Turnstile-Token',
+          'Authorization, Content-Type, X-Upload-Folder, x-api-key, X-Turnstile-Token, X-Panel-Gate-Token',
         );
         res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
       } else if (req.method === 'OPTIONS') {
@@ -2510,6 +2516,49 @@ async function startServer() {
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('X-Content-Type-Options', 'nosniff');
     const result = await rotateAccountSyncSecret(req.headers);
+    return res.status(result.ok ? 200 : result.status).json(result);
+  });
+
+  app.get('/api/account/panel-gate', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    const result = await getPanelGateStatus(
+      req.headers,
+      req.socket?.remoteAddress,
+    );
+    return res.status(result.ok ? 200 : result.status).json(result);
+  });
+
+  app.post('/api/account/panel-gate/unlock', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    const body =
+      req.body && typeof req.body === 'object' && !Array.isArray(req.body)
+        ? (req.body as Record<string, unknown>)
+        : {};
+    const result = await unlockPanelGate({
+      headers: req.headers,
+      remoteAddress: req.socket?.remoteAddress,
+      password: body.password,
+      totpCode: body.totpCode,
+    });
+    if (!result.ok && result.retryAfterSeconds) {
+      res.setHeader('Retry-After', String(result.retryAfterSeconds));
+    }
+    return res.status(result.ok ? 200 : result.status).json(result);
+  });
+
+  app.post('/api/account/panel-gate/verify', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    const result = await verifyPanelGateSession(req.headers);
+    return res.status(result.ok ? 200 : result.status).json(result);
+  });
+
+  app.post('/api/account/panel-gate/lock', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    const result = await lockPanelGateSession(req.headers);
     return res.status(result.ok ? 200 : result.status).json(result);
   });
 

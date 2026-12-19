@@ -147,6 +147,7 @@ export interface ServiceTrafficSuspendResponse {
 export interface AccountQuotaSummary {
   ok: boolean;
   isAdmin: boolean;
+  isPanelAdmin?: boolean;
   hasPlusAccess: boolean;
   planTier?: PlanTier;
   planLimits?: PlanLimitsSpec;

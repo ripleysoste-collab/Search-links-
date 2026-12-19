@@ -42,6 +42,11 @@ const LazyMobileAccountMenu = lazyWithRetry(() =>
     default: m.MobileAccountMenu,
   })),
 );
+const LazyAdminPanelGateView = lazyWithRetry(() =>
+  import('./components/AdminPanelGateView').then((m) => ({
+    default: m.AdminPanelGateView,
+  })),
+);
 import type { ProductImageUpdatedEvent } from './components/ServiceEditView';
 import type { ProductImageDeletedEvent } from './components/ServiceImagesView';
 import type { LegalDocId } from './components/LegalDocumentPage';
@@ -490,6 +495,8 @@ export default function App() {
   const [carriedFreeImagesUsed, setCarriedFreeImagesUsed] = useState(0);
   const [accountPlanTier, setAccountPlanTier] = useState<PlanTier>('free');
   const [isPlanTierResolved, setIsPlanTierResolved] = useState(false);
+  const [isPanelAdmin, setIsPanelAdmin] = useState(false);
+  const [isAdminPanelOpen, setIsAdminPanelOpen] = useState(false);
   const [freeEditsUsed, setFreeEditsUsed] = useState(0);
   const [freeEditsLimit, setFreeEditsLimit] = useState(2);
   const [dailyEditsUsed, setDailyEditsUsed] = useState(0);
@@ -1427,6 +1434,7 @@ export default function App() {
     setAccountPlanTier(resolvedTier);
     isPlanTierResolvedRef.current = true;
     setIsPlanTierResolved(true);
+    setIsPanelAdmin(quotaSummary?.isPanelAdmin === true);
 
 
     if (quotaSummary) {
@@ -1564,6 +1572,8 @@ export default function App() {
       setAccountPlanTier('free');
       isPlanTierResolvedRef.current = false;
       setIsPlanTierResolved(false);
+      setIsPanelAdmin(false);
+      setIsAdminPanelOpen(false);
       setFreeEditsUsed(0);
       setFreeEditsLimit(2);
       setDailyEditsUsed(0);
@@ -7810,6 +7820,8 @@ export default function App() {
           hasActiveApis={hasActiveApis}
           hasPausedApis={hasPausedApis}
           planTier={accountPlanTier}
+          isPanelAdmin={isPanelAdmin}
+          onOpenAdminPanel={() => setIsAdminPanelOpen(true)}
           freeEditsUsed={freeEditsUsed}
           freeEditsLimit={freeEditsLimit}
           dailyEditsUsed={dailyEditsUsed}
@@ -7948,6 +7960,8 @@ export default function App() {
           hasActiveApis={hasActiveApis}
           hasPausedApis={hasPausedApis}
           planTier={accountPlanTier}
+          isPanelAdmin={isPanelAdmin}
+          onOpenAdminPanel={() => setIsAdminPanelOpen(true)}
           freeEditsUsed={freeEditsUsed}
           freeEditsLimit={freeEditsLimit}
           dailyEditsUsed={dailyEditsUsed}
@@ -7969,6 +7983,16 @@ export default function App() {
             });
           }}
         />
+        </Suspense>
+      )}
+
+      {authUser && isPanelAdmin && isAdminPanelOpen && (
+        <Suspense fallback={null}>
+          <LazyAdminPanelGateView
+            open={isAdminPanelOpen}
+            userEmail={authUser.email || ''}
+            onClose={() => setIsAdminPanelOpen(false)}
+          />
         </Suspense>
       )}
 

@@ -183,6 +183,8 @@ interface MobileAccountMenuProps {
   hasActiveApis: boolean;
   hasPausedApis: boolean;
   planTier?: PlanTier;
+  isPanelAdmin?: boolean;
+  onOpenAdminPanel?: () => void;
   freeEditsUsed?: number;
   freeEditsLimit?: number;
   dailyEditsUsed?: number;
@@ -295,6 +297,8 @@ export function MobileAccountMenu({
   hasActiveApis,
   hasPausedApis,
   planTier = 'free',
+  isPanelAdmin = false,
+  onOpenAdminPanel,
   freeEditsUsed = 0,
   freeEditsLimit = 2,
   dailyEditsUsed = 0,
@@ -876,6 +880,20 @@ export function MobileAccountMenu({
                       {t.menu.language}
                     </button>
                   </li>
+                  {isPanelAdmin && onOpenAdminPanel && (
+                    <li>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onCloseMenu();
+                          onOpenAdminPanel();
+                        }}
+                        className="w-full py-3 flex items-center justify-between gap-2 text-left text-[14px] font-medium text-slate-900 hover:text-slate-950 transition-colors cursor-pointer"
+                      >
+                        <span>Admin</span>
+                      </button>
+                    </li>
+                  )}
                   <li>
                     <button
                       type="button"

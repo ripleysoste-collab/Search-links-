@@ -7,6 +7,7 @@ import {
   countUserImageEdits,
   getUserTotalImageEdits,
 } from './imageEditQueue.ts';
+import { isPanelAdminEmail } from './panelGate.ts';
 import {
   clearUserVerificationCacheByUserId,
   DEFAULT_SUSPEND_MESSAGE,
@@ -140,6 +141,7 @@ export async function syncAccountQuotaImagesCounter(
 export interface UserQuotaSummary {
   ok: true;
   isAdmin: boolean;
+  isPanelAdmin: boolean;
   hasPlusAccess: boolean;
   planTier: PlanTier;
   planLimits: PlanLimitsSpec;
@@ -160,6 +162,7 @@ export async function getUserQuotaSummary(
   authUser: AuthenticatedRequestUser,
 ): Promise<UserQuotaSummary> {
   const isAdmin = isAdminTestEmail(authUser.email);
+  const isPanelAdmin = isPanelAdminEmail(authUser.email);
   const planTier = resolveUserPlanTier(authUser.email, authUser.appMetadata);
   const planLimits = getPlanLimitsForTier(planTier);
   registerUserPlanTier(authUser.userId, planTier);
@@ -188,6 +191,7 @@ export async function getUserQuotaSummary(
   return {
     ok: true,
     isAdmin,
+    isPanelAdmin,
     hasPlusAccess,
     planTier,
     planLimits,
