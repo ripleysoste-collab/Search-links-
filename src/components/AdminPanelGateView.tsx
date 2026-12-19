@@ -450,6 +450,28 @@ export function AdminPanelGateView({
     setActiveSection('pauses');
   }, [resetUserDetailState]);
 
+  const handleCloseSection = useCallback(() => {
+    setActiveSection('none');
+  }, []);
+
+  const handlePausesSessionExpired = useCallback(
+    (kind: 'gate' | 'vault', errMsg: string) => {
+      if (kind === 'gate') {
+        clearAllSessions();
+        setFormError(errMsg);
+        void loadGateStatus();
+      } else {
+        setVaultToken(null);
+        setVaultExpiresAtMs(0);
+        setVaultKey('');
+        resetUsersState();
+        setVaultError(errMsg);
+        if (gateToken) void loadVaultStatus(gateToken);
+      }
+    },
+    [clearAllSessions, loadGateStatus, resetUsersState, gateToken, loadVaultStatus],
+  );
+
   const loadUserDetail = useCallback(
     async (user: PanelUserSummaryItem) => {
       if (!gateToken || !vaultToken) return;
@@ -841,21 +863,8 @@ export function AdminPanelGateView({
                   gateToken={gateToken}
                   vaultToken={vaultToken}
                   onPausesChanged={onPausesChanged}
-                  onSessionExpired={(kind, errMsg) => {
-                    if (kind === 'gate') {
-                      clearAllSessions();
-                      setFormError(errMsg);
-                      void loadGateStatus();
-                    } else {
-                      setVaultToken(null);
-                      setVaultExpiresAtMs(0);
-                      setVaultKey('');
-                      resetUsersState();
-                      setVaultError(errMsg);
-                      if (gateToken) void loadVaultStatus(gateToken);
-                    }
-                  }}
-                  onBack={() => setActiveSection('none')}
+                  onSessionExpired={handlePausesSessionExpired}
+                  onBack={handleCloseSection}
                 />
               )}
             </main>

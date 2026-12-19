@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ChevronDown,
   ChevronLeft,
@@ -50,6 +50,7 @@ export function AdminCorporatePausesPanel({
   onBack,
 }: AdminCorporatePausesPanelProps) {
   const [automationOpen, setAutomationOpen] = useState(true);
+  const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [tableReady, setTableReady] = useState(true);
@@ -69,6 +70,13 @@ export function AdminCorporatePausesPanel({
   const [storageResumeInput, setStorageResumeInput] = useState('');
   const [urlResumeInput, setUrlResumeInput] = useState('');
 
+  // Keep latest parent callbacks in refs so inline parent handlers never re-trigger data fetching.
+  const onSessionExpiredRef = useRef(onSessionExpired);
+  onSessionExpiredRef.current = onSessionExpired;
+  const onPausesChangedRef = useRef(onPausesChanged);
+  onPausesChangedRef.current = onPausesChanged;
+  const requestIdRef = useRef(0);
+
   const applyServerState = useCallback(
     (next: CorporatePausesState, notifyParent = false) => {
       setSavedState(next);
@@ -77,13 +85,14 @@ export function AdminCorporatePausesPanel({
       setStorageResumeInput(isoToLocalDatetimeInput(next.storageResumeAt));
       setUrlResumeInput(isoToLocalDatetimeInput(next.urlResumeAt));
       if (notifyParent) {
-        onPausesChanged?.(next);
+        onPausesChangedRef.current?.(next);
       }
     },
-    [onPausesChanged],
+    [],
   );
 
   const loadPauses = useCallback(async () => {
+    const reqId = ++requestIdRef.current;
     setLoading(true);
     setError(null);
     setNotice(null);
@@ -93,15 +102,18 @@ export function AdminCorporatePausesPanel({
       vaultToken,
     });
 
+    if (reqId !== requestIdRef.current) return;
+
     setLoading(false);
+    setHasLoadedOnce(true);
 
     if (!res.ok) {
       if (res.code === 'GATE_EXPIRED') {
-        onSessionExpired('gate', res.error);
+        onSessionExpiredRef.current('gate', res.error);
         return;
       }
       if (res.code === 'VAULT_EXPIRED') {
-        onSessionExpired('vault', res.error);
+        onSessionExpiredRef.current('vault', res.error);
         return;
       }
       setError(res.error);
@@ -110,7 +122,7 @@ export function AdminCorporatePausesPanel({
 
     setTableReady(res.tableReady);
     applyServerState(res.pauses, true);
-  }, [gateToken, vaultToken, onSessionExpired, applyServerState]);
+  }, [gateToken, vaultToken, applyServerState]);
 
   useEffect(() => {
     void loadPauses();
@@ -166,11 +178,11 @@ export function AdminCorporatePausesPanel({
 
     if (!res.ok) {
       if (res.code === 'GATE_EXPIRED') {
-        onSessionExpired('gate', res.error);
+        onSessionExpiredRef.current('gate', res.error);
         return;
       }
       if (res.code === 'VAULT_EXPIRED') {
-        onSessionExpired('vault', res.error);
+        onSessionExpiredRef.current('vault', res.error);
         return;
       }
       if (res.code === 'TABLE_MISSING') {
@@ -249,7 +261,7 @@ export function AdminCorporatePausesPanel({
           </div>
         )}
 
-        {loading ? (
+        {loading && !hasLoadedOnce ? (
           <div className="flex items-center justify-center py-16 text-slate-400">
             <Loader2 className="w-5 h-5 animate-spin" aria-hidden="true" />
           </div>

@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import type { User } from '@supabase/supabase-js';
 import { Bookmark, ChevronDown, Link2, Loader2, PenLine, Upload, X } from 'lucide-react';
@@ -1218,6 +1218,29 @@ export default function App() {
   const corporatePauseNotice = buildCorporatePauseNotice(
     effectiveCorporatePauses,
   );
+
+  const handleCorporatePausesChanged = useCallback(
+    (next: CorporatePausesState) => {
+      setCorporatePauses((prev) => {
+        if (
+          prev.pauseStorage === next.pauseStorage &&
+          prev.pauseUrl === next.pauseUrl &&
+          prev.storageResumeAt === next.storageResumeAt &&
+          prev.urlResumeAt === next.urlResumeAt &&
+          prev.updatedAt === next.updatedAt
+        ) {
+          return prev;
+        }
+        return next;
+      });
+      setPauseClockMs(Date.now());
+    },
+    [],
+  );
+
+  const handleCloseAdminPanel = useCallback(() => {
+    setIsAdminPanelOpen(false);
+  }, []);
 
   useEffect(() => {
     orgServicesRef.current = orgServices;
@@ -8109,11 +8132,8 @@ export default function App() {
           <LazyAdminPanelGateView
             open={isAdminPanelOpen}
             userEmail={authUser.email || ''}
-            onClose={() => setIsAdminPanelOpen(false)}
-            onPausesChanged={(next) => {
-              setCorporatePauses(next);
-              setPauseClockMs(Date.now());
-            }}
+            onClose={handleCloseAdminPanel}
+            onPausesChanged={handleCorporatePausesChanged}
           />
         </Suspense>
       )}
