@@ -64,6 +64,9 @@ export interface TranslationDictionary {
     forbiddenTitle: string;
     suspendedTitle: string;
     backHome: string;
+    serviceReviewHeading: string;
+    serviceReviewBody: string;
+    serviceReviewSafeNotice: string;
   };
   app: {
     uploadImagesAria: string;
@@ -134,6 +137,9 @@ export interface TranslationDictionary {
     receiveStatusAria: (status: string, alt: string) => string;
     compressionStatusAria: (status: string, alt: string) => string;
     blockedDomainPolicyError: string;
+    pauseStorageError: string;
+    pauseUrlError: string;
+    pauseBothServicesError: string;
   };
   imageBank: {
     openAria: string;
@@ -1026,6 +1032,11 @@ const ES_DICTIONARY: TranslationDictionary = {
     forbiddenTitle: 'No tienes acceso',
     suspendedTitle: 'Servicio suspendido',
     backHome: 'Volver al inicio',
+    serviceReviewHeading: 'En revisión por Search Link Corp',
+    serviceReviewBody:
+      'Esta página se encuentra temporalmente suspendida mientras el equipo de Search Link Corp realiza ajustes de mantenimiento. Por favor, vuelve más tarde.',
+    serviceReviewSafeNotice:
+      'Tus datos, imágenes, APIs y configuraciones permanecen completamente seguros e intactos.',
   },
   app: {
     uploadImagesAria: 'Subir imágenes desde el dispositivo',
@@ -1144,6 +1155,12 @@ const ES_DICTIONARY: TranslationDictionary = {
             ? `${alt} comprimida`
             : `Error al comprimir ${alt}`,
     blockedDomainPolicyError: 'Este dominio viola nuestras políticas de contenido',
+    pauseStorageError:
+      'La carga de imágenes desde el almacenamiento está suspendida temporalmente.',
+    pauseUrlError:
+      'La extracción de imágenes por URL está suspendida temporalmente.',
+    pauseBothServicesError:
+      'Los servicios están suspendidos temporalmente. Inténtalo de nuevo más tarde.',
   },
   imageBank: {
     openAria: 'Buscar imágenes en banco de imágenes',
@@ -2492,6 +2509,11 @@ const EN_DICTIONARY: TranslationDictionary = {
     forbiddenTitle: 'Access denied',
     suspendedTitle: 'Service suspended',
     backHome: 'Back to home',
+    serviceReviewHeading: 'Under review by Search Link Corp',
+    serviceReviewBody:
+      'This page is temporarily suspended while the Search Link Corp team completes scheduled maintenance and adjustments. Please check back later.',
+    serviceReviewSafeNotice:
+      'Your account data, images, APIs, and configurations remain completely safe and intact.',
   },
   app: {
     uploadImagesAria: 'Upload images from your device',
@@ -2610,6 +2632,12 @@ const EN_DICTIONARY: TranslationDictionary = {
             ? `${alt} compressed`
             : `Failed to compress ${alt}`,
     blockedDomainPolicyError: 'This domain violates our content policies',
+    pauseStorageError:
+      'Image uploads from storage are temporarily suspended.',
+    pauseUrlError:
+      'URL image extraction is temporarily suspended.',
+    pauseBothServicesError:
+      'Services are temporarily suspended. Please try again later.',
   },
   imageBank: {
     openAria: 'Search image bank',
@@ -3959,6 +3987,11 @@ const PT_DICTIONARY: TranslationDictionary = {
     forbiddenTitle: 'Acesso negado',
     suspendedTitle: 'Serviço suspenso',
     backHome: 'Voltar ao início',
+    serviceReviewHeading: 'Em revisão pela Search Link Corp',
+    serviceReviewBody:
+      'Esta página está temporariamente suspensa enquanto a equipe da Search Link Corp realiza ajustes de manutenção. Por favor, volte mais tarde.',
+    serviceReviewSafeNotice:
+      'Seus dados, imagens, APIs e configurações permanecem totalmente seguros e intactos.',
   },
   app: {
     uploadImagesAria: 'Enviar imagens do dispositivo',
@@ -4077,6 +4110,12 @@ const PT_DICTIONARY: TranslationDictionary = {
             ? `${alt} comprimida`
             : `Erro ao comprimir ${alt}`,
     blockedDomainPolicyError: 'Este domínio viola nossas políticas de conteúdo',
+    pauseStorageError:
+      'O envio de imagens do armazenamento está temporariamente suspenso.',
+    pauseUrlError:
+      'A extração de imagens por URL está temporariamente suspensa.',
+    pauseBothServicesError:
+      'Os serviços estão temporariamente suspensos. Tente novamente mais tarde.',
   },
   imageBank: {
     openAria: 'Buscar imagens no banco de imagens',

@@ -1,5 +1,6 @@
 import { resolveApiUrl } from './apiConfig';
 import { getSupabaseAccessToken } from './supabaseClient';
+import type { SuspendedServiceEntry } from '../../lib/suspendedServicesShared';
 
 export interface PanelGateStatusData {
   eligible: boolean;
@@ -1000,6 +1001,254 @@ export async function savePanelCorporatePausesRequest(input: {
     return {
       ok: true,
       pauses: normalizePausesPayload(json.pauses),
+    };
+  } catch {
+    return {
+      ok: false,
+      status: 0,
+      error: 'No pudimos conectar con el servidor.',
+    };
+  }
+}
+
+export type PanelSuspendedServicesReadResult =
+  | { ok: true; items: SuspendedServiceEntry[]; tableReady: boolean }
+  | { ok: false; status: number; code?: string; error: string };
+
+export type PanelSuspendedServicesMutationResult =
+  | { ok: true; items: SuspendedServiceEntry[] }
+  | { ok: false; status: number; code?: string; error: string };
+
+function normalizeSuspendedItemsPayload(raw: unknown): SuspendedServiceEntry[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .map((entry) => {
+      if (!entry || typeof entry !== 'object') return null;
+      const obj = entry as Record<string, unknown>;
+      const targetKey = typeof obj.targetKey === 'string' ? obj.targetKey : '';
+      const targetType =
+        obj.targetType === 'platform' || obj.targetType === 'route'
+          ? obj.targetType
+          : null;
+      const displayPath =
+        typeof obj.displayPath === 'string' ? obj.displayPath : '';
+      const originalInput =
+        typeof obj.originalInput === 'string' ? obj.originalInput : displayPath;
+      const routeKind =
+        typeof obj.routeKind === 'string' ? obj.routeKind : 'route';
+      const createdAt =
+        typeof obj.createdAt === 'string' ? obj.createdAt : null;
+      if (!targetKey || !targetType || !displayPath) return null;
+      return {
+        targetKey,
+        targetType,
+        displayPath,
+        originalInput,
+        routeKind,
+        createdAt,
+      };
+    })
+    .filter((item): item is SuspendedServiceEntry => item !== null);
+}
+
+export async function fetchPanelSuspendedServicesRequest(input: {
+  gateToken: string;
+  vaultToken: string;
+}): Promise<PanelSuspendedServicesReadResult> {
+  const token = await getAccessToken();
+  if (!token || !input.gateToken) {
+    return {
+      ok: false,
+      status: 401,
+      code: 'GATE_EXPIRED',
+      error: 'Sesión expirada.',
+    };
+  }
+  if (!input.vaultToken) {
+    return {
+      ok: false,
+      status: 401,
+      code: 'VAULT_EXPIRED',
+      error: 'La verificación de 15 dígitos expiró.',
+    };
+  }
+
+  try {
+    const res = await fetch(
+      resolveApiUrl('/api/account/panel-gate/suspended-services'),
+      {
+        method: 'GET',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'X-Panel-Gate-Token': input.gateToken,
+          'X-Panel-Vault-Token': input.vaultToken,
+          Accept: 'application/json',
+        },
+        cache: 'no-store',
+      },
+    );
+
+    const json = (await res.json().catch(() => null)) as Record<
+      string,
+      unknown
+    > | null;
+
+    if (!res.ok || !json || json.ok !== true) {
+      return {
+        ok: false,
+        status: res.status,
+        code: typeof json?.code === 'string' ? json.code : undefined,
+        error:
+          typeof json?.error === 'string' && json.error.trim()
+            ? json.error.trim()
+            : 'No pudimos cargar los servicios suspendidos.',
+      };
+    }
+
+    return {
+      ok: true,
+      items: normalizeSuspendedItemsPayload(json.items),
+      tableReady: json.tableReady !== false,
+    };
+  } catch {
+    return {
+      ok: false,
+      status: 0,
+      error: 'No pudimos conectar con el servidor.',
+    };
+  }
+}
+
+export async function addPanelSuspendedServiceRequest(input: {
+  gateToken: string;
+  vaultToken: string;
+  url: string;
+}): Promise<PanelSuspendedServicesMutationResult> {
+  const token = await getAccessToken();
+  if (!token || !input.gateToken) {
+    return {
+      ok: false,
+      status: 401,
+      code: 'GATE_EXPIRED',
+      error: 'Sesión expirada.',
+    };
+  }
+  if (!input.vaultToken) {
+    return {
+      ok: false,
+      status: 401,
+      code: 'VAULT_EXPIRED',
+      error: 'La verificación de 15 dígitos expiró.',
+    };
+  }
+
+  try {
+    const res = await fetch(
+      resolveApiUrl('/api/account/panel-gate/suspended-services'),
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'X-Panel-Gate-Token': input.gateToken,
+          'X-Panel-Vault-Token': input.vaultToken,
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
+        body: JSON.stringify({ url: input.url }),
+        cache: 'no-store',
+      },
+    );
+
+    const json = (await res.json().catch(() => null)) as Record<
+      string,
+      unknown
+    > | null;
+
+    if (!res.ok || !json || json.ok !== true) {
+      return {
+        ok: false,
+        status: res.status,
+        code: typeof json?.code === 'string' ? json.code : undefined,
+        error:
+          typeof json?.error === 'string' && json.error.trim()
+            ? json.error.trim()
+            : 'No pudimos suspender ese servicio.',
+      };
+    }
+
+    return {
+      ok: true,
+      items: normalizeSuspendedItemsPayload(json.items),
+    };
+  } catch {
+    return {
+      ok: false,
+      status: 0,
+      error: 'No pudimos conectar con el servidor.',
+    };
+  }
+}
+
+export async function removePanelSuspendedServiceRequest(input: {
+  gateToken: string;
+  vaultToken: string;
+  targetKey: string;
+}): Promise<PanelSuspendedServicesMutationResult> {
+  const token = await getAccessToken();
+  if (!token || !input.gateToken) {
+    return {
+      ok: false,
+      status: 401,
+      code: 'GATE_EXPIRED',
+      error: 'Sesión expirada.',
+    };
+  }
+  if (!input.vaultToken) {
+    return {
+      ok: false,
+      status: 401,
+      code: 'VAULT_EXPIRED',
+      error: 'La verificación de 15 dígitos expiró.',
+    };
+  }
+
+  try {
+    const res = await fetch(
+      resolveApiUrl('/api/account/panel-gate/suspended-services'),
+      {
+        method: 'DELETE',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'X-Panel-Gate-Token': input.gateToken,
+          'X-Panel-Vault-Token': input.vaultToken,
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
+        body: JSON.stringify({ targetKey: input.targetKey }),
+        cache: 'no-store',
+      },
+    );
+
+    const json = (await res.json().catch(() => null)) as Record<
+      string,
+      unknown
+    > | null;
+
+    if (!res.ok || !json || json.ok !== true) {
+      return {
+        ok: false,
+        status: res.status,
+        code: typeof json?.code === 'string' ? json.code : undefined,
+        error:
+          typeof json?.error === 'string' && json.error.trim()
+            ? json.error.trim()
+            : 'No pudimos reactivar ese servicio.',
+      };
+    }
+
+    return {
+      ok: true,
+      items: normalizeSuspendedItemsPayload(json.items),
     };
   } catch {
     return {

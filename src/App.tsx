@@ -96,10 +96,18 @@ const LazyWelcomeSurveyOverlay = lazyWithRetry(() =>
   })),
 );
 import {
+  ADVANCED_SETTINGS_PATH,
+  CONNECT_SERVER_PATH,
   DASHBOARD_PATH,
+  GOOGLE_ACCOUNT_PATH,
   IMAGE_BANK_PATH,
+  LANGUAGE_PATH,
   LOGIN_PATH,
+  NOTIFICATIONS_PATH,
   PLANS_PATH,
+  QUOTA_PATH,
+  SEARCH_IA_PATH,
+  SYNC_SECRET_PATH,
   type AppRoute,
   type TrafficFilterPeriod,
   buildAppRoutePath,
@@ -194,13 +202,16 @@ import {
   wipeAllClientBrowsingStorage,
 } from './lib/accountActionsClient';
 import { AccountModerationScreen } from './components/AccountModerationScreen';
+import { ServiceSuspendedScreen } from './components/ServiceSuspendedScreen';
 import {
-  buildCorporatePauseNotice,
-  buildSinglePauseError,
   DEFAULT_CORPORATE_PAUSES,
   resolveEffectiveCorporatePauses,
   type CorporatePausesState,
 } from '../lib/corporatePausesShared';
+import {
+  matchSuspendedRoute,
+  type SuspendedServiceEntry,
+} from '../lib/suspendedServicesShared';
 import {
   clearAccountCreatedInBrowser,
   hasCreatedAccountInBrowser,
@@ -307,6 +318,7 @@ export default function App() {
   const [corporatePauses, setCorporatePauses] = useState<CorporatePausesState>(
     DEFAULT_CORPORATE_PAUSES,
   );
+  const [suspendedServices, setSuspendedServices] = useState<SuspendedServiceEntry[]>([]);
   const [pauseClockMs, setPauseClockMs] = useState<number>(() => Date.now());
   const [activeBgImage, setActiveBgImage] = useState<CatalogImageItem | null>(null);
   const [hasAnimatedFirstBg, setHasAnimatedFirstBg] = useState(false);
@@ -1152,6 +1164,10 @@ export default function App() {
       });
       setPauseClockMs(Date.now());
     };
+    const applySuspendedServices = (raw: unknown) => {
+      if (!active || !Array.isArray(raw)) return;
+      setSuspendedServices(raw as SuspendedServiceEntry[]);
+    };
     void (async () => {
       if (authUser) {
         setGuestIpBlocked(false);
@@ -1167,8 +1183,10 @@ export default function App() {
             });
             const data = (await res.json().catch(() => ({}))) as {
               pauses?: unknown;
+              suspendedServices?: unknown;
             };
             applyPauses(data.pauses);
+            applySuspendedServices(data.suspendedServices);
           } catch {
             // Ignore initial status check errors
           }
@@ -1185,11 +1203,13 @@ export default function App() {
         const data = (await res.json().catch(() => ({}))) as {
           ipBlocked?: boolean;
           pauses?: unknown;
+          suspendedServices?: unknown;
         };
         if (active && data.ipBlocked) {
           setGuestIpBlocked(true);
         }
         applyPauses(data.pauses);
+        applySuspendedServices(data.suspendedServices);
       } catch {
         // Ignore initial status check errors
       }
@@ -1215,9 +1235,19 @@ export default function App() {
     corporatePauses,
     pauseClockMs,
   );
-  const corporatePauseNotice = buildCorporatePauseNotice(
-    effectiveCorporatePauses,
-  );
+
+  const getPauseAttemptErrorText = (
+    attempt: 'url' | 'storage',
+    forceBoth = false,
+  ): string => {
+    if (
+      forceBoth ||
+      (effectiveCorporatePauses.pauseStorage && effectiveCorporatePauses.pauseUrl)
+    ) {
+      return t.app.pauseBothServicesError;
+    }
+    return attempt === 'url' ? t.app.pauseUrlError : t.app.pauseStorageError;
+  };
 
   const handleCorporatePausesChanged = useCallback(
     (next: CorporatePausesState) => {
@@ -1234,6 +1264,13 @@ export default function App() {
         return next;
       });
       setPauseClockMs(Date.now());
+    },
+    [],
+  );
+
+  const handleSuspendedServicesChanged = useCallback(
+    (items: SuspendedServiceEntry[]) => {
+      setSuspendedServices(items);
     },
     [],
   );
@@ -5268,7 +5305,7 @@ export default function App() {
     }
 
     if (effectiveCorporatePauses.pauseUrl) {
-      setExtractError(null);
+      setExtractError(getPauseAttemptErrorText('url'));
       return;
     }
 
@@ -5356,19 +5393,24 @@ export default function App() {
         ipBlocked?: boolean;
         policyBlocked?: boolean;
         servicePaused?: boolean;
+        pauseBoth?: boolean;
         resumeAt?: string | null;
         error?: string;
       };
 
       if (response.status === 503 && data.servicePaused) {
+        const bothPaused = Boolean(
+          data.pauseBoth || effectiveCorporatePauses.pauseStorage,
+        );
         setCorporatePauses((prev) => ({
           ...prev,
           pauseUrl: true,
+          pauseStorage: data.pauseBoth ? true : prev.pauseStorage,
           urlResumeAt:
             typeof data.resumeAt === 'string' ? data.resumeAt : prev.urlResumeAt,
         }));
         setPauseClockMs(Date.now());
-        setExtractError(null);
+        setExtractError(getPauseAttemptErrorText('url', bothPaused));
         return;
       }
 
@@ -5896,10 +5938,24 @@ export default function App() {
                 err.statusCode === 400)
             ) {
               if (err.servicePaused) {
-                setCorporatePauses((prev) => ({ ...prev, pauseStorage: true }));
+                const bothPaused = Boolean(
+                  err.pauseBoth || effectiveCorporatePauses.pauseUrl,
+                );
+                const localizedPauseMsg = getPauseAttemptErrorText(
+                  'storage',
+                  bothPaused,
+                );
+                setCorporatePauses((prev) => ({
+                  ...prev,
+                  pauseStorage: true,
+                  pauseUrl: err.pauseBoth ? true : prev.pauseUrl,
+                }));
                 setPauseClockMs(Date.now());
+                setExtractError(localizedPauseMsg);
+                setBatchNotice(localizedPauseMsg);
+              } else {
+                setBatchNotice(err.message);
               }
-              setBatchNotice(err.message);
               setUploadStatuses(
                 Object.fromEntries(items.map((item) => [item.id, 'error' as const])),
               );
@@ -6201,7 +6257,7 @@ export default function App() {
     }
     if (effectiveCorporatePauses.pauseStorage) {
       event.target.value = '';
-      setExtractError(buildSinglePauseError('storage'));
+      setExtractError(getPauseAttemptErrorText('storage'));
       return;
     }
     if (!fileList || fileList.length === 0) return;
@@ -6405,6 +6461,81 @@ export default function App() {
     isRouteBootLoading,
   ]);
 
+  const currentEffectiveViewPath = (() => {
+    if (httpStatusPage || browserEndpointPayload !== null) {
+      return typeof window !== 'undefined' ? window.location.pathname : '/';
+    }
+    if (activeDocRoute) {
+      return buildAppRoutePath({ kind: 'doc', docId: activeDocRoute });
+    }
+    if (activePlanDetailId) {
+      return getCanonicalPlanDetailPath(activePlanDetailId);
+    }
+    if (isPlansRoute) {
+      return PLANS_PATH;
+    }
+    if (isImageBankOpen) {
+      return IMAGE_BANK_PATH;
+    }
+    if (isAuthOpen && !authUser) {
+      return LOGIN_PATH;
+    }
+    if (activeChatServiceId) {
+      return SEARCH_IA_PATH;
+    }
+    if (isDesktopMenuOpen && desktopMenuView !== 'menu') {
+      if (desktopMenuView === 'traffic-filter') {
+        return buildAppRoutePath({
+          kind: 'traffic-filter',
+          period: trafficFilterPeriod,
+        });
+      }
+      return buildAppRoutePath({ kind: desktopMenuView });
+    }
+    if (isMobileNotificationsOpen) return NOTIFICATIONS_PATH;
+    if (isMobileQuotaOpen) return QUOTA_PATH;
+    if (isMobileAccountModalOpen) return GOOGLE_ACCOUNT_PATH;
+    if (isMobileLanguageModalOpen) return LANGUAGE_PATH;
+    if (isMobileConnectServerOpen) return CONNECT_SERVER_PATH;
+    if (isMobileSyncSecretOpen) return SYNC_SECRET_PATH;
+    if (isMobileAdvancedSettingsOpen) return ADVANCED_SETTINGS_PATH;
+    if (isMobilePanelOpen) {
+      if (mobilePanelSubView === 'traffic-filter') {
+        return buildAppRoutePath({
+          kind: 'traffic-filter',
+          period: trafficFilterPeriod,
+        });
+      }
+      return buildAppRoutePath({ kind: mobilePanelSubView });
+    }
+    if (isDashboardRoute) {
+      return DASHBOARD_PATH;
+    }
+    return typeof window !== 'undefined' ? window.location.pathname : '/';
+  })();
+
+  const activeSuspension = useMemo(
+    () =>
+      activeDocRoute
+        ? null
+        : matchSuspendedRoute(currentEffectiveViewPath, suspendedServices),
+    [activeDocRoute, currentEffectiveViewPath, suspendedServices],
+  );
+
+  const canReturnHomeFromSuspension = useMemo(() => {
+    if (!activeSuspension || activeSuspension.targetType !== 'route') {
+      return false;
+    }
+    if (matchSuspendedRoute('/', suspendedServices)) {
+      return false;
+    }
+    const homeFallsBackToDashboard = !authUser && !hasCreatedAccountInBrowser();
+    if (homeFallsBackToDashboard && matchSuspendedRoute(DASHBOARD_PATH, suspendedServices)) {
+      return false;
+    }
+    return true;
+  }, [activeSuspension, suspendedServices, authUser]);
+
   return (
     <>
       <PageCloudLoader
@@ -6423,6 +6554,15 @@ export default function App() {
           email={authUser.email || ''}
           moderation={accountModeration}
           onSignOut={() => void handleSignOut()}
+        />
+      ) : activeSuspension ? (
+        <ServiceSuspendedScreen
+          scope={activeSuspension.targetType}
+          onGoHome={
+            canReturnHomeFromSuspension
+              ? () => navigateToAppRoute({ kind: 'home' })
+              : undefined
+          }
         />
       ) : httpStatusPage ? (
         <HttpStatusView
@@ -6707,6 +6847,10 @@ export default function App() {
               type="button"
               onClick={() => {
                 if (!authUser || isMobileImageBankActive) return;
+                if (effectiveCorporatePauses.pauseStorage) {
+                  setExtractError(getPauseAttemptErrorText('storage'));
+                  return;
+                }
                 fileInputRef.current?.click();
               }}
               disabled={isExtracting || isMobileImageBankActive}
@@ -7076,15 +7220,6 @@ export default function App() {
                 >
                   {t.app.guestIpBlockedError}
                 </p>
-              ) : corporatePauseNotice ? (
-                <div
-                  role="status"
-                  className="mt-2 px-3.5 py-2 rounded-2xl border border-amber-200/85 bg-amber-50/90 lg:border-amber-300/50 lg:bg-amber-950/75 lg:backdrop-blur-md text-center"
-                >
-                  <p className="text-[11.5px] sm:text-xs font-medium leading-snug text-amber-800 lg:text-amber-100">
-                    {corporatePauseNotice}
-                  </p>
-                </div>
               ) : extractError ? (
                 <p
                   role="alert"
@@ -8127,17 +8262,6 @@ export default function App() {
         </Suspense>
       )}
 
-      {authUser && isPanelAdmin && isAdminPanelOpen && (
-        <Suspense fallback={null}>
-          <LazyAdminPanelGateView
-            open={isAdminPanelOpen}
-            userEmail={authUser.email || ''}
-            onClose={handleCloseAdminPanel}
-            onPausesChanged={handleCorporatePausesChanged}
-          />
-        </Suspense>
-      )}
-
       {/* Search Link IA public chatbot simulator pre-configured with Search Link Core API & Endpoint */}
       {shouldMountChatDrawer && (
         <Suspense fallback={null}>
@@ -8216,7 +8340,7 @@ export default function App() {
     </main>
       )}
       {/* Auth view: shared across Home and /dashboard presentation */}
-      {shouldMountAuthDrawer && (
+      {shouldMountAuthDrawer && !activeSuspension && (
         <Suspense fallback={null}>
           <LazyAuthDrawer
             open={isAuthOpen && !authUser}
@@ -8229,6 +8353,18 @@ export default function App() {
                 fromDashboard: isDashboardRoute,
               })
             }
+          />
+        </Suspense>
+      )}
+
+      {authUser && isPanelAdmin && isAdminPanelOpen && (
+        <Suspense fallback={null}>
+          <LazyAdminPanelGateView
+            open={isAdminPanelOpen}
+            userEmail={authUser.email || ''}
+            onClose={handleCloseAdminPanel}
+            onPausesChanged={handleCorporatePausesChanged}
+            onSuspendedServicesChanged={handleSuspendedServicesChanged}
           />
         </Suspense>
       )}

@@ -161,13 +161,16 @@ import {
   rotateAccountSyncSecret,
 } from './lib/syncSecret.ts';
 import {
+  addPanelSuspendedService,
   applyPanelModerationAction,
   getPanelCorporatePauses,
   getPanelGateStatus,
+  getPanelSuspendedServices,
   getPanelUserDetail,
   getPanelVaultStatus,
   listPanelUsers,
   lockPanelGateSession,
+  removePanelSuspendedService,
   savePanelCorporatePauses,
   unlockPanelGate,
   unlockPanelVault,
@@ -178,6 +181,7 @@ import {
   buildSinglePauseError,
   getCorporatePauses,
 } from './lib/corporatePauses.ts';
+import { getSuspendedServices } from './lib/suspendedServices.ts';
 import { verifyAndParseResendWebhook } from './lib/resendEmail.ts';
 import {
   buildClearTurnstileCookieHeader,
@@ -729,9 +733,10 @@ async function startServer() {
 
   app.get('/api/extract', async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
-    const [authUser, pauses] = await Promise.all([
+    const [authUser, pauses, suspendedServices] = await Promise.all([
       verifySupabaseBearerUser(req.headers),
       getCorporatePauses(),
+      getSuspendedServices(),
     ]);
     const status = inspectGuestExtractStatus(
       req.headers,
@@ -745,6 +750,7 @@ async function startServer() {
       ipBlocked: status.ipBlocked,
       attemptsUsed: status.attemptsUsed,
       pauses,
+      suspendedServices,
     });
   });
 
@@ -753,11 +759,13 @@ async function startServer() {
     try {
       const pauses = await getCorporatePauses();
       if (pauses.pauseUrl) {
+        const pauseBoth = pauses.pauseStorage && pauses.pauseUrl;
         return res.status(503).json({
           servicePaused: true,
           pauseKind: 'url',
+          pauseBoth,
           resumeAt: pauses.urlResumeAt,
-          error: buildSinglePauseError('url'),
+          error: buildSinglePauseError(pauseBoth ? 'both' : 'url'),
         });
       }
       const rawUrl = typeof req.body?.url === 'string' ? req.body.url.trim() : '';
@@ -1181,11 +1189,13 @@ async function startServer() {
         if (folder === 'catalog') {
           const pauses = await getCorporatePauses();
           if (pauses.pauseStorage) {
+            const pauseBoth = pauses.pauseStorage && pauses.pauseUrl;
             return res.status(503).json({
               servicePaused: true,
               pauseKind: 'storage',
+              pauseBoth,
               resumeAt: pauses.storageResumeAt,
-              error: buildSinglePauseError('storage'),
+              error: buildSinglePauseError(pauseBoth ? 'both' : 'storage'),
             });
           }
         }
@@ -1416,11 +1426,13 @@ async function startServer() {
         if (folder === 'catalog') {
           const pauses = await getCorporatePauses();
           if (pauses.pauseStorage) {
+            const pauseBoth = pauses.pauseStorage && pauses.pauseUrl;
             return res.status(503).json({
               servicePaused: true,
               pauseKind: 'storage',
+              pauseBoth,
               resumeAt: pauses.storageResumeAt,
-              error: buildSinglePauseError('storage'),
+              error: buildSinglePauseError(pauseBoth ? 'both' : 'storage'),
             });
           }
         }
@@ -2693,6 +2705,43 @@ async function startServer() {
       pauseUrl: body.pauseUrl,
       storageResumeAt: body.storageResumeAt,
       urlResumeAt: body.urlResumeAt,
+    });
+    return res.status(result.ok ? 200 : result.status).json(result);
+  });
+
+  app.get('/api/account/panel-gate/suspended-services', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    const result = await getPanelSuspendedServices({ headers: req.headers });
+    return res.status(result.ok ? 200 : result.status).json(result);
+  });
+
+  app.post('/api/account/panel-gate/suspended-services', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    const body =
+      req.body && typeof req.body === 'object' && !Array.isArray(req.body)
+        ? (req.body as Record<string, unknown>)
+        : {};
+    const result = await addPanelSuspendedService({
+      headers: req.headers,
+      url: body.url,
+    });
+    return res.status(result.ok ? 200 : result.status).json(result);
+  });
+
+  app.delete('/api/account/panel-gate/suspended-services', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    const body =
+      req.body && typeof req.body === 'object' && !Array.isArray(req.body)
+        ? (req.body as Record<string, unknown>)
+        : {};
+    const queryTarget =
+      typeof req.query?.targetKey === 'string' ? req.query.targetKey : undefined;
+    const result = await removePanelSuspendedService({
+      headers: req.headers,
+      targetKey: body.targetKey ?? queryTarget,
     });
     return res.status(result.ok ? 200 : result.status).json(result);
   });

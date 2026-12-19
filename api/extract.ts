@@ -4,6 +4,7 @@ import {
   buildSinglePauseError,
   getCorporatePauses,
 } from '../lib/corporatePauses.ts';
+import { getSuspendedServices } from '../lib/suspendedServices.ts';
 import { sanitizePublicErrorMessage } from '../lib/errorSanitizer.ts';
 import { extractImagesFromUrl } from '../lib/extractor.ts';
 import { ResourceBusyError } from '../lib/resourceLimiter.ts';
@@ -51,9 +52,10 @@ export default async function handler(req: VercelLikeRequest, res: VercelLikeRes
   res.setHeader('X-Content-Type-Options', 'nosniff');
 
   if (req.method === 'GET') {
-    const [authUser, pauses] = await Promise.all([
+    const [authUser, pauses, suspendedServices] = await Promise.all([
       verifySupabaseBearerUser(req.headers),
       getCorporatePauses(),
+      getSuspendedServices(),
     ]);
     const status = inspectGuestExtractStatus(
       req.headers,
@@ -67,6 +69,7 @@ export default async function handler(req: VercelLikeRequest, res: VercelLikeRes
       ipBlocked: status.ipBlocked,
       attemptsUsed: status.attemptsUsed,
       pauses,
+      suspendedServices,
     });
   }
 
@@ -78,11 +81,13 @@ export default async function handler(req: VercelLikeRequest, res: VercelLikeRes
   try {
     const pauses = await getCorporatePauses();
     if (pauses.pauseUrl) {
+      const pauseBoth = pauses.pauseStorage && pauses.pauseUrl;
       return sendJson(res, 503, {
         servicePaused: true,
         pauseKind: 'url',
+        pauseBoth,
         resumeAt: pauses.urlResumeAt,
-        error: buildSinglePauseError('url'),
+        error: buildSinglePauseError(pauseBoth ? 'both' : 'url'),
       });
     }
     let body: Record<string, unknown>;

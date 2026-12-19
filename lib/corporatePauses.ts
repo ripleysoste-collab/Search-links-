@@ -7,7 +7,6 @@ import { getSupabaseAdminClient } from './supabaseServer.ts';
 
 export type { CorporatePausesState } from './corporatePausesShared.ts';
 export {
-  buildCorporatePauseNotice,
   buildSinglePauseError,
   DEFAULT_CORPORATE_PAUSES,
   resolveEffectiveCorporatePauses,

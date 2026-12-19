@@ -23,6 +23,12 @@ import {
   saveCorporatePauses,
   type CorporatePausesState,
 } from './corporatePauses.ts';
+import {
+  addSuspendedService,
+  readSuspendedServicesForAdmin,
+  removeSuspendedService,
+  type SuspendedServiceEntry,
+} from './suspendedServices.ts';
 import { getSupabaseAdminClient } from './supabaseServer.ts';
 
 const MAX_FAILED_ATTEMPTS = 5;
@@ -1445,6 +1451,126 @@ export async function savePanelCorporatePauses(input: {
     storageResumeAt: input.storageResumeAt,
     urlResumeAt: input.urlResumeAt,
     adminEmail: authUser.email,
+  });
+}
+
+export async function getPanelSuspendedServices(input: {
+  headers: IncomingHttpHeaders;
+}): Promise<
+  PanelGateApiResult<{ items: SuspendedServiceEntry[]; tableReady: boolean }>
+> {
+  const now = Date.now();
+  pruneExpiredMaps(now);
+
+  const authUser = await verifySupabaseBearerUser(input.headers);
+  if (!authUser) {
+    return { ok: false, status: 401, error: 'Inicia sesión para continuar.' };
+  }
+  if (!isPanelAdminEmail(authUser.email)) {
+    return { ok: false, status: 403, error: 'Acceso no autorizado.' };
+  }
+
+  const gateToken = extractGateTokenHeader(input.headers);
+  if (!verifyGateToken(gateToken, authUser.userId, now)) {
+    return {
+      ok: false,
+      status: 401,
+      code: 'GATE_EXPIRED',
+      error: 'La verificación inicial expiró.',
+    };
+  }
+
+  const vaultToken = extractVaultTokenHeader(input.headers);
+  if (!verifyGateToken(vaultToken, authUser.userId, now)) {
+    return {
+      ok: false,
+      status: 401,
+      code: 'VAULT_EXPIRED',
+      error: 'La verificación de 15 dígitos expiró.',
+    };
+  }
+
+  return readSuspendedServicesForAdmin();
+}
+
+export async function addPanelSuspendedService(input: {
+  headers: IncomingHttpHeaders;
+  url: unknown;
+}): Promise<PanelGateApiResult<{ items: SuspendedServiceEntry[] }>> {
+  const now = Date.now();
+  pruneExpiredMaps(now);
+
+  const authUser = await verifySupabaseBearerUser(input.headers);
+  if (!authUser) {
+    return { ok: false, status: 401, error: 'Inicia sesión para continuar.' };
+  }
+  if (!isPanelAdminEmail(authUser.email)) {
+    return { ok: false, status: 403, error: 'Acceso no autorizado.' };
+  }
+
+  const gateToken = extractGateTokenHeader(input.headers);
+  if (!verifyGateToken(gateToken, authUser.userId, now)) {
+    return {
+      ok: false,
+      status: 401,
+      code: 'GATE_EXPIRED',
+      error: 'La verificación inicial expiró.',
+    };
+  }
+
+  const vaultToken = extractVaultTokenHeader(input.headers);
+  if (!verifyGateToken(vaultToken, authUser.userId, now)) {
+    return {
+      ok: false,
+      status: 401,
+      code: 'VAULT_EXPIRED',
+      error: 'La verificación de 15 dígitos expiró.',
+    };
+  }
+
+  return addSuspendedService({
+    rawUrl: input.url,
+    adminEmail: authUser.email,
+  });
+}
+
+export async function removePanelSuspendedService(input: {
+  headers: IncomingHttpHeaders;
+  targetKey: unknown;
+}): Promise<PanelGateApiResult<{ items: SuspendedServiceEntry[] }>> {
+  const now = Date.now();
+  pruneExpiredMaps(now);
+
+  const authUser = await verifySupabaseBearerUser(input.headers);
+  if (!authUser) {
+    return { ok: false, status: 401, error: 'Inicia sesión para continuar.' };
+  }
+  if (!isPanelAdminEmail(authUser.email)) {
+    return { ok: false, status: 403, error: 'Acceso no autorizado.' };
+  }
+
+  const gateToken = extractGateTokenHeader(input.headers);
+  if (!verifyGateToken(gateToken, authUser.userId, now)) {
+    return {
+      ok: false,
+      status: 401,
+      code: 'GATE_EXPIRED',
+      error: 'La verificación inicial expiró.',
+    };
+  }
+
+  const vaultToken = extractVaultTokenHeader(input.headers);
+  if (!verifyGateToken(vaultToken, authUser.userId, now)) {
+    return {
+      ok: false,
+      status: 401,
+      code: 'VAULT_EXPIRED',
+      error: 'La verificación de 15 dígitos expiró.',
+    };
+  }
+
+  return removeSuspendedService({
+    targetKey: input.targetKey,
   });
 }
 

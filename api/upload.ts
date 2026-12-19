@@ -143,11 +143,13 @@ export default async function handler(req: VercelLikeRequest, res: ServerRespons
     if (folder === 'catalog') {
       const pauses = await getCorporatePauses();
       if (pauses.pauseStorage) {
+        const pauseBoth = pauses.pauseStorage && pauses.pauseUrl;
         return sendJson(res, 503, {
           servicePaused: true,
           pauseKind: 'storage',
+          pauseBoth,
           resumeAt: pauses.storageResumeAt,
-          error: buildSinglePauseError('storage'),
+          error: buildSinglePauseError(pauseBoth ? 'both' : 'storage'),
         });
       }
     }

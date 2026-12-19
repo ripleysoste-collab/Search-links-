@@ -1,6 +1,6 @@
 interface SearchLinkLogoProps {
   onDarkBackground?: boolean | 'desktop';
-  size?: 'xs' | 'sm' | 'md';
+  size?: 'xs' | 'sm' | 'md' | 'lg';
   monochrome?: boolean;
   showWordmark?: boolean;
 }
@@ -16,14 +16,18 @@ export function SearchLinkLogo({
       ? 'w-3.5 h-3.5 shrink-0'
       : size === 'sm'
         ? 'w-5 h-5 shrink-0 drop-shadow-[0_1px_2px_rgba(15,23,42,0.08)]'
-        : 'w-6 h-6 sm:w-7 sm:h-7 shrink-0 drop-shadow-[0_1px_2px_rgba(15,23,42,0.08)]';
+        : size === 'lg'
+          ? 'w-10 h-10 sm:w-12 sm:h-12 shrink-0 drop-shadow-[0_2px_4px_rgba(15,23,42,0.08)]'
+          : 'w-6 h-6 sm:w-7 sm:h-7 shrink-0 drop-shadow-[0_1px_2px_rgba(15,23,42,0.08)]';
 
   const textSizeClass =
     size === 'xs'
       ? 'text-[13.5px] font-medium tracking-[-0.015em] leading-none transition-colors duration-300'
       : size === 'sm'
         ? 'text-[15px] font-semibold tracking-[-0.025em] leading-none transition-colors duration-300'
-        : 'text-[17px] sm:text-[18px] font-semibold tracking-[-0.025em] leading-none transition-colors duration-300';
+        : size === 'lg'
+          ? 'text-[24px] sm:text-[28px] font-semibold tracking-[-0.03em] leading-none transition-colors duration-300'
+          : 'text-[17px] sm:text-[18px] font-semibold tracking-[-0.025em] leading-none transition-colors duration-300';
 
   const textToneClass =
     onDarkBackground === true

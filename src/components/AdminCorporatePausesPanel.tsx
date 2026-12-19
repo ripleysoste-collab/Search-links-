@@ -9,10 +9,7 @@ import {
   RefreshCw,
   X,
 } from 'lucide-react';
-import {
-  buildCorporatePauseNotice,
-  type CorporatePausesState,
-} from '../../lib/corporatePausesShared';
+import { type CorporatePausesState } from '../../lib/corporatePausesShared';
 import {
   fetchPanelCorporatePausesRequest,
   savePanelCorporatePausesRequest,
@@ -139,7 +136,6 @@ export function AdminCorporatePausesPanel({
       (savedState.pauseUrl ? savedUrlInput : '');
 
   const hasAnySavedPause = savedState.pauseStorage || savedState.pauseUrl;
-  const previewMessage = buildCorporatePauseNotice({ pauseStorage, pauseUrl });
 
   const handleSave = async (overrides?: {
     pauseStorage: boolean;
@@ -411,20 +407,6 @@ export function AdminCorporatePausesPanel({
                           </div>
                         </div>
                       )}
-                    </div>
-                  )}
-
-                  {/* Notice preview shown under the public URL input */}
-                  {previewMessage && (
-                    <div className="pt-3 border-t border-slate-100">
-                      <p className="text-[11.5px] font-medium text-slate-400 mb-2">
-                        Así se verá debajo del input de URL:
-                      </p>
-                      <div className="rounded-2xl border border-amber-200/80 bg-amber-50/70 px-4 py-2.5">
-                        <p className="text-[12.5px] font-medium text-amber-800 leading-snug">
-                          {previewMessage}
-                        </p>
-                      </div>
                     </div>
                   )}
 

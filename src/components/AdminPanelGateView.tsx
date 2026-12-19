@@ -7,6 +7,7 @@ import {
   type FormEvent,
 } from 'react';
 import {
+  Ban,
   Eye,
   EyeOff,
   Loader2,
@@ -36,15 +37,18 @@ import {
 import { AdminCorporatePausesPanel } from './AdminCorporatePausesPanel';
 import { AdminProcessedAccountsPanel } from './AdminProcessedAccountsPanel';
 import { AdminRefundsPanel } from './AdminRefundsPanel';
+import { AdminSuspendedServicesPanel } from './AdminSuspendedServicesPanel';
 import { AdminUsersPanel } from './AdminUsersPanel';
 import { SearchLinkLogo } from './SearchLinkLogo';
 import type { CorporatePausesState } from '../../lib/corporatePausesShared';
+import type { SuspendedServiceEntry } from '../../lib/suspendedServicesShared';
 
 interface AdminPanelGateViewProps {
   open: boolean;
   userEmail: string;
   onClose: () => void;
   onPausesChanged?: (pauses: CorporatePausesState) => void;
+  onSuspendedServicesChanged?: (items: SuspendedServiceEntry[]) => void;
 }
 
 const VAULT_KEY_LENGTH = 15;
@@ -67,6 +71,7 @@ export function AdminPanelGateView({
   userEmail,
   onClose,
   onPausesChanged,
+  onSuspendedServicesChanged,
 }: AdminPanelGateViewProps) {
   // Both session tokens live strictly in memory (never storage, cookies, or URL).
   const [gateToken, setGateToken] = useState<string | null>(null);
@@ -97,9 +102,9 @@ export function AdminPanelGateView({
   const vaultSubmittingRef = useRef(false);
   const vaultInputRef = useRef<HTMLInputElement>(null);
 
-  // Stage 3: Oficinas Administrativas — Cuentas procesadas, Ver usuarios, Reembolsos & Pausas corporativas
+  // Stage 3: Oficinas Administrativas — Cuentas procesadas, Ver usuarios, Reembolsos, Pausas corporativas & Servicios suspendidos
   const [activeSection, setActiveSection] = useState<
-    'none' | 'processed' | 'users' | 'refunds' | 'pauses'
+    'none' | 'processed' | 'users' | 'refunds' | 'pauses' | 'suspended'
   >('none');
   const [users, setUsers] = useState<PanelUserSummaryItem[]>([]);
   const [usersPage, setUsersPage] = useState(1);
@@ -450,6 +455,13 @@ export function AdminPanelGateView({
     setActiveSection('pauses');
   }, [resetUserDetailState]);
 
+  const handleOpenSuspended = useCallback(() => {
+    setModerationActionError(null);
+    setModerationActionNotice(null);
+    resetUserDetailState();
+    setActiveSection('suspended');
+  }, [resetUserDetailState]);
+
   const handleCloseSection = useCallback(() => {
     setActiveSection('none');
   }, []);
@@ -785,6 +797,20 @@ export function AdminPanelGateView({
                   <PauseCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span>Pausas corporativas</span>
                 </button>
+
+                <button
+                  type="button"
+                  onClick={handleOpenSuspended}
+                  aria-pressed={activeSection === 'suspended'}
+                  className={`inline-flex items-center gap-2.5 h-10 px-4 rounded-full border text-[13.5px] font-medium transition-colors cursor-pointer ${
+                    activeSection === 'suspended'
+                      ? 'border-blue-200 bg-blue-50/70 text-blue-700'
+                      : 'border-slate-200 bg-white text-slate-800 hover:bg-slate-50 hover:border-slate-300'
+                  }`}
+                >
+                  <Ban className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>Servicios suspendidos</span>
+                </button>
               </div>
             </aside>
 
@@ -863,6 +889,16 @@ export function AdminPanelGateView({
                   gateToken={gateToken}
                   vaultToken={vaultToken}
                   onPausesChanged={onPausesChanged}
+                  onSessionExpired={handlePausesSessionExpired}
+                  onBack={handleCloseSection}
+                />
+              )}
+
+              {activeSection === 'suspended' && gateToken && vaultToken && (
+                <AdminSuspendedServicesPanel
+                  gateToken={gateToken}
+                  vaultToken={vaultToken}
+                  onSuspendedServicesChanged={onSuspendedServicesChanged}
                   onSessionExpired={handlePausesSessionExpired}
                   onBack={handleCloseSection}
                 />

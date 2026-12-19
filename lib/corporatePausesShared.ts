@@ -76,23 +76,11 @@ export function resolveEffectiveCorporatePauses(
   };
 }
 
-export function buildCorporatePauseNotice(
-  pauses: Pick<CorporatePausesState, 'pauseStorage' | 'pauseUrl'>,
-): string | null {
-  if (pauses.pauseStorage && pauses.pauseUrl) {
-    return 'Por ahora está suspendido extraer imágenes por URL y subir desde el almacenamiento.';
+export function buildSinglePauseError(kind: 'storage' | 'url' | 'both'): string {
+  if (kind === 'both') {
+    return 'Los servicios están suspendidos temporalmente. Inténtalo de nuevo más tarde.';
   }
-  if (pauses.pauseStorage) {
-    return 'Por ahora está suspendido subir imágenes desde el almacenamiento.';
-  }
-  if (pauses.pauseUrl) {
-    return 'Por ahora está suspendido extraer imágenes por URL.';
-  }
-  return null;
-}
-
-export function buildSinglePauseError(kind: 'storage' | 'url'): string {
   return kind === 'storage'
-    ? 'Por ahora está suspendido subir imágenes desde el almacenamiento.'
-    : 'Por ahora está suspendido extraer imágenes por URL.';
+    ? 'La carga de imágenes desde el almacenamiento está suspendida temporalmente.'
+    : 'La extracción de imágenes por URL está suspendida temporalmente.';
 }
