@@ -232,21 +232,313 @@ export async function verifyPanelGateRequest(
   }
 }
 
-export async function lockPanelGateRequest(gateToken: string): Promise<void> {
+export async function lockPanelGateRequest(
+  gateToken: string,
+  vaultToken?: string | null,
+): Promise<void> {
   const token = await getAccessToken();
-  if (!token || !gateToken) return;
+  if (!token || (!gateToken && !vaultToken)) return;
 
   try {
+    const headers: Record<string, string> = {
+      Authorization: `Bearer ${token}`,
+      Accept: 'application/json',
+    };
+    if (gateToken) headers['X-Panel-Gate-Token'] = gateToken;
+    if (vaultToken) headers['X-Panel-Vault-Token'] = vaultToken;
+
     await fetch(resolveApiUrl('/api/account/panel-gate/lock'), {
       method: 'POST',
-      headers: {
-        Authorization: `Bearer ${token}`,
-        'X-Panel-Gate-Token': gateToken,
-        Accept: 'application/json',
-      },
+      headers,
       cache: 'no-store',
     });
   } catch {
     // Clearing local in-memory state still locks the UI immediately
   }
 }
+
+export interface PanelVaultStatusData {
+  configured: boolean;
+  locked: boolean;
+  retryAfterSeconds: number;
+  failedCount: number;
+  is24hLock: boolean;
+  unlocked: boolean;
+  expiresAt: string | null;
+}
+
+export type PanelVaultStatusResult =
+  | { ok: true; data: PanelVaultStatusData }
+  | { ok: false; status: number; code?: string; error: string };
+
+export type PanelVaultUnlockResult =
+  | {
+      ok: true;
+      vaultToken: string;
+      expiresAt: string;
+      expiresInSeconds: number;
+    }
+  | {
+      ok: false;
+      status: number;
+      code?: string;
+      error: string;
+      retryAfterSeconds?: number;
+      remainingAttempts?: number;
+      failedCount?: number;
+      is24hLock?: boolean;
+      missingVars?: string[];
+    };
+
+export async function fetchPanelVaultStatus(
+  gateToken: string,
+  vaultToken?: string | null,
+): Promise<PanelVaultStatusResult> {
+  const token = await getAccessToken();
+  if (!token || !gateToken) {
+    return { ok: false, status: 401, code: 'GATE_EXPIRED', error: 'Sesión expirada.' };
+  }
+
+  try {
+    const headers: Record<string, string> = {
+      Authorization: `Bearer ${token}`,
+      'X-Panel-Gate-Token': gateToken,
+      Accept: 'application/json',
+    };
+    if (vaultToken) headers['X-Panel-Vault-Token'] = vaultToken;
+
+    const res = await fetch(resolveApiUrl('/api/account/panel-gate/vault'), {
+      method: 'GET',
+      headers,
+      cache: 'no-store',
+    });
+    const json = (await res.json().catch(() => null)) as Record<
+      string,
+      unknown
+    > | null;
+
+    if (!res.ok || !json || json.ok !== true) {
+      return {
+        ok: false,
+        status: res.status,
+        code: typeof json?.code === 'string' ? json.code : undefined,
+        error:
+          typeof json?.error === 'string' && json.error.trim()
+            ? json.error.trim()
+            : 'Error de conexión.',
+      };
+    }
+
+    return {
+      ok: true,
+      data: {
+        configured: json.configured === true,
+        locked: json.locked === true,
+        retryAfterSeconds:
+          typeof json.retryAfterSeconds === 'number'
+            ? json.retryAfterSeconds
+            : 0,
+        failedCount:
+          typeof json.failedCount === 'number' ? json.failedCount : 0,
+        is24hLock: json.is24hLock === true,
+        unlocked: json.unlocked === true,
+        expiresAt: typeof json.expiresAt === 'string' ? json.expiresAt : null,
+      },
+    };
+  } catch {
+    return { ok: false, status: 0, error: 'Error de conexión.' };
+  }
+}
+
+export async function unlockPanelVaultRequest(
+  gateToken: string,
+  accessKey: string,
+): Promise<PanelVaultUnlockResult> {
+  const token = await getAccessToken();
+  if (!token || !gateToken) {
+    return { ok: false, status: 401, code: 'GATE_EXPIRED', error: 'Sesión expirada.' };
+  }
+
+  try {
+    const res = await fetch(resolveApiUrl('/api/account/panel-gate/vault'), {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'X-Panel-Gate-Token': gateToken,
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      body: JSON.stringify({ accessKey }),
+      cache: 'no-store',
+    });
+    const json = (await res.json().catch(() => null)) as Record<
+      string,
+      unknown
+    > | null;
+
+    if (!res.ok || !json || json.ok !== true) {
+      return {
+        ok: false,
+        status: res.status,
+        code: typeof json?.code === 'string' ? json.code : undefined,
+        error:
+          typeof json?.error === 'string' && json.error.trim()
+            ? json.error.trim()
+            : 'Clave incorrecta.',
+        retryAfterSeconds:
+          typeof json?.retryAfterSeconds === 'number'
+            ? json.retryAfterSeconds
+            : undefined,
+        remainingAttempts:
+          typeof json?.remainingAttempts === 'number'
+            ? json.remainingAttempts
+            : undefined,
+        failedCount:
+          typeof json?.failedCount === 'number' ? json.failedCount : undefined,
+        is24hLock: json?.is24hLock === true,
+        missingVars: Array.isArray(json?.missingVars)
+          ? json.missingVars.filter((v): v is string => typeof v === 'string')
+          : undefined,
+      };
+    }
+
+    return {
+      ok: true,
+      vaultToken: typeof json.vaultToken === 'string' ? json.vaultToken : '',
+      expiresAt: typeof json.expiresAt === 'string' ? json.expiresAt : '',
+      expiresInSeconds:
+        typeof json.expiresInSeconds === 'number' ? json.expiresInSeconds : 900,
+    };
+  } catch {
+    return { ok: false, status: 0, error: 'Error de conexión.' };
+  }
+}
+
+export type PanelUserPlanTier = 'free' | 'plus' | 'plus_max' | 'pro' | 'pro_max';
+
+export interface PanelUserSummaryItem {
+  id: string;
+  email: string;
+  displayName: string;
+  planTier: PanelUserPlanTier;
+  createdAt: string | null;
+}
+
+export type PanelUsersListResult =
+  | {
+      ok: true;
+      users: PanelUserSummaryItem[];
+      page: number;
+      perPage: number;
+      total: number | null;
+      hasMore: boolean;
+    }
+  | { ok: false; status: number; code?: string; error: string };
+
+const VALID_PLAN_TIERS = new Set<PanelUserPlanTier>([
+  'free',
+  'plus',
+  'plus_max',
+  'pro',
+  'pro_max',
+]);
+
+export async function fetchPanelUsersRequest(input: {
+  gateToken: string;
+  vaultToken: string;
+  page: number;
+}): Promise<PanelUsersListResult> {
+  const token = await getAccessToken();
+  if (!token || !input.gateToken) {
+    return {
+      ok: false,
+      status: 401,
+      code: 'GATE_EXPIRED',
+      error: 'Sesión expirada.',
+    };
+  }
+  if (!input.vaultToken) {
+    return {
+      ok: false,
+      status: 401,
+      code: 'VAULT_EXPIRED',
+      error: 'La verificación de 15 dígitos expiró.',
+    };
+  }
+
+  const safePage = Math.max(1, Math.floor(input.page || 1));
+
+  try {
+    const res = await fetch(
+      resolveApiUrl(`/api/account/panel-gate/users?page=${safePage}`),
+      {
+        method: 'GET',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'X-Panel-Gate-Token': input.gateToken,
+          'X-Panel-Vault-Token': input.vaultToken,
+          Accept: 'application/json',
+        },
+        cache: 'no-store',
+      },
+    );
+
+    const json = (await res.json().catch(() => null)) as Record<
+      string,
+      unknown
+    > | null;
+
+    if (!res.ok || !json || json.ok !== true) {
+      return {
+        ok: false,
+        status: res.status,
+        code: typeof json?.code === 'string' ? json.code : undefined,
+        error:
+          typeof json?.error === 'string' && json.error.trim()
+            ? json.error.trim()
+            : 'No pudimos cargar los usuarios.',
+      };
+    }
+
+    const rawUsers = Array.isArray(json.users) ? json.users : [];
+    const users: PanelUserSummaryItem[] = rawUsers
+      .filter((item): item is Record<string, unknown> =>
+        Boolean(item && typeof item === 'object'),
+      )
+      .map((item) => {
+        const tier =
+          typeof item.planTier === 'string' &&
+          VALID_PLAN_TIERS.has(item.planTier as PanelUserPlanTier)
+            ? (item.planTier as PanelUserPlanTier)
+            : 'free';
+        return {
+          id: typeof item.id === 'string' ? item.id : '',
+          email: typeof item.email === 'string' ? item.email : '',
+          displayName:
+            typeof item.displayName === 'string' && item.displayName.trim()
+              ? item.displayName.trim()
+              : 'Usuario',
+          planTier: tier,
+          createdAt:
+            typeof item.createdAt === 'string' ? item.createdAt : null,
+        };
+      })
+      .filter((u) => u.id || u.email);
+
+    return {
+      ok: true,
+      users,
+      page: typeof json.page === 'number' ? json.page : safePage,
+      perPage: typeof json.perPage === 'number' ? json.perPage : 15,
+      total: typeof json.total === 'number' ? json.total : null,
+      hasMore: json.hasMore === true,
+    };
+  } catch {
+    return {
+      ok: false,
+      status: 0,
+      error: 'No pudimos conectar con el servidor.',
+    };
+  }
+}
+

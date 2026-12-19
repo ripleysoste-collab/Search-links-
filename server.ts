@@ -162,8 +162,11 @@ import {
 } from './lib/syncSecret.ts';
 import {
   getPanelGateStatus,
+  getPanelVaultStatus,
+  listPanelUsers,
   lockPanelGateSession,
   unlockPanelGate,
+  unlockPanelVault,
   verifyPanelGateSession,
 } from './lib/panelGate.ts';
 import {
@@ -429,7 +432,7 @@ async function startServer() {
         res.setHeader('Access-Control-Allow-Credentials', 'true');
         res.setHeader(
           'Access-Control-Allow-Headers',
-          'Authorization, Content-Type, X-Upload-Folder, x-api-key, X-Turnstile-Token, X-Panel-Gate-Token',
+          'Authorization, Content-Type, X-Upload-Folder, x-api-key, X-Turnstile-Token, X-Panel-Gate-Token, X-Panel-Vault-Token',
         );
         res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
       } else if (req.method === 'OPTIONS') {
@@ -2559,6 +2562,43 @@ async function startServer() {
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('X-Content-Type-Options', 'nosniff');
     const result = await lockPanelGateSession(req.headers);
+    return res.status(result.ok ? 200 : result.status).json(result);
+  });
+
+  app.get('/api/account/panel-gate/vault', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    const result = await getPanelVaultStatus(
+      req.headers,
+      req.socket?.remoteAddress,
+    );
+    return res.status(result.ok ? 200 : result.status).json(result);
+  });
+
+  app.post('/api/account/panel-gate/vault', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    const body =
+      req.body && typeof req.body === 'object' && !Array.isArray(req.body)
+        ? (req.body as Record<string, unknown>)
+        : {};
+    const result = await unlockPanelVault({
+      headers: req.headers,
+      remoteAddress: req.socket?.remoteAddress,
+      accessKey: body.accessKey,
+    });
+    if (!result.ok && result.retryAfterSeconds) {
+      res.setHeader('Retry-After', String(result.retryAfterSeconds));
+    }
+    return res.status(result.ok ? 200 : result.status).json(result);
+  });
+
+  app.get('/api/account/panel-gate/users', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    const rawPage = Number(req.query.page);
+    const page = Number.isFinite(rawPage) && rawPage >= 1 ? Math.floor(rawPage) : 1;
+    const result = await listPanelUsers({ headers: req.headers, page });
     return res.status(result.ok ? 200 : result.status).json(result);
   });
 

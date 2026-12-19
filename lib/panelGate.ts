@@ -1,11 +1,24 @@
 import crypto from 'node:crypto';
 import type { IncomingHttpHeaders } from 'node:http';
-import { getClientIp, verifySupabaseBearerUser } from './planLimits.ts';
+import {
+  getClientIp,
+  resolveUserPlanTier,
+  verifySupabaseBearerUser,
+  type PlanTier,
+} from './planLimits.ts';
+import { getSupabaseAdminClient } from './supabaseServer.ts';
 
 const MAX_FAILED_ATTEMPTS = 5;
 const LOCKOUT_WINDOW_MS = 15 * 60 * 1000;
 const ATTEMPT_DECAY_MS = 15 * 60 * 1000;
 const SESSION_TTL_MS = 15 * 60 * 1000;
+const VAULT_IP_DECAY_MS = 24 * 60 * 60 * 1000;
+const VAULT_LOCK_STEPS_SECONDS: Record<number, number> = {
+  2: 30,
+  3: 120,
+  4: 900,
+};
+const VAULT_MAX_LOCK_SECONDS = 24 * 60 * 60;
 const TOTP_STEP_SECONDS = 30;
 const TOTP_DIGITS = 6;
 const TOTP_WINDOW_STEPS = 1;
@@ -19,7 +32,14 @@ interface AttemptState {
   lockedUntilMs: number;
 }
 
+interface VaultIpState {
+  failedCount: number;
+  lastFailedAt: number;
+  lockedUntilMs: number;
+}
+
 const failedAttempts = new Map<string, AttemptState>();
+const vaultIpAttempts = new Map<string, VaultIpState>();
 const revokedTokens = new Map<string, number>();
 const usedTotpSteps = new Map<string, number>();
 
@@ -39,6 +59,10 @@ export function isPanelAdminEmail(email?: string | null): boolean {
 
 function getConfiguredPanelPassword(): string {
   return cleanEnvValue(process.env.ADMIN_PANEL_PASSWORD);
+}
+
+function getConfiguredVaultAccessKey(): string {
+  return cleanEnvValue(process.env.ADMIN_PANEL_ACCESS_KEY);
 }
 
 function decodeBase32(input: string): Buffer | null {
@@ -122,6 +146,14 @@ function pruneExpiredMaps(now: number): void {
   for (const [stepKey, exp] of usedTotpSteps.entries()) {
     if (exp <= now) {
       usedTotpSteps.delete(stepKey);
+    }
+  }
+  for (const [ipKey, state] of vaultIpAttempts.entries()) {
+    if (
+      state.lockedUntilMs <= now &&
+      now - state.lastFailedAt > VAULT_IP_DECAY_MS
+    ) {
+      vaultIpAttempts.delete(ipKey);
     }
   }
 }
@@ -229,6 +261,13 @@ function issueGateToken(userId: string, now: number): {
 
 export function extractGateTokenHeader(headers: IncomingHttpHeaders): string {
   const raw = headers['x-panel-gate-token'];
+  if (typeof raw === 'string') return raw.trim();
+  if (Array.isArray(raw) && typeof raw[0] === 'string') return raw[0].trim();
+  return '';
+}
+
+export function extractVaultTokenHeader(headers: IncomingHttpHeaders): string {
+  const raw = headers['x-panel-vault-token'];
   if (typeof raw === 'string') return raw.trim();
   if (Array.isArray(raw) && typeof raw[0] === 'string') return raw[0].trim();
   return '';
@@ -528,6 +567,390 @@ export async function lockPanelGateSession(
   if (payload) {
     revokedTokens.set(payload.jti, payload.exp);
   }
+  const vaultToken = extractVaultTokenHeader(headers);
+  const vaultPayload = verifyGateToken(vaultToken, authUser.userId, now);
+  if (vaultPayload) {
+    revokedTokens.set(vaultPayload.jti, vaultPayload.exp);
+  }
 
   return { ok: true, locked: true };
+}
+
+function getVaultIpLockState(
+  ip: string,
+  now: number,
+): {
+  locked: boolean;
+  lockedUntilMs: number;
+  retryAfterSeconds: number;
+  failedCount: number;
+  is24hLock: boolean;
+} {
+  const state = vaultIpAttempts.get(ip);
+  if (!state) {
+    return {
+      locked: false,
+      lockedUntilMs: 0,
+      retryAfterSeconds: 0,
+      failedCount: 0,
+      is24hLock: false,
+    };
+  }
+  if (state.lockedUntilMs > now) {
+    return {
+      locked: true,
+      lockedUntilMs: state.lockedUntilMs,
+      retryAfterSeconds: Math.max(1, Math.ceil((state.lockedUntilMs - now) / 1000)),
+      failedCount: state.failedCount,
+      is24hLock: state.failedCount >= 5,
+    };
+  }
+  if (now - state.lastFailedAt > VAULT_IP_DECAY_MS) {
+    vaultIpAttempts.delete(ip);
+    return {
+      locked: false,
+      lockedUntilMs: 0,
+      retryAfterSeconds: 0,
+      failedCount: 0,
+      is24hLock: false,
+    };
+  }
+  return {
+    locked: false,
+    lockedUntilMs: 0,
+    retryAfterSeconds: 0,
+    failedCount: state.failedCount,
+    is24hLock: false,
+  };
+}
+
+function recordVaultIpFailure(
+  ip: string,
+  now: number,
+): {
+  locked: boolean;
+  retryAfterSeconds: number;
+  failedCount: number;
+  is24hLock: boolean;
+} {
+  const prev = vaultIpAttempts.get(ip);
+  const baseCount =
+    prev && now - prev.lastFailedAt <= VAULT_IP_DECAY_MS
+      ? prev.failedCount
+      : 0;
+  const nextCount = baseCount + 1;
+  const lockSeconds =
+    nextCount >= 5
+      ? VAULT_MAX_LOCK_SECONDS
+      : (VAULT_LOCK_STEPS_SECONDS[nextCount] ?? 0);
+  const lockedUntilMs = lockSeconds > 0 ? now + lockSeconds * 1000 : 0;
+
+  vaultIpAttempts.set(ip, {
+    failedCount: nextCount,
+    lastFailedAt: now,
+    lockedUntilMs,
+  });
+
+  return {
+    locked: lockSeconds > 0,
+    retryAfterSeconds: lockSeconds,
+    failedCount: nextCount,
+    is24hLock: nextCount >= 5,
+  };
+}
+
+export async function getPanelVaultStatus(
+  headers: IncomingHttpHeaders,
+  remoteAddress?: string,
+): Promise<
+  PanelGateApiResult<{
+    configured: boolean;
+    locked: boolean;
+    retryAfterSeconds: number;
+    failedCount: number;
+    is24hLock: boolean;
+    unlocked: boolean;
+    expiresAt: string | null;
+  }>
+> {
+  const now = Date.now();
+  pruneExpiredMaps(now);
+
+  const authUser = await verifySupabaseBearerUser(headers);
+  if (!authUser) {
+    return { ok: false, status: 401, error: 'Inicia sesión para continuar.' };
+  }
+  if (!isPanelAdminEmail(authUser.email)) {
+    return { ok: false, status: 403, error: 'Acceso no autorizado.' };
+  }
+
+  const gateToken = extractGateTokenHeader(headers);
+  const gatePayload = verifyGateToken(gateToken, authUser.userId, now);
+  if (!gatePayload) {
+    return {
+      ok: false,
+      status: 401,
+      code: 'GATE_EXPIRED',
+      error: 'La verificación inicial expiró.',
+    };
+  }
+
+  const clientIp = getClientIp(headers, remoteAddress);
+  const ipState = getVaultIpLockState(clientIp, now);
+  const vaultToken = extractVaultTokenHeader(headers);
+  const vaultPayload = vaultToken
+    ? verifyGateToken(vaultToken, authUser.userId, now)
+    : null;
+
+  return {
+    ok: true,
+    configured: getConfiguredVaultAccessKey().length === 15,
+    locked: ipState.locked,
+    retryAfterSeconds: ipState.retryAfterSeconds,
+    failedCount: ipState.failedCount,
+    is24hLock: ipState.is24hLock,
+    unlocked: Boolean(vaultPayload),
+    expiresAt: vaultPayload ? new Date(vaultPayload.exp).toISOString() : null,
+  };
+}
+
+export async function unlockPanelVault(input: {
+  headers: IncomingHttpHeaders;
+  remoteAddress?: string;
+  accessKey: unknown;
+}): Promise<
+  PanelGateApiResult<{
+    vaultToken: string;
+    expiresAt: string;
+    expiresInSeconds: number;
+  }> & { is24hLock?: boolean; failedCount?: number }
+> {
+  const now = Date.now();
+  pruneExpiredMaps(now);
+
+  const authUser = await verifySupabaseBearerUser(input.headers);
+  if (!authUser) {
+    return { ok: false, status: 401, error: 'Inicia sesión para continuar.' };
+  }
+  if (!isPanelAdminEmail(authUser.email)) {
+    return { ok: false, status: 403, error: 'Acceso no autorizado.' };
+  }
+
+  const gateToken = extractGateTokenHeader(input.headers);
+  const gatePayload = verifyGateToken(gateToken, authUser.userId, now);
+  if (!gatePayload) {
+    return {
+      ok: false,
+      status: 401,
+      code: 'GATE_EXPIRED',
+      error: 'La verificación inicial expiró.',
+    };
+  }
+
+  const configuredKey = getConfiguredVaultAccessKey();
+  if (configuredKey.length !== 15) {
+    return {
+      ok: false,
+      status: 503,
+      code: 'NOT_CONFIGURED',
+      missingVars: ['ADMIN_PANEL_ACCESS_KEY'],
+      error: 'Configura ADMIN_PANEL_ACCESS_KEY (15 caracteres) en el servidor.',
+    };
+  }
+
+  const clientIp = getClientIp(input.headers, input.remoteAddress);
+  const currentLock = getVaultIpLockState(clientIp, now);
+  if (currentLock.locked) {
+    return {
+      ok: false,
+      status: 429,
+      code: 'LOCKED',
+      retryAfterSeconds: currentLock.retryAfterSeconds,
+      failedCount: currentLock.failedCount,
+      is24hLock: currentLock.is24hLock,
+      error: currentLock.is24hLock
+        ? 'IP bloqueada por 24 horas.'
+        : 'IP bloqueada temporalmente.',
+    };
+  }
+
+  const suppliedKey =
+    typeof input.accessKey === 'string' ? input.accessKey.trim() : '';
+  const valid =
+    suppliedKey.length === 15 && safeDigestEqual(suppliedKey, configuredKey);
+
+  if (!valid) {
+    const after = recordVaultIpFailure(clientIp, now);
+    if (after.locked) {
+      return {
+        ok: false,
+        status: 429,
+        code: 'LOCKED',
+        retryAfterSeconds: after.retryAfterSeconds,
+        failedCount: after.failedCount,
+        is24hLock: after.is24hLock,
+        error: after.is24hLock
+          ? 'IP bloqueada por 24 horas.'
+          : 'IP bloqueada temporalmente.',
+      };
+    }
+    return {
+      ok: false,
+      status: 401,
+      code: 'INVALID_ACCESS_KEY',
+      failedCount: after.failedCount,
+      remainingAttempts: Math.max(0, 2 - after.failedCount),
+      error: 'Clave incorrecta.',
+    };
+  }
+
+  vaultIpAttempts.delete(clientIp);
+  const issued = issueGateToken(authUser.userId, now);
+  return {
+    ok: true,
+    vaultToken: issued.token,
+    expiresAt: issued.expiresAt,
+    expiresInSeconds: issued.expiresInSeconds,
+  };
+}
+
+export interface PanelUserSummaryItem {
+  id: string;
+  email: string;
+  displayName: string;
+  planTier: PlanTier;
+  createdAt: string | null;
+}
+
+const USERS_PAGE_SIZE = 15;
+
+export async function listPanelUsers(input: {
+  headers: IncomingHttpHeaders;
+  page?: number;
+}): Promise<
+  PanelGateApiResult<{
+    users: PanelUserSummaryItem[];
+    page: number;
+    perPage: number;
+    total: number | null;
+    hasMore: boolean;
+  }>
+> {
+  const now = Date.now();
+  pruneExpiredMaps(now);
+
+  const authUser = await verifySupabaseBearerUser(input.headers);
+  if (!authUser) {
+    return { ok: false, status: 401, error: 'Inicia sesión para continuar.' };
+  }
+  if (!isPanelAdminEmail(authUser.email)) {
+    return { ok: false, status: 403, error: 'Acceso no autorizado.' };
+  }
+
+  const gateToken = extractGateTokenHeader(input.headers);
+  const gatePayload = verifyGateToken(gateToken, authUser.userId, now);
+  if (!gatePayload) {
+    return {
+      ok: false,
+      status: 401,
+      code: 'GATE_EXPIRED',
+      error: 'La verificación inicial expiró.',
+    };
+  }
+
+  const vaultToken = extractVaultTokenHeader(input.headers);
+  const vaultPayload = verifyGateToken(vaultToken, authUser.userId, now);
+  if (!vaultPayload) {
+    return {
+      ok: false,
+      status: 401,
+      code: 'VAULT_EXPIRED',
+      error: 'La verificación de 15 dígitos expiró.',
+    };
+  }
+
+  const admin = getSupabaseAdminClient();
+  if (!admin) {
+    return {
+      ok: false,
+      status: 500,
+      error: 'Configuración administrativa de Supabase no disponible.',
+    };
+  }
+
+  const safePage =
+    typeof input.page === 'number' && Number.isFinite(input.page)
+      ? Math.max(1, Math.min(10000, Math.floor(input.page)))
+      : 1;
+
+  try {
+    const { data, error } = await admin.auth.admin.listUsers({
+      page: safePage,
+      perPage: USERS_PAGE_SIZE,
+    });
+    if (error || !data) {
+      return {
+        ok: false,
+        status: 500,
+        error: 'No se pudo consultar la lista de usuarios.',
+      };
+    }
+
+    const rawUsers = Array.isArray(data.users) ? data.users : [];
+    const total =
+      typeof (data as { total?: unknown }).total === 'number'
+        ? (data as { total: number }).total
+        : null;
+    const nextPage =
+      typeof (data as { nextPage?: unknown }).nextPage === 'number'
+        ? (data as { nextPage: number | null }).nextPage
+        : null;
+
+    const users: PanelUserSummaryItem[] = rawUsers.map((u) => {
+      const email = typeof u.email === 'string' ? u.email : '';
+      const meta =
+        u.user_metadata && typeof u.user_metadata === 'object'
+          ? (u.user_metadata as Record<string, unknown>)
+          : {};
+      const appMeta =
+        u.app_metadata && typeof u.app_metadata === 'object'
+          ? (u.app_metadata as Record<string, unknown>)
+          : {};
+      const fullName =
+        (typeof meta.full_name === 'string' && meta.full_name.trim()) ||
+        (typeof meta.name === 'string' && meta.name.trim()) ||
+        email.split('@')[0] ||
+        'Usuario';
+
+      return {
+        id: u.id,
+        email,
+        displayName: fullName,
+        planTier: resolveUserPlanTier(email, appMeta),
+        createdAt: typeof u.created_at === 'string' ? u.created_at : null,
+      };
+    });
+
+    const hasMore =
+      nextPage !== null
+        ? nextPage > safePage
+        : total !== null
+          ? safePage * USERS_PAGE_SIZE < total
+          : rawUsers.length === USERS_PAGE_SIZE;
+
+    return {
+      ok: true,
+      users,
+      page: safePage,
+      perPage: USERS_PAGE_SIZE,
+      total,
+      hasMore,
+    };
+  } catch {
+    return {
+      ok: false,
+      status: 500,
+      error: 'Error al consultar usuarios.',
+    };
+  }
 }

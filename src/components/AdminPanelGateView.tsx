@@ -1,20 +1,26 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import {
-  AlertCircle,
-  Eye,
-  EyeOff,
-  Loader2,
-  Lock,
-  ShieldCheck,
-  X,
-} from 'lucide-react';
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ClipboardEvent,
+  type FormEvent,
+} from 'react';
+import { Eye, EyeOff, Loader2, Lock, Users, X } from 'lucide-react';
 import {
   fetchPanelGateStatus,
+  fetchPanelUsersRequest,
+  fetchPanelVaultStatus,
   lockPanelGateRequest,
   unlockPanelGateRequest,
+  unlockPanelVaultRequest,
   verifyPanelGateRequest,
   type PanelGateStatusData,
+  type PanelUserSummaryItem,
+  type PanelVaultStatusData,
 } from '../lib/panelGateClient';
+import { AdminUsersPanel } from './AdminUsersPanel';
+import { SearchLinkLogo } from './SearchLinkLogo';
 
 interface AdminPanelGateViewProps {
   open: boolean;
@@ -22,8 +28,16 @@ interface AdminPanelGateViewProps {
   onClose: () => void;
 }
 
-function formatCountdown(totalSeconds: number): string {
+const VAULT_KEY_LENGTH = 15;
+
+function formatLockDuration(totalSeconds: number): string {
   const safe = Math.max(0, Math.floor(totalSeconds));
+  if (safe >= 3600) {
+    const hrs = Math.floor(safe / 3600);
+    const mins = Math.floor((safe % 3600) / 60);
+    const secs = safe % 60;
+    return `${hrs}h ${String(mins).padStart(2, '0')}m ${String(secs).padStart(2, '0')}s`;
+  }
   const mins = Math.floor(safe / 60);
   const secs = safe % 60;
   return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
@@ -31,12 +45,13 @@ function formatCountdown(totalSeconds: number): string {
 
 export function AdminPanelGateView({
   open,
-  userEmail,
   onClose,
 }: AdminPanelGateViewProps) {
-  // Strictly in-memory session token (never persisted to storage or URL).
+  // Both session tokens live strictly in memory (never storage, cookies, or URL).
   const [gateToken, setGateToken] = useState<string | null>(null);
-  const [expiresAtMs, setExpiresAtMs] = useState<number>(0);
+  const [gateExpiresAtMs, setGateExpiresAtMs] = useState<number>(0);
+  const [vaultToken, setVaultToken] = useState<string | null>(null);
+  const [vaultExpiresAtMs, setVaultExpiresAtMs] = useState<number>(0);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
 
   const [statusLoading, setStatusLoading] = useState(true);
@@ -49,125 +64,346 @@ export function AdminPanelGateView({
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [lockoutRemainingSec, setLockoutRemainingSec] = useState(0);
-  const [remainingAttempts, setRemainingAttempts] = useState<number | null>(null);
-  const [locking, setLocking] = useState(false);
 
-  const clearUnlockedSession = useCallback(() => {
-    setGateToken(null);
-    setExpiresAtMs(0);
-    setPassword('');
-    setTotpCode('');
+  // Stage 2: inner 15-character key gate inside the Admin workspace.
+  const [vaultLoading, setVaultLoading] = useState(false);
+  const [vaultStatus, setVaultStatus] = useState<PanelVaultStatusData | null>(null);
+  const [vaultKey, setVaultKey] = useState('');
+  const [vaultChecking, setVaultChecking] = useState(false);
+  const [vaultError, setVaultError] = useState<string | null>(null);
+  const [vaultLockRemainingSec, setVaultLockRemainingSec] = useState(0);
+  const [vaultIs24hLock, setVaultIs24hLock] = useState(false);
+  const vaultSubmittingRef = useRef(false);
+  const vaultInputRef = useRef<HTMLInputElement>(null);
+
+  // Stage 3: Oficinas Administrativas — Function #1 ("Ver usuarios")
+  const [isUsersViewOpen, setIsUsersViewOpen] = useState(false);
+  const [users, setUsers] = useState<PanelUserSummaryItem[]>([]);
+  const [usersPage, setUsersPage] = useState(1);
+  const [usersPerPage, setUsersPerPage] = useState(15);
+  const [usersTotal, setUsersTotal] = useState<number | null>(null);
+  const [usersHasMore, setUsersHasMore] = useState(false);
+  const [usersLoading, setUsersLoading] = useState(false);
+  const [usersError, setUsersError] = useState<string | null>(null);
+  const usersRequestIdRef = useRef(0);
+
+  const resetUsersState = useCallback(() => {
+    usersRequestIdRef.current += 1;
+    setIsUsersViewOpen(false);
+    setUsers([]);
+    setUsersPage(1);
+    setUsersPerPage(15);
+    setUsersTotal(null);
+    setUsersHasMore(false);
+    setUsersLoading(false);
+    setUsersError(null);
   }, []);
 
-  const loadStatus = useCallback(
-    async (activeToken?: string | null) => {
-      setStatusLoading(true);
-      setStatusError(null);
-      const res = await fetchPanelGateStatus(activeToken);
+  const clearAllSessions = useCallback(() => {
+    setGateToken(null);
+    setGateExpiresAtMs(0);
+    setVaultToken(null);
+    setVaultExpiresAtMs(0);
+    setPassword('');
+    setTotpCode('');
+    setVaultKey('');
+    setVaultStatus(null);
+    setVaultError(null);
+    setVaultLockRemainingSec(0);
+    setVaultIs24hLock(false);
+    resetUsersState();
+  }, [resetUsersState]);
+
+  const loadGateStatus = useCallback(async () => {
+    setStatusLoading(true);
+    setStatusError(null);
+    const res = await fetchPanelGateStatus(null);
+    if (!res.ok) {
+      setStatusError(res.error);
+      setGateStatus(null);
+      setStatusLoading(false);
+      if (res.status === 401 || res.status === 403) {
+        clearAllSessions();
+      }
+      return;
+    }
+
+    setGateStatus(res.data);
+    setLockoutRemainingSec(res.data.locked ? res.data.retryAfterSeconds : 0);
+    setStatusLoading(false);
+  }, [clearAllSessions]);
+
+  const loadVaultStatus = useCallback(
+    async (activeGateToken: string) => {
+      setVaultLoading(true);
+      setVaultError(null);
+      const res = await fetchPanelVaultStatus(activeGateToken, null);
       if (!res.ok) {
-        setStatusError(res.error);
-        setGateStatus(null);
-        setStatusLoading(false);
-        if (res.status === 401 || res.status === 403) {
-          clearUnlockedSession();
+        if (res.code === 'GATE_EXPIRED' || res.status === 401 || res.status === 403) {
+          clearAllSessions();
+          setFormError(res.error);
+          void loadGateStatus();
+          return;
         }
+        setVaultError(res.error);
+        setVaultLoading(false);
         return;
       }
 
-      setGateStatus(res.data);
-      setRemainingAttempts(res.data.remainingAttempts);
-      setLockoutRemainingSec(res.data.locked ? res.data.retryAfterSeconds : 0);
-
-      if (activeToken && !res.data.unlocked) {
-        clearUnlockedSession();
-      } else if (res.data.unlocked && res.data.expiresAt) {
-        setExpiresAtMs(new Date(res.data.expiresAt).getTime());
-      }
-      setStatusLoading(false);
+      setVaultStatus(res.data);
+      setVaultLockRemainingSec(res.data.locked ? res.data.retryAfterSeconds : 0);
+      setVaultIs24hLock(res.data.is24hLock);
+      setVaultLoading(false);
     },
-    [clearUnlockedSession],
+    [clearAllSessions, loadGateStatus],
   );
 
   useEffect(() => {
     if (!open) return;
-    void loadStatus(gateToken);
-    // Intentionally re-run when opened
+    void loadGateStatus();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
-  // Countdown tick for active session expiration and lockout timer.
+  // Focus the single vault key input automatically when Stage 2 appears.
+  useEffect(() => {
+    if (!open || !gateToken || vaultToken || vaultLoading) return;
+    if (vaultLockRemainingSec > 0 || vaultStatus?.configured === false) return;
+    const t = window.setTimeout(() => {
+      vaultInputRef.current?.focus();
+    }, 60);
+    return () => window.clearTimeout(t);
+  }, [open, gateToken, vaultToken, vaultLoading, vaultLockRemainingSec, vaultStatus]);
+
+  // Shared countdown tick for session expiration and lockout timers.
   useEffect(() => {
     if (!open) return;
-    const hasActiveSession = Boolean(gateToken && expiresAtMs > 0);
-    if (!hasActiveSession && lockoutRemainingSec <= 0) return;
+    const needsTick =
+      Boolean(gateToken && gateExpiresAtMs > 0) ||
+      Boolean(vaultToken && vaultExpiresAtMs > 0) ||
+      lockoutRemainingSec > 0 ||
+      vaultLockRemainingSec > 0;
+    if (!needsTick) return;
 
     const timer = window.setInterval(() => {
       const current = Date.now();
       setNowMs(current);
-      if (hasActiveSession && current >= expiresAtMs) {
-        clearUnlockedSession();
-        setFormError('La sesión protegida expiró. Vuelve a verificarte.');
+      if (gateToken && gateExpiresAtMs > 0 && current >= gateExpiresAtMs) {
+        clearAllSessions();
+        setFormError('Sesión expirada.');
+        void loadGateStatus();
+        return;
+      }
+      if (vaultToken && vaultExpiresAtMs > 0 && current >= vaultExpiresAtMs) {
+        setVaultToken(null);
+        setVaultExpiresAtMs(0);
+        setVaultKey('');
+        resetUsersState();
+        setVaultError('Sesión expirada.');
+        if (gateToken) void loadVaultStatus(gateToken);
       }
       setLockoutRemainingSec((prev) => (prev > 0 ? prev - 1 : 0));
+      setVaultLockRemainingSec((prev) => {
+        if (prev <= 1) {
+          setVaultIs24hLock(false);
+          return 0;
+        }
+        return prev - 1;
+      });
     }, 1000);
 
     return () => window.clearInterval(timer);
-  }, [open, gateToken, expiresAtMs, lockoutRemainingSec, clearUnlockedSession]);
+  }, [
+    open,
+    gateToken,
+    gateExpiresAtMs,
+    vaultToken,
+    vaultExpiresAtMs,
+    lockoutRemainingSec,
+    vaultLockRemainingSec,
+    clearAllSessions,
+    resetUsersState,
+    loadGateStatus,
+    loadVaultStatus,
+  ]);
 
-  // Re-verify active token with server periodically while open and unlocked.
+  // Periodically confirm Stage 1 token with the server while unlocked.
   useEffect(() => {
     if (!open || !gateToken) return;
     const interval = window.setInterval(() => {
       void verifyPanelGateRequest(gateToken).then((res) => {
         if (!res.ok) {
-          clearUnlockedSession();
+          clearAllSessions();
           setFormError(res.error);
-        } else if (res.expiresAt) {
-          setExpiresAtMs(new Date(res.expiresAt).getTime());
+          void loadGateStatus();
         }
       });
     }, 60 * 1000);
     return () => window.clearInterval(interval);
-  }, [open, gateToken, clearUnlockedSession]);
+  }, [open, gateToken, clearAllSessions, loadGateStatus]);
 
-  const handleClose = useCallback(() => {
-    const activeToken = gateToken;
-    clearUnlockedSession();
-    if (activeToken) {
-      void lockPanelGateRequest(activeToken);
+  const handleCloseAndLock = useCallback(() => {
+    const activeGate = gateToken;
+    const activeVault = vaultToken;
+    clearAllSessions();
+    if (activeGate || activeVault) {
+      void lockPanelGateRequest(activeGate || '', activeVault);
     }
     onClose();
-  }, [gateToken, clearUnlockedSession, onClose]);
+  }, [gateToken, vaultToken, clearAllSessions, onClose]);
 
-  // Close with Escape key.
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
-        handleClose();
+        handleCloseAndLock();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, handleClose]);
+  }, [open, handleCloseAndLock]);
+
+  const verifyVaultKey = useCallback(
+    async (candidate: string) => {
+      const cleaned = candidate.trim();
+      if (!gateToken || !cleaned || vaultSubmittingRef.current) return;
+      if (vaultLockRemainingSec > 0) return;
+
+      vaultSubmittingRef.current = true;
+      setVaultChecking(true);
+      setVaultError(null);
+
+      const res = await unlockPanelVaultRequest(gateToken, cleaned);
+      vaultSubmittingRef.current = false;
+      setVaultChecking(false);
+
+      if (!res.ok) {
+        setVaultKey('');
+        if (res.code === 'GATE_EXPIRED') {
+          clearAllSessions();
+          setFormError(res.error);
+          void loadGateStatus();
+          return;
+        }
+        if (res.code === 'NOT_CONFIGURED') {
+          setVaultStatus((prev) =>
+            prev
+              ? { ...prev, configured: false }
+              : {
+                  configured: false,
+                  locked: false,
+                  retryAfterSeconds: 0,
+                  failedCount: 0,
+                  is24hLock: false,
+                  unlocked: false,
+                  expiresAt: null,
+                },
+          );
+          setVaultError(null);
+          return;
+        }
+        if (res.retryAfterSeconds && res.retryAfterSeconds > 0) {
+          setVaultLockRemainingSec(res.retryAfterSeconds);
+          setVaultIs24hLock(res.is24hLock === true);
+          setVaultError(null);
+          return;
+        }
+        setVaultError(res.error);
+        window.setTimeout(() => vaultInputRef.current?.focus(), 40);
+        return;
+      }
+
+      const expMs = res.expiresAt
+        ? new Date(res.expiresAt).getTime()
+        : Date.now() + res.expiresInSeconds * 1000;
+      setNowMs(Date.now());
+      setVaultToken(res.vaultToken);
+      setVaultExpiresAtMs(expMs);
+      setVaultKey('');
+      setVaultError(null);
+      setVaultLockRemainingSec(0);
+      setVaultIs24hLock(false);
+    },
+    [gateToken, vaultLockRemainingSec, clearAllSessions, loadGateStatus],
+  );
+
+  const loadUsersPage = useCallback(
+    async (targetPage: number) => {
+      if (!gateToken || !vaultToken) return;
+      const safePage = Math.max(1, Math.floor(targetPage || 1));
+      const requestId = ++usersRequestIdRef.current;
+
+      setUsersLoading(true);
+      setUsersError(null);
+
+      const res = await fetchPanelUsersRequest({
+        gateToken,
+        vaultToken,
+        page: safePage,
+      });
+
+      if (requestId !== usersRequestIdRef.current) return;
+
+      if (!res.ok) {
+        setUsersLoading(false);
+        if (res.code === 'GATE_EXPIRED' || res.status === 403) {
+          clearAllSessions();
+          setFormError(res.error);
+          void loadGateStatus();
+          return;
+        }
+        if (res.code === 'VAULT_EXPIRED') {
+          setVaultToken(null);
+          setVaultExpiresAtMs(0);
+          setVaultKey('');
+          resetUsersState();
+          setVaultError(res.error);
+          void loadVaultStatus(gateToken);
+          return;
+        }
+        setUsersError(res.error);
+        return;
+      }
+
+      setUsers(res.users);
+      setUsersPage(res.page);
+      setUsersPerPage(res.perPage);
+      setUsersTotal(res.total);
+      setUsersHasMore(res.hasMore);
+      setUsersLoading(false);
+    },
+    [
+      gateToken,
+      vaultToken,
+      clearAllSessions,
+      resetUsersState,
+      loadGateStatus,
+      loadVaultStatus,
+    ],
+  );
+
+  const handleOpenUsers = useCallback(() => {
+    setIsUsersViewOpen(true);
+    void loadUsersPage(1);
+  }, [loadUsersPage]);
 
   if (!open) return null;
 
-  const isUnlocked = Boolean(gateToken && expiresAtMs > nowMs);
-  const sessionSecondsLeft = isUnlocked
-    ? Math.max(0, Math.ceil((expiresAtMs - nowMs) / 1000))
-    : 0;
-  const isLockedOut = lockoutRemainingSec > 0;
-  const canSubmit =
+  const isGateUnlocked = Boolean(gateToken && gateExpiresAtMs > nowMs);
+  const isVaultUnlocked = Boolean(
+    isGateUnlocked && vaultToken && vaultExpiresAtMs > nowMs,
+  );
+  const isGateLockedOut = lockoutRemainingSec > 0;
+  const isVaultLockedOut = vaultLockRemainingSec > 0;
+  const canSubmitGate =
     !submitting &&
-    !isLockedOut &&
+    !isGateLockedOut &&
     gateStatus?.ready === true &&
     password.length > 0 &&
     /^\d{6}$/.test(totpCode.trim());
 
-  const handleSubmit = async (event: FormEvent) => {
+  const handleGateSubmit = async (event: FormEvent) => {
     event.preventDefault();
-    if (!canSubmit) return;
+    if (!canSubmitGate) return;
 
     setSubmitting(true);
     setFormError(null);
@@ -180,9 +416,6 @@ export function AdminPanelGateView({
     setSubmitting(false);
 
     if (!res.ok) {
-      if (typeof res.remainingAttempts === 'number') {
-        setRemainingAttempts(res.remainingAttempts);
-      }
       if (res.retryAfterSeconds && res.retryAfterSeconds > 0) {
         setLockoutRemainingSec(res.retryAfterSeconds);
       }
@@ -203,269 +436,309 @@ export function AdminPanelGateView({
       : Date.now() + res.expiresInSeconds * 1000;
     setNowMs(Date.now());
     setGateToken(res.gateToken);
-    setExpiresAtMs(expMs);
+    setGateExpiresAtMs(expMs);
     setPassword('');
     setTotpCode('');
     setFormError(null);
-    setRemainingAttempts(5);
     setLockoutRemainingSec(0);
+    void loadVaultStatus(res.gateToken);
   };
 
-  const handleLock = async () => {
-    if (locking) return;
-    setLocking(true);
-    const currentToken = gateToken;
-    clearUnlockedSession();
-    if (currentToken) {
-      await lockPanelGateRequest(currentToken);
+  const handleVaultPaste = (event: ClipboardEvent<HTMLInputElement>) => {
+    event.preventDefault();
+    const pasted = event.clipboardData.getData('text').trim().slice(0, VAULT_KEY_LENGTH);
+    if (!pasted) return;
+    setVaultKey(pasted);
+    void verifyVaultKey(pasted);
+  };
+
+  const handleVaultChange = (raw: string) => {
+    if (vaultChecking || isVaultLockedOut) return;
+    const next = raw.trim().slice(0, VAULT_KEY_LENGTH);
+    setVaultKey(next);
+    if (vaultError) setVaultError(null);
+    if (next.length === VAULT_KEY_LENGTH) {
+      void verifyVaultKey(next);
     }
-    setLocking(false);
-    setFormError(null);
   };
 
+  // Stage 2 & Stage 3: Oficinas Administrativas workspace with frosted overlay until 15-digit key passes.
+  if (isGateUnlocked) {
+    return (
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Oficinas Administrativas"
+        className="fixed inset-0 z-[120] bg-white flex flex-col"
+      >
+        {/* Workspace shell — visible softly behind the Stage 2 frosted blur, interactive once unlocked */}
+        <div
+          aria-hidden={!isVaultUnlocked}
+          className={`flex flex-col h-full w-full min-h-0 bg-white ${
+            !isVaultUnlocked ? 'pointer-events-none select-none' : ''
+          }`}
+        >
+          {/* Header */}
+          <header className="shrink-0 h-14 px-4 sm:px-6 border-b border-slate-100 bg-white flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <SearchLinkLogo showWordmark={false} size="sm" />
+              <h1 className="text-[15px] font-semibold tracking-[-0.02em] text-slate-950 truncate">
+                Oficinas Administrativas
+              </h1>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleCloseAndLock}
+              aria-label="Bloquear y cerrar"
+              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-slate-200/80 bg-white text-slate-500 hover:bg-slate-50 hover:text-slate-900 transition-colors cursor-pointer"
+            >
+              <X className="w-4 h-4" aria-hidden="true" />
+            </button>
+          </header>
+
+          {/* Main responsive body: stacked on mobile, two-pane split on desktop */}
+          <div className="flex-1 min-h-0 flex bg-white">
+            {/* Home / Navigation pane */}
+            <aside
+              className={`${
+                isUsersViewOpen ? 'hidden lg:flex' : 'flex'
+              } flex-col w-full lg:w-[280px] lg:shrink-0 lg:border-r lg:border-slate-100 bg-white p-5 sm:p-6`}
+            >
+              <div className="flex flex-col items-start gap-2.5">
+                <button
+                  type="button"
+                  onClick={handleOpenUsers}
+                  aria-pressed={isUsersViewOpen}
+                  className={`inline-flex items-center gap-2.5 h-10 px-4 rounded-full border text-[13.5px] font-medium transition-colors cursor-pointer ${
+                    isUsersViewOpen
+                      ? 'border-blue-200 bg-blue-50/70 text-blue-700'
+                      : 'border-slate-200 bg-white text-slate-800 hover:bg-slate-50 hover:border-slate-300'
+                  }`}
+                >
+                  <Users className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>Ver usuarios</span>
+                </button>
+              </div>
+            </aside>
+
+            {/* Detail / Users pane */}
+            <main
+              className={`${
+                isUsersViewOpen ? 'flex' : 'hidden lg:flex'
+              } flex-1 flex-col min-w-0 min-h-0 bg-white`}
+            >
+              {isUsersViewOpen && (
+                <AdminUsersPanel
+                  users={users}
+                  page={usersPage}
+                  perPage={usersPerPage}
+                  total={usersTotal}
+                  hasMore={usersHasMore}
+                  loading={usersLoading}
+                  error={usersError}
+                  onPrevPage={() => void loadUsersPage(Math.max(1, usersPage - 1))}
+                  onNextPage={() => void loadUsersPage(usersPage + 1)}
+                  onRetry={() => void loadUsersPage(usersPage)}
+                  onRefresh={() => void loadUsersPage(usersPage)}
+                  onBack={() => setIsUsersViewOpen(false)}
+                />
+              )}
+            </main>
+          </div>
+        </div>
+
+        {/* Discreet close/lock button while Stage 2 overlay is active */}
+        {!isVaultUnlocked && (
+          <button
+            type="button"
+            onClick={handleCloseAndLock}
+            aria-label="Bloquear y cerrar"
+            className="fixed top-3 right-4 z-[135] inline-flex h-9 w-9 items-center justify-center rounded-full border border-slate-200/90 bg-white/90 text-slate-500 shadow-sm backdrop-blur-sm hover:bg-slate-50 hover:text-slate-900 transition-colors cursor-pointer"
+          >
+            <X className="w-4 h-4" aria-hidden="true" />
+          </button>
+        )}
+
+        {/* Opaque frosted overlay requiring the 15-digit key on every entry */}
+        {!isVaultUnlocked && (
+          <div className="fixed inset-0 z-[130] flex items-center justify-center bg-white/75 backdrop-blur-md p-6">
+            <div className="w-full max-w-[260px] flex flex-col items-center gap-3">
+              {vaultLoading ? (
+                <div className="h-12 w-12 rounded-2xl border border-slate-200/90 bg-white shadow-sm flex items-center justify-center">
+                  <Loader2 className="w-4 h-4 animate-spin text-slate-500" />
+                </div>
+              ) : vaultStatus && !vaultStatus.configured ? (
+                <div className="w-full rounded-3xl border border-amber-200 bg-white px-4 py-3.5 text-center shadow-lg shadow-slate-900/5">
+                  <p className="text-[11.5px] font-mono font-semibold text-amber-800">
+                    ADMIN_PANEL_ACCESS_KEY
+                  </p>
+                </div>
+              ) : (
+                <>
+                  <div className="relative w-full">
+                    <input
+                      ref={vaultInputRef}
+                      type="password"
+                      value={vaultKey}
+                      onChange={(e) => handleVaultChange(e.target.value)}
+                      onPaste={handleVaultPaste}
+                      maxLength={VAULT_KEY_LENGTH}
+                      autoComplete="off"
+                      spellCheck={false}
+                      disabled={vaultChecking || isVaultLockedOut}
+                      aria-label="Clave"
+                      className="w-full h-12 rounded-2xl border border-slate-200 bg-white px-4 text-center text-[15px] font-mono tracking-[0.2em] text-slate-950 shadow-lg shadow-slate-900/5 focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/15 disabled:bg-slate-50 disabled:text-slate-400 transition-all"
+                    />
+                    {vaultChecking && (
+                      <Loader2 className="w-4 h-4 animate-spin text-blue-600 absolute right-3.5 top-1/2 -translate-y-1/2" />
+                    )}
+                  </div>
+
+                  {isVaultLockedOut && (
+                    <p className="inline-flex items-center gap-1.5 text-[11.5px] font-medium text-rose-600 tabular-nums">
+                      <Lock className="w-3 h-3 shrink-0" aria-hidden="true" />
+                      <span>
+                        {vaultIs24hLock ? '24h · ' : ''}
+                        {formatLockDuration(vaultLockRemainingSec)}
+                      </span>
+                    </p>
+                  )}
+
+                  {vaultError && !isVaultLockedOut && (
+                    <p className="text-[11.5px] font-medium text-rose-600">
+                      {vaultError}
+                    </p>
+                  )}
+                </>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  // Stage 1: Minimal rounded verification box (no explanatory paragraphs, small blue button).
   return (
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Acceso protegido"
-      className="fixed inset-0 z-[120] flex items-center justify-center bg-slate-950/55 backdrop-blur-sm p-4"
+      aria-label="Verificación"
+      className="fixed inset-0 z-[120] flex items-center justify-center bg-slate-950/35 backdrop-blur-sm p-5"
     >
-      <div className="relative w-full max-w-md rounded-2xl bg-white shadow-2xl border border-slate-200/90 overflow-hidden">
-        {/* Header */}
-        <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-slate-950 text-white">
-              {isUnlocked ? (
-                <ShieldCheck className="w-4 h-4" aria-hidden="true" />
-              ) : (
-                <Lock className="w-4 h-4" aria-hidden="true" />
-              )}
-            </span>
-            <div className="min-w-0">
-              <h2 className="text-[15px] font-semibold text-slate-950 leading-tight truncate">
-                {isUnlocked ? 'Admin · Sesión activa' : 'Verificación Admin'}
-              </h2>
-              <p className="text-[11.5px] text-slate-500 truncate">{userEmail}</p>
-            </div>
+      <div className="relative w-full max-w-[320px] rounded-[28px] bg-white border border-slate-200/80 shadow-xl shadow-slate-950/10 px-6 pt-6 pb-6">
+        <button
+          type="button"
+          onClick={handleCloseAndLock}
+          aria-label="Cerrar"
+          className="absolute top-3.5 right-3.5 p-1.5 rounded-full text-slate-400 hover:text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer"
+        >
+          <X className="w-4 h-4" aria-hidden="true" />
+        </button>
+
+        {statusLoading ? (
+          <div className="py-10 flex items-center justify-center">
+            <Loader2 className="w-5 h-5 animate-spin text-slate-400" />
           </div>
-          <button
-            type="button"
-            onClick={handleClose}
-            aria-label="Cerrar"
-            className="p-2 rounded-full text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer"
+        ) : statusError ? (
+          <div className="pt-4 flex flex-col items-center gap-3 text-center">
+            <p className="text-xs font-medium text-rose-600">{statusError}</p>
+            <button
+              type="button"
+              onClick={() => void loadGateStatus()}
+              className="h-9 px-5 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-[13px] font-semibold transition-colors cursor-pointer"
+            >
+              Reintentar
+            </button>
+          </div>
+        ) : gateStatus && !gateStatus.ready ? (
+          <div className="pt-4 flex flex-col items-center gap-2 text-center">
+            <ul className="space-y-1 text-[11.5px] font-mono text-amber-800">
+              {gateStatus.missingVars.map((name) => (
+                <li key={name}>{name}</li>
+              ))}
+            </ul>
+            <button
+              type="button"
+              onClick={() => void loadGateStatus()}
+              className="mt-2 h-9 px-5 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-[13px] font-semibold transition-colors cursor-pointer"
+            >
+              Verificar
+            </button>
+          </div>
+        ) : (
+          <form
+            onSubmit={(e) => void handleGateSubmit(e)}
+            className="pt-4 flex flex-col gap-3"
           >
-            <X className="w-4 h-4" aria-hidden="true" />
-          </button>
-        </div>
-
-        {/* Body */}
-        <div className="p-5">
-          {statusLoading ? (
-            <div className="py-10 flex flex-col items-center justify-center gap-3 text-slate-500">
-              <Loader2 className="w-5 h-5 animate-spin text-slate-700" />
-              <p className="text-xs font-medium">Comprobando seguridad en el servidor...</p>
-            </div>
-          ) : statusError ? (
-            <div className="space-y-4">
-              <div className="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-3 text-xs text-rose-800">
-                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" />
-                <p className="leading-relaxed">{statusError}</p>
-              </div>
+            <div className="relative">
+              <input
+                id="panel-gate-password"
+                type={showPassword ? 'text' : 'password'}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                autoComplete="current-password"
+                disabled={submitting || isGateLockedOut}
+                placeholder="Clave secreta"
+                aria-label="Clave secreta"
+                className="w-full h-11 rounded-2xl border border-slate-200 bg-slate-50/60 pl-4 pr-10 text-[13.5px] text-slate-950 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-blue-600 focus:ring-2 focus:ring-blue-600/15 disabled:opacity-60 transition-all"
+              />
               <button
                 type="button"
-                onClick={() => void loadStatus(gateToken)}
-                className="w-full h-10 rounded-xl bg-slate-950 text-white text-sm font-medium hover:bg-slate-800 transition-colors cursor-pointer"
+                onClick={() => setShowPassword((prev) => !prev)}
+                aria-label={showPassword ? 'Ocultar' : 'Mostrar'}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 text-slate-400 hover:text-slate-700 cursor-pointer"
               >
-                Reintentar
-              </button>
-            </div>
-          ) : isUnlocked ? (
-            <div className="space-y-5">
-              <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-3.5 space-y-1.5">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-semibold text-emerald-900">
-                    Doble verificación superada
-                  </span>
-                  <span className="text-xs font-mono font-semibold text-emerald-800 tabular-nums">
-                    {formatCountdown(sessionSecondsLeft)}
-                  </span>
-                </div>
-                <p className="text-[12px] text-emerald-800/90 leading-relaxed">
-                  Google + contraseña + código de 6 dígitos validados en el servidor.
-                  Esta sesión solo vive en memoria y se bloquea al recargar o cerrar.
-                </p>
-              </div>
-
-              <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-6 text-center space-y-1.5">
-                <p className="text-sm font-semibold text-slate-900">
-                  Interfaz Admin lista
-                </p>
-                <p className="text-xs text-slate-500 leading-relaxed">
-                  Por seguridad todavía no hay funciones activas aquí. En el siguiente
-                  paso conectaremos las órdenes controladas desde el servidor.
-                </p>
-              </div>
-
-              <div className="flex items-center gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => void handleLock()}
-                  disabled={locking}
-                  className="flex-1 h-10 rounded-xl border border-slate-200 bg-white text-sm font-medium text-slate-800 hover:bg-slate-50 disabled:opacity-60 transition-colors cursor-pointer inline-flex items-center justify-center gap-2"
-                >
-                  {locking ? (
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                  ) : (
-                    <Lock className="w-4 h-4" />
-                  )}
-                  <span>Bloquear</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={handleClose}
-                  className="flex-1 h-10 rounded-xl bg-slate-950 text-white text-sm font-medium hover:bg-slate-800 transition-colors cursor-pointer"
-                >
-                  Cerrar y bloquear
-                </button>
-              </div>
-            </div>
-          ) : gateStatus && !gateStatus.ready ? (
-            <div className="space-y-4">
-              <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3.5 space-y-2">
-                <p className="text-xs font-semibold text-amber-900">
-                  Faltan variables privadas en el servidor
-                </p>
-                <p className="text-[12px] text-amber-800 leading-relaxed">
-                  Para habilitar el desbloqueo seguro, agrega en tu backend (Render) y
-                  reinicia el servicio:
-                </p>
-                <ul className="space-y-1 text-[12px] font-mono text-amber-950 pt-0.5">
-                  {gateStatus.missingVars.map((name) => (
-                    <li key={name}>• {name}</li>
-                  ))}
-                </ul>
-              </div>
-              <button
-                type="button"
-                onClick={() => void loadStatus(null)}
-                className="w-full h-10 rounded-xl bg-slate-950 text-white text-sm font-medium hover:bg-slate-800 transition-colors cursor-pointer"
-              >
-                Comprobar de nuevo
-              </button>
-            </div>
-          ) : (
-            <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
-              <p className="text-[12.5px] text-slate-600 leading-relaxed">
-                Ingresa tu contraseña privada de Admin y el código actual de 6 dígitos
-                de tu app autenticadora.
-              </p>
-
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="panel-gate-password"
-                  className="block text-xs font-medium text-slate-800"
-                >
-                  Contraseña de Admin
-                </label>
-                <div className="relative">
-                  <input
-                    id="panel-gate-password"
-                    type={showPassword ? 'text' : 'password'}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    autoComplete="current-password"
-                    disabled={submitting || isLockedOut}
-                    placeholder="Contraseña exclusiva"
-                    className="w-full h-11 rounded-xl border border-slate-200 bg-white pl-3.5 pr-10 text-sm text-slate-950 placeholder:text-slate-400 focus:outline-none focus:border-slate-900 focus:ring-2 focus:ring-slate-900/10 disabled:bg-slate-50"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword((prev) => !prev)}
-                    aria-label={showPassword ? 'Ocultar contraseña' : 'Ver contraseña'}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 text-slate-400 hover:text-slate-700 cursor-pointer"
-                  >
-                    {showPassword ? (
-                      <EyeOff className="w-4 h-4" />
-                    ) : (
-                      <Eye className="w-4 h-4" />
-                    )}
-                  </button>
-                </div>
-              </div>
-
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="panel-gate-totp"
-                  className="block text-xs font-medium text-slate-800"
-                >
-                  Código de 6 dígitos (Autenticador)
-                </label>
-                <input
-                  id="panel-gate-totp"
-                  type="text"
-                  inputMode="numeric"
-                  pattern="\d{6}"
-                  maxLength={6}
-                  autoComplete="one-time-code"
-                  value={totpCode}
-                  onChange={(e) =>
-                    setTotpCode(e.target.value.replace(/\D+/g, '').slice(0, 6))
-                  }
-                  disabled={submitting || isLockedOut}
-                  placeholder="000000"
-                  className="w-full h-11 rounded-xl border border-slate-200 bg-white px-3.5 text-center text-base font-mono tracking-[0.4em] text-slate-950 placeholder:text-slate-300 focus:outline-none focus:border-slate-900 focus:ring-2 focus:ring-slate-900/10 disabled:bg-slate-50"
-                />
-              </div>
-
-              {isLockedOut && (
-                <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-900">
-                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-amber-600" />
-                  <p>
-                    Acceso bloqueado temporalmente. Intenta de nuevo en{' '}
-                    <span className="font-mono font-semibold tabular-nums">
-                      {formatCountdown(lockoutRemainingSec)}
-                    </span>
-                    .
-                  </p>
-                </div>
-              )}
-
-              {formError && !isLockedOut && (
-                <div className="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-800">
-                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" />
-                  <div className="space-y-0.5">
-                    <p>{formError}</p>
-                    {typeof remainingAttempts === 'number' &&
-                      remainingAttempts > 0 &&
-                      remainingAttempts < 5 && (
-                        <p className="text-[11px] text-rose-700/90">
-                          Intentos restantes antes del bloqueo: {remainingAttempts}
-                        </p>
-                      )}
-                  </div>
-                </div>
-              )}
-
-              <button
-                type="submit"
-                disabled={!canSubmit}
-                className="w-full h-11 rounded-xl bg-slate-950 text-white text-sm font-semibold hover:bg-slate-800 disabled:opacity-45 disabled:cursor-not-allowed transition-colors cursor-pointer inline-flex items-center justify-center gap-2"
-              >
-                {submitting ? (
-                  <>
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    <span>Verificando...</span>
-                  </>
+                {showPassword ? (
+                  <EyeOff className="w-4 h-4" />
                 ) : (
-                  <>
-                    <ShieldCheck className="w-4 h-4" />
-                    <span>Desbloquear Admin</span>
-                  </>
+                  <Eye className="w-4 h-4" />
                 )}
               </button>
-            </form>
-          )}
-        </div>
+            </div>
+
+            <input
+              id="panel-gate-totp"
+              type="text"
+              inputMode="numeric"
+              pattern="\d{6}"
+              maxLength={6}
+              autoComplete="one-time-code"
+              value={totpCode}
+              onChange={(e) =>
+                setTotpCode(e.target.value.replace(/\D+/g, '').slice(0, 6))
+              }
+              disabled={submitting || isGateLockedOut}
+              placeholder="000000"
+              aria-label="Código de 6 dígitos"
+              className="w-full h-11 rounded-2xl border border-slate-200 bg-slate-50/60 px-4 text-center text-[15px] font-mono tracking-[0.42em] text-slate-950 placeholder:text-slate-300 focus:outline-none focus:bg-white focus:border-blue-600 focus:ring-2 focus:ring-blue-600/15 disabled:opacity-60 transition-all"
+            />
+
+            {isGateLockedOut && (
+              <p className="text-center text-[11.5px] font-medium text-rose-600 tabular-nums">
+                {formatLockDuration(lockoutRemainingSec)}
+              </p>
+            )}
+
+            {formError && !isGateLockedOut && (
+              <p className="text-center text-[11.5px] font-medium text-rose-600">
+                {formError}
+              </p>
+            )}
+
+            <div className="pt-1 flex justify-center">
+              <button
+                type="submit"
+                disabled={!canSubmitGate}
+                className="h-9 px-6 rounded-full bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white text-[13px] font-semibold disabled:opacity-45 disabled:cursor-not-allowed transition-colors cursor-pointer inline-flex items-center justify-center gap-1.5"
+              >
+                {submitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                <span>Verificar</span>
+              </button>
+            </div>
+          </form>
+        )}
       </div>
     </div>
   );
