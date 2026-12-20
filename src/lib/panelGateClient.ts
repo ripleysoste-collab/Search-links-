@@ -1216,7 +1216,7 @@ export async function removePanelSuspendedServiceRequest(input: {
     const res = await fetch(
       resolveApiUrl('/api/account/panel-gate/suspended-services'),
       {
-        method: 'DELETE',
+        method: 'POST',
         headers: {
           Authorization: `Bearer ${token}`,
           'X-Panel-Gate-Token': input.gateToken,
@@ -1224,7 +1224,10 @@ export async function removePanelSuspendedServiceRequest(input: {
           'Content-Type': 'application/json',
           Accept: 'application/json',
         },
-        body: JSON.stringify({ targetKey: input.targetKey }),
+        body: JSON.stringify({
+          action: 'remove',
+          targetKey: input.targetKey,
+        }),
         cache: 'no-store',
       },
     );

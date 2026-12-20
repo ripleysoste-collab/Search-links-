@@ -448,7 +448,10 @@ async function startServer() {
           'Access-Control-Allow-Headers',
           'Authorization, Content-Type, X-Upload-Folder, x-api-key, X-Turnstile-Token, X-Panel-Gate-Token, X-Panel-Vault-Token',
         );
-        res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+        res.setHeader(
+          'Access-Control-Allow-Methods',
+          'GET, POST, DELETE, OPTIONS',
+        );
       } else if (req.method === 'OPTIONS') {
         return res.status(403).json({ error: 'Origen no permitido.' });
       }
@@ -2723,10 +2726,16 @@ async function startServer() {
       req.body && typeof req.body === 'object' && !Array.isArray(req.body)
         ? (req.body as Record<string, unknown>)
         : {};
-    const result = await addPanelSuspendedService({
-      headers: req.headers,
-      url: body.url,
-    });
+    const result =
+      body.action === 'remove'
+        ? await removePanelSuspendedService({
+            headers: req.headers,
+            targetKey: body.targetKey,
+          })
+        : await addPanelSuspendedService({
+            headers: req.headers,
+            url: body.url,
+          });
     return res.status(result.ok ? 200 : result.status).json(result);
   });
 

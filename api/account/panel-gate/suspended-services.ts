@@ -52,10 +52,16 @@ export default async function handler(
 
   if (req.method === 'POST') {
     const body = await readJsonBody(req);
-    const result = await addPanelSuspendedService({
-      headers: req.headers,
-      url: body.url,
-    });
+    const result =
+      body.action === 'remove'
+        ? await removePanelSuspendedService({
+            headers: req.headers,
+            targetKey: body.targetKey,
+          })
+        : await addPanelSuspendedService({
+            headers: req.headers,
+            url: body.url,
+          });
     return sendJson(res, result.ok ? 200 : result.status, result);
   }
 
