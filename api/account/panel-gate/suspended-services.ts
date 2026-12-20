@@ -4,7 +4,11 @@ import {
   getPanelSuspendedServices,
   removePanelSuspendedService,
 } from '../../../lib/panelGate.ts';
-import type { VercelLikeRequest as BaseVercelLikeRequest } from '../../../lib/vercelHttp.ts';
+import {
+  PayloadTooLargeError,
+  readBoundedJsonRequestBody,
+  type VercelLikeRequest as BaseVercelLikeRequest,
+} from '../../../lib/vercelHttp.ts';
 
 interface VercelLikeRequest extends BaseVercelLikeRequest {
   query?: Record<string, string | string[] | undefined>;
@@ -19,28 +23,6 @@ function sendJson(res: ServerResponse, statusCode: number, payload: unknown) {
   res.end(JSON.stringify(payload));
 }
 
-async function readJsonBody(
-  req: VercelLikeRequest,
-): Promise<Record<string, unknown>> {
-  if (req.body && typeof req.body === 'object' && !Array.isArray(req.body)) {
-    return req.body as Record<string, unknown>;
-  }
-  const chunks: Buffer[] = [];
-  for await (const chunk of req) {
-    chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
-  }
-  const raw = Buffer.concat(chunks).toString('utf8').trim();
-  if (!raw) return {};
-  try {
-    const parsed = JSON.parse(raw);
-    return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
-      ? (parsed as Record<string, unknown>)
-      : {};
-  } catch {
-    return {};
-  }
-}
-
 export default async function handler(
   req: VercelLikeRequest,
   res: ServerResponse,
@@ -51,7 +33,15 @@ export default async function handler(
   }
 
   if (req.method === 'POST') {
-    const body = await readJsonBody(req);
+    let body: Record<string, unknown>;
+    try {
+      body = await readBoundedJsonRequestBody(req, 16 * 1024);
+    } catch (err) {
+      if (err instanceof PayloadTooLargeError) {
+        return sendJson(res, 413, { ok: false, error: err.message });
+      }
+      return sendJson(res, 400, { ok: false, error: 'Solicitud inválida.' });
+    }
     const result =
       body.action === 'remove'
         ? await removePanelSuspendedService({
@@ -66,7 +56,15 @@ export default async function handler(
   }
 
   if (req.method === 'DELETE') {
-    const body = await readJsonBody(req);
+    let body: Record<string, unknown>;
+    try {
+      body = await readBoundedJsonRequestBody(req, 16 * 1024);
+    } catch (err) {
+      if (err instanceof PayloadTooLargeError) {
+        return sendJson(res, 413, { ok: false, error: err.message });
+      }
+      return sendJson(res, 400, { ok: false, error: 'Solicitud inválida.' });
+    }
     const queryTarget =
       typeof req.query?.targetKey === 'string' ? req.query.targetKey : undefined;
     const result = await removePanelSuspendedService({

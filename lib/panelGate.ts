@@ -46,6 +46,14 @@ const TOTP_STEP_SECONDS = 30;
 const TOTP_DIGITS = 6;
 const TOTP_WINDOW_STEPS = 1;
 const BASE32_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+export const MIN_RECOVERY_PATH_LENGTH = 100;
+const MAX_RECOVERY_PATH_LENGTH = 512;
+const RECOVERY_SESSION_TTL_MS = 10 * 60 * 1000;
+const RECOVERY_IP_MAX_ATTEMPTS = 12;
+const RECOVERY_IP_LOCK_WINDOW_MS = 15 * 60 * 1000;
+const RECOVERY_IP_DECAY_MS = 15 * 60 * 1000;
+const RECOVERY_TOKEN_SUBJECT = 'panel:recovery-session';
+const RECOVERY_SEGMENT_PATTERN = /^[A-Za-z0-9._~/-]+$/;
 
 let ephemeralSessionKey: Buffer | null = null;
 
@@ -62,6 +70,7 @@ interface VaultIpState {
 }
 
 const failedAttempts = new Map<string, AttemptState>();
+const recoveryIpAttempts = new Map<string, AttemptState>();
 const vaultIpAttempts = new Map<string, VaultIpState>();
 const revokedTokens = new Map<string, number>();
 const usedTotpSteps = new Map<string, number>();
@@ -161,6 +170,12 @@ function pruneExpiredMaps(now: number): void {
       failedAttempts.delete(key);
     }
   }
+  for (const [ipKey, state] of recoveryIpAttempts.entries()) {
+    const decayed = now - state.firstFailedAt > RECOVERY_IP_DECAY_MS;
+    if (state.lockedUntilMs <= now && decayed) {
+      recoveryIpAttempts.delete(ipKey);
+    }
+  }
   for (const [jti, exp] of revokedTokens.entries()) {
     if (exp <= now) {
       revokedTokens.delete(jti);
@@ -252,14 +267,22 @@ function recordFailedAttempt(
   };
 }
 
-interface GateTokenPayload {
+export type PanelTokenKind = 'gate' | 'vault' | 'recovery';
+
+export interface GateTokenPayload {
   uid: string;
   jti: string;
+  kind: PanelTokenKind;
   iat: number;
   exp: number;
 }
 
-function issueGateToken(userId: string, now: number): {
+function buildSignedPanelToken(
+  userId: string,
+  now: number,
+  kind: PanelTokenKind,
+  ttlMs: number,
+): {
   token: string;
   expiresAt: string;
   expiresInSeconds: number;
@@ -267,8 +290,9 @@ function issueGateToken(userId: string, now: number): {
   const payload: GateTokenPayload = {
     uid: userId,
     jti: crypto.randomBytes(16).toString('hex'),
+    kind,
     iat: now,
-    exp: now + SESSION_TTL_MS,
+    exp: now + ttlMs,
   };
   const encoded = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
   const sig = crypto
@@ -278,8 +302,20 @@ function issueGateToken(userId: string, now: number): {
   return {
     token: `${encoded}.${sig}`,
     expiresAt: new Date(payload.exp).toISOString(),
-    expiresInSeconds: Math.floor(SESSION_TTL_MS / 1000),
+    expiresInSeconds: Math.floor(ttlMs / 1000),
   };
+}
+
+export function issueGateToken(
+  userId: string,
+  now: number,
+  kind: 'gate' | 'vault',
+): {
+  token: string;
+  expiresAt: string;
+  expiresInSeconds: number;
+} {
+  return buildSignedPanelToken(userId, now, kind, SESSION_TTL_MS);
 }
 
 export function extractGateTokenHeader(headers: IncomingHttpHeaders): string {
@@ -296,10 +332,11 @@ export function extractVaultTokenHeader(headers: IncomingHttpHeaders): string {
   return '';
 }
 
-function verifyGateToken(
+export function verifyGateToken(
   token: string,
   expectedUserId: string,
   now: number,
+  expectedKind: PanelTokenKind,
 ): GateTokenPayload | null {
   if (!token || token.length > 1024) return null;
   const parts = token.split('.');
@@ -320,11 +357,15 @@ function verifyGateToken(
     if (
       typeof decoded.uid !== 'string' ||
       typeof decoded.jti !== 'string' ||
+      (decoded.kind !== 'gate' &&
+        decoded.kind !== 'vault' &&
+        decoded.kind !== 'recovery') ||
       typeof decoded.exp !== 'number' ||
       typeof decoded.iat !== 'number'
     ) {
       return null;
     }
+    if (decoded.kind !== expectedKind) return null;
     if (decoded.uid !== expectedUserId) return null;
     if (decoded.exp <= now) return null;
     if (revokedTokens.has(decoded.jti)) return null;
@@ -332,6 +373,234 @@ function verifyGateToken(
   } catch {
     return null;
   }
+}
+
+export function normalizeRecoveryPathCandidate(raw: unknown): string {
+  if (typeof raw !== 'string') return '';
+  let candidate = cleanEnvValue(raw);
+  if (!candidate) return '';
+
+  if (/^https?:\/\//i.test(candidate)) {
+    try {
+      const parsed = new URL(candidate);
+      candidate = parsed.pathname;
+    } catch {
+      return '';
+    }
+  } else {
+    candidate = candidate.split('?')[0].split('#')[0];
+  }
+
+  candidate = candidate.replace(/^\/+|\/+$/g, '');
+  if (!candidate || candidate.length > MAX_RECOVERY_PATH_LENGTH) {
+    return '';
+  }
+  if (
+    candidate.includes('..') ||
+    candidate.includes('//') ||
+    !RECOVERY_SEGMENT_PATTERN.test(candidate)
+  ) {
+    return '';
+  }
+
+  const lower = candidate.toLowerCase();
+  if (
+    lower === 'api' ||
+    lower.startsWith('api/') ||
+    lower === 'auth' ||
+    lower.startsWith('auth/') ||
+    lower === 'assets' ||
+    lower.startsWith('assets/') ||
+    lower === '_next' ||
+    lower.startsWith('_next/') ||
+    lower === '.well-known' ||
+    lower.startsWith('.well-known/')
+  ) {
+    return '';
+  }
+
+  return candidate;
+}
+
+export function isValidConfiguredRecoveryPath(raw: unknown): boolean {
+  const normalized = normalizeRecoveryPathCandidate(raw);
+  return (
+    normalized.length >= MIN_RECOVERY_PATH_LENGTH &&
+    normalized.length <= MAX_RECOVERY_PATH_LENGTH
+  );
+}
+
+export function getConfiguredRecoveryPath(): string {
+  const normalized = normalizeRecoveryPathCandidate(
+    process.env.ADMIN_PANEL_RECOVERY_PATH,
+  );
+  return normalized.length >= MIN_RECOVERY_PATH_LENGTH ? normalized : '';
+}
+
+export function issueRecoverySessionToken(now = Date.now()): {
+  token: string;
+  expiresAt: string;
+  expiresInSeconds: number;
+} {
+  return buildSignedPanelToken(
+    RECOVERY_TOKEN_SUBJECT,
+    now,
+    'recovery',
+    RECOVERY_SESSION_TTL_MS,
+  );
+}
+
+export function verifyRecoverySessionToken(
+  token: string,
+  now = Date.now(),
+): GateTokenPayload | null {
+  return verifyGateToken(token, RECOVERY_TOKEN_SUBJECT, now, 'recovery');
+}
+
+function getRecoveryIpLockState(
+  ip: string,
+  now: number,
+): { locked: boolean; retryAfterSeconds: number } {
+  const state = recoveryIpAttempts.get(ip);
+  if (!state) return { locked: false, retryAfterSeconds: 0 };
+  if (state.lockedUntilMs > now) {
+    return {
+      locked: true,
+      retryAfterSeconds: Math.max(1, Math.ceil((state.lockedUntilMs - now) / 1000)),
+    };
+  }
+  if (now - state.firstFailedAt > RECOVERY_IP_DECAY_MS) {
+    recoveryIpAttempts.delete(ip);
+  }
+  return { locked: false, retryAfterSeconds: 0 };
+}
+
+function recordRecoveryIpFailure(
+  ip: string,
+  now: number,
+): { locked: boolean; retryAfterSeconds: number } {
+  const prev = recoveryIpAttempts.get(ip);
+  const nextCount =
+    !prev ||
+    (prev.lockedUntilMs <= now && now - prev.firstFailedAt > RECOVERY_IP_DECAY_MS)
+      ? 1
+      : prev.count + 1;
+  const firstFailedAt =
+    !prev ||
+    (prev.lockedUntilMs <= now && now - prev.firstFailedAt > RECOVERY_IP_DECAY_MS)
+      ? now
+      : prev.firstFailedAt;
+  const lockedUntilMs =
+    nextCount >= RECOVERY_IP_MAX_ATTEMPTS ? now + RECOVERY_IP_LOCK_WINDOW_MS : 0;
+
+  recoveryIpAttempts.set(ip, {
+    count: nextCount,
+    firstFailedAt,
+    lockedUntilMs,
+  });
+
+  return {
+    locked: lockedUntilMs > now,
+    retryAfterSeconds: lockedUntilMs > now
+      ? Math.max(1, Math.ceil((lockedUntilMs - now) / 1000))
+      : 0,
+  };
+}
+
+export function verifyPanelRecoveryAccess(input: {
+  headers: IncomingHttpHeaders;
+  remoteAddress?: string;
+  pathname?: unknown;
+  recoveryToken?: unknown;
+  now?: number;
+}): PanelGateApiResult<{
+  matched: boolean;
+  recoveryToken?: string;
+  expiresAt?: string;
+}> {
+  const now = input.now ?? Date.now();
+  pruneExpiredMaps(now);
+
+  const configured = getConfiguredRecoveryPath();
+  const clientIp = getClientIp(input.headers, input.remoteAddress);
+  const ipLock = getRecoveryIpLockState(clientIp, now);
+  if (ipLock.locked) {
+    return {
+      ok: false,
+      status: 429,
+      code: 'LOCKED',
+      retryAfterSeconds: ipLock.retryAfterSeconds,
+      error: 'Demasiados intentos.',
+    };
+  }
+
+  const rawToken =
+    typeof input.recoveryToken === 'string' ? input.recoveryToken.trim() : '';
+  if (rawToken) {
+    const tokenPayload = verifyRecoverySessionToken(rawToken, now);
+    if (configured && tokenPayload) {
+      recoveryIpAttempts.delete(clientIp);
+      return {
+        ok: true,
+        matched: true,
+        recoveryToken: rawToken,
+        expiresAt: new Date(tokenPayload.exp).toISOString(),
+      };
+    }
+    recordRecoveryIpFailure(clientIp, now);
+    return { ok: true, matched: false };
+  }
+
+  const candidate = normalizeRecoveryPathCandidate(input.pathname);
+  if (
+    !configured ||
+    !candidate ||
+    candidate.length < MIN_RECOVERY_PATH_LENGTH ||
+    !safeDigestEqual(candidate, configured)
+  ) {
+    recordRecoveryIpFailure(clientIp, now);
+    return { ok: true, matched: false };
+  }
+
+  recoveryIpAttempts.delete(clientIp);
+  const issued = issueRecoverySessionToken(now);
+  return {
+    ok: true,
+    matched: true,
+    recoveryToken: issued.token,
+    expiresAt: issued.expiresAt,
+  };
+}
+
+export function verifyPanelStageTokens(input: {
+  headers: IncomingHttpHeaders;
+  userId: string;
+  now?: number;
+}):
+  | { ok: true; gatePayload: GateTokenPayload; vaultPayload: GateTokenPayload }
+  | { ok: false; code: 'GATE_EXPIRED' | 'VAULT_EXPIRED'; error: string } {
+  const now = input.now ?? Date.now();
+  const gateToken = extractGateTokenHeader(input.headers);
+  const gatePayload = verifyGateToken(gateToken, input.userId, now, 'gate');
+  if (!gatePayload) {
+    return {
+      ok: false,
+      code: 'GATE_EXPIRED',
+      error: 'La verificación inicial expiró.',
+    };
+  }
+
+  const vaultToken = extractVaultTokenHeader(input.headers);
+  const vaultPayload = verifyGateToken(vaultToken, input.userId, now, 'vault');
+  if (!vaultPayload || vaultPayload.jti === gatePayload.jti) {
+    return {
+      ok: false,
+      code: 'VAULT_EXPIRED',
+      error: 'La verificación de 15 dígitos expiró.',
+    };
+  }
+
+  return { ok: true, gatePayload, vaultPayload };
 }
 
 export type PanelGateApiResult<T> =
@@ -384,7 +653,7 @@ export async function getPanelGateStatus(
   const lockState = getLockState(authUser.userId, clientIp, now);
   const token = extractGateTokenHeader(headers);
   const verifiedPayload = token
-    ? verifyGateToken(token, authUser.userId, now)
+    ? verifyGateToken(token, authUser.userId, now, 'gate')
     : null;
 
   return {
@@ -506,12 +775,13 @@ export async function unlockPanelGate(input: {
           'Demasiados intentos fallidos. Acceso bloqueado temporalmente por 15 minutos.',
       };
     }
+    const revealTotpReuse = passwordValid && totpReplayed;
     return {
       ok: false,
       status: 401,
-      code: totpReplayed ? 'TOTP_REUSED' : 'INVALID_CREDENTIALS',
+      code: revealTotpReuse ? 'TOTP_REUSED' : 'INVALID_CREDENTIALS',
       remainingAttempts: afterFailure.remainingAttempts,
-      error: totpReplayed
+      error: revealTotpReuse
         ? 'Ese código ya fue utilizado. Espera el siguiente código de 6 dígitos.'
         : 'Contraseña o código del autenticador incorrectos.',
     };
@@ -523,7 +793,7 @@ export async function unlockPanelGate(input: {
     now + (TOTP_WINDOW_STEPS + 2) * TOTP_STEP_SECONDS * 1000,
   );
 
-  const issued = issueGateToken(authUser.userId, now);
+  const issued = issueGateToken(authUser.userId, now, 'gate');
   return {
     ok: true,
     gateToken: issued.token,
@@ -553,7 +823,7 @@ export async function verifyPanelGateSession(
   }
 
   const token = extractGateTokenHeader(headers);
-  const payload = verifyGateToken(token, authUser.userId, now);
+  const payload = verifyGateToken(token, authUser.userId, now, 'gate');
   if (!payload) {
     return {
       ok: false,
@@ -586,12 +856,12 @@ export async function lockPanelGateSession(
   }
 
   const token = extractGateTokenHeader(headers);
-  const payload = verifyGateToken(token, authUser.userId, now);
+  const payload = verifyGateToken(token, authUser.userId, now, 'gate');
   if (payload) {
     revokedTokens.set(payload.jti, payload.exp);
   }
   const vaultToken = extractVaultTokenHeader(headers);
-  const vaultPayload = verifyGateToken(vaultToken, authUser.userId, now);
+  const vaultPayload = verifyGateToken(vaultToken, authUser.userId, now, 'vault');
   if (vaultPayload) {
     revokedTokens.set(vaultPayload.jti, vaultPayload.exp);
   }
@@ -708,7 +978,7 @@ export async function getPanelVaultStatus(
   }
 
   const gateToken = extractGateTokenHeader(headers);
-  const gatePayload = verifyGateToken(gateToken, authUser.userId, now);
+  const gatePayload = verifyGateToken(gateToken, authUser.userId, now, 'gate');
   if (!gatePayload) {
     return {
       ok: false,
@@ -721,9 +991,13 @@ export async function getPanelVaultStatus(
   const clientIp = getClientIp(headers, remoteAddress);
   const ipState = getVaultIpLockState(clientIp, now);
   const vaultToken = extractVaultTokenHeader(headers);
-  const vaultPayload = vaultToken
-    ? verifyGateToken(vaultToken, authUser.userId, now)
+  const rawVaultPayload = vaultToken
+    ? verifyGateToken(vaultToken, authUser.userId, now, 'vault')
     : null;
+  const vaultPayload =
+    rawVaultPayload && rawVaultPayload.jti !== gatePayload.jti
+      ? rawVaultPayload
+      : null;
 
   return {
     ok: true,
@@ -760,7 +1034,7 @@ export async function unlockPanelVault(input: {
   }
 
   const gateToken = extractGateTokenHeader(input.headers);
-  const gatePayload = verifyGateToken(gateToken, authUser.userId, now);
+  const gatePayload = verifyGateToken(gateToken, authUser.userId, now, 'gate');
   if (!gatePayload) {
     return {
       ok: false,
@@ -828,7 +1102,7 @@ export async function unlockPanelVault(input: {
   }
 
   vaultIpAttempts.delete(clientIp);
-  const issued = issueGateToken(authUser.userId, now);
+  const issued = issueGateToken(authUser.userId, now, 'vault');
   return {
     ok: true,
     vaultToken: issued.token,
@@ -876,25 +1150,17 @@ export async function listPanelUsers(input: {
     return { ok: false, status: 403, error: 'Acceso no autorizado.' };
   }
 
-  const gateToken = extractGateTokenHeader(input.headers);
-  const gatePayload = verifyGateToken(gateToken, authUser.userId, now);
-  if (!gatePayload) {
+  const stageCheck = verifyPanelStageTokens({
+    headers: input.headers,
+    userId: authUser.userId,
+    now,
+  });
+  if (!stageCheck.ok) {
     return {
       ok: false,
       status: 401,
-      code: 'GATE_EXPIRED',
-      error: 'La verificación inicial expiró.',
-    };
-  }
-
-  const vaultToken = extractVaultTokenHeader(input.headers);
-  const vaultPayload = verifyGateToken(vaultToken, authUser.userId, now);
-  if (!vaultPayload) {
-    return {
-      ok: false,
-      status: 401,
-      code: 'VAULT_EXPIRED',
-      error: 'La verificación de 15 dígitos expiró.',
+      code: stageCheck.code,
+      error: stageCheck.error,
     };
   }
 
@@ -1043,25 +1309,17 @@ export async function applyPanelModerationAction(input: {
     return { ok: false, status: 403, error: 'Acceso no autorizado.' };
   }
 
-  const gateToken = extractGateTokenHeader(input.headers);
-  const gatePayload = verifyGateToken(gateToken, authUser.userId, now);
-  if (!gatePayload) {
+  const stageCheck = verifyPanelStageTokens({
+    headers: input.headers,
+    userId: authUser.userId,
+    now,
+  });
+  if (!stageCheck.ok) {
     return {
       ok: false,
       status: 401,
-      code: 'GATE_EXPIRED',
-      error: 'La verificación inicial expiró.',
-    };
-  }
-
-  const vaultToken = extractVaultTokenHeader(input.headers);
-  const vaultPayload = verifyGateToken(vaultToken, authUser.userId, now);
-  if (!vaultPayload) {
-    return {
-      ok: false,
-      status: 401,
-      code: 'VAULT_EXPIRED',
-      error: 'La verificación de 15 dígitos expiró.',
+      code: stageCheck.code,
+      error: stageCheck.error,
     };
   }
 
@@ -1214,25 +1472,17 @@ export async function getPanelUserDetail(input: {
     return { ok: false, status: 403, error: 'Acceso no autorizado.' };
   }
 
-  const gateToken = extractGateTokenHeader(input.headers);
-  const gatePayload = verifyGateToken(gateToken, authUser.userId, now);
-  if (!gatePayload) {
+  const stageCheck = verifyPanelStageTokens({
+    headers: input.headers,
+    userId: authUser.userId,
+    now,
+  });
+  if (!stageCheck.ok) {
     return {
       ok: false,
       status: 401,
-      code: 'GATE_EXPIRED',
-      error: 'La verificación inicial expiró.',
-    };
-  }
-
-  const vaultToken = extractVaultTokenHeader(input.headers);
-  const vaultPayload = verifyGateToken(vaultToken, authUser.userId, now);
-  if (!vaultPayload) {
-    return {
-      ok: false,
-      status: 401,
-      code: 'VAULT_EXPIRED',
-      error: 'La verificación de 15 dígitos expiró.',
+      code: stageCheck.code,
+      error: stageCheck.error,
     };
   }
 
@@ -1384,23 +1634,17 @@ export async function getPanelCorporatePauses(input: {
     return { ok: false, status: 403, error: 'Acceso no autorizado.' };
   }
 
-  const gateToken = extractGateTokenHeader(input.headers);
-  if (!verifyGateToken(gateToken, authUser.userId, now)) {
+  const stageCheck = verifyPanelStageTokens({
+    headers: input.headers,
+    userId: authUser.userId,
+    now,
+  });
+  if (!stageCheck.ok) {
     return {
       ok: false,
       status: 401,
-      code: 'GATE_EXPIRED',
-      error: 'La verificación inicial expiró.',
-    };
-  }
-
-  const vaultToken = extractVaultTokenHeader(input.headers);
-  if (!verifyGateToken(vaultToken, authUser.userId, now)) {
-    return {
-      ok: false,
-      status: 401,
-      code: 'VAULT_EXPIRED',
-      error: 'La verificación de 15 dígitos expiró.',
+      code: stageCheck.code,
+      error: stageCheck.error,
     };
   }
 
@@ -1425,23 +1669,17 @@ export async function savePanelCorporatePauses(input: {
     return { ok: false, status: 403, error: 'Acceso no autorizado.' };
   }
 
-  const gateToken = extractGateTokenHeader(input.headers);
-  if (!verifyGateToken(gateToken, authUser.userId, now)) {
+  const stageCheck = verifyPanelStageTokens({
+    headers: input.headers,
+    userId: authUser.userId,
+    now,
+  });
+  if (!stageCheck.ok) {
     return {
       ok: false,
       status: 401,
-      code: 'GATE_EXPIRED',
-      error: 'La verificación inicial expiró.',
-    };
-  }
-
-  const vaultToken = extractVaultTokenHeader(input.headers);
-  if (!verifyGateToken(vaultToken, authUser.userId, now)) {
-    return {
-      ok: false,
-      status: 401,
-      code: 'VAULT_EXPIRED',
-      error: 'La verificación de 15 dígitos expiró.',
+      code: stageCheck.code,
+      error: stageCheck.error,
     };
   }
 
@@ -1470,23 +1708,17 @@ export async function getPanelSuspendedServices(input: {
     return { ok: false, status: 403, error: 'Acceso no autorizado.' };
   }
 
-  const gateToken = extractGateTokenHeader(input.headers);
-  if (!verifyGateToken(gateToken, authUser.userId, now)) {
+  const stageCheck = verifyPanelStageTokens({
+    headers: input.headers,
+    userId: authUser.userId,
+    now,
+  });
+  if (!stageCheck.ok) {
     return {
       ok: false,
       status: 401,
-      code: 'GATE_EXPIRED',
-      error: 'La verificación inicial expiró.',
-    };
-  }
-
-  const vaultToken = extractVaultTokenHeader(input.headers);
-  if (!verifyGateToken(vaultToken, authUser.userId, now)) {
-    return {
-      ok: false,
-      status: 401,
-      code: 'VAULT_EXPIRED',
-      error: 'La verificación de 15 dígitos expiró.',
+      code: stageCheck.code,
+      error: stageCheck.error,
     };
   }
 
@@ -1508,23 +1740,17 @@ export async function addPanelSuspendedService(input: {
     return { ok: false, status: 403, error: 'Acceso no autorizado.' };
   }
 
-  const gateToken = extractGateTokenHeader(input.headers);
-  if (!verifyGateToken(gateToken, authUser.userId, now)) {
+  const stageCheck = verifyPanelStageTokens({
+    headers: input.headers,
+    userId: authUser.userId,
+    now,
+  });
+  if (!stageCheck.ok) {
     return {
       ok: false,
       status: 401,
-      code: 'GATE_EXPIRED',
-      error: 'La verificación inicial expiró.',
-    };
-  }
-
-  const vaultToken = extractVaultTokenHeader(input.headers);
-  if (!verifyGateToken(vaultToken, authUser.userId, now)) {
-    return {
-      ok: false,
-      status: 401,
-      code: 'VAULT_EXPIRED',
-      error: 'La verificación de 15 dígitos expiró.',
+      code: stageCheck.code,
+      error: stageCheck.error,
     };
   }
 
@@ -1549,23 +1775,17 @@ export async function removePanelSuspendedService(input: {
     return { ok: false, status: 403, error: 'Acceso no autorizado.' };
   }
 
-  const gateToken = extractGateTokenHeader(input.headers);
-  if (!verifyGateToken(gateToken, authUser.userId, now)) {
+  const stageCheck = verifyPanelStageTokens({
+    headers: input.headers,
+    userId: authUser.userId,
+    now,
+  });
+  if (!stageCheck.ok) {
     return {
       ok: false,
       status: 401,
-      code: 'GATE_EXPIRED',
-      error: 'La verificación inicial expiró.',
-    };
-  }
-
-  const vaultToken = extractVaultTokenHeader(input.headers);
-  if (!verifyGateToken(vaultToken, authUser.userId, now)) {
-    return {
-      ok: false,
-      status: 401,
-      code: 'VAULT_EXPIRED',
-      error: 'La verificación de 15 dígitos expiró.',
+      code: stageCheck.code,
+      error: stageCheck.error,
     };
   }
 

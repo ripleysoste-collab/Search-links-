@@ -202,7 +202,14 @@ import {
   wipeAllClientBrowsingStorage,
 } from './lib/accountActionsClient';
 import { AccountModerationScreen } from './components/AccountModerationScreen';
+import { AdminRecoveryScreen } from './components/AdminRecoveryScreen';
 import { ServiceSuspendedScreen } from './components/ServiceSuspendedScreen';
+import {
+  clearStoredPanelRecoveryToken,
+  readStoredPanelRecoveryToken,
+  storePanelRecoveryToken,
+  verifyPanelRecoveryRouteRequest,
+} from './lib/panelGateClient';
 import {
   DEFAULT_CORPORATE_PAUSES,
   resolveEffectiveCorporatePauses,
@@ -301,6 +308,11 @@ function isSavedCatalogCommand(value: string): boolean {
   return /^\/(?:cat[aá]logo|borrador)\/?$/i.test(value.trim());
 }
 
+function isPotentialRecoveryPathname(pathname: string): boolean {
+  const trimmed = pathname.replace(/^\/+|\/+$/g, '');
+  return trimmed.length >= 100 && trimmed.length <= 512;
+}
+
 export default function App() {
   const initialRoute = useMemo<AppRoute>(() => {
     if (typeof window === 'undefined') return { kind: 'home' };
@@ -370,7 +382,17 @@ export default function App() {
   const [httpStatusPage, setHttpStatusPage] = useState<{
     status: 403 | 404 | 503;
     suspendMessage?: string;
-  } | null>(initialRoute.kind === 'not-found' ? { status: 404 } : null);
+  } | null>(() => {
+    if (initialRoute.kind !== 'not-found') return null;
+    if (
+      typeof window !== 'undefined' &&
+      (isPotentialRecoveryPathname(window.location.pathname) ||
+        Boolean(readStoredPanelRecoveryToken()))
+    ) {
+      return null;
+    }
+    return { status: 404 };
+  });
   const [browserEndpointPayload, setBrowserEndpointPayload] = useState<unknown | null>(null);
   const [isDesktopMenuOpen, setIsDesktopMenuOpen] = useState(false);
   const [desktopMenuView, setDesktopMenuView] = useState<DesktopMenuView>('menu');
@@ -522,6 +544,26 @@ export default function App() {
   const [isPlanTierResolved, setIsPlanTierResolved] = useState(false);
   const [isPanelAdmin, setIsPanelAdmin] = useState(false);
   const [isAdminPanelOpen, setIsAdminPanelOpen] = useState(false);
+  const [recoveryProbeStatus, setRecoveryProbeStatus] = useState<
+    'idle' | 'checking' | 'active'
+  >(() => {
+    if (typeof window === 'undefined') return 'idle';
+    if (readStoredPanelRecoveryToken()) return 'checking';
+    if (
+      initialRoute.kind === 'not-found' &&
+      isPotentialRecoveryPathname(window.location.pathname)
+    ) {
+      return 'checking';
+    }
+    return 'idle';
+  });
+  const recoveryProbeStatusRef = useRef<'idle' | 'checking' | 'active'>(
+    recoveryProbeStatus,
+  );
+  recoveryProbeStatusRef.current = recoveryProbeStatus;
+  const recoveryAutoAuthPromptedRef = useRef(false);
+  const [isSwitchingRecoveryAccount, setIsSwitchingRecoveryAccount] =
+    useState(false);
   const [accountModeration, setAccountModeration] =
     useState<AccountModerationInfo | null>(null);
   const [freeEditsUsed, setFreeEditsUsed] = useState(0);
@@ -639,6 +681,7 @@ export default function App() {
   const accountPlanTierRef = useRef<PlanTier>('free');
   const isPlanTierResolvedRef = useRef<boolean>(false);
   const authResolvedRef = useRef<boolean>(!supabase);
+  const [isAuthResolved, setIsAuthResolved] = useState<boolean>(!supabase);
   const pendingInitialHydrationRef = useRef<boolean>(isRouteBootLoading);
   const interfaceNavSeqRef = useRef(0);
   const orgServicesRef = useRef<OrganizationServiceItem[]>([]);
@@ -1275,9 +1318,104 @@ export default function App() {
     [],
   );
 
-  const handleCloseAdminPanel = useCallback(() => {
+  const exitRecoveryMode = useCallback(() => {
+    clearStoredPanelRecoveryToken();
+    recoveryAutoAuthPromptedRef.current = false;
+    recoveryProbeStatusRef.current = 'idle';
+    setRecoveryProbeStatus('idle');
+    setIsSwitchingRecoveryAccount(false);
     setIsAdminPanelOpen(false);
+    setIsAuthOpen(false);
+    setHttpStatusPage(null);
+    if (typeof window !== 'undefined' && window.location.pathname !== '/') {
+      window.history.replaceState(null, '', '/');
+    }
   }, []);
+
+  const handleCloseAdminPanel = useCallback(() => {
+    if (recoveryProbeStatusRef.current !== 'idle') {
+      exitRecoveryMode();
+      return;
+    }
+    setIsAdminPanelOpen(false);
+  }, [exitRecoveryMode]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    if (recoveryProbeStatusRef.current !== 'checking') return;
+
+    let active = true;
+    const storedToken = readStoredPanelRecoveryToken();
+    const currentPathname = window.location.pathname;
+
+    void (async () => {
+      let result = storedToken
+        ? await verifyPanelRecoveryRouteRequest({ recoveryToken: storedToken })
+        : { ok: true as const, matched: false };
+
+      if (
+        active &&
+        (!result.ok || !result.matched) &&
+        isPotentialRecoveryPathname(currentPathname)
+      ) {
+        if (storedToken) {
+          clearStoredPanelRecoveryToken();
+        }
+        result = await verifyPanelRecoveryRouteRequest({
+          pathname: currentPathname,
+        });
+      }
+
+      if (!active) return;
+
+      if (result.ok && result.matched) {
+        if (result.recoveryToken) {
+          storePanelRecoveryToken(result.recoveryToken);
+        }
+        recoveryProbeStatusRef.current = 'active';
+        setRecoveryProbeStatus('active');
+        setHttpStatusPage(null);
+        setIsDashboardRoute(false);
+        return;
+      }
+
+      clearStoredPanelRecoveryToken();
+      recoveryProbeStatusRef.current = 'idle';
+      setRecoveryProbeStatus('idle');
+      if (parseAppRoute(currentPathname).kind === 'not-found') {
+        setHttpStatusPage({ status: 404 });
+      }
+    })();
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (recoveryProbeStatus !== 'active') return;
+    setHttpStatusPage(null);
+    setIsDashboardRoute(false);
+
+    if (authUser && isPlanTierResolved && isPanelAdmin) {
+      setIsAuthOpen(false);
+      setIsAdminPanelOpen(true);
+      if (typeof window !== 'undefined' && window.location.pathname !== '/') {
+        window.history.replaceState(null, '', '/');
+      }
+      return;
+    }
+
+    if (
+      isAuthResolved &&
+      !authUser &&
+      !recoveryAutoAuthPromptedRef.current
+    ) {
+      recoveryAutoAuthPromptedRef.current = true;
+      setShouldMountAuthDrawer(true);
+      setIsAuthOpen(true);
+    }
+  }, [recoveryProbeStatus, isAuthResolved, authUser, isPlanTierResolved, isPanelAdmin]);
 
   useEffect(() => {
     orgServicesRef.current = orgServices;
@@ -1763,7 +1901,11 @@ export default function App() {
         const currentPathnameRoute =
           typeof window !== 'undefined' ? parseAppRoute(window.location.pathname) : null;
 
-        if (currentPathnameRoute?.kind === 'not-found') {
+        if (
+          currentPathnameRoute?.kind === 'not-found' &&
+          !isPotentialRecoveryPathname(window.location.pathname) &&
+          recoveryProbeStatusRef.current === 'idle'
+        ) {
           if (!active) return;
           pendingProtectedRouteRef.current = null;
           pendingServiceSlugRef.current = null;
@@ -1811,7 +1953,10 @@ export default function App() {
 
         const normalizedEmailKey =
           authUser.email?.trim().toLowerCase() || authUser.id;
-        shouldCheckSurvey = checkedSurveyEmailRef.current !== normalizedEmailKey;
+        shouldCheckSurvey =
+          recoveryProbeStatusRef.current === 'idle' &&
+          !isPotentialRecoveryPathname(window.location.pathname) &&
+          checkedSurveyEmailRef.current !== normalizedEmailKey;
         if (shouldCheckSurvey) {
           setIsCheckingWelcomeSurvey(true);
         }
@@ -3948,6 +4093,11 @@ export default function App() {
 
   const openAuthFlow = () => {
     if (authUserRef.current) return;
+    if (recoveryProbeStatusRef.current === 'active') {
+      setShouldMountAuthDrawer(true);
+      setIsAuthOpen(true);
+      return;
+    }
     const currentPath =
       typeof window !== 'undefined' ? normalizePathname(window.location.pathname) : '/';
     if (currentPath !== LOGIN_PATH) {
@@ -4164,6 +4314,9 @@ export default function App() {
 
   const closeAuthFlow = () => {
     setIsAuthOpen(false);
+    if (recoveryProbeStatusRef.current !== 'idle') {
+      return;
+    }
     const returnDashboard = authReturnToDashboardRef.current;
     authReturnToDashboardRef.current = false;
     if (typeof window !== 'undefined' && normalizePathname(window.location.pathname) === LOGIN_PATH) {
@@ -4437,7 +4590,12 @@ export default function App() {
         pendingProtectedRouteRef.current = null;
         pendingServiceSlugRef.current = null;
         setBrowserEndpointPayload(null);
-        setHttpStatusPage({ status: 404 });
+        if (
+          recoveryProbeStatusRef.current === 'idle' &&
+          !isPotentialRecoveryPathname(window.location.pathname)
+        ) {
+          setHttpStatusPage({ status: 404 });
+        }
         finishRouteBootLoading();
         return;
       }
@@ -4524,6 +4682,7 @@ export default function App() {
           if (!active) return;
           if (refreshed.data.session?.user) {
             authResolvedRef.current = true;
+            setIsAuthResolved(true);
             const refreshedUser = refreshed.data.session.user;
             authUserRef.current = refreshedUser;
             setAuthUser(refreshedUser);
@@ -4535,6 +4694,7 @@ export default function App() {
           }
         } else if (directRes.handled && !directRes.ok) {
           authResolvedRef.current = true;
+          setIsAuthResolved(true);
           setExternalAuthError(directRes.error);
           setIsAuthOpen(true);
           finishRouteBootLoading();
@@ -4543,6 +4703,7 @@ export default function App() {
       }
 
       authResolvedRef.current = true;
+      setIsAuthResolved(true);
       const sessionUser = data.session?.user ?? null;
       authUserRef.current = sessionUser;
       setAuthUser(sessionUser);
@@ -4599,6 +4760,8 @@ export default function App() {
         const nextEmailKey = nextUser.email?.trim().toLowerCase() || nextUser.id;
         const currentRouteCheck = parseAppRoute(window.location.pathname);
         if (
+          recoveryProbeStatusRef.current === 'idle' &&
+          !isPotentialRecoveryPathname(window.location.pathname) &&
           checkedSurveyEmailRef.current !== nextEmailKey &&
           currentRouteCheck.kind !== 'api-endpoint' &&
           currentRouteCheck.kind !== 'not-found'
@@ -4637,7 +4800,9 @@ export default function App() {
         }
         if (event === 'SIGNED_OUT') {
           clearAccountCreatedInBrowser();
-          setIsDashboardRoute(true);
+          if (recoveryProbeStatusRef.current === 'idle') {
+            setIsDashboardRoute(true);
+          }
         }
         setIsDesktopMenuOpen(false);
         setDesktopMenuView('menu');
@@ -4672,6 +4837,30 @@ export default function App() {
       const nextRoute = parseAppRoute(window.location.pathname);
 
       if (nextRoute.kind === 'not-found') {
+        const candidatePath = window.location.pathname;
+        if (isPotentialRecoveryPathname(candidatePath)) {
+          recoveryProbeStatusRef.current = 'checking';
+          setRecoveryProbeStatus('checking');
+          void verifyPanelRecoveryRouteRequest({ pathname: candidatePath }).then(
+            (res) => {
+              if (res.ok && res.matched) {
+                if (res.recoveryToken) {
+                  storePanelRecoveryToken(res.recoveryToken);
+                }
+                recoveryProbeStatusRef.current = 'active';
+                setRecoveryProbeStatus('active');
+                setHttpStatusPage(null);
+                setIsDashboardRoute(false);
+              } else {
+                clearStoredPanelRecoveryToken();
+                recoveryProbeStatusRef.current = 'idle';
+                setRecoveryProbeStatus('idle');
+                applyRouteToState(nextRoute);
+              }
+            },
+          );
+          return;
+        }
         triggerBriefInterfaceLoader(() => {
           applyRouteToState(nextRoute);
         });
@@ -6514,6 +6703,7 @@ export default function App() {
     return typeof window !== 'undefined' ? window.location.pathname : '/';
   })();
 
+  const isRecoveryActive = recoveryProbeStatus === 'active';
   const activeSuspension = useMemo(
     () =>
       activeDocRoute
@@ -6521,9 +6711,10 @@ export default function App() {
         : matchSuspendedRoute(currentEffectiveViewPath, suspendedServices),
     [activeDocRoute, currentEffectiveViewPath, suspendedServices],
   );
+  const effectiveSuspension = isRecoveryActive ? null : activeSuspension;
 
   const canReturnHomeFromSuspension = useMemo(() => {
-    if (!activeSuspension || activeSuspension.targetType !== 'route') {
+    if (!effectiveSuspension || effectiveSuspension.targetType !== 'route') {
       return false;
     }
     if (matchSuspendedRoute('/', suspendedServices)) {
@@ -6534,19 +6725,58 @@ export default function App() {
       return false;
     }
     return true;
-  }, [activeSuspension, suspendedServices, authUser]);
+  }, [effectiveSuspension, suspendedServices, authUser]);
+
+  const handleRecoverySwitchAccount = async () => {
+    if (isSwitchingRecoveryAccount) return;
+    setIsSwitchingRecoveryAccount(true);
+    try {
+      await handleSignOut();
+      recoveryAutoAuthPromptedRef.current = true;
+      setShouldMountAuthDrawer(true);
+      setIsAuthOpen(true);
+    } finally {
+      setIsSwitchingRecoveryAccount(false);
+    }
+  };
 
   return (
     <>
       <PageCloudLoader
-        visible={isCloudPageLoading}
+        visible={isCloudPageLoading || recoveryProbeStatus === 'checking'}
         placement={
-          isRouteBootLoading || isCheckingWelcomeSurvey
+          isRouteBootLoading ||
+          isCheckingWelcomeSurvey ||
+          recoveryProbeStatus === 'checking'
             ? 'full'
             : cloudLoaderPlacement
         }
       />
-      {isRouteBootLoading || isCheckingWelcomeSurvey ? null : authUser &&
+      {recoveryProbeStatus === 'checking' ||
+      isRouteBootLoading ||
+      isCheckingWelcomeSurvey ? null : isRecoveryActive ? (
+        authUser && isPlanTierResolved && isPanelAdmin && isAdminPanelOpen ? (
+          <div className="min-h-dvh w-full bg-white" />
+        ) : (
+          <AdminRecoveryScreen
+            mode={
+              !isAuthResolved || (authUser && !isPlanTierResolved)
+                ? 'loading'
+                : authUser && isPlanTierResolved && !isPanelAdmin
+                  ? 'unauthorized'
+                  : 'sign-in'
+            }
+            userEmail={authUser?.email || ''}
+            switchingAccount={isSwitchingRecoveryAccount}
+            onOpenSignIn={() => {
+              setShouldMountAuthDrawer(true);
+              setIsAuthOpen(true);
+            }}
+            onSwitchAccount={() => void handleRecoverySwitchAccount()}
+            onExit={exitRecoveryMode}
+          />
+        )
+      ) : authUser &&
         accountModeration &&
         (accountModeration.status === 'review' ||
           accountModeration.status === 'blocked') ? (
@@ -6555,9 +6785,9 @@ export default function App() {
           moderation={accountModeration}
           onSignOut={() => void handleSignOut()}
         />
-      ) : activeSuspension ? (
+      ) : effectiveSuspension ? (
         <ServiceSuspendedScreen
-          scope={activeSuspension.targetType}
+          scope={effectiveSuspension.targetType}
           onGoHome={
             canReturnHomeFromSuspension
               ? () => navigateToAppRoute({ kind: 'home' })
@@ -8339,8 +8569,8 @@ export default function App() {
       </AnimatePresence>
     </main>
       )}
-      {/* Auth view: shared across Home and /dashboard presentation */}
-      {shouldMountAuthDrawer && !activeSuspension && (
+      {/* Auth view: shared across Home, /dashboard, and isolated recovery presentation */}
+      {shouldMountAuthDrawer && !effectiveSuspension && (
         <Suspense fallback={null}>
           <LazyAuthDrawer
             open={isAuthOpen && !authUser}

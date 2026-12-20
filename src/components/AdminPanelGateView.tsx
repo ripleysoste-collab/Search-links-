@@ -180,9 +180,11 @@ export function AdminPanelGateView({
   }, [clearAllSessions]);
 
   const loadVaultStatus = useCallback(
-    async (activeGateToken: string) => {
+    async (activeGateToken: string, options?: { preserveError?: boolean }) => {
       setVaultLoading(true);
-      setVaultError(null);
+      if (!options?.preserveError) {
+        setVaultError(null);
+      }
       const res = await fetchPanelVaultStatus(activeGateToken, null);
       if (!res.ok) {
         if (res.code === 'GATE_EXPIRED' || res.status === 401 || res.status === 403) {
@@ -245,7 +247,7 @@ export function AdminPanelGateView({
         setVaultKey('');
         resetUsersState();
         setVaultError('Sesión expirada.');
-        if (gateToken) void loadVaultStatus(gateToken);
+        if (gateToken) void loadVaultStatus(gateToken, { preserveError: true });
       }
       setLockoutRemainingSec((prev) => (prev > 0 ? prev - 1 : 0));
       setVaultLockRemainingSec((prev) => {
@@ -430,23 +432,26 @@ export function AdminPanelGateView({
   const handleOpenUsers = useCallback(() => {
     setModerationActionError(null);
     setModerationActionNotice(null);
+    resetUserDetailState();
     setActiveSection('users');
     void loadUsersPage(1);
-  }, [loadUsersPage]);
+  }, [loadUsersPage, resetUserDetailState]);
 
   const handleOpenProcessed = useCallback(() => {
     setModerationActionError(null);
     setModerationActionNotice(null);
+    resetUserDetailState();
     setActiveSection('processed');
     void loadUsersPage(1);
-  }, [loadUsersPage]);
+  }, [loadUsersPage, resetUserDetailState]);
 
   const handleOpenRefunds = useCallback(() => {
     setModerationActionError(null);
     setModerationActionNotice(null);
+    resetUserDetailState();
     setActiveSection('refunds');
     void loadUsersPage(1);
-  }, [loadUsersPage]);
+  }, [loadUsersPage, resetUserDetailState]);
 
   const handleOpenPauses = useCallback(() => {
     setModerationActionError(null);
@@ -478,7 +483,7 @@ export function AdminPanelGateView({
         setVaultKey('');
         resetUsersState();
         setVaultError(errMsg);
-        if (gateToken) void loadVaultStatus(gateToken);
+        if (gateToken) void loadVaultStatus(gateToken, { preserveError: true });
       }
     },
     [clearAllSessions, loadGateStatus, resetUsersState, gateToken, loadVaultStatus],
@@ -710,6 +715,7 @@ export function AdminPanelGateView({
         {/* Workspace shell — visible softly behind the Stage 2 frosted blur, interactive once unlocked */}
         <div
           aria-hidden={!isVaultUnlocked}
+          inert={!isVaultUnlocked}
           className={`flex flex-col h-full w-full min-h-0 bg-white ${
             !isVaultUnlocked ? 'pointer-events-none select-none' : ''
           }`}

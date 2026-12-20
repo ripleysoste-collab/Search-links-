@@ -175,6 +175,7 @@ import {
   unlockPanelGate,
   unlockPanelVault,
   verifyPanelGateSession,
+  verifyPanelRecoveryAccess,
 } from './lib/panelGate.ts';
 import { getAccountModerationForUser } from './lib/accountModeration.ts';
 import {
@@ -2580,6 +2581,26 @@ async function startServer() {
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('X-Content-Type-Options', 'nosniff');
     const result = await rotateAccountSyncSecret(req.headers);
+    return res.status(result.ok ? 200 : result.status).json(result);
+  });
+
+  app.post('/api/account/panel-gate/recovery', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+    const body =
+      req.body && typeof req.body === 'object' && !Array.isArray(req.body)
+        ? (req.body as Record<string, unknown>)
+        : {};
+    const result = verifyPanelRecoveryAccess({
+      headers: req.headers,
+      remoteAddress: req.socket?.remoteAddress,
+      pathname: body.pathname,
+      recoveryToken: body.recoveryToken,
+    });
+    if (!result.ok && result.retryAfterSeconds) {
+      res.setHeader('Retry-After', String(result.retryAfterSeconds));
+    }
     return res.status(result.ok ? 200 : result.status).json(result);
   });
 

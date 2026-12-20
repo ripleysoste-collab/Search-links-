@@ -1261,3 +1261,74 @@ export async function removePanelSuspendedServiceRequest(input: {
     };
   }
 }
+
+const RECOVERY_TOKEN_STORAGE_KEY = 'botvex_admin_recovery_token_v1';
+
+export function readStoredPanelRecoveryToken(): string {
+  if (typeof window === 'undefined') return '';
+  try {
+    return window.sessionStorage.getItem(RECOVERY_TOKEN_STORAGE_KEY)?.trim() || '';
+  } catch {
+    return '';
+  }
+}
+
+export function storePanelRecoveryToken(token: string): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const clean = token.trim();
+    if (clean) {
+      window.sessionStorage.setItem(RECOVERY_TOKEN_STORAGE_KEY, clean);
+    }
+  } catch {
+    // Ignore storage restrictions
+  }
+}
+
+export function clearStoredPanelRecoveryToken(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.sessionStorage.removeItem(RECOVERY_TOKEN_STORAGE_KEY);
+  } catch {
+    // Ignore storage restrictions
+  }
+}
+
+export async function verifyPanelRecoveryRouteRequest(input: {
+  pathname?: string;
+  recoveryToken?: string;
+}): Promise<{ ok: true; matched: boolean; recoveryToken?: string } | { ok: false; status: number }> {
+  try {
+    const res = await fetch(resolveApiUrl('/api/account/panel-gate/recovery'), {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      body: JSON.stringify({
+        ...(input.pathname ? { pathname: input.pathname } : {}),
+        ...(input.recoveryToken ? { recoveryToken: input.recoveryToken } : {}),
+      }),
+      cache: 'no-store',
+    });
+
+    const json = (await res.json().catch(() => null)) as Record<
+      string,
+      unknown
+    > | null;
+
+    if (!res.ok || !json || json.ok !== true) {
+      return { ok: false, status: res.status };
+    }
+
+    return {
+      ok: true,
+      matched: json.matched === true,
+      recoveryToken:
+        typeof json.recoveryToken === 'string' ? json.recoveryToken : undefined,
+    };
+  } catch {
+    return { ok: false, status: 0 };
+  }
+}
+
