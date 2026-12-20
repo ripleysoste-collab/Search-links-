@@ -80,22 +80,30 @@ export function shouldShowInitialBootLoader({
   hasBrowserAccountFlag: boolean;
   hasOAuthCallbackInUrl?: boolean;
 }): boolean {
-  if (hasOAuthCallbackInUrl) {
-    return true;
-  }
-  if (
-    routeKind === 'dashboard' ||
-    routeKind === 'login' ||
-    routeKind === 'plans' ||
-    routeKind === 'plan-detail' ||
-    routeKind === 'doc' ||
-    routeKind === 'image-bank' ||
-    routeKind === 'not-found'
-  ) {
-    return false;
-  }
-  if (routeKind === 'home' && !hasBrowserAccountFlag) {
-    return false;
-  }
+  void routeKind;
+  void hasBrowserAccountFlag;
+  void hasOAuthCallbackInUrl;
   return true;
+}
+
+export function isBootReadyForReveal({
+  isRuntimeStatusResolved,
+  isAuthResolved,
+  isRecoveryChecking,
+  isRouteBootLoading,
+  isCheckingWelcomeSurvey,
+}: {
+  isRuntimeStatusResolved: boolean;
+  isAuthResolved: boolean;
+  isRecoveryChecking: boolean;
+  isRouteBootLoading: boolean;
+  isCheckingWelcomeSurvey: boolean;
+}): boolean {
+  return (
+    isRuntimeStatusResolved &&
+    isAuthResolved &&
+    !isRecoveryChecking &&
+    !isRouteBootLoading &&
+    !isCheckingWelcomeSurvey
+  );
 }

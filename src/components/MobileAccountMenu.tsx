@@ -898,7 +898,6 @@ export function MobileAccountMenu({
                     <button
                       type="button"
                       onClick={() => {
-                        onCloseMenu();
                         onOpenPlans();
                       }}
                       className="w-full py-3 text-left text-[14px] font-medium text-slate-900 hover:text-slate-950 transition-colors cursor-pointer"
@@ -942,7 +941,6 @@ export function MobileAccountMenu({
                               <button
                                 type="button"
                                 onClick={() => {
-                                  onCloseMenu();
                                   onOpenDocumentation('company');
                                 }}
                                 className="w-full py-2 px-1.5 text-left text-[13px] font-medium text-slate-900 hover:text-black hover:bg-white/55 active:bg-white/75 rounded-lg transition-colors cursor-pointer"
@@ -954,7 +952,6 @@ export function MobileAccountMenu({
                               <button
                                 type="button"
                                 onClick={() => {
-                                  onCloseMenu();
                                   onOpenDocumentation('privacy');
                                 }}
                                 className="w-full py-2 px-1.5 text-left text-[13px] font-medium text-slate-900 hover:text-black hover:bg-white/55 active:bg-white/75 rounded-lg transition-colors cursor-pointer"
@@ -966,7 +963,6 @@ export function MobileAccountMenu({
                               <button
                                 type="button"
                                 onClick={() => {
-                                  onCloseMenu();
                                   onOpenDocumentation('terms');
                                 }}
                                 className="w-full py-2 px-1.5 text-left text-[13px] font-medium text-slate-900 hover:text-black hover:bg-white/55 active:bg-white/75 rounded-lg transition-colors cursor-pointer"
@@ -978,7 +974,6 @@ export function MobileAccountMenu({
                               <button
                                 type="button"
                                 onClick={() => {
-                                  onCloseMenu();
                                   onOpenDocumentation('content');
                                 }}
                                 className="w-full py-2 px-1.5 text-left text-[13px] font-medium text-slate-900 hover:text-black hover:bg-white/55 active:bg-white/75 rounded-lg transition-colors cursor-pointer"
@@ -990,7 +985,6 @@ export function MobileAccountMenu({
                               <button
                                 type="button"
                                 onClick={() => {
-                                  onCloseMenu();
                                   onOpenDocumentation('cookies');
                                 }}
                                 className="w-full py-2 px-1.5 text-left text-[13px] font-medium text-slate-900 hover:text-black hover:bg-white/55 active:bg-white/75 rounded-lg transition-colors cursor-pointer"
@@ -1002,7 +996,6 @@ export function MobileAccountMenu({
                               <button
                                 type="button"
                                 onClick={() => {
-                                  onCloseMenu();
                                   onOpenDocumentation('refund');
                                 }}
                                 className="w-full py-2 px-1.5 text-left text-[13px] font-medium text-slate-900 hover:text-black hover:bg-white/55 active:bg-white/75 rounded-lg transition-colors cursor-pointer"
@@ -1014,7 +1007,6 @@ export function MobileAccountMenu({
                               <button
                                 type="button"
                                 onClick={() => {
-                                  onCloseMenu();
                                   onOpenDocumentation('agency');
                                 }}
                                 className="w-full py-2 px-1.5 text-left text-[13px] font-medium text-slate-900 hover:text-black hover:bg-white/55 active:bg-white/75 rounded-lg transition-colors cursor-pointer"
@@ -1026,7 +1018,6 @@ export function MobileAccountMenu({
                               <button
                                 type="button"
                                 onClick={() => {
-                                  onCloseMenu();
                                   onOpenDocumentation('agency-guide');
                                 }}
                                 className="w-full py-2 px-1.5 text-left text-[13px] font-medium text-slate-900 hover:text-black hover:bg-white/55 active:bg-white/75 rounded-lg transition-colors cursor-pointer"
@@ -1038,7 +1029,6 @@ export function MobileAccountMenu({
                               <button
                                 type="button"
                                 onClick={() => {
-                                  onCloseMenu();
                                   onOpenDocumentation('agency-liability');
                                 }}
                                 className="w-full py-2 px-1.5 text-left text-[13px] font-medium text-slate-900 hover:text-black hover:bg-white/55 active:bg-white/75 rounded-lg transition-colors cursor-pointer"
@@ -1050,7 +1040,6 @@ export function MobileAccountMenu({
                               <button
                                 type="button"
                                 onClick={() => {
-                                  onCloseMenu();
                                   onOpenDocumentation('liability');
                                 }}
                                 className="w-full py-2 px-1.5 text-left text-[13px] font-medium text-slate-900 hover:text-black hover:bg-white/55 active:bg-white/75 rounded-lg transition-colors cursor-pointer"
@@ -1062,7 +1051,6 @@ export function MobileAccountMenu({
                               <button
                                 type="button"
                                 onClick={() => {
-                                  onCloseMenu();
                                   onOpenDocumentation('traffic');
                                 }}
                                 className="w-full py-2 px-1.5 text-left text-[13px] font-medium text-slate-900 hover:text-black hover:bg-white/55 active:bg-white/75 rounded-lg transition-colors cursor-pointer"
@@ -1074,7 +1062,6 @@ export function MobileAccountMenu({
                               <button
                                 type="button"
                                 onClick={() => {
-                                  onCloseMenu();
                                   onOpenDocumentation('image-edit');
                                 }}
                                 className="w-full py-2 px-1.5 text-left text-[13px] font-medium text-slate-900 hover:text-black hover:bg-white/55 active:bg-white/75 rounded-lg transition-colors cursor-pointer"
@@ -1086,7 +1073,6 @@ export function MobileAccountMenu({
                               <button
                                 type="button"
                                 onClick={() => {
-                                  onCloseMenu();
                                   onOpenDocumentation('catalog-extraction');
                                 }}
                                 className="w-full py-2 px-1.5 text-left text-[13px] font-medium text-slate-900 hover:text-black hover:bg-white/55 active:bg-white/75 rounded-lg transition-colors cursor-pointer"
@@ -1098,7 +1084,6 @@ export function MobileAccountMenu({
                               <button
                                 type="button"
                                 onClick={() => {
-                                  onCloseMenu();
                                   onOpenDocumentation('implementation-guide');
                                 }}
                                 className="w-full py-2 px-1.5 text-left text-[13px] font-medium text-slate-900 hover:text-black hover:bg-white/55 active:bg-white/75 rounded-lg transition-colors cursor-pointer"
@@ -1110,7 +1095,6 @@ export function MobileAccountMenu({
                               <button
                                 type="button"
                                 onClick={() => {
-                                  onCloseMenu();
                                   onOpenDocumentation('subscriptions');
                                 }}
                                 className="w-full py-2 px-1.5 text-left text-[13px] font-medium text-slate-900 hover:text-black hover:bg-white/55 active:bg-white/75 rounded-lg transition-colors cursor-pointer"
@@ -1122,7 +1106,6 @@ export function MobileAccountMenu({
                               <button
                                 type="button"
                                 onClick={() => {
-                                  onCloseMenu();
                                   onOpenDocumentation('customer-payments');
                                 }}
                                 className="w-full py-2 px-1.5 text-left text-[13px] font-medium text-slate-900 hover:text-black hover:bg-white/55 active:bg-white/75 rounded-lg transition-colors cursor-pointer"
@@ -1134,7 +1117,6 @@ export function MobileAccountMenu({
                               <button
                                 type="button"
                                 onClick={() => {
-                                  onCloseMenu();
                                   onOpenDocumentation('contact');
                                 }}
                                 className="w-full py-2 px-1.5 text-left text-[13px] font-medium text-slate-900 hover:text-black hover:bg-white/55 active:bg-white/75 rounded-lg transition-colors cursor-pointer"
@@ -1847,7 +1829,6 @@ export function MobileAccountMenu({
                 planTier={planTier}
                 variant="mobile"
                 onOpenTrafficDocumentation={() => {
-                  onClosePanel();
                   onOpenDocumentation('traffic');
                 }}
               />
@@ -1861,7 +1842,6 @@ export function MobileAccountMenu({
                   setMobileQuickSecuritySchemaOpen(true);
                 }}
                 onOpenTrafficDocumentation={() => {
-                  onClosePanel();
                   onOpenDocumentation('traffic');
                 }}
               />
@@ -1876,7 +1856,6 @@ export function MobileAccountMenu({
                 service={selectedTrafficSuspendService}
                 variant="mobile"
                 onOpenTrafficDocumentation={() => {
-                  onClosePanel();
                   onOpenDocumentation('traffic');
                 }}
               />
@@ -1898,7 +1877,6 @@ export function MobileAccountMenu({
                 onFreeEditConsumed={onFreeEditConsumed}
                 onProductImageUpdated={onProductImageUpdated}
                 onOpenEditDocumentation={() => {
-                  onClosePanel();
                   onOpenDocumentation('image-edit');
                 }}
               />
@@ -1910,7 +1888,6 @@ export function MobileAccountMenu({
                 services={services}
                 planTier={planTier}
                 onOpenPlans={() => {
-                  onClosePanel();
                   onOpenPlans();
                 }}
                 onSaveOrgProfile={onSaveOrgProfile}
@@ -2548,13 +2525,11 @@ export function MobileAccountMenu({
                 onSelectNotification={setSelectedMobileNotificationId}
                 onOpenActionRoute={(path) => {
                   if (path === PLANS_PATH) {
-                    onCloseNotificationsModal();
                     onOpenPlans();
                     return;
                   }
                   const docId = resolveLegalDocRouteFromPathname(path);
                   if (docId) {
-                    onCloseNotificationsModal();
                     onOpenDocumentation(docId);
                   }
                 }}
@@ -2597,7 +2572,6 @@ export function MobileAccountMenu({
               planTier={planTier}
               variant="mobile"
               onOpenPlans={() => {
-                onCloseQuotaModal();
                 onOpenPlans();
               }}
             />

@@ -24,7 +24,7 @@ export type ParseSuspendTargetResult =
     };
 
 function normalizePath(pathname: string): string {
-  const clean = pathname
+  const clean = String(pathname ?? '')
     .trim()
     .replace(/%2b/gi, '+')
     .replace(/\/+$/, '');
@@ -572,7 +572,7 @@ export function matchSuspendedRoute(
   const currentPath = resolved.canonicalPath;
 
   for (const item of entries) {
-    if (item.targetType !== 'route') continue;
+    if (!item || item.targetType !== 'route' || typeof item.displayPath !== 'string') continue;
     const suspendedPath = normalizePath(item.displayPath);
     if (currentPath === suspendedPath) {
       return item;

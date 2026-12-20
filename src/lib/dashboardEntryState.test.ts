@@ -4,6 +4,7 @@ import {
   ACCOUNT_CREATED_STORAGE_KEY,
   clearAccountCreatedInBrowser,
   hasCreatedAccountInBrowser,
+  isBootReadyForReveal,
   markAccountCreatedInBrowser,
   shouldShowInitialBootLoader,
   shouldShowLandingDashboard,
@@ -148,48 +149,11 @@ test('localStorage helpers persist and clear the created-account flag cleanly', 
   assert.equal(hasCreatedAccountInBrowser(storage), false);
 });
 
-test('initial boot loader is skipped for newcomer home, dashboard, and /login routes without OAuth tokens', () => {
-  assert.equal(
-    shouldShowInitialBootLoader({
-      routeKind: 'dashboard',
-      hasBrowserAccountFlag: false,
-      hasOAuthCallbackInUrl: false,
-    }),
-    false,
-  );
-  assert.equal(
-    shouldShowInitialBootLoader({
-      routeKind: 'login',
-      hasBrowserAccountFlag: false,
-      hasOAuthCallbackInUrl: false,
-    }),
-    false,
-  );
-  assert.equal(
-    shouldShowInitialBootLoader({
-      routeKind: 'home',
-      hasBrowserAccountFlag: false,
-      hasOAuthCallbackInUrl: false,
-    }),
-    false,
-  );
-  assert.equal(
-    shouldShowInitialBootLoader({
-      routeKind: 'home',
-      hasBrowserAccountFlag: true,
-      hasOAuthCallbackInUrl: false,
-    }),
-    true,
-  );
-  assert.equal(
-    shouldShowInitialBootLoader({
-      routeKind: 'login',
-      hasBrowserAccountFlag: false,
-      hasOAuthCallbackInUrl: true,
-    }),
-    true,
-  );
-  for (const publicRoute of [
+test('initial boot loader stays active across all routes so runtime suspensions and lazy chunks settle with zero flicker', () => {
+  for (const routeKind of [
+    'home',
+    'dashboard',
+    'login',
     'plans',
     'plan-detail',
     'doc',
@@ -198,11 +162,82 @@ test('initial boot loader is skipped for newcomer home, dashboard, and /login ro
   ] as const) {
     assert.equal(
       shouldShowInitialBootLoader({
-        routeKind: publicRoute,
+        routeKind,
+        hasBrowserAccountFlag: false,
+        hasOAuthCallbackInUrl: false,
+      }),
+      true,
+    );
+    assert.equal(
+      shouldShowInitialBootLoader({
+        routeKind,
         hasBrowserAccountFlag: true,
         hasOAuthCallbackInUrl: false,
       }),
-      false,
+      true,
     );
   }
+});
+
+test('isBootReadyForReveal remains false until runtime suspension status, auth, recovery, and chunk boot finish', () => {
+  assert.equal(
+    isBootReadyForReveal({
+      isRuntimeStatusResolved: false,
+      isAuthResolved: true,
+      isRecoveryChecking: false,
+      isRouteBootLoading: false,
+      isCheckingWelcomeSurvey: false,
+    }),
+    false,
+  );
+  assert.equal(
+    isBootReadyForReveal({
+      isRuntimeStatusResolved: true,
+      isAuthResolved: false,
+      isRecoveryChecking: false,
+      isRouteBootLoading: false,
+      isCheckingWelcomeSurvey: false,
+    }),
+    false,
+  );
+  assert.equal(
+    isBootReadyForReveal({
+      isRuntimeStatusResolved: true,
+      isAuthResolved: true,
+      isRecoveryChecking: true,
+      isRouteBootLoading: false,
+      isCheckingWelcomeSurvey: false,
+    }),
+    false,
+  );
+  assert.equal(
+    isBootReadyForReveal({
+      isRuntimeStatusResolved: true,
+      isAuthResolved: true,
+      isRecoveryChecking: false,
+      isRouteBootLoading: true,
+      isCheckingWelcomeSurvey: false,
+    }),
+    false,
+  );
+  assert.equal(
+    isBootReadyForReveal({
+      isRuntimeStatusResolved: true,
+      isAuthResolved: true,
+      isRecoveryChecking: false,
+      isRouteBootLoading: false,
+      isCheckingWelcomeSurvey: true,
+    }),
+    false,
+  );
+  assert.equal(
+    isBootReadyForReveal({
+      isRuntimeStatusResolved: true,
+      isAuthResolved: true,
+      isRecoveryChecking: false,
+      isRouteBootLoading: false,
+      isCheckingWelcomeSurvey: false,
+    }),
+    true,
+  );
 });

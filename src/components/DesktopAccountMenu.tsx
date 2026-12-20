@@ -1442,7 +1442,6 @@ export function DesktopAccountMenu({
                       <button
                         type="button"
                         onClick={() => {
-                          onClose();
                           onOpenPlans();
                         }}
                         className="w-full py-3 text-left text-[14px] font-medium text-slate-800 hover:text-slate-950 transition-colors duration-150 focus-visible:outline-none focus-visible:text-slate-950 cursor-pointer"
@@ -1486,7 +1485,6 @@ export function DesktopAccountMenu({
                                 <button
                                   type="button"
                                   onClick={() => {
-                                    onClose();
                                     onOpenDocumentation('contact');
                                   }}
                                   className="w-full py-1.5 px-2 text-left text-[13px] font-medium text-slate-900 hover:text-black hover:bg-slate-100/75 rounded-lg transition-colors cursor-pointer"
@@ -1498,7 +1496,6 @@ export function DesktopAccountMenu({
                                 <button
                                   type="button"
                                   onClick={() => {
-                                    onClose();
                                     onOpenDocumentation('company');
                                   }}
                                   className="w-full py-1.5 px-2 text-left text-[13px] font-medium text-slate-900 hover:text-black hover:bg-slate-100/75 rounded-lg transition-colors cursor-pointer"
@@ -1510,7 +1507,6 @@ export function DesktopAccountMenu({
                                 <button
                                   type="button"
                                   onClick={() => {
-                                    onClose();
                                     onOpenDocumentation('privacy');
                                   }}
                                   className="w-full py-1.5 px-2 text-left text-[13px] font-medium text-slate-900 hover:text-black hover:bg-slate-100/75 rounded-lg transition-colors cursor-pointer"
@@ -1522,7 +1518,6 @@ export function DesktopAccountMenu({
                                 <button
                                   type="button"
                                   onClick={() => {
-                                    onClose();
                                     onOpenDocumentation('terms');
                                   }}
                                   className="w-full py-1.5 px-2 text-left text-[13px] font-medium text-slate-900 hover:text-black hover:bg-slate-100/75 rounded-lg transition-colors cursor-pointer"
@@ -1534,7 +1529,6 @@ export function DesktopAccountMenu({
                                 <button
                                   type="button"
                                   onClick={() => {
-                                    onClose();
                                     onOpenDocumentation('content');
                                   }}
                                   className="w-full py-1.5 px-2 text-left text-[13px] font-medium text-slate-900 hover:text-black hover:bg-slate-100/75 rounded-lg transition-colors cursor-pointer"
@@ -1546,7 +1540,6 @@ export function DesktopAccountMenu({
                                 <button
                                   type="button"
                                   onClick={() => {
-                                    onClose();
                                     onOpenDocumentation('cookies');
                                   }}
                                   className="w-full py-1.5 px-2 text-left text-[13px] font-medium text-slate-900 hover:text-black hover:bg-slate-100/75 rounded-lg transition-colors cursor-pointer"
@@ -1558,7 +1551,6 @@ export function DesktopAccountMenu({
                                 <button
                                   type="button"
                                   onClick={() => {
-                                    onClose();
                                     onOpenDocumentation('refund');
                                   }}
                                   className="w-full py-1.5 px-2 text-left text-[13px] font-medium text-slate-900 hover:text-black hover:bg-slate-100/75 rounded-lg transition-colors cursor-pointer"
@@ -1570,7 +1562,6 @@ export function DesktopAccountMenu({
                                 <button
                                   type="button"
                                   onClick={() => {
-                                    onClose();
                                     onOpenDocumentation('agency');
                                   }}
                                   className="w-full py-1.5 px-2 text-left text-[13px] font-medium text-slate-900 hover:text-black hover:bg-slate-100/75 rounded-lg transition-colors cursor-pointer"
@@ -1582,7 +1573,6 @@ export function DesktopAccountMenu({
                                 <button
                                   type="button"
                                   onClick={() => {
-                                    onClose();
                                     onOpenDocumentation('agency-guide');
                                   }}
                                   className="w-full py-1.5 px-2 text-left text-[13px] font-medium text-slate-900 hover:text-black hover:bg-slate-100/75 rounded-lg transition-colors cursor-pointer"
@@ -1594,7 +1584,6 @@ export function DesktopAccountMenu({
                                 <button
                                   type="button"
                                   onClick={() => {
-                                    onClose();
                                     onOpenDocumentation('agency-liability');
                                   }}
                                   className="w-full py-1.5 px-2 text-left text-[13px] font-medium text-slate-900 hover:text-black hover:bg-slate-100/75 rounded-lg transition-colors cursor-pointer"
@@ -1606,7 +1595,6 @@ export function DesktopAccountMenu({
                                   <button
                                     type="button"
                                     onClick={() => {
-                                      onClose();
                                       onOpenDocumentation('liability');
                                     }}
                                     className="w-full py-1.5 px-2 text-left text-[13px] font-medium text-slate-900 hover:text-black hover:bg-slate-100/75 rounded-lg transition-colors cursor-pointer"
@@ -1618,7 +1606,6 @@ export function DesktopAccountMenu({
                                     <button
                                       type="button"
                                       onClick={() => {
-                                        onClose();
                                         onOpenDocumentation('traffic');
                                       }}
                                       className="w-full py-1.5 px-2 text-left text-[13px] font-medium text-slate-900 hover:text-black hover:bg-slate-100/75 rounded-lg transition-colors cursor-pointer"
@@ -1630,7 +1617,6 @@ export function DesktopAccountMenu({
                                     <button
                                       type="button"
                                       onClick={() => {
-                                        onClose();
                                         onOpenDocumentation('image-edit');
                                       }}
                                       className="w-full py-1.5 px-2 text-left text-[13px] font-medium text-slate-900 hover:text-black hover:bg-slate-100/75 rounded-lg transition-colors cursor-pointer"
@@ -1642,7 +1628,6 @@ export function DesktopAccountMenu({
                                     <button
                                       type="button"
                                       onClick={() => {
-                                        onClose();
                                         onOpenDocumentation('catalog-extraction');
                                       }}
                                       className="w-full py-1.5 px-2 text-left text-[13px] font-medium text-slate-900 hover:text-black hover:bg-slate-100/75 rounded-lg transition-colors cursor-pointer"
@@ -1654,7 +1639,6 @@ export function DesktopAccountMenu({
                                     <button
                                       type="button"
                                       onClick={() => {
-                                        onClose();
                                         onOpenDocumentation('implementation-guide');
                                       }}
                                       className="w-full py-1.5 px-2 text-left text-[13px] font-medium text-slate-900 hover:text-black hover:bg-slate-100/75 rounded-lg transition-colors cursor-pointer"
@@ -1666,7 +1650,6 @@ export function DesktopAccountMenu({
                                     <button
                                       type="button"
                                       onClick={() => {
-                                        onClose();
                                         onOpenDocumentation('subscriptions');
                                       }}
                                       className="w-full py-1.5 px-2 text-left text-[13px] font-medium text-slate-900 hover:text-black hover:bg-slate-100/75 rounded-lg transition-colors cursor-pointer"
@@ -1678,7 +1661,6 @@ export function DesktopAccountMenu({
                                     <button
                                       type="button"
                                       onClick={() => {
-                                        onClose();
                                         onOpenDocumentation('customer-payments');
                                       }}
                                       className="w-full py-1.5 px-2 text-left text-[13px] font-medium text-slate-900 hover:text-black hover:bg-slate-100/75 rounded-lg transition-colors cursor-pointer"
@@ -1709,7 +1691,6 @@ export function DesktopAccountMenu({
                     services={services}
                     planTier={planTier}
                     onOpenPlans={() => {
-                      onClose();
                       onOpenPlans();
                     }}
                     onSaveOrgProfile={onSaveOrgProfile}
@@ -1961,7 +1942,6 @@ export function DesktopAccountMenu({
                     planTier={planTier}
                     variant="desktop"
                     onOpenTrafficDocumentation={() => {
-                      onClose();
                       onOpenDocumentation('traffic');
                     }}
                   />
@@ -1994,7 +1974,6 @@ export function DesktopAccountMenu({
                         setIsHelpingQuickSecurity(true);
                       }}
                       onOpenTrafficDocumentation={() => {
-                        onClose();
                         onOpenDocumentation('traffic');
                       }}
                     />
@@ -2028,7 +2007,6 @@ export function DesktopAccountMenu({
                     service={selectedTrafficSuspendService}
                     variant="desktop"
                     onOpenTrafficDocumentation={() => {
-                      onClose();
                       onOpenDocumentation('traffic');
                     }}
                   />
@@ -2068,7 +2046,6 @@ export function DesktopAccountMenu({
                     onFreeEditConsumed={onFreeEditConsumed}
                     onProductImageUpdated={onProductImageUpdated}
                     onOpenEditDocumentation={() => {
-                      onClose();
                       onOpenDocumentation('image-edit');
                     }}
                   />
@@ -2164,7 +2141,6 @@ export function DesktopAccountMenu({
                     planTier={planTier ?? 'free'}
                     variant="desktop"
                     onOpenPlans={() => {
-                      onClose();
                       onOpenPlans();
                     }}
                   />
@@ -2185,13 +2161,11 @@ export function DesktopAccountMenu({
                     onSelectNotification={setSelectedNotificationId}
                     onOpenActionRoute={(path) => {
                       if (path === PLANS_PATH) {
-                        onClose();
                         onOpenPlans();
                         return;
                       }
                       const docId = resolveLegalDocRouteFromPathname(path);
                       if (docId) {
-                        onClose();
                         onOpenDocumentation(docId);
                       }
                     }}
@@ -2424,7 +2398,6 @@ export function DesktopAccountMenu({
                     services={services}
                     planTier={planTier}
                     onOpenPlans={() => {
-                      onClose();
                       onOpenPlans();
                     }}
                     onSaveOrgProfile={onSaveOrgProfile}

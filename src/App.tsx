@@ -4,26 +4,29 @@ import type { User } from '@supabase/supabase-js';
 import { Bookmark, ChevronDown, Link2, Loader2, PenLine, Upload, X } from 'lucide-react';
 import { PlanCrownBadge } from './components/PlanCrownBadge';
 import desktopDesertBg from './assets/images/bg_desert_desktop_1794853953945.webp';
-import { lazyWithRetry } from './lib/lazyWithRetry';
-const LazyAuthDrawer = lazyWithRetry(() =>
+import { lazyWithPreload, lazyWithRetry } from './lib/lazyWithRetry';
+const AuthDrawerLoader = lazyWithPreload(() =>
   import('./components/AuthDrawer').then((m) => ({ default: m.AuthDrawer })),
 );
+const LazyAuthDrawer = AuthDrawerLoader.Component;
 const LazyAutomationExamplesSection = lazyWithRetry(() =>
   import('./components/AutomationExamplesSection').then((m) => ({
     default: m.AutomationExamplesSection,
   })),
 );
 import type { DesktopMenuView } from './components/DesktopAccountMenu';
-const LazyDesktopAccountMenu = lazyWithRetry(() =>
+const DesktopAccountMenuLoader = lazyWithPreload(() =>
   import('./components/DesktopAccountMenu').then((m) => ({
     default: m.DesktopAccountMenu,
   })),
 );
-const LazyDesktopImageBankPanel = lazyWithRetry(() =>
+const LazyDesktopAccountMenu = DesktopAccountMenuLoader.Component;
+const DesktopImageBankPanelLoader = lazyWithPreload(() =>
   import('./components/DesktopImageBankPanel').then((m) => ({
     default: m.DesktopImageBankPanel,
   })),
 );
+const LazyDesktopImageBankPanel = DesktopImageBankPanelLoader.Component;
 import { ImageBankResultsGrid, ImageBankSavedGrid } from './components/ImageBankGrid';
 import { ImageBankTurnstileBox } from './components/ImageBankTurnstileBox';
 import type {
@@ -37,64 +40,73 @@ const LazyDualCatalogShowcase = lazyWithRetry(() =>
     default: m.DualCatalogShowcase,
   })),
 );
-const LazyMobileAccountMenu = lazyWithRetry(() =>
+const MobileAccountMenuLoader = lazyWithPreload(() =>
   import('./components/MobileAccountMenu').then((m) => ({
     default: m.MobileAccountMenu,
   })),
 );
-const LazyAdminPanelGateView = lazyWithRetry(() =>
+const LazyMobileAccountMenu = MobileAccountMenuLoader.Component;
+const AdminPanelGateViewLoader = lazyWithPreload(() =>
   import('./components/AdminPanelGateView').then((m) => ({
     default: m.AdminPanelGateView,
   })),
 );
+const LazyAdminPanelGateView = AdminPanelGateViewLoader.Component;
 import type { ProductImageUpdatedEvent } from './components/ServiceEditView';
 import type { ProductImageDeletedEvent } from './components/ServiceImagesView';
 import type { LegalDocId } from './components/LegalDocumentPage';
-const LazyLegalDocumentPage = lazyWithRetry(() =>
+const LegalDocumentPageLoader = lazyWithPreload(() =>
   import('./components/LegalDocumentPage').then((m) => ({
     default: m.LegalDocumentPage,
   })),
 );
-const LazyContactSupportPage = lazyWithRetry(() =>
+const LazyLegalDocumentPage = LegalDocumentPageLoader.Component;
+const ContactSupportPageLoader = lazyWithPreload(() =>
   import('./components/ContactSupportPage').then((m) => ({
     default: m.ContactSupportPage,
   })),
 );
-const LazyMobilePlatformSketchTour = lazyWithRetry(() =>
+const LazyContactSupportPage = ContactSupportPageLoader.Component;
+const MobilePlatformSketchTourLoader = lazyWithPreload(() =>
   import('./components/MobilePlatformSketchTour').then((m) => ({
     default: m.MobilePlatformSketchTour,
   })),
 );
+const LazyMobilePlatformSketchTour = MobilePlatformSketchTourLoader.Component;
 import { MobileHomeLegalFooter } from './components/MobileHomeLegalFooter';
 const LazyPlansSection = lazyWithRetry(() =>
   import('./components/PlansSection').then((m) => ({
     default: m.PlansSection,
   })),
 );
-const LazyPlanesPage = lazyWithRetry(() =>
+const PlanesPageLoader = lazyWithPreload(() =>
   import('./components/PlanesPage').then((m) => ({
     default: m.PlanesPage,
   })),
 );
-const LazyPlanDetailPage = lazyWithRetry(() =>
+const LazyPlanesPage = PlanesPageLoader.Component;
+const PlanDetailPageLoader = lazyWithPreload(() =>
   import('./components/PlanDetailPage').then((m) => ({
     default: m.PlanDetailPage,
   })),
 );
+const LazyPlanDetailPage = PlanDetailPageLoader.Component;
 import type { PlanCardId } from './components/PlanCard';
 import { PageCloudLoader, type PageCloudLoaderPlacement } from './components/PageCloudLoader';
 import { HttpStatusView } from './components/HttpStatusView';
 import { BrowserEndpointJsonView } from './components/BrowserEndpointJsonView';
-const LazyDashboardPresentationPage = lazyWithRetry(() =>
+const DashboardPresentationPageLoader = lazyWithPreload(() =>
   import('./components/DashboardPresentationPage').then((m) => ({
     default: m.DashboardPresentationPage,
   })),
 );
-const LazyWelcomeSurveyOverlay = lazyWithRetry(() =>
+const LazyDashboardPresentationPage = DashboardPresentationPageLoader.Component;
+const WelcomeSurveyOverlayLoader = lazyWithPreload(() =>
   import('./components/WelcomeSurveyOverlay').then((m) => ({
     default: m.WelcomeSurveyOverlay,
   })),
 );
+const LazyWelcomeSurveyOverlay = WelcomeSurveyOverlayLoader.Component;
 import {
   ADVANCED_SETTINGS_PATH,
   CONNECT_SERVER_PATH,
@@ -139,11 +151,12 @@ import {
   isCatalogImageUrlLoaded,
   markCatalogImageUrlLoaded,
 } from './components/ResilientCatalogImage';
-const LazySearchLinkChatDrawer = lazyWithRetry(() =>
+const SearchLinkChatDrawerLoader = lazyWithPreload(() =>
   import('./components/SearchLinkChatDrawer').then((m) => ({
     default: m.SearchLinkChatDrawer,
   })),
 );
+const LazySearchLinkChatDrawer = SearchLinkChatDrawerLoader.Component;
 import { SearchLinkLogo } from './components/SearchLinkLogo';
 import { CATALOG_SAMPLE_IMAGES, type CatalogImageItem } from './data/catalogSamples';
 import { isBlockedPolicyDomain } from '../lib/blockedDomains';
@@ -222,6 +235,7 @@ import {
 import {
   clearAccountCreatedInBrowser,
   hasCreatedAccountInBrowser,
+  isBootReadyForReveal,
   markAccountCreatedInBrowser,
   shouldShowInitialBootLoader,
   shouldShowLandingDashboard,
@@ -313,6 +327,71 @@ function isPotentialRecoveryPathname(pathname: string): boolean {
   return trimmed.length >= 100 && trimmed.length <= 512;
 }
 
+async function preloadRouteModule(
+  route: AppRoute,
+  options?: {
+    isDesktop?: boolean;
+    showLandingDashboard?: boolean;
+    showWelcomeSurvey?: boolean;
+  },
+): Promise<void> {
+  const isDesktop = options?.isDesktop ?? true;
+  if (route.kind === 'doc') {
+    await (route.docId === 'contact'
+      ? ContactSupportPageLoader.preload()
+      : LegalDocumentPageLoader.preload());
+    return;
+  }
+  if (route.kind === 'plans') {
+    await PlanesPageLoader.preload();
+    return;
+  }
+  if (route.kind === 'plan-detail') {
+    await PlanDetailPageLoader.preload();
+    return;
+  }
+  if (route.kind === 'dashboard') {
+    await DashboardPresentationPageLoader.preload();
+    return;
+  }
+  if (route.kind === 'image-bank') {
+    if (isDesktop) {
+      await DesktopImageBankPanelLoader.preload();
+    }
+    return;
+  }
+  if (route.kind === 'login') {
+    await Promise.all([
+      AuthDrawerLoader.preload(),
+      options?.showLandingDashboard
+        ? DashboardPresentationPageLoader.preload()
+        : Promise.resolve(),
+    ]);
+    return;
+  }
+  if (route.kind === 'home') {
+    const tasks: Promise<unknown>[] = [];
+    if (options?.showWelcomeSurvey) {
+      tasks.push(WelcomeSurveyOverlayLoader.preload());
+    } else if (options?.showLandingDashboard) {
+      tasks.push(DashboardPresentationPageLoader.preload());
+    } else if (!isDesktop) {
+      tasks.push(MobilePlatformSketchTourLoader.preload());
+    }
+    await Promise.all(tasks);
+    return;
+  }
+  if (route.kind === 'search-ia') {
+    await SearchLinkChatDrawerLoader.preload();
+    return;
+  }
+  if (isProtectedAppRoute(route)) {
+    await (isDesktop
+      ? DesktopAccountMenuLoader.preload()
+      : MobileAccountMenuLoader.preload());
+  }
+}
+
 export default function App() {
   const initialRoute = useMemo<AppRoute>(() => {
     if (typeof window === 'undefined') return { kind: 'home' };
@@ -331,6 +410,10 @@ export default function App() {
     DEFAULT_CORPORATE_PAUSES,
   );
   const [suspendedServices, setSuspendedServices] = useState<SuspendedServiceEntry[]>([]);
+  const [isRuntimeStatusResolved, setIsRuntimeStatusResolved] = useState<boolean>(
+    () => typeof window === 'undefined',
+  );
+  const initialRuntimeStatusPromiseRef = useRef<Promise<void> | null>(null);
   const [pauseClockMs, setPauseClockMs] = useState<number>(() => Date.now());
   const [activeBgImage, setActiveBgImage] = useState<CatalogImageItem | null>(null);
   const [hasAnimatedFirstBg, setHasAnimatedFirstBg] = useState(false);
@@ -740,6 +823,7 @@ export default function App() {
       typeof window !== 'undefined' &&
       Boolean((window.history.state as { fromDashboard?: boolean } | null)?.fromDashboard),
   );
+  const isFullScreenRouteActiveRef = useRef(false);
   const shouldReduceMotion = useReducedMotion();
   const { t, locale } = useI18n();
   const tRef = useRef(t);
@@ -1184,84 +1268,125 @@ export default function App() {
     };
   }, []);
 
-  useEffect(() => {
-    let active = true;
-    const applyPauses = (raw: unknown) => {
-      if (!active || !raw || typeof raw !== 'object') return;
-      const obj = raw as Record<string, unknown>;
-      setCorporatePauses({
-        pauseStorage: obj.pauseStorage === true,
-        pauseUrl: obj.pauseUrl === true,
-        storageResumeAt:
-          typeof obj.storageResumeAt === 'string' && obj.storageResumeAt.trim()
-            ? obj.storageResumeAt.trim()
-            : null,
-        urlResumeAt:
-          typeof obj.urlResumeAt === 'string' && obj.urlResumeAt.trim()
-            ? obj.urlResumeAt.trim()
-            : null,
-        updatedAt:
-          typeof obj.updatedAt === 'string' && obj.updatedAt.trim()
-            ? obj.updatedAt.trim()
-            : null,
-      });
-      setPauseClockMs(Date.now());
-    };
-    const applySuspendedServices = (raw: unknown) => {
-      if (!active || !Array.isArray(raw)) return;
-      setSuspendedServices(raw as SuspendedServiceEntry[]);
-    };
-    void (async () => {
-      if (authUser) {
-        setGuestIpBlocked(false);
-        setExtractError(null);
-        const token = await getSupabaseAccessToken();
-        if (token && active) {
-          try {
-            const res = await fetch(resolveApiUrl('/api/extract'), {
-              method: 'GET',
-              credentials: 'include',
-              headers: { Authorization: `Bearer ${token}` },
-              cache: 'no-store',
-            });
-            const data = (await res.json().catch(() => ({}))) as {
-              pauses?: unknown;
-              suspendedServices?: unknown;
-            };
-            applyPauses(data.pauses);
-            applySuspendedServices(data.suspendedServices);
-          } catch {
-            // Ignore initial status check errors
-          }
-        }
-        return;
+  const applyRuntimeStatusPayload = useCallback(
+    (
+      raw: {
+        ipBlocked?: boolean;
+        pauses?: unknown;
+        suspendedServices?: unknown;
+      },
+      options?: { isAuthenticated?: boolean },
+    ) => {
+      if (!options?.isAuthenticated && raw.ipBlocked) {
+        setGuestIpBlocked(true);
       }
+      if (raw.pauses && typeof raw.pauses === 'object') {
+        const obj = raw.pauses as Record<string, unknown>;
+        setCorporatePauses({
+          pauseStorage: obj.pauseStorage === true,
+          pauseUrl: obj.pauseUrl === true,
+          storageResumeAt:
+            typeof obj.storageResumeAt === 'string' && obj.storageResumeAt.trim()
+              ? obj.storageResumeAt.trim()
+              : null,
+          urlResumeAt:
+            typeof obj.urlResumeAt === 'string' && obj.urlResumeAt.trim()
+              ? obj.urlResumeAt.trim()
+              : null,
+          updatedAt:
+            typeof obj.updatedAt === 'string' && obj.updatedAt.trim()
+              ? obj.updatedAt.trim()
+              : null,
+        });
+        setPauseClockMs(Date.now());
+      }
+      if (Array.isArray(raw.suspendedServices)) {
+        setSuspendedServices(raw.suspendedServices as SuspendedServiceEntry[]);
+      }
+    },
+    [],
+  );
 
+  // Immediately fetch initial pauses & suspendedServices on mount so PageCloudLoader
+  // holds until platform/route suspensions are known (zero Home flash on reload).
+  useEffect(() => {
+    if (typeof window === 'undefined') {
+      setIsRuntimeStatusResolved(true);
+      return;
+    }
+    let active = true;
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), 4500);
+
+    const bootFetchPromise = (async () => {
       try {
         const res = await fetch(resolveApiUrl('/api/extract'), {
           method: 'GET',
           credentials: 'include',
           cache: 'no-store',
+          signal: controller.signal,
         });
         const data = (await res.json().catch(() => ({}))) as {
           ipBlocked?: boolean;
           pauses?: unknown;
           suspendedServices?: unknown;
         };
-        if (active && data.ipBlocked) {
-          setGuestIpBlocked(true);
+        if (active) {
+          applyRuntimeStatusPayload(data, {
+            isAuthenticated: Boolean(authUserRef.current),
+          });
         }
-        applyPauses(data.pauses);
-        applySuspendedServices(data.suspendedServices);
       } catch {
-        // Ignore initial status check errors
+        // Recover cleanly if initial status check fails or times out
+      } finally {
+        window.clearTimeout(timeoutId);
+        if (active) {
+          setIsRuntimeStatusResolved(true);
+        }
+      }
+    })();
+
+    initialRuntimeStatusPromiseRef.current = bootFetchPromise;
+
+    return () => {
+      active = false;
+      window.clearTimeout(timeoutId);
+      controller.abort();
+    };
+  }, [applyRuntimeStatusPayload]);
+
+  // Refresh authenticated extract status silently when signed-in state changes.
+  useEffect(() => {
+    if (!authUser) return;
+    let active = true;
+    setGuestIpBlocked(false);
+    setExtractError(null);
+    void (async () => {
+      const token = await getSupabaseAccessToken();
+      if (!token || !active) return;
+      try {
+        const res = await fetch(resolveApiUrl('/api/extract'), {
+          method: 'GET',
+          credentials: 'include',
+          headers: { Authorization: `Bearer ${token}` },
+          cache: 'no-store',
+        });
+        const data = (await res.json().catch(() => ({}))) as {
+          pauses?: unknown;
+          suspendedServices?: unknown;
+        };
+        if (active) {
+          applyRuntimeStatusPayload(data, { isAuthenticated: true });
+        }
+      } catch {
+        // Ignore background authenticated status check errors
       }
     })();
 
     return () => {
       active = false;
     };
-  }, [authUser]);
+  }, [authUser, applyRuntimeStatusPayload]);
 
   // Only run a timer while a scheduled auto-resume timestamp is active.
   useEffect(() => {
@@ -1488,7 +1613,32 @@ export default function App() {
     };
   }, [authUser?.id]);
 
-  const finishRouteBootLoading = () => {
+  const routeBootFinishSeqRef = useRef(0);
+
+  const finishRouteBootLoading = async (
+    routeToPreload?: AppRoute,
+    preloadOptions?: {
+      isDesktop?: boolean;
+      showLandingDashboard?: boolean;
+      showWelcomeSurvey?: boolean;
+    },
+  ) => {
+    const bootSeq = ++routeBootFinishSeqRef.current;
+    try {
+      await Promise.all([
+        initialRuntimeStatusPromiseRef.current?.catch(() => undefined) ?? Promise.resolve(),
+        routeToPreload
+          ? preloadRouteModule(routeToPreload, {
+              isDesktop: preloadOptions?.isDesktop ?? isDesktopViewportRef.current,
+              showLandingDashboard: preloadOptions?.showLandingDashboard,
+              showWelcomeSurvey: preloadOptions?.showWelcomeSurvey,
+            }).catch(() => undefined)
+          : Promise.resolve(),
+      ]);
+    } catch {
+      // Keep boot recovery resilient
+    }
+    if (bootSeq !== routeBootFinishSeqRef.current) return;
     pendingInitialHydrationRef.current = false;
     if (typeof window === 'undefined') {
       setIsRouteBootLoading(false);
@@ -1496,7 +1646,9 @@ export default function App() {
     }
     window.requestAnimationFrame(() => {
       window.requestAnimationFrame(() => {
-        setIsRouteBootLoading(false);
+        if (bootSeq === routeBootFinishSeqRef.current) {
+          setIsRouteBootLoading(false);
+        }
       });
     });
   };
@@ -1635,24 +1787,37 @@ export default function App() {
     applyUpdate: () => void,
     durationMs = 200,
     placement: PageCloudLoaderPlacement = 'full',
+    preload?: () => Promise<unknown>,
   ) => {
     const seq = ++interfaceNavSeqRef.current;
     setCloudLoaderPlacement(isDesktopViewportRef.current ? placement : 'full');
     setIsInterfaceTransitionLoading(true);
-    applyUpdate();
     if (typeof window === 'undefined') {
+      applyUpdate();
       finishInterfaceTransitionLoading(seq);
       return;
     }
-    window.setTimeout(() => {
+    const minDelayPromise = new Promise<void>((resolve) => {
+      window.setTimeout(resolve, durationMs);
+    });
+    const preloadPromise = preload
+      ? preload().catch(() => undefined)
+      : Promise.resolve();
+    const paintCoverPromise = new Promise<void>((resolve) => {
+      window.requestAnimationFrame(() => resolve());
+    });
+    void Promise.all([minDelayPromise, preloadPromise, paintCoverPromise]).then(() => {
+      if (seq !== interfaceNavSeqRef.current) return;
+      applyUpdate();
       finishInterfaceTransitionLoading(seq);
-    }, durationMs);
+    });
   };
 
   useEffect(() => {
     if (!isRouteBootLoading) return;
     const safetyTimer = window.setTimeout(() => {
       pendingInitialHydrationRef.current = false;
+      setIsRuntimeStatusResolved(true);
       setIsRouteBootLoading(false);
     }, 7000);
     return () => window.clearTimeout(safetyTimer);
@@ -1897,6 +2062,7 @@ export default function App() {
     let active = true;
     void (async () => {
       let shouldCheckSurvey = false;
+      let didDispatchBootFinish = false;
       try {
         const currentPathnameRoute =
           typeof window !== 'undefined' ? parseAppRoute(window.location.pathname) : null;
@@ -1912,7 +2078,8 @@ export default function App() {
           setBrowserEndpointPayload(null);
           setHttpStatusPage({ status: 404 });
           if (pendingInitialHydrationRef.current) {
-            finishRouteBootLoading();
+            didDispatchBootFinish = true;
+            void finishRouteBootLoading();
           }
           return;
         }
@@ -1946,7 +2113,8 @@ export default function App() {
             });
           }
           if (pendingInitialHydrationRef.current) {
-            finishRouteBootLoading();
+            didDispatchBootFinish = true;
+            void finishRouteBootLoading();
           }
           return;
         }
@@ -1957,7 +2125,7 @@ export default function App() {
           recoveryProbeStatusRef.current === 'idle' &&
           !isPotentialRecoveryPathname(window.location.pathname) &&
           checkedSurveyEmailRef.current !== normalizedEmailKey;
-        if (shouldCheckSurvey) {
+        if (shouldCheckSurvey && !pendingInitialHydrationRef.current) {
           setIsCheckingWelcomeSurvey(true);
         }
 
@@ -2056,11 +2224,16 @@ export default function App() {
 
         if (!active) return;
 
+        const willShowWelcomeSurvey =
+          shouldCheckSurvey &&
+          (isDevSurveyPreview || (surveyStatus.checked && !surveyStatus.completed));
+
         if (pendingInitialHydrationRef.current) {
           const pendingRoute = pendingProtectedRouteRef.current;
           pendingProtectedRouteRef.current = null;
           const currentPath =
             typeof window !== 'undefined' ? window.location.pathname : '/';
+          let bootTargetRoute: AppRoute = { kind: 'home' };
           if (
             isAuthCallbackPathname(currentPath) ||
             normalizePathname(currentPath) === '/login' ||
@@ -2068,6 +2241,7 @@ export default function App() {
           ) {
             window.history.replaceState(null, '', '/');
             applyRouteToState({ kind: 'home' }, { services: latestServices });
+            bootTargetRoute = { kind: 'home' };
           } else {
             const routeToApply =
               pendingRoute ??
@@ -2087,6 +2261,7 @@ export default function App() {
               setHttpStatusPage({
                 status: 404,
               });
+              bootTargetRoute = { kind: 'not-found' };
             } else if (
               routeToApply &&
               isProtectedAppRoute(routeToApply) &&
@@ -2095,18 +2270,29 @@ export default function App() {
                 resolvedTier !== 'free')
             ) {
               applyRouteToState(routeToApply, { services: latestServices });
+              bootTargetRoute = routeToApply;
             } else if (routeToApply && !isProtectedAppRoute(routeToApply)) {
               applyRouteToState(routeToApply, { services: latestServices });
+              bootTargetRoute = routeToApply;
             }
           }
-          finishRouteBootLoading();
+          didDispatchBootFinish = true;
+          void finishRouteBootLoading(bootTargetRoute, {
+            isDesktop: isDesktopViewportRef.current,
+            showLandingDashboard: false,
+            showWelcomeSurvey: willShowWelcomeSurvey,
+          });
         }
       } catch {
         // Ensure boot loader and survey gating always recover cleanly on unexpected failure
       } finally {
         if (active) {
-          if (pendingInitialHydrationRef.current) {
-            finishRouteBootLoading();
+          if (!didDispatchBootFinish && pendingInitialHydrationRef.current) {
+            const fallbackRoute =
+              typeof window !== 'undefined'
+                ? parseAppRoute(window.location.pathname)
+                : ({ kind: 'home' } as AppRoute);
+            void finishRouteBootLoading(fallbackRoute);
           }
           if (shouldCheckSurvey) {
             if (typeof window === 'undefined') {
@@ -3874,8 +4060,11 @@ export default function App() {
     setIsMobileMenuOpen(false);
     pushRouteUrl(route, mode);
 
-    void syncAccountWorkspaceFromServer(currentUser)
-      .then(({ resolvedTier, latestServices }) => {
+    void Promise.all([
+      syncAccountWorkspaceFromServer(currentUser),
+      preloadRouteModule(route, { isDesktop: isDesktopViewportRef.current }),
+    ])
+      .then(([{ resolvedTier, latestServices }]) => {
         if (seq !== interfaceNavSeqRef.current) return;
         if (
           (route.kind === 'connect-server' || route.kind === 'sync-secret') &&
@@ -3914,6 +4103,26 @@ export default function App() {
       return;
     }
 
+    const nextLandingDashboard =
+      route.kind === 'home'
+        ? shouldShowLandingDashboard({
+            routeKind: 'home',
+            isAuthenticated: Boolean(authUserRef.current),
+            hasBrowserAccountFlag: hasCreatedAccountInBrowser(),
+          })
+        : route.kind === 'dashboard'
+          ? !authUserRef.current
+          : false;
+
+    const leavingFullScreenPage = Boolean(
+      isPlansRoute ||
+        activePlanDetailId ||
+        activeDocRoute ||
+        isDashboardRoute ||
+        httpStatusPage ||
+        browserEndpointPayload !== null,
+    );
+
     if (route.kind !== 'home' && !isProtectedAppRoute(route)) {
       triggerBriefInterfaceLoader(
         () => {
@@ -3922,6 +4131,28 @@ export default function App() {
         },
         200,
         resolveNavigationLoaderPlacement(route.kind, authUserRef.current?.id),
+        () =>
+          preloadRouteModule(route, {
+            isDesktop: isDesktopViewportRef.current,
+            showLandingDashboard: nextLandingDashboard,
+          }),
+      );
+      return;
+    }
+
+    if (route.kind === 'home' && leavingFullScreenPage) {
+      triggerBriefInterfaceLoader(
+        () => {
+          applyRouteToState(route);
+          pushRouteUrl(route, mode);
+        },
+        180,
+        'full',
+        () =>
+          preloadRouteModule(route, {
+            isDesktop: isDesktopViewportRef.current,
+            showLandingDashboard: nextLandingDashboard,
+          }),
       );
       return;
     }
@@ -3934,6 +4165,10 @@ export default function App() {
         },
         180,
         resolveNavigationLoaderPlacement(route.kind, authUserRef.current?.id),
+        () =>
+          preloadRouteModule(route, {
+            isDesktop: isDesktopViewportRef.current,
+          }),
       );
       return;
     }
@@ -4299,17 +4534,26 @@ export default function App() {
       return;
     }
 
-    triggerBriefInterfaceLoader(() => {
-      if (isDesktopViewport) {
-        setIsDesktopMenuOpen(false);
-        setDesktopMenuView('menu');
-        setIsAuthOpen(false);
-      }
-      if (typeof window !== 'undefined' && !isImageBankPathname(window.location.pathname)) {
-        window.history.pushState({ imageBankRoute: true }, '', IMAGE_BANK_PATH);
-      }
-      setIsImageBankOpen(true);
-    });
+    triggerBriefInterfaceLoader(
+      () => {
+        if (isDesktopViewport) {
+          setIsDesktopMenuOpen(false);
+          setDesktopMenuView('menu');
+          setIsAuthOpen(false);
+        }
+        if (typeof window !== 'undefined' && !isImageBankPathname(window.location.pathname)) {
+          window.history.pushState({ imageBankRoute: true }, '', IMAGE_BANK_PATH);
+        }
+        setIsImageBankOpen(true);
+      },
+      200,
+      resolveNavigationLoaderPlacement('image-bank', authUserRef.current?.id),
+      () =>
+        preloadRouteModule(
+          { kind: 'image-bank' },
+          { isDesktop: isDesktopViewportRef.current },
+        ),
+    );
   };
 
   const closeAuthFlow = () => {
@@ -4364,32 +4608,45 @@ export default function App() {
       typeof options === 'object' && typeof options?.fromDashboard === 'boolean'
         ? options.fromDashboard && isExplicitDashboardPath
         : isExplicitDashboardPath;
-    triggerBriefInterfaceLoader(() => {
-      setIsDesktopMenuOpen(false);
-      setDesktopMenuView('menu');
-      setIsMobileMenuOpen(false);
-      docReturnToAuthRef.current = fromAuth;
-      docReturnToPlansRef.current = fromPlans;
-      docReturnToPlanDetailRef.current = fromPlanDetail;
-      docReturnToDashboardRef.current = fromDashboard;
-      if (!fromAuth) {
-        setIsAuthOpen(false);
-      }
-      setIsPlansRoute(false);
-      setActivePlanDetailId(null);
-      const targetPath = buildAppRoutePath({ kind: 'doc', docId });
-      if (
-        typeof window !== 'undefined' &&
-        resolveLegalDocRouteFromPathname(window.location.pathname) !== docId
-      ) {
-        window.history.pushState(
-          { docRoute: docId, fromAuth, fromPlans, fromPlanDetail, fromDashboard },
-          '',
-          targetPath,
-        );
-      }
-      setActiveDocRoute(docId);
-    });
+    triggerBriefInterfaceLoader(
+      () => {
+        setIsDesktopMenuOpen(false);
+        setDesktopMenuView('menu');
+        setIsMobileMenuOpen(false);
+        setIsMobileNotificationsOpen(false);
+        setIsMobileQuotaOpen(false);
+        setIsMobileAccountModalOpen(false);
+        setIsMobileLanguageModalOpen(false);
+        setIsMobileConnectServerOpen(false);
+        setIsMobileSyncSecretOpen(false);
+        setIsMobileAdvancedSettingsOpen(false);
+        setIsMobilePanelOpen(false);
+        docReturnToAuthRef.current = fromAuth;
+        docReturnToPlansRef.current = fromPlans;
+        docReturnToPlanDetailRef.current = fromPlanDetail;
+        docReturnToDashboardRef.current = fromDashboard;
+        if (!fromAuth) {
+          setIsAuthOpen(false);
+        }
+        setIsPlansRoute(false);
+        setActivePlanDetailId(null);
+        const targetPath = buildAppRoutePath({ kind: 'doc', docId });
+        if (
+          typeof window !== 'undefined' &&
+          resolveLegalDocRouteFromPathname(window.location.pathname) !== docId
+        ) {
+          window.history.pushState(
+            { docRoute: docId, fromAuth, fromPlans, fromPlanDetail, fromDashboard },
+            '',
+            targetPath,
+          );
+        }
+        setActiveDocRoute(docId);
+      },
+      200,
+      'full',
+      () => preloadRouteModule({ kind: 'doc', docId }),
+    );
   };
 
   const closeDocumentationRoute = () => {
@@ -4401,45 +4658,72 @@ export default function App() {
     docReturnToPlansRef.current = false;
     docReturnToPlanDetailRef.current = null;
     docReturnToDashboardRef.current = false;
-    setActiveDocRoute(null);
-    if (returnToPlanDetail) {
-      const targetPath = getCanonicalPlanDetailPath(returnToPlanDetail);
-      if (
-        typeof window !== 'undefined' &&
-        resolvePlanDetailRouteFromPathname(window.location.pathname) !== returnToPlanDetail
-      ) {
-        window.history.pushState({ planDetailRoute: returnToPlanDetail }, '', targetPath);
-      }
-      setActivePlanDetailId(returnToPlanDetail);
-      return;
-    }
-    if (returnToPlans) {
-      if (
-        typeof window !== 'undefined' &&
-        !resolvePlansRouteFromPathname(window.location.pathname)
-      ) {
-        window.history.pushState({ plansRoute: true }, '', PLANS_PATH);
-      }
-      setIsPlansRoute(true);
-      return;
-    }
-    if (typeof window !== 'undefined' && resolveLegalDocRouteFromPathname(window.location.pathname)) {
-      if (returnToAuth) {
-        window.history.pushState({ authRoute: true, fromDashboard: returnToDashboard }, '', LOGIN_PATH);
-      } else {
-        window.history.pushState(null, '', returnToDashboard ? DASHBOARD_PATH : '/');
-      }
-    }
-    setIsDashboardRoute(
-      shouldShowLandingDashboard({
-        routeKind: returnToDashboard ? 'dashboard' : 'home',
-        isAuthenticated: Boolean(authUserRef.current),
-        hasBrowserAccountFlag: hasCreatedAccountInBrowser(),
-      }),
+
+    const showLanding = shouldShowLandingDashboard({
+      routeKind: returnToDashboard ? 'dashboard' : 'home',
+      isAuthenticated: Boolean(authUserRef.current),
+      hasBrowserAccountFlag: hasCreatedAccountInBrowser(),
+    });
+
+    const preloadTarget = returnToPlanDetail
+      ? () => preloadRouteModule({ kind: 'plan-detail', planId: returnToPlanDetail })
+      : returnToPlans
+        ? () => preloadRouteModule({ kind: 'plans' })
+        : returnToAuth
+          ? () =>
+              preloadRouteModule(
+                { kind: 'login' },
+                { showLandingDashboard: showLanding },
+              )
+          : () =>
+              preloadRouteModule(
+                { kind: returnToDashboard ? 'dashboard' : 'home' },
+                {
+                  isDesktop: isDesktopViewportRef.current,
+                  showLandingDashboard: showLanding,
+                },
+              );
+
+    triggerBriefInterfaceLoader(
+      () => {
+        setActiveDocRoute(null);
+        if (returnToPlanDetail) {
+          const targetPath = getCanonicalPlanDetailPath(returnToPlanDetail);
+          if (
+            typeof window !== 'undefined' &&
+            resolvePlanDetailRouteFromPathname(window.location.pathname) !== returnToPlanDetail
+          ) {
+            window.history.pushState({ planDetailRoute: returnToPlanDetail }, '', targetPath);
+          }
+          setActivePlanDetailId(returnToPlanDetail);
+          return;
+        }
+        if (returnToPlans) {
+          if (
+            typeof window !== 'undefined' &&
+            !resolvePlansRouteFromPathname(window.location.pathname)
+          ) {
+            window.history.pushState({ plansRoute: true }, '', PLANS_PATH);
+          }
+          setIsPlansRoute(true);
+          return;
+        }
+        if (typeof window !== 'undefined' && resolveLegalDocRouteFromPathname(window.location.pathname)) {
+          if (returnToAuth) {
+            window.history.pushState({ authRoute: true, fromDashboard: returnToDashboard }, '', LOGIN_PATH);
+          } else {
+            window.history.pushState(null, '', returnToDashboard ? DASHBOARD_PATH : '/');
+          }
+        }
+        setIsDashboardRoute(showLanding);
+        if (returnToAuth) {
+          setIsAuthOpen(true);
+        }
+      },
+      180,
+      'full',
+      preloadTarget,
     );
-    if (returnToAuth) {
-      setIsAuthOpen(true);
-    }
   };
 
   const openPlansRoute = (fromDashboardOverride?: boolean) => {
@@ -4450,45 +4734,72 @@ export default function App() {
       typeof fromDashboardOverride === 'boolean'
         ? fromDashboardOverride && isExplicitDashboardPath
         : isExplicitDashboardPath;
-    triggerBriefInterfaceLoader(() => {
-      setIsDesktopMenuOpen(false);
-      setDesktopMenuView('menu');
-      setIsMobileMenuOpen(false);
-      setIsAuthOpen(false);
-      docReturnToAuthRef.current = false;
-      docReturnToPlansRef.current = false;
-      docReturnToPlanDetailRef.current = null;
-      docReturnToDashboardRef.current = false;
-      plansReturnToDashboardRef.current = fromDashboard;
-      setActiveDocRoute(null);
-      setActivePlanDetailId(null);
-      if (
-        typeof window !== 'undefined' &&
-        !resolvePlansRouteFromPathname(window.location.pathname)
-      ) {
-        window.history.pushState({ plansRoute: true, fromDashboard }, '', PLANS_PATH);
-      }
-      setIsPlansRoute(true);
-    });
+    triggerBriefInterfaceLoader(
+      () => {
+        setIsDesktopMenuOpen(false);
+        setDesktopMenuView('menu');
+        setIsMobileMenuOpen(false);
+        setIsMobileNotificationsOpen(false);
+        setIsMobileQuotaOpen(false);
+        setIsMobileAccountModalOpen(false);
+        setIsMobileLanguageModalOpen(false);
+        setIsMobileConnectServerOpen(false);
+        setIsMobileSyncSecretOpen(false);
+        setIsMobileAdvancedSettingsOpen(false);
+        setIsMobilePanelOpen(false);
+        setIsAuthOpen(false);
+        docReturnToAuthRef.current = false;
+        docReturnToPlansRef.current = false;
+        docReturnToPlanDetailRef.current = null;
+        docReturnToDashboardRef.current = false;
+        plansReturnToDashboardRef.current = fromDashboard;
+        setActiveDocRoute(null);
+        setActivePlanDetailId(null);
+        if (
+          typeof window !== 'undefined' &&
+          !resolvePlansRouteFromPathname(window.location.pathname)
+        ) {
+          window.history.pushState({ plansRoute: true, fromDashboard }, '', PLANS_PATH);
+        }
+        setIsPlansRoute(true);
+      },
+      200,
+      'full',
+      () => preloadRouteModule({ kind: 'plans' }),
+    );
   };
 
   const closePlansRoute = () => {
     const returnToDashboard = plansReturnToDashboardRef.current;
     plansReturnToDashboardRef.current = false;
-    setIsPlansRoute(false);
-    setActivePlanDetailId(null);
-    if (
-      typeof window !== 'undefined' &&
-      resolvePlansRouteFromPathname(window.location.pathname)
-    ) {
-      window.history.pushState(null, '', returnToDashboard ? DASHBOARD_PATH : '/');
-    }
-    setIsDashboardRoute(
-      shouldShowLandingDashboard({
-        routeKind: returnToDashboard ? 'dashboard' : 'home',
-        isAuthenticated: Boolean(authUserRef.current),
-        hasBrowserAccountFlag: hasCreatedAccountInBrowser(),
-      }),
+    const targetRouteKind = returnToDashboard ? 'dashboard' : 'home';
+    const showLanding = shouldShowLandingDashboard({
+      routeKind: targetRouteKind,
+      isAuthenticated: Boolean(authUserRef.current),
+      hasBrowserAccountFlag: hasCreatedAccountInBrowser(),
+    });
+    triggerBriefInterfaceLoader(
+      () => {
+        setIsPlansRoute(false);
+        setActivePlanDetailId(null);
+        if (
+          typeof window !== 'undefined' &&
+          resolvePlansRouteFromPathname(window.location.pathname)
+        ) {
+          window.history.pushState(null, '', returnToDashboard ? DASHBOARD_PATH : '/');
+        }
+        setIsDashboardRoute(showLanding);
+      },
+      180,
+      'full',
+      () =>
+        preloadRouteModule(
+          { kind: targetRouteKind },
+          {
+            isDesktop: isDesktopViewportRef.current,
+            showLandingDashboard: showLanding,
+          },
+        ),
     );
   };
 
@@ -4502,46 +4813,64 @@ export default function App() {
     const isExplicitDashboardPath =
       typeof window !== 'undefined' &&
       normalizePathname(window.location.pathname) === DASHBOARD_PATH;
-    triggerBriefInterfaceLoader(() => {
-      setIsDesktopMenuOpen(false);
-      setDesktopMenuView('menu');
-      setIsMobileMenuOpen(false);
-      setIsAuthOpen(false);
-      docReturnToAuthRef.current = false;
-      docReturnToPlansRef.current = false;
-      docReturnToPlanDetailRef.current = null;
-      docReturnToDashboardRef.current = false;
-      if (isExplicitDashboardPath) {
-        plansReturnToDashboardRef.current = true;
-      }
-      setActiveDocRoute(null);
-      setIsPlansRoute(false);
-      const targetPath = getCanonicalPlanDetailPath(planId);
-      if (
-        typeof window !== 'undefined' &&
-        resolvePlanDetailRouteFromPathname(window.location.pathname) !== planId
-      ) {
-        window.history.pushState({ planDetailRoute: planId }, '', targetPath);
-      }
-      setActivePlanDetailId(planId);
-    });
+    triggerBriefInterfaceLoader(
+      () => {
+        setIsDesktopMenuOpen(false);
+        setDesktopMenuView('menu');
+        setIsMobileMenuOpen(false);
+        setIsMobileNotificationsOpen(false);
+        setIsMobileQuotaOpen(false);
+        setIsMobileAccountModalOpen(false);
+        setIsMobileLanguageModalOpen(false);
+        setIsMobileConnectServerOpen(false);
+        setIsMobileSyncSecretOpen(false);
+        setIsMobileAdvancedSettingsOpen(false);
+        setIsMobilePanelOpen(false);
+        setIsAuthOpen(false);
+        docReturnToAuthRef.current = false;
+        docReturnToPlansRef.current = false;
+        docReturnToPlanDetailRef.current = null;
+        docReturnToDashboardRef.current = false;
+        if (isExplicitDashboardPath) {
+          plansReturnToDashboardRef.current = true;
+        }
+        setActiveDocRoute(null);
+        setIsPlansRoute(false);
+        const targetPath = getCanonicalPlanDetailPath(planId);
+        if (
+          typeof window !== 'undefined' &&
+          resolvePlanDetailRouteFromPathname(window.location.pathname) !== planId
+        ) {
+          window.history.pushState({ planDetailRoute: planId }, '', targetPath);
+        }
+        setActivePlanDetailId(planId);
+      },
+      200,
+      'full',
+      () => preloadRouteModule({ kind: 'plan-detail', planId }),
+    );
   };
 
   const closePlanDetailRoute = () => {
-    triggerBriefInterfaceLoader(() => {
-      docReturnToAuthRef.current = false;
-      docReturnToPlansRef.current = false;
-      docReturnToPlanDetailRef.current = null;
-      setActiveDocRoute(null);
-      setActivePlanDetailId(null);
-      if (
-        typeof window !== 'undefined' &&
-        !resolvePlansRouteFromPathname(window.location.pathname)
-      ) {
-        window.history.pushState({ plansRoute: true }, '', PLANS_PATH);
-      }
-      setIsPlansRoute(true);
-    });
+    triggerBriefInterfaceLoader(
+      () => {
+        docReturnToAuthRef.current = false;
+        docReturnToPlansRef.current = false;
+        docReturnToPlanDetailRef.current = null;
+        setActiveDocRoute(null);
+        setActivePlanDetailId(null);
+        if (
+          typeof window !== 'undefined' &&
+          !resolvePlansRouteFromPathname(window.location.pathname)
+        ) {
+          window.history.pushState({ plansRoute: true }, '', PLANS_PATH);
+        }
+        setIsPlansRoute(true);
+      },
+      200,
+      'full',
+      () => preloadRouteModule({ kind: 'plans' }),
+    );
   };
 
   useEffect(() => {
@@ -4596,7 +4925,7 @@ export default function App() {
         ) {
           setHttpStatusPage({ status: 404 });
         }
-        finishRouteBootLoading();
+        void finishRouteBootLoading({ kind: 'not-found' });
         return;
       }
 
@@ -4619,12 +4948,14 @@ export default function App() {
             suspendMessage: res.suspendMessage,
           });
         }
-        finishRouteBootLoading();
+        void finishRouteBootLoading();
         return;
       }
 
+      let effectiveBootRoute: AppRoute = currentRoute;
       if (pendingProtectedRouteRef.current) {
         pendingProtectedRouteRef.current = null;
+        effectiveBootRoute = { kind: 'login' };
         if (typeof window !== 'undefined') {
           window.history.replaceState(null, '', LOGIN_PATH);
         }
@@ -4640,6 +4971,7 @@ export default function App() {
         typeof window !== 'undefined' &&
         isAuthCallbackPathname(window.location.pathname)
       ) {
+        effectiveBootRoute = { kind: 'home' };
         window.history.replaceState(null, '', '/');
       }
       const hasPendingOAuthHash =
@@ -4647,12 +4979,27 @@ export default function App() {
         (window.location.hash.includes('access_token=') ||
           window.location.search.includes('code='));
       if (!hasPendingOAuthHash) {
-        finishRouteBootLoading();
+        const showLanding = shouldShowLandingDashboard({
+          routeKind: effectiveBootRoute.kind,
+          isAuthenticated: false,
+          hasBrowserAccountFlag: hasCreatedAccountInBrowser(),
+          fromDashboard:
+            effectiveBootRoute.kind === 'login' &&
+            typeof window !== 'undefined' &&
+            Boolean(
+              (window.history.state as { fromDashboard?: boolean } | null)?.fromDashboard,
+            ),
+        });
+        void finishRouteBootLoading(effectiveBootRoute, {
+          isDesktop: isDesktopViewportRef.current,
+          showLandingDashboard: showLanding,
+        });
       }
     };
 
     if (!supabase) {
       authResolvedRef.current = true;
+      setIsAuthResolved(true);
       void handleUnauthenticatedBoot();
       return;
     }
@@ -4760,6 +5107,7 @@ export default function App() {
         const nextEmailKey = nextUser.email?.trim().toLowerCase() || nextUser.id;
         const currentRouteCheck = parseAppRoute(window.location.pathname);
         if (
+          !pendingInitialHydrationRef.current &&
           recoveryProbeStatusRef.current === 'idle' &&
           !isPotentialRecoveryPathname(window.location.pathname) &&
           checkedSurveyEmailRef.current !== nextEmailKey &&
@@ -4893,39 +5241,70 @@ export default function App() {
       }
 
       if (nextRoute.kind === 'doc') {
-        triggerBriefInterfaceLoader(() => {
-          applyRouteToState(nextRoute);
-        });
+        triggerBriefInterfaceLoader(
+          () => {
+            applyRouteToState(nextRoute);
+          },
+          200,
+          'full',
+          () => preloadRouteModule(nextRoute),
+        );
         return;
       }
 
       if (nextRoute.kind === 'plans') {
-        triggerBriefInterfaceLoader(() => {
-          docReturnToPlansRef.current = false;
-          docReturnToPlanDetailRef.current = null;
-          applyRouteToState(nextRoute);
-        });
+        triggerBriefInterfaceLoader(
+          () => {
+            docReturnToPlansRef.current = false;
+            docReturnToPlanDetailRef.current = null;
+            applyRouteToState(nextRoute);
+          },
+          200,
+          'full',
+          () => preloadRouteModule(nextRoute),
+        );
         return;
       }
 
       if (nextRoute.kind === 'plan-detail') {
-        triggerBriefInterfaceLoader(() => {
-          docReturnToPlansRef.current = false;
-          docReturnToPlanDetailRef.current = null;
-          applyRouteToState(nextRoute);
-        });
+        triggerBriefInterfaceLoader(
+          () => {
+            docReturnToPlansRef.current = false;
+            docReturnToPlanDetailRef.current = null;
+            applyRouteToState(nextRoute);
+          },
+          200,
+          'full',
+          () => preloadRouteModule(nextRoute),
+        );
         return;
       }
 
       if (nextRoute.kind === 'dashboard') {
         if (authUserRef.current) {
           window.history.replaceState(null, '', '/');
-          applyRouteToState({ kind: 'home' });
+          triggerBriefInterfaceLoader(
+            () => {
+              applyRouteToState({ kind: 'home' });
+            },
+            180,
+            'full',
+            () =>
+              preloadRouteModule(
+                { kind: 'home' },
+                { isDesktop: isDesktopViewportRef.current },
+              ),
+          );
           return;
         }
-        triggerBriefInterfaceLoader(() => {
-          applyRouteToState(nextRoute);
-        });
+        triggerBriefInterfaceLoader(
+          () => {
+            applyRouteToState(nextRoute);
+          },
+          200,
+          'full',
+          () => preloadRouteModule(nextRoute),
+        );
         return;
       }
 
@@ -4936,13 +5315,37 @@ export default function App() {
           },
           200,
           resolveNavigationLoaderPlacement('image-bank', authUserRef.current?.id),
+          () =>
+            preloadRouteModule(nextRoute, {
+              isDesktop: isDesktopViewportRef.current,
+            }),
         );
         return;
       }
 
       if (nextRoute.kind === 'login') {
         if (!authUserRef.current) {
-          applyRouteToState(nextRoute);
+          const fromDash = Boolean(
+            (window.history.state as { fromDashboard?: boolean } | null)?.fromDashboard,
+          );
+          const showLanding = shouldShowLandingDashboard({
+            routeKind: 'login',
+            isAuthenticated: false,
+            hasBrowserAccountFlag: hasCreatedAccountInBrowser(),
+            fromDashboard: fromDash,
+          });
+          triggerBriefInterfaceLoader(
+            () => {
+              applyRouteToState(nextRoute);
+            },
+            180,
+            resolveNavigationLoaderPlacement('login', undefined),
+            () =>
+              preloadRouteModule(nextRoute, {
+                isDesktop: isDesktopViewportRef.current,
+                showLandingDashboard: showLanding,
+              }),
+          );
         } else {
           window.history.replaceState(null, '', '/');
           applyRouteToState({ kind: 'home' });
@@ -4959,8 +5362,13 @@ export default function App() {
               resolveNavigationLoaderPlacement(nextRoute.kind, currentUser.id),
             );
             setIsInterfaceTransitionLoading(true);
-            void syncAccountWorkspaceFromServer(currentUser)
-              .then(async ({ resolvedTier, latestServices }) => {
+            void Promise.all([
+              syncAccountWorkspaceFromServer(currentUser),
+              preloadRouteModule(nextRoute, {
+                isDesktop: isDesktopViewportRef.current,
+              }),
+            ])
+              .then(async ([{ resolvedTier, latestServices }]) => {
                 if (seq !== interfaceNavSeqRef.current) return;
                 if (
                   (nextRoute.kind === 'connect-server' ||
@@ -5037,12 +5445,55 @@ export default function App() {
       if (docReturnToAuthRef.current && !authUserRef.current) {
         docReturnToAuthRef.current = false;
         docReturnToPlansRef.current = false;
-        setActiveDocRoute(null);
-        setIsAuthOpen(true);
+        const showLanding = shouldShowLandingDashboard({
+          routeKind: 'login',
+          isAuthenticated: false,
+          hasBrowserAccountFlag: hasCreatedAccountInBrowser(),
+        });
+        triggerBriefInterfaceLoader(
+          () => {
+            setActiveDocRoute(null);
+            setIsDashboardRoute(showLanding);
+            setIsAuthOpen(true);
+          },
+          180,
+          'full',
+          () =>
+            preloadRouteModule(
+              { kind: 'login' },
+              {
+                isDesktop: isDesktopViewportRef.current,
+                showLandingDashboard: showLanding,
+              },
+            ),
+        );
         return;
       }
 
       docReturnToPlansRef.current = false;
+      if (isFullScreenRouteActiveRef.current) {
+        const showLanding = shouldShowLandingDashboard({
+          routeKind: 'home',
+          isAuthenticated: Boolean(authUserRef.current),
+          hasBrowserAccountFlag: hasCreatedAccountInBrowser(),
+        });
+        triggerBriefInterfaceLoader(
+          () => {
+            applyRouteToState({ kind: 'home' });
+          },
+          180,
+          'full',
+          () =>
+            preloadRouteModule(
+              { kind: 'home' },
+              {
+                isDesktop: isDesktopViewportRef.current,
+                showLandingDashboard: showLanding,
+              },
+            ),
+        );
+        return;
+      }
       applyRouteToState({ kind: 'home' });
     };
 
@@ -6581,16 +7032,51 @@ export default function App() {
   };
 
   const isDesktopSplitActive = isFileUploadFlow && showMapBox;
-  const isCloudPageLoading =
-    isRouteBootLoading || isInterfaceTransitionLoading || isCheckingWelcomeSurvey;
+  isFullScreenRouteActiveRef.current = Boolean(
+    isPlansRoute ||
+      activePlanDetailId ||
+      activeDocRoute ||
+      isDashboardRoute ||
+      httpStatusPage ||
+      browserEndpointPayload !== null,
+  );
+  const showInitialBootMask = !isBootReadyForReveal({
+    isRuntimeStatusResolved,
+    isAuthResolved,
+    isRecoveryChecking: recoveryProbeStatus === 'checking',
+    isRouteBootLoading,
+    isCheckingWelcomeSurvey:
+      isCheckingWelcomeSurvey &&
+      !activeDocRoute &&
+      !isPlansRoute &&
+      !activePlanDetailId,
+  });
+  const isCloudPageLoading = showInitialBootMask || isInterfaceTransitionLoading;
 
   const handleReturnHomeFromStatus = () => {
-    triggerBriefInterfaceLoader(() => {
-      setHttpStatusPage(null);
-      setBrowserEndpointPayload(null);
-      applyRouteToState({ kind: 'home' });
-      pushRouteUrl({ kind: 'home' }, 'push');
+    const showLanding = shouldShowLandingDashboard({
+      routeKind: 'home',
+      isAuthenticated: Boolean(authUserRef.current),
+      hasBrowserAccountFlag: hasCreatedAccountInBrowser(),
     });
+    triggerBriefInterfaceLoader(
+      () => {
+        setHttpStatusPage(null);
+        setBrowserEndpointPayload(null);
+        applyRouteToState({ kind: 'home' });
+        pushRouteUrl({ kind: 'home' }, 'push');
+      },
+      200,
+      'full',
+      () =>
+        preloadRouteModule(
+          { kind: 'home' },
+          {
+            isDesktop: isDesktopViewportRef.current,
+            showLandingDashboard: showLanding,
+          },
+        ),
+    );
   };
 
   const handleSubmitWelcomeSurvey = async (codes: WelcomeSurveyCodes) => {
@@ -6601,18 +7087,35 @@ export default function App() {
   };
 
   const handleFinishWelcomeSurveyTransition = () => {
-    triggerBriefInterfaceLoader(() => {
-      setShowWelcomeSurvey(false);
-      if (typeof window !== 'undefined' && isDevSurveyPreview) {
-        const cleanUrl = new URL(window.location.href);
-        cleanUrl.searchParams.delete('test_survey');
-        window.history.replaceState(
-          null,
-          '',
-          cleanUrl.pathname + cleanUrl.search + cleanUrl.hash,
-        );
-      }
-    }, 260);
+    const showLanding = shouldShowLandingDashboard({
+      routeKind: 'home',
+      isAuthenticated: Boolean(authUserRef.current),
+      hasBrowserAccountFlag: hasCreatedAccountInBrowser(),
+    });
+    triggerBriefInterfaceLoader(
+      () => {
+        setShowWelcomeSurvey(false);
+        if (typeof window !== 'undefined' && isDevSurveyPreview) {
+          const cleanUrl = new URL(window.location.href);
+          cleanUrl.searchParams.delete('test_survey');
+          window.history.replaceState(
+            null,
+            '',
+            cleanUrl.pathname + cleanUrl.search + cleanUrl.hash,
+          );
+        }
+      },
+      260,
+      'full',
+      () =>
+        preloadRouteModule(
+          { kind: 'home' },
+          {
+            isDesktop: isDesktopViewportRef.current,
+            showLandingDashboard: showLanding,
+          },
+        ),
+    );
   };
 
   useEffect(() => {
@@ -6743,18 +7246,10 @@ export default function App() {
   return (
     <>
       <PageCloudLoader
-        visible={isCloudPageLoading || recoveryProbeStatus === 'checking'}
-        placement={
-          isRouteBootLoading ||
-          isCheckingWelcomeSurvey ||
-          recoveryProbeStatus === 'checking'
-            ? 'full'
-            : cloudLoaderPlacement
-        }
+        visible={isCloudPageLoading}
+        placement={showInitialBootMask ? 'full' : cloudLoaderPlacement}
       />
-      {recoveryProbeStatus === 'checking' ||
-      isRouteBootLoading ||
-      isCheckingWelcomeSurvey ? null : isRecoveryActive ? (
+      {showInitialBootMask ? null : isRecoveryActive ? (
         authUser && isPlanTierResolved && isPanelAdmin && isAdminPanelOpen ? (
           <div className="min-h-dvh w-full bg-white" />
         ) : (
@@ -8314,7 +8809,7 @@ export default function App() {
           onProductImageUpdated={handleProductImageUpdated}
           onProductImageDeleted={handleProductImageDeleted}
           onOpenDocumentation={openDocumentationRoute}
-          onOpenPlans={openPlansRoute}
+          onOpenPlans={() => openPlansRoute()}
           onClose={() => navigateToAppRoute({ kind: 'home' })}
           onSignOut={handleSignOut}
           onPurgeAllR2={handlePurgeAllR2}
@@ -8455,7 +8950,7 @@ export default function App() {
           }
           onCloseSchema={() => navigateToAppRoute({ kind: 'organization' })}
           onOpenDocumentation={openDocumentationRoute}
-          onOpenPlans={openPlansRoute}
+          onOpenPlans={() => openPlansRoute()}
           onSignOut={handleSignOut}
           onPurgeAllR2={handlePurgeAllR2}
           onClearBrowserData={handleClearBrowserData}
