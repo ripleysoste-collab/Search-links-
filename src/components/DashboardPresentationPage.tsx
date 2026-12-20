@@ -734,9 +734,6 @@ function CloudConsumptionSection({
     >
       <div className="max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 mb-6 sm:mb-8">
         <div className="max-w-2xl space-y-2.5">
-          <p className="text-[12.5px] font-medium text-emerald-700">
-            Live Cloud Consumption & Asset Delivery
-          </p>
           <h2
             id="cloud-stream-heading"
             className="text-[clamp(1.75rem,3vw,2.65rem)] font-semibold tracking-[-0.025em] leading-[1.12] text-slate-950 [text-wrap:balance]"
@@ -1204,9 +1201,6 @@ function UrlSearchExtractionSection({
     >
       {/* Editorial Heading */}
       <div className="max-w-2xl mx-auto text-center space-y-3 mb-8 sm:mb-10">
-        <p className="text-[12.5px] font-medium text-emerald-700">
-          Automated URL Discovery
-        </p>
         <h2
           id="url-extraction-heading"
           className="text-[clamp(1.75rem,3vw,2.65rem)] font-semibold tracking-[-0.025em] leading-[1.12] text-slate-950 [text-wrap:balance]"
@@ -1438,9 +1432,6 @@ function MultiAgentMappingSection({
         {/* Left Column: Editorial Explanation & 3-Stage Agent Flow */}
         <div className="lg:col-span-5 space-y-6">
           <div className="space-y-3">
-            <p className="text-[12.5px] font-medium text-emerald-700">
-              Three-Agent Vision Pipeline
-            </p>
             <h2
               id="multi-agent-heading"
               className="text-[clamp(1.75rem,3vw,2.6rem)] font-semibold tracking-[-0.025em] leading-[1.12] text-slate-950 [text-wrap:balance]"
@@ -1952,9 +1943,6 @@ function StudioImageEditingSection({
         {/* Right Column on Desktop: Editorial Copy & Highlights */}
         <div className="lg:col-span-5 order-1 lg:order-2 space-y-6">
           <div className="space-y-3">
-            <p className="text-[12.5px] font-medium text-emerald-700">
-              Express AI Image Studio
-            </p>
             <h2
               id="studio-editing-heading"
               className="text-[clamp(1.75rem,3vw,2.6rem)] font-semibold tracking-[-0.025em] leading-[1.12] text-slate-950 [text-wrap:balance]"
@@ -2023,9 +2011,6 @@ function FaqSpotlightSection({
         {/* Left Sticky Column: Editorial Context & Action */}
         <div className="lg:col-span-4 lg:sticky lg:top-20 space-y-5">
           <div className="space-y-3">
-            <p className="text-[12.5px] font-medium text-emerald-700">
-              Questions & Answers
-            </p>
             <h2
               id="faq-section-heading"
               className="text-[clamp(1.75rem,3vw,2.6rem)] font-semibold tracking-[-0.025em] leading-[1.12] text-slate-950 [text-wrap:balance]"
@@ -2490,10 +2475,6 @@ export function DashboardPresentationPage({
               className="min-[1200px]:col-span-4 space-y-6 max-w-xl"
             >
               <div className="space-y-4">
-                <p className="text-[12.5px] font-medium text-slate-500">
-                  BotVex API by Search Link Core
-                </p>
-
                 <h1
                   id="dashboard-hero-title"
                   className="text-[clamp(2.15rem,3.4vw,3.1rem)] font-semibold tracking-[-0.03em] leading-[1.06] text-slate-950 [text-wrap:balance]"
