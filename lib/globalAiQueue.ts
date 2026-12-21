@@ -1,5 +1,26 @@
 export type GlobalAiTaskPriority = 'express' | 'normal';
-export type VisionAgentId = 'gemini' | 'groq' | 'cloudflare';
+export type PrimaryVisionAgentId =
+  | 'openrouter_1'
+  | 'openrouter_2'
+  | 'openrouter_3';
+export type StandbyVisionAgentId = 'gemini' | 'cloudflare';
+export type VisionAgentId = PrimaryVisionAgentId | StandbyVisionAgentId;
+
+export const PRIMARY_VISION_AGENT_IDS: readonly PrimaryVisionAgentId[] = [
+  'openrouter_1',
+  'openrouter_2',
+  'openrouter_3',
+];
+
+export const STANDBY_VISION_AGENT_IDS: readonly StandbyVisionAgentId[] = [
+  'gemini',
+  'cloudflare',
+];
+
+export const ALL_VISION_AGENT_IDS: readonly VisionAgentId[] = [
+  ...PRIMARY_VISION_AGENT_IDS,
+  ...STANDBY_VISION_AGENT_IDS,
+];
 
 interface QueuedAiTask<T = unknown> {
   userId: string;
@@ -54,11 +75,15 @@ function parsePositiveIntEnv(
 }
 
 export function isVisionAgentConfigured(agentId: VisionAgentId): boolean {
+  if (
+    agentId === 'openrouter_1' ||
+    agentId === 'openrouter_2' ||
+    agentId === 'openrouter_3'
+  ) {
+    return isUsableSecret(cleanEnv(process.env.OPENROUTER_API_KEY));
+  }
   if (agentId === 'gemini') {
     return isUsableSecret(cleanEnv(process.env.GEMINI_API_KEY));
-  }
-  if (agentId === 'groq') {
-    return isUsableSecret(cleanEnv(process.env.GROQ_API_KEY));
   }
   if (agentId === 'cloudflare') {
     const accountId =
@@ -70,12 +95,74 @@ export function isVisionAgentConfigured(agentId: VisionAgentId): boolean {
   return false;
 }
 
+export function getPrimaryConfiguredVisionAgents(): PrimaryVisionAgentId[] {
+  return PRIMARY_VISION_AGENT_IDS.filter((id) => isVisionAgentConfigured(id));
+}
+
+export function getStandbyConfiguredVisionAgents(): StandbyVisionAgentId[] {
+  return STANDBY_VISION_AGENT_IDS.filter((id) => isVisionAgentConfigured(id));
+}
+
+/**
+ * Pure helper: orders configured vision agents so the 3 OpenRouter primaries
+ * always come first and standby agents (Gemini, Cloudflare) only act as backup
+ * when primaries are cooling down or unconfigured.
+ */
+export function buildOrderedVisionAgentList(params: {
+  primaryConfigured: readonly PrimaryVisionAgentId[];
+  standbyConfigured: readonly StandbyVisionAgentId[];
+  isCoolingDown: (id: VisionAgentId) => boolean;
+  preferredAgent?: VisionAgentId;
+}): VisionAgentId[] {
+  const sortByCooldown = (list: readonly VisionAgentId[]): VisionAgentId[] =>
+    [...list].sort((a, b) => {
+      const aCool = params.isCoolingDown(a) ? 1 : 0;
+      const bCool = params.isCoolingDown(b) ? 1 : 0;
+      return aCool - bCool;
+    });
+
+  const primaries = sortByCooldown(params.primaryConfigured);
+  const standbys = sortByCooldown(params.standbyConfigured);
+  const anyPrimaryReady = primaries.some((id) => !params.isCoolingDown(id));
+  const anyStandbyReady = standbys.some((id) => !params.isCoolingDown(id));
+
+  const all: VisionAgentId[] =
+    !anyPrimaryReady && anyStandbyReady
+      ? [...standbys, ...primaries]
+      : [...primaries, ...standbys];
+
+  if (!params.preferredAgent || !all.includes(params.preferredAgent)) {
+    return all;
+  }
+
+  const preferredIsPrimary = PRIMARY_VISION_AGENT_IDS.includes(
+    params.preferredAgent as PrimaryVisionAgentId,
+  );
+  if (preferredIsPrimary) {
+    return [
+      params.preferredAgent,
+      ...primaries.filter((id) => id !== params.preferredAgent),
+      ...standbys,
+    ];
+  }
+
+  // Only honor a standby preference ahead of primaries if no primaries are configured
+  // or every primary is currently cooling down.
+  if (!anyPrimaryReady) {
+    return [
+      params.preferredAgent,
+      ...standbys.filter((id) => id !== params.preferredAgent),
+      ...primaries,
+    ];
+  }
+  return all;
+}
+
 export function getConfiguredVisionAgents(): VisionAgentId[] {
-  const active: VisionAgentId[] = [];
-  if (isVisionAgentConfigured('gemini')) active.push('gemini');
-  if (isVisionAgentConfigured('groq')) active.push('groq');
-  if (isVisionAgentConfigured('cloudflare')) active.push('cloudflare');
-  return active.length > 0 ? active : ['gemini'];
+  const primaries = getPrimaryConfiguredVisionAgents();
+  if (primaries.length > 0) return primaries;
+  const standbys = getStandbyConfiguredVisionAgents();
+  return standbys.length > 0 ? standbys : ['openrouter_1'];
 }
 
 export function getAgentAiConcurrency(agentId: VisionAgentId): number {
@@ -83,15 +170,19 @@ export function getAgentAiConcurrency(agentId: VisionAgentId): number {
   const multiAgent = activeAgents.length > 1;
   const explicitGlobal = cleanEnv(process.env.GLOBAL_AI_CONCURRENCY);
 
-  if (agentId === 'gemini') {
+  if (
+    agentId === 'openrouter_1' ||
+    agentId === 'openrouter_2' ||
+    agentId === 'openrouter_3'
+  ) {
+    const explicitOpenRouter = cleanEnv(process.env.OPENROUTER_VISION_CONCURRENCY);
+    if (explicitOpenRouter) {
+      return parsePositiveIntEnv(explicitOpenRouter, 3, 1, 16);
+    }
+  } else if (agentId === 'gemini') {
     const explicitGemini = cleanEnv(process.env.GEMINI_AI_CONCURRENCY);
     if (explicitGemini) {
       return parsePositiveIntEnv(explicitGemini, 3, 1, 16);
-    }
-  } else if (agentId === 'groq') {
-    const explicitGroq = cleanEnv(process.env.GROQ_VISION_CONCURRENCY);
-    if (explicitGroq) {
-      return parsePositiveIntEnv(explicitGroq, 3, 1, 16);
     }
   } else if (agentId === 'cloudflare') {
     const explicitCf = cleanEnv(process.env.CLOUDFLARE_VISION_CONCURRENCY);
@@ -162,8 +253,8 @@ export function getQueueUserQuantum(): number {
 }
 
 const agentPools: Record<VisionAgentId, AgentPoolState> = {
-  gemini: {
-    id: 'gemini',
+  openrouter_1: {
+    id: 'openrouter_1',
     activeSlots: 0,
     cooldownUntil: 0,
     consecutiveTransientErrors: 0,
@@ -171,8 +262,26 @@ const agentPools: Record<VisionAgentId, AgentPoolState> = {
     totalTransientErrors: 0,
     cooldownWakeTimer: null,
   },
-  groq: {
-    id: 'groq',
+  openrouter_2: {
+    id: 'openrouter_2',
+    activeSlots: 0,
+    cooldownUntil: 0,
+    consecutiveTransientErrors: 0,
+    totalCompleted: 0,
+    totalTransientErrors: 0,
+    cooldownWakeTimer: null,
+  },
+  openrouter_3: {
+    id: 'openrouter_3',
+    activeSlots: 0,
+    cooldownUntil: 0,
+    consecutiveTransientErrors: 0,
+    totalCompleted: 0,
+    totalTransientErrors: 0,
+    cooldownWakeTimer: null,
+  },
+  gemini: {
+    id: 'gemini',
     activeSlots: 0,
     cooldownUntil: 0,
     consecutiveTransientErrors: 0,
@@ -277,12 +386,11 @@ function hasPendingTasks(): boolean {
   return expressQueue.length > 0 || activeUserRing.length > 0;
 }
 
-function selectNextReadyVisionAgent(): {
-  agentId: VisionAgentId | null;
-  soonestCooldownMs: number | null;
-} {
-  const activeAgents = getConfiguredVisionAgents();
-  const now = Date.now();
+function pickReadyFromList(
+  candidates: readonly VisionAgentId[],
+  now: number,
+  useRoundRobin: boolean,
+): { agentId: VisionAgentId | null; soonestCooldownMs: number | null } {
   const readyCandidates: Array<{
     agentId: VisionAgentId;
     utilization: number;
@@ -291,9 +399,11 @@ function selectNextReadyVisionAgent(): {
 
   let soonestCooldownMs: number | null = null;
 
-  for (let i = 0; i < activeAgents.length; i++) {
-    const idx = (agentRoundRobinCursor + i) % activeAgents.length;
-    const agentId = activeAgents[idx];
+  for (let i = 0; i < candidates.length; i++) {
+    const idx = useRoundRobin
+      ? (agentRoundRobinCursor + i) % candidates.length
+      : i;
+    const agentId = candidates[idx];
     const pool = agentPools[agentId];
     const limit = getAgentAiConcurrency(agentId);
 
@@ -325,11 +435,52 @@ function selectNextReadyVisionAgent(): {
   });
 
   const chosen = readyCandidates[0].agentId;
-  const chosenIndex = activeAgents.indexOf(chosen);
-  agentRoundRobinCursor =
-    chosenIndex >= 0 ? (chosenIndex + 1) % activeAgents.length : 0;
+  if (useRoundRobin) {
+    const chosenIndex = candidates.indexOf(chosen);
+    agentRoundRobinCursor =
+      chosenIndex >= 0 ? (chosenIndex + 1) % candidates.length : 0;
+  }
 
   return { agentId: chosen, soonestCooldownMs: null };
+}
+
+function selectNextReadyVisionAgent(): {
+  agentId: VisionAgentId | null;
+  soonestCooldownMs: number | null;
+} {
+  const now = Date.now();
+  const primaries = getPrimaryConfiguredVisionAgents();
+  const standbys = getStandbyConfiguredVisionAgents();
+
+  if (primaries.length > 0) {
+    const primaryPick = pickReadyFromList(primaries, now, true);
+    if (primaryPick.agentId) return primaryPick;
+
+    // Engage standby insurgents only when EVERY primary agent is cooling down.
+    const allPrimariesCooling = primaries.every(
+      (id) => now < agentPools[id].cooldownUntil,
+    );
+    if (allPrimariesCooling && standbys.length > 0) {
+      const standbyPick = pickReadyFromList(standbys, now, false);
+      if (standbyPick.agentId) return standbyPick;
+      const waits = [
+        primaryPick.soonestCooldownMs,
+        standbyPick.soonestCooldownMs,
+      ].filter((w): w is number => w !== null);
+      return {
+        agentId: null,
+        soonestCooldownMs: waits.length > 0 ? Math.min(...waits) : null,
+      };
+    }
+
+    return primaryPick;
+  }
+
+  if (standbys.length > 0) {
+    return pickReadyFromList(standbys, now, true);
+  }
+
+  return { agentId: null, soonestCooldownMs: null };
 }
 
 function dequeueNextFairTask(): QueuedAiTask | null {
@@ -531,6 +682,30 @@ export function getGlobalAiQueueStats(): {
     activeUsersInRing: activeUserRing.length,
     cooldownActiveMs: Number.isFinite(minCooldownMs) ? minCooldownMs : 0,
     agents: {
+      openrouter_1: {
+        configured: isVisionAgentConfigured('openrouter_1'),
+        concurrency: getAgentAiConcurrency('openrouter_1'),
+        activeSlots: agentPools.openrouter_1.activeSlots,
+        cooldownActiveMs: Math.max(0, agentPools.openrouter_1.cooldownUntil - now),
+        totalCompleted: agentPools.openrouter_1.totalCompleted,
+        totalTransientErrors: agentPools.openrouter_1.totalTransientErrors,
+      },
+      openrouter_2: {
+        configured: isVisionAgentConfigured('openrouter_2'),
+        concurrency: getAgentAiConcurrency('openrouter_2'),
+        activeSlots: agentPools.openrouter_2.activeSlots,
+        cooldownActiveMs: Math.max(0, agentPools.openrouter_2.cooldownUntil - now),
+        totalCompleted: agentPools.openrouter_2.totalCompleted,
+        totalTransientErrors: agentPools.openrouter_2.totalTransientErrors,
+      },
+      openrouter_3: {
+        configured: isVisionAgentConfigured('openrouter_3'),
+        concurrency: getAgentAiConcurrency('openrouter_3'),
+        activeSlots: agentPools.openrouter_3.activeSlots,
+        cooldownActiveMs: Math.max(0, agentPools.openrouter_3.cooldownUntil - now),
+        totalCompleted: agentPools.openrouter_3.totalCompleted,
+        totalTransientErrors: agentPools.openrouter_3.totalTransientErrors,
+      },
       gemini: {
         configured: isVisionAgentConfigured('gemini'),
         concurrency: getAgentAiConcurrency('gemini'),
@@ -538,14 +713,6 @@ export function getGlobalAiQueueStats(): {
         cooldownActiveMs: Math.max(0, agentPools.gemini.cooldownUntil - now),
         totalCompleted: agentPools.gemini.totalCompleted,
         totalTransientErrors: agentPools.gemini.totalTransientErrors,
-      },
-      groq: {
-        configured: isVisionAgentConfigured('groq'),
-        concurrency: getAgentAiConcurrency('groq'),
-        activeSlots: agentPools.groq.activeSlots,
-        cooldownActiveMs: Math.max(0, agentPools.groq.cooldownUntil - now),
-        totalCompleted: agentPools.groq.totalCompleted,
-        totalTransientErrors: agentPools.groq.totalTransientErrors,
       },
       cloudflare: {
         configured: isVisionAgentConfigured('cloudflare'),

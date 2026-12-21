@@ -29,6 +29,13 @@ import {
   removeSuspendedService,
   type SuspendedServiceEntry,
 } from './suspendedServices.ts';
+import {
+  isValidVisionAgentId,
+  listVisionAgentsForAdminTest,
+  runSingleVisionAgentTest,
+  type AdminVisionAgentInfo,
+  type AdminVisionTestResult,
+} from './geminiMapper.ts';
 import { getSupabaseAdminClient } from './supabaseServer.ts';
 
 const MAX_FAILED_ATTEMPTS = 5;
@@ -1793,4 +1800,168 @@ export async function removePanelSuspendedService(input: {
     targetKey: input.targetKey,
   });
 }
+
+const AI_TEST_ALLOWED_MIME_TYPES = new Set([
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'image/gif',
+]);
+const AI_TEST_MAX_IMAGE_BYTES = 8 * 1024 * 1024;
+
+export async function getPanelAiTestModels(input: {
+  headers: IncomingHttpHeaders;
+}): Promise<PanelGateApiResult<{ models: AdminVisionAgentInfo[] }>> {
+  const now = Date.now();
+  pruneExpiredMaps(now);
+
+  const authUser = await verifySupabaseBearerUser(input.headers);
+  if (!authUser) {
+    return { ok: false, status: 401, error: 'Inicia sesión para continuar.' };
+  }
+  if (!isPanelAdminEmail(authUser.email)) {
+    return { ok: false, status: 403, error: 'Acceso no autorizado.' };
+  }
+
+  const stageCheck = verifyPanelStageTokens({
+    headers: input.headers,
+    userId: authUser.userId,
+    now,
+  });
+  if (!stageCheck.ok) {
+    return {
+      ok: false,
+      status: 401,
+      code: stageCheck.code,
+      error: stageCheck.error,
+    };
+  }
+
+  return {
+    ok: true,
+    models: listVisionAgentsForAdminTest(),
+  };
+}
+
+export async function runPanelAiVisionTest(input: {
+  headers: IncomingHttpHeaders;
+  agentId: unknown;
+  dataBase64: unknown;
+  mimeType: unknown;
+}): Promise<PanelGateApiResult<{ result: AdminVisionTestResult }>> {
+  const now = Date.now();
+  pruneExpiredMaps(now);
+
+  const authUser = await verifySupabaseBearerUser(input.headers);
+  if (!authUser) {
+    return { ok: false, status: 401, error: 'Inicia sesión para continuar.' };
+  }
+  if (!isPanelAdminEmail(authUser.email)) {
+    return { ok: false, status: 403, error: 'Acceso no autorizado.' };
+  }
+
+  const stageCheck = verifyPanelStageTokens({
+    headers: input.headers,
+    userId: authUser.userId,
+    now,
+  });
+  if (!stageCheck.ok) {
+    return {
+      ok: false,
+      status: 401,
+      code: stageCheck.code,
+      error: stageCheck.error,
+    };
+  }
+
+  const rawAgentId =
+    typeof input.agentId === 'string' ? input.agentId.trim() : '';
+  if (!isValidVisionAgentId(rawAgentId)) {
+    return {
+      ok: false,
+      status: 400,
+      error: 'Modelo de IA no válido.',
+    };
+  }
+
+  const rawData =
+    typeof input.dataBase64 === 'string' ? input.dataBase64.trim() : '';
+  if (!rawData) {
+    return {
+      ok: false,
+      status: 400,
+      error: 'Selecciona una imagen válida para probar.',
+    };
+  }
+
+  let cleanMime =
+    typeof input.mimeType === 'string'
+      ? input.mimeType.trim().toLowerCase()
+      : '';
+  let cleanBase64 = rawData;
+  if (rawData.startsWith('data:')) {
+    const commaIdx = rawData.indexOf(',');
+    if (commaIdx === -1) {
+      return {
+        ok: false,
+        status: 400,
+        error: 'Formato de imagen inválido.',
+      };
+    }
+    const header = rawData.slice(5, commaIdx);
+    const detectedMime = header.split(';')[0]?.trim().toLowerCase() || '';
+    if (!cleanMime && detectedMime) {
+      cleanMime = detectedMime;
+    }
+    cleanBase64 = rawData.slice(commaIdx + 1).trim();
+  }
+
+  if (cleanMime === 'image/jpg') {
+    cleanMime = 'image/jpeg';
+  }
+  if (!AI_TEST_ALLOWED_MIME_TYPES.has(cleanMime)) {
+    return {
+      ok: false,
+      status: 400,
+      error: 'Formato no compatible. Usa JPG, PNG, WebP o GIF.',
+    };
+  }
+
+  const compactBase64 = cleanBase64.replace(/\s+/g, '');
+  if (!compactBase64 || !/^[A-Za-z0-9+/=]+$/.test(compactBase64)) {
+    return {
+      ok: false,
+      status: 400,
+      error: 'Los datos de la imagen están dañados.',
+    };
+  }
+
+  const decoded = Buffer.from(compactBase64, 'base64');
+  if (decoded.byteLength === 0) {
+    return {
+      ok: false,
+      status: 400,
+      error: 'La imagen seleccionada está vacía.',
+    };
+  }
+  if (decoded.byteLength > AI_TEST_MAX_IMAGE_BYTES) {
+    return {
+      ok: false,
+      status: 413,
+      error: 'La imagen supera el máximo de 8 MB permitido para pruebas.',
+    };
+  }
+
+  const result = await runSingleVisionAgentTest({
+    agentId: rawAgentId,
+    dataBase64: decoded.toString('base64'),
+    mimeType: cleanMime,
+  });
+
+  return {
+    ok: true,
+    result,
+  };
+}
+
 

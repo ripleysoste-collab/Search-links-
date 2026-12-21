@@ -10,6 +10,7 @@ import {
   Ban,
   Eye,
   EyeOff,
+  FlaskConical,
   Loader2,
   Lock,
   PauseCircle,
@@ -34,6 +35,7 @@ import {
   type PanelUserSummaryItem,
   type PanelVaultStatusData,
 } from '../lib/panelGateClient';
+import { AdminAiTestsPanel } from './AdminAiTestsPanel';
 import { AdminCorporatePausesPanel } from './AdminCorporatePausesPanel';
 import { AdminProcessedAccountsPanel } from './AdminProcessedAccountsPanel';
 import { AdminRefundsPanel } from './AdminRefundsPanel';
@@ -102,9 +104,9 @@ export function AdminPanelGateView({
   const vaultSubmittingRef = useRef(false);
   const vaultInputRef = useRef<HTMLInputElement>(null);
 
-  // Stage 3: Oficinas Administrativas — Cuentas procesadas, Ver usuarios, Reembolsos, Pausas corporativas & Servicios suspendidos
+  // Stage 3: Oficinas Administrativas — Cuentas procesadas, Ver usuarios, Reembolsos, Pausas corporativas, Servicios suspendidos & Pruebas IA
   const [activeSection, setActiveSection] = useState<
-    'none' | 'processed' | 'users' | 'refunds' | 'pauses' | 'suspended'
+    'none' | 'processed' | 'users' | 'refunds' | 'pauses' | 'suspended' | 'ai_tests'
   >('none');
   const [users, setUsers] = useState<PanelUserSummaryItem[]>([]);
   const [usersPage, setUsersPage] = useState(1);
@@ -467,6 +469,13 @@ export function AdminPanelGateView({
     setActiveSection('suspended');
   }, [resetUserDetailState]);
 
+  const handleOpenAiTests = useCallback(() => {
+    setModerationActionError(null);
+    setModerationActionNotice(null);
+    resetUserDetailState();
+    setActiveSection('ai_tests');
+  }, [resetUserDetailState]);
+
   const handleCloseSection = useCallback(() => {
     setActiveSection('none');
   }, []);
@@ -817,6 +826,20 @@ export function AdminPanelGateView({
                   <Ban className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span>Servicios suspendidos</span>
                 </button>
+
+                <button
+                  type="button"
+                  onClick={handleOpenAiTests}
+                  aria-pressed={activeSection === 'ai_tests'}
+                  className={`inline-flex items-center gap-2.5 h-10 px-4 rounded-full border text-[13.5px] font-medium transition-colors cursor-pointer ${
+                    activeSection === 'ai_tests'
+                      ? 'border-blue-200 bg-blue-50/70 text-blue-700'
+                      : 'border-slate-200 bg-white text-slate-800 hover:bg-slate-50 hover:border-slate-300'
+                  }`}
+                >
+                  <FlaskConical className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>Pruebas IA</span>
+                </button>
               </div>
             </aside>
 
@@ -905,6 +928,15 @@ export function AdminPanelGateView({
                   gateToken={gateToken}
                   vaultToken={vaultToken}
                   onSuspendedServicesChanged={onSuspendedServicesChanged}
+                  onSessionExpired={handlePausesSessionExpired}
+                  onBack={handleCloseSection}
+                />
+              )}
+
+              {activeSection === 'ai_tests' && gateToken && vaultToken && (
+                <AdminAiTestsPanel
+                  gateToken={gateToken}
+                  vaultToken={vaultToken}
                   onSessionExpired={handlePausesSessionExpired}
                   onBack={handleCloseSection}
                 />

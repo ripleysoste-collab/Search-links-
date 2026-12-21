@@ -1,8 +1,12 @@
 import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
 import {
-  getConfiguredVisionAgents,
+  ALL_VISION_AGENT_IDS,
+  buildOrderedVisionAgentList,
+  getPrimaryConfiguredVisionAgents,
+  getStandbyConfiguredVisionAgents,
   isVisionAgentConfigured,
   isVisionAgentCoolingDown,
+  PRIMARY_VISION_AGENT_IDS,
   recordVisionAgentSuccess,
   recordVisionAgentTransientError,
   type VisionAgentId,
@@ -10,13 +14,17 @@ import {
 import {
   callCloudflareVisionMapper,
   CloudflareVisionCallError,
+  resolveCloudflareVisionModel,
 } from './cloudflareVisionMapper.ts';
 import {
-  callGroqVisionMapper,
-  getGroqVisionApiKey,
-  GroqVisionCallError,
-  resolveGroqVisionModel,
-} from './groqVisionMapper.ts';
+  callOpenRouterCoherenceJson,
+  callOpenRouterVisionMapper,
+  isOpenRouterAgentId,
+  OPENROUTER_AGENT_LABELS,
+  OpenRouterVisionCallError,
+  resolveOpenRouterVisionModel,
+  type OpenRouterUsageMeta,
+} from './openRouterVisionMapper.ts';
 import { isValidMediaKey, readImageFromR2 } from './r2Storage.ts';
 
 export const GEMINI_MAPPER_MODEL = 'gemini-3.1-flash-lite';
@@ -538,24 +546,12 @@ function normalizeRawMappedPayload(
 }
 
 function buildAgentSequence(preferredAgent?: VisionAgentId): VisionAgentId[] {
-  const configured = getConfiguredVisionAgents();
-  if (!preferredAgent || !configured.includes(preferredAgent)) {
-    return [...configured].sort((a, b) => {
-      const aCool = isVisionAgentCoolingDown(a) ? 1 : 0;
-      const bCool = isVisionAgentCoolingDown(b) ? 1 : 0;
-      return aCool - bCool;
-    });
-  }
-
-  const rest = configured
-    .filter((a) => a !== preferredAgent)
-    .sort((a, b) => {
-      const aCool = isVisionAgentCoolingDown(a) ? 1 : 0;
-      const bCool = isVisionAgentCoolingDown(b) ? 1 : 0;
-      return aCool - bCool;
-    });
-
-  return [preferredAgent, ...rest];
+  return buildOrderedVisionAgentList({
+    primaryConfigured: getPrimaryConfiguredVisionAgents(),
+    standbyConfigured: getStandbyConfiguredVisionAgents(),
+    isCoolingDown: isVisionAgentCoolingDown,
+    preferredAgent,
+  });
 }
 
 async function mapSingleAttemptWithGeminiSdk(options: {
@@ -628,13 +624,14 @@ export async function mapStoredImageWithGemini(options: {
   maxAttempts?: number;
   serviceContextHint?: string;
 }): Promise<MappedImageMetadata> {
+  const primaryAgents = getPrimaryConfiguredVisionAgents();
+  const hasOpenRouter = primaryAgents.length > 0;
   const hasGemini = isVisionAgentConfigured('gemini');
-  const hasGroq = isVisionAgentConfigured('groq');
   const hasCloudflare = isVisionAgentConfigured('cloudflare');
 
-  if (!hasGemini && !hasGroq && !hasCloudflare) {
+  if (!hasOpenRouter && !hasGemini && !hasCloudflare) {
     throw new GeminiMapError(
-      'Falta GEMINI_API_KEY, GROQ_API_KEY o CLOUDFLARE_WORKERS_AI_API_TOKEN en el servidor (agrégalo en las variables de entorno).',
+      'Falta OPENROUTER_API_KEY, GEMINI_API_KEY o CLOUDFLARE_WORKERS_AI_API_TOKEN en el servidor (agrégalo en las variables de entorno).',
       'auth',
     );
   }
@@ -688,52 +685,57 @@ export async function mapStoredImageWithGemini(options: {
     const nextAgent = agentSequence[attempt % agentSequence.length];
     const switchingAgent = nextAgent !== agent;
 
-    if (agent === 'groq') {
+    if (isOpenRouterAgentId(agent)) {
       try {
-        const { payload, model } = await callGroqVisionMapper({
+        const { payload, model } = await callOpenRouterVisionMapper({
+          agentId: agent,
           imageBase64,
           mimeType: resolvedMimeType,
           systemInstruction: MAPPER_SYSTEM_INSTRUCTION,
           promptText: effectivePromptText,
         });
-        if (!attemptedAgents.includes(`groq:${model}`)) {
-          attemptedAgents.push(`groq:${model}`);
+        const tag = `${agent}:${model}`;
+        if (!attemptedAgents.includes(tag)) {
+          attemptedAgents.push(tag);
         }
         const normalized = normalizeRawMappedPayload(
           payload as RawMapperJson,
           options.imageUrl,
         );
-        recordVisionAgentSuccess('groq');
+        recordVisionAgentSuccess(agent);
         return normalized;
       } catch (err) {
         if (err instanceof GeminiMapError) {
           throw err;
         }
 
-        const groqErr =
-          err instanceof GroqVisionCallError
+        const orErr =
+          err instanceof OpenRouterVisionCallError
             ? err
-            : new GroqVisionCallError(
-                err instanceof Error ? err.message : 'Error en Groq Vision',
+            : new OpenRouterVisionCallError(
+                err instanceof Error ? err.message : 'Error en OpenRouter Vision',
                 'transient',
               );
 
-        if (!attemptedAgents.includes('groq')) {
-          attemptedAgents.push('groq');
+        if (!attemptedAgents.includes(agent)) {
+          attemptedAgents.push(agent);
         }
 
-        if (groqErr.kind === 'auth') {
+        if (orErr.kind === 'auth') {
           if ((hasGemini || hasCloudflare) && attempt < maxAttempts) {
-            recordVisionAgentTransientError('groq', 30_000);
+            const authCooldownMs = orErr.status === 402 ? 60_000 : 30_000;
+            for (const orId of PRIMARY_VISION_AGENT_IDS) {
+              recordVisionAgentTransientError(orId, authCooldownMs);
+            }
             continue;
           }
-          throw new GeminiMapError(groqErr.message, 'auth');
+          throw new GeminiMapError(orErr.message, 'auth');
         }
 
         if (attempt < maxAttempts) {
           recordVisionAgentTransientError(
-            'groq',
-            groqErr.retryAfterMs ?? (groqErr.kind === 'fatal' ? 12_000 : undefined),
+            agent,
+            orErr.retryAfterMs ?? (orErr.kind === 'fatal' ? 12_000 : undefined),
           );
           const delayMs = switchingAgent ? 250 : attempt === 1 ? 900 : 2_000;
           await new Promise((resolve) =>
@@ -742,15 +744,15 @@ export async function mapStoredImageWithGemini(options: {
           continue;
         }
 
-        if (groqErr.kind === 'transient') {
-          recordVisionAgentTransientError('groq', groqErr.retryAfterMs);
+        if (orErr.kind === 'transient') {
+          recordVisionAgentTransientError(agent, orErr.retryAfterMs);
           throw new GeminiMapError(
-            `${groqErr.message} (${attemptedAgents.join(' -> ')})`,
+            `${orErr.message} (${attemptedAgents.join(' -> ')})`,
             'transient',
           );
         }
 
-        throw new GeminiMapError(groqErr.message, 'fatal');
+        throw new GeminiMapError(orErr.message, 'fatal');
       }
     }
 
@@ -789,7 +791,7 @@ export async function mapStoredImageWithGemini(options: {
         }
 
         if (cfErr.kind === 'auth') {
-          if ((hasGemini || hasGroq) && attempt < maxAttempts) {
+          if ((hasOpenRouter || hasGemini) && attempt < maxAttempts) {
             recordVisionAgentTransientError('cloudflare', 30_000);
             continue;
           }
@@ -820,7 +822,7 @@ export async function mapStoredImageWithGemini(options: {
       }
     }
 
-    // Gemini Agent ('gemini-3.1-flash-lite' or explicit GEMINI_MODEL)
+    // Gemini Standby Agent ('gemini-3.1-flash-lite' or explicit GEMINI_MODEL)
     const geminiApiKey = getGeminiApiKey();
     const geminiModel = geminiModels[geminiModelIdx % geminiModels.length];
     geminiModelIdx += 1;
@@ -849,7 +851,7 @@ export async function mapStoredImageWithGemini(options: {
         err instanceof Error ? err.message : 'Error al consultar Gemini';
 
       if (isAuthErrorMessage(message)) {
-        if ((hasGroq || hasCloudflare) && attempt < maxAttempts) {
+        if ((hasOpenRouter || hasCloudflare) && attempt < maxAttempts) {
           recordVisionAgentTransientError('gemini', 30_000);
           continue;
         }
@@ -1252,8 +1254,58 @@ export async function evaluateCatalogCoherenceWithAgents(options: {
   const validIds = new Set(options.batchItems.map((i) => i.clientItemId));
   const promptText = buildCoherencePrompt(options);
   const coherenceTimeoutMs = options.batchItems.length > 30 ? 35_000 : 22_000;
+  const coherenceOpenRouterSchema = {
+    type: 'object',
+    properties: {
+      whole_batch_irrelevant: { type: 'boolean' },
+      rejected_ids: { type: 'array', items: { type: 'string' } },
+      reason: { type: 'string' },
+      normalized_items: {
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: {
+            id: { type: 'string' },
+            categoria: { type: 'string' },
+            subcategoria: { type: 'string' },
+          },
+          required: ['id', 'categoria', 'subcategoria'],
+          additionalProperties: false,
+        },
+      },
+    },
+    required: [
+      'whole_batch_irrelevant',
+      'rejected_ids',
+      'reason',
+      'normalized_items',
+    ],
+    additionalProperties: false,
+  };
 
-  // Primary: Chief Gemini agent
+  // Primary: OpenRouter multi-agent pool
+  const openRouterPrimaries = getPrimaryConfiguredVisionAgents();
+  for (const agentId of openRouterPrimaries) {
+    if (isVisionAgentCoolingDown(agentId)) continue;
+    const parsed = await callOpenRouterCoherenceJson({
+      agentId,
+      systemInstruction: COHERENCE_SYSTEM_INSTRUCTION,
+      promptText,
+      maxTokens: Math.min(4096, Math.max(700, options.batchItems.length * 48)),
+      timeoutMs: coherenceTimeoutMs,
+      schema: coherenceOpenRouterSchema,
+    });
+    if (parsed) {
+      return normalizeCoherenceResult(
+        parsed,
+        validIds,
+        options.batchItems,
+        options.existingItems,
+      );
+    }
+  }
+
+  // Standby insurgent fallback: Gemini agent
   const geminiApiKey = getGeminiApiKey();
   if (geminiApiKey && !isVisionAgentCoolingDown('gemini')) {
     try {
@@ -1285,87 +1337,6 @@ export async function evaluateCatalogCoherenceWithAgents(options: {
         options.existingItems,
       );
     } catch {
-      // Fall through cleanly to Groq text fallback or deterministic fallback
-    }
-  }
-
-  // Secondary fallback: Groq agent
-  const groqApiKey = getGroqVisionApiKey();
-  if (groqApiKey && !isVisionAgentCoolingDown('groq')) {
-    try {
-      const model = resolveGroqVisionModel();
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), coherenceTimeoutMs);
-      try {
-        const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-          method: 'POST',
-          signal: controller.signal,
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${groqApiKey}`,
-          },
-          body: JSON.stringify({
-            model,
-            temperature: 0.1,
-            max_completion_tokens: Math.min(4096, Math.max(600, options.batchItems.length * 48)),
-            messages: [
-              { role: 'system', content: COHERENCE_SYSTEM_INSTRUCTION },
-              { role: 'user', content: promptText },
-            ],
-            response_format: {
-              type: 'json_schema',
-              json_schema: {
-                name: 'catalog_coherence_review',
-                strict: true,
-                schema: {
-                  type: 'object',
-                  properties: {
-                    whole_batch_irrelevant: { type: 'boolean' },
-                    rejected_ids: { type: 'array', items: { type: 'string' } },
-                    reason: { type: 'string' },
-                    normalized_items: {
-                      type: 'array',
-                      items: {
-                        type: 'object',
-                        properties: {
-                          id: { type: 'string' },
-                          categoria: { type: 'string' },
-                          subcategoria: { type: 'string' },
-                        },
-                        required: ['id', 'categoria', 'subcategoria'],
-                        additionalProperties: false,
-                      },
-                    },
-                  },
-                  required: [
-                    'whole_batch_irrelevant',
-                    'rejected_ids',
-                    'reason',
-                    'normalized_items',
-                  ],
-                  additionalProperties: false,
-                },
-              },
-            },
-          }),
-        });
-        if (res.ok) {
-          const data = (await res.json()) as {
-            choices?: Array<{ message?: { content?: string | null } }>;
-          };
-          const content = data.choices?.[0]?.message?.content?.trim() || '{}';
-          const parsed = JSON.parse(content) as Record<string, unknown>;
-          return normalizeCoherenceResult(
-            parsed,
-            validIds,
-            options.batchItems,
-            options.existingItems,
-          );
-        }
-      } finally {
-        clearTimeout(timeoutId);
-      }
-    } catch {
       // Deterministic fallback below
     }
   }
@@ -1396,4 +1367,332 @@ export async function evaluateCatalogCoherenceWithAgents(options: {
     rejectedClientItemIds: [],
     normalizedTaxonomyByClientId: deterministicNormalized,
   };
+}
+
+export interface AdminVisionAgentInfo {
+  id: VisionAgentId;
+  label: string;
+  providerLabel: string;
+  role: 'primary' | 'standby';
+  model: string;
+  configured: boolean;
+}
+
+export interface AdminVisionTestResult {
+  ok: boolean;
+  agentId: VisionAgentId;
+  role: 'primary' | 'standby';
+  model: string;
+  provider?: string;
+  durationMs: number;
+  usage?: OpenRouterUsageMeta;
+  rawJson?: unknown;
+  rawText?: string;
+  error?: string;
+  status?: number;
+}
+
+function getAdminAgentRole(agentId: VisionAgentId): 'primary' | 'standby' {
+  return (PRIMARY_VISION_AGENT_IDS as readonly string[]).includes(agentId)
+    ? 'primary'
+    : 'standby';
+}
+
+function getAdminAgentModel(agentId: VisionAgentId): string {
+  if (isOpenRouterAgentId(agentId)) {
+    return resolveOpenRouterVisionModel(agentId);
+  }
+  if (agentId === 'gemini') {
+    return resolveCandidateModels()[0] || GEMINI_MAPPER_MODEL;
+  }
+  return resolveCloudflareVisionModel();
+}
+
+export function isValidVisionAgentId(value: string): value is VisionAgentId {
+  return (ALL_VISION_AGENT_IDS as readonly string[]).includes(value);
+}
+
+export function listVisionAgentsForAdminTest(): AdminVisionAgentInfo[] {
+  return ALL_VISION_AGENT_IDS.map((id) => {
+    const role = getAdminAgentRole(id);
+    if (isOpenRouterAgentId(id)) {
+      return {
+        id,
+        label: OPENROUTER_AGENT_LABELS[id],
+        providerLabel: 'OpenRouter',
+        role,
+        model: resolveOpenRouterVisionModel(id),
+        configured: isVisionAgentConfigured(id),
+      };
+    }
+    if (id === 'gemini') {
+      return {
+        id,
+        label: 'Google Gemini (respaldo)',
+        providerLabel: 'Google',
+        role,
+        model: resolveCandidateModels()[0] || GEMINI_MAPPER_MODEL,
+        configured: isVisionAgentConfigured('gemini'),
+      };
+    }
+    return {
+      id,
+      label: 'Cloudflare Workers AI (respaldo)',
+      providerLabel: 'Cloudflare',
+      role,
+      model: resolveCloudflareVisionModel(),
+      configured: isVisionAgentConfigured('cloudflare'),
+    };
+  });
+}
+
+/**
+ * Runs a single explicitly chosen vision agent directly for admin diagnostics.
+ * Intentionally performs NO fallback to other agents and NO moderation rejection.
+ */
+export async function runSingleVisionAgentTest(input: {
+  agentId: VisionAgentId;
+  dataBase64: string;
+  mimeType: string;
+}): Promise<AdminVisionTestResult> {
+  const startedAt = Date.now();
+  const role = getAdminAgentRole(input.agentId);
+  const configuredModel = getAdminAgentModel(input.agentId);
+
+  if (isOpenRouterAgentId(input.agentId)) {
+    try {
+      const result = await callOpenRouterVisionMapper({
+        agentId: input.agentId,
+        imageBase64: input.dataBase64,
+        mimeType: input.mimeType,
+        systemInstruction: MAPPER_SYSTEM_INSTRUCTION,
+        promptText: MAPPER_PROMPT_TEXT,
+      });
+      return {
+        ok: true,
+        agentId: input.agentId,
+        role,
+        model: result.model,
+        provider: result.provider,
+        durationMs: Date.now() - startedAt,
+        usage: result.usage,
+        rawJson: result.payload,
+        rawText: result.rawText,
+      };
+    } catch (err) {
+      const durationMs = Date.now() - startedAt;
+      if (err instanceof OpenRouterVisionCallError) {
+        return {
+          ok: false,
+          agentId: input.agentId,
+          role,
+          model: configuredModel,
+          durationMs,
+          status: err.status,
+          rawText: err.rawError,
+          error: err.message,
+        };
+      }
+      return {
+        ok: false,
+        agentId: input.agentId,
+        role,
+        model: configuredModel,
+        durationMs,
+        status: 500,
+        error: err instanceof Error ? err.message : 'Error al probar OpenRouter.',
+      };
+    }
+  }
+
+  if (input.agentId === 'cloudflare') {
+    try {
+      const result = await callCloudflareVisionMapper({
+        imageBase64: input.dataBase64,
+        mimeType: input.mimeType,
+        systemInstruction: MAPPER_SYSTEM_INSTRUCTION,
+        promptText: MAPPER_PROMPT_TEXT,
+      });
+      return {
+        ok: true,
+        agentId: 'cloudflare',
+        role,
+        model: result.model,
+        provider: 'Cloudflare',
+        durationMs: Date.now() - startedAt,
+        rawJson: result.payload,
+        rawText: JSON.stringify(result.payload, null, 2),
+      };
+    } catch (err) {
+      const durationMs = Date.now() - startedAt;
+      if (err instanceof CloudflareVisionCallError) {
+        return {
+          ok: false,
+          agentId: 'cloudflare',
+          role,
+          model: configuredModel,
+          provider: 'Cloudflare',
+          durationMs,
+          status: err.status,
+          error: err.message,
+        };
+      }
+      return {
+        ok: false,
+        agentId: 'cloudflare',
+        role,
+        model: configuredModel,
+        provider: 'Cloudflare',
+        durationMs,
+        status: 500,
+        error:
+          err instanceof Error
+            ? err.message
+            : 'Error al probar Cloudflare Workers AI.',
+      };
+    }
+  }
+
+  // Gemini standby direct test (no moderation throw)
+  const apiKey = getGeminiApiKey();
+  if (!apiKey) {
+    return {
+      ok: false,
+      agentId: 'gemini',
+      role,
+      model: configuredModel,
+      provider: 'Google',
+      durationMs: Date.now() - startedAt,
+      status: 401,
+      error: 'Falta GEMINI_API_KEY en el servidor.',
+    };
+  }
+
+  try {
+    const ai = getGeminiClient(apiKey);
+    const thinkingConfig = getThinkingConfigForModel(configuredModel);
+    const response = await withTimeout(
+      ai.models.generateContent({
+        model: configuredModel,
+        contents: {
+          parts: [
+            {
+              inlineData: {
+                mimeType: input.mimeType,
+                data: input.dataBase64,
+              },
+            },
+            { text: MAPPER_PROMPT_TEXT },
+          ],
+        },
+        config: {
+          systemInstruction: MAPPER_SYSTEM_INSTRUCTION,
+          ...(thinkingConfig ? { thinkingConfig } : {}),
+          responseMimeType: 'application/json',
+          responseSchema: MAPPER_RESPONSE_SCHEMA,
+        },
+      }),
+      GEMINI_REQUEST_TIMEOUT_MS,
+      configuredModel,
+    );
+
+    const candidate = response.candidates?.[0];
+    const finishReason = String(candidate?.finishReason || '').toUpperCase();
+    const blockReason = String(
+      response.promptFeedback?.blockReason || '',
+    ).toUpperCase();
+    const usageMeta = response.usageMetadata;
+    const usage: OpenRouterUsageMeta | undefined = usageMeta
+      ? {
+          promptTokens:
+            typeof usageMeta.promptTokenCount === 'number'
+              ? usageMeta.promptTokenCount
+              : undefined,
+          completionTokens:
+            typeof usageMeta.candidatesTokenCount === 'number'
+              ? usageMeta.candidatesTokenCount
+              : undefined,
+          totalTokens:
+            typeof usageMeta.totalTokenCount === 'number'
+              ? usageMeta.totalTokenCount
+              : undefined,
+        }
+      : undefined;
+
+    if (
+      SAFETY_BLOCK_REASONS.has(finishReason) ||
+      SAFETY_BLOCK_REASONS.has(blockReason)
+    ) {
+      const blockedPayload = {
+        blocked_by_provider_safety: true,
+        finishReason: finishReason || null,
+        blockReason: blockReason || null,
+      };
+      return {
+        ok: true,
+        agentId: 'gemini',
+        role,
+        model: configuredModel,
+        provider: 'Google',
+        durationMs: Date.now() - startedAt,
+        usage,
+        rawJson: blockedPayload,
+        rawText: JSON.stringify(blockedPayload, null, 2),
+      };
+    }
+
+    const rawText = (response.text ?? '').trim();
+    if (!rawText) {
+      return {
+        ok: false,
+        agentId: 'gemini',
+        role,
+        model: configuredModel,
+        provider: 'Google',
+        durationMs: Date.now() - startedAt,
+        status: 502,
+        error: 'Gemini devolvió una respuesta vacía.',
+      };
+    }
+
+    let parsed: unknown = null;
+    try {
+      parsed = JSON.parse(rawText);
+    } catch {
+      return {
+        ok: false,
+        agentId: 'gemini',
+        role,
+        model: configuredModel,
+        provider: 'Google',
+        durationMs: Date.now() - startedAt,
+        status: 502,
+        rawText,
+        error: 'Gemini no devolvió un JSON válido.',
+      };
+    }
+
+    return {
+      ok: true,
+      agentId: 'gemini',
+      role,
+      model: configuredModel,
+      provider: 'Google',
+      durationMs: Date.now() - startedAt,
+      usage,
+      rawJson: parsed,
+      rawText,
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      agentId: 'gemini',
+      role,
+      model: configuredModel,
+      provider: 'Google',
+      durationMs: Date.now() - startedAt,
+      status: 502,
+      error: err instanceof Error ? err.message : 'Error al probar Gemini.',
+    };
+  }
 }

@@ -163,6 +163,7 @@ import {
 import {
   addPanelSuspendedService,
   applyPanelModerationAction,
+  getPanelAiTestModels,
   getPanelCorporatePauses,
   getPanelGateStatus,
   getPanelSuspendedServices,
@@ -171,6 +172,7 @@ import {
   listPanelUsers,
   lockPanelGateSession,
   removePanelSuspendedService,
+  runPanelAiVisionTest,
   savePanelCorporatePauses,
   unlockPanelGate,
   unlockPanelVault,
@@ -489,6 +491,7 @@ async function startServer() {
       req.path === '/api/creem/webhook' ||
       req.path === '/creem/webhook' ||
       req.path === '/api/webhooks/resend' ||
+      req.path === '/api/account/panel-gate/ai-test' ||
       req.path.startsWith('/api/v1/')
     ) {
       return next();
@@ -2775,6 +2778,33 @@ async function startServer() {
     });
     return res.status(result.ok ? 200 : result.status).json(result);
   });
+
+  app.get('/api/account/panel-gate/ai-models', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    const result = await getPanelAiTestModels({ headers: req.headers });
+    return res.status(result.ok ? 200 : result.status).json(result);
+  });
+
+  app.post(
+    '/api/account/panel-gate/ai-test',
+    express.json({ type: 'application/json', limit: '12mb' }),
+    async (req, res) => {
+      res.setHeader('Cache-Control', 'no-store');
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      const body =
+        req.body && typeof req.body === 'object' && !Array.isArray(req.body)
+          ? (req.body as Record<string, unknown>)
+          : {};
+      const result = await runPanelAiVisionTest({
+        headers: req.headers,
+        agentId: body.agentId,
+        dataBase64: body.dataBase64,
+        mimeType: body.mimeType,
+      });
+      return res.status(result.ok ? 200 : result.status).json(result);
+    },
+  );
 
   app.post(
     '/api/webhooks/resend',

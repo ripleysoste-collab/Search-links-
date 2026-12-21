@@ -1262,6 +1262,262 @@ export async function removePanelSuspendedServiceRequest(input: {
   }
 }
 
+export type PanelVisionAgentId =
+  | 'openrouter_1'
+  | 'openrouter_2'
+  | 'openrouter_3'
+  | 'gemini'
+  | 'cloudflare';
+
+export interface PanelAiTestModelItem {
+  id: PanelVisionAgentId;
+  label: string;
+  providerLabel: string;
+  role: 'primary' | 'standby';
+  model: string;
+  configured: boolean;
+}
+
+export interface PanelAiTestUsage {
+  promptTokens?: number;
+  completionTokens?: number;
+  totalTokens?: number;
+  costUsd?: number;
+}
+
+export interface PanelAiTestOutput {
+  ok: boolean;
+  agentId: PanelVisionAgentId;
+  role: 'primary' | 'standby';
+  model: string;
+  provider?: string;
+  durationMs: number;
+  usage?: PanelAiTestUsage;
+  rawJson?: unknown;
+  rawText?: string;
+  error?: string;
+  status?: number;
+}
+
+export type PanelAiModelsReadResult =
+  | { ok: true; models: PanelAiTestModelItem[] }
+  | { ok: false; status: number; code?: string; error: string };
+
+export type PanelAiTestRunResult =
+  | { ok: true; result: PanelAiTestOutput }
+  | { ok: false; status: number; code?: string; error: string };
+
+const VALID_AI_AGENT_IDS = new Set<PanelVisionAgentId>([
+  'openrouter_1',
+  'openrouter_2',
+  'openrouter_3',
+  'gemini',
+  'cloudflare',
+]);
+
+export async function fetchPanelAiModelsRequest(input: {
+  gateToken: string;
+  vaultToken: string;
+}): Promise<PanelAiModelsReadResult> {
+  const token = await getAccessToken();
+  if (!token || !input.gateToken) {
+    return {
+      ok: false,
+      status: 401,
+      code: 'GATE_EXPIRED',
+      error: 'Sesión expirada.',
+    };
+  }
+  if (!input.vaultToken) {
+    return {
+      ok: false,
+      status: 401,
+      code: 'VAULT_EXPIRED',
+      error: 'La verificación de 15 dígitos expiró.',
+    };
+  }
+
+  try {
+    const res = await fetch(
+      resolveApiUrl('/api/account/panel-gate/ai-models'),
+      {
+        method: 'GET',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'X-Panel-Gate-Token': input.gateToken,
+          'X-Panel-Vault-Token': input.vaultToken,
+          Accept: 'application/json',
+        },
+        cache: 'no-store',
+      },
+    );
+
+    const json = (await res.json().catch(() => null)) as Record<
+      string,
+      unknown
+    > | null;
+
+    if (!res.ok || !json || json.ok !== true) {
+      return {
+        ok: false,
+        status: res.status,
+        code: typeof json?.code === 'string' ? json.code : undefined,
+        error:
+          typeof json?.error === 'string' && json.error.trim()
+            ? json.error.trim()
+            : 'No pudimos cargar la lista de modelos de IA.',
+      };
+    }
+
+    const rawModels = Array.isArray(json.models) ? json.models : [];
+    const models: PanelAiTestModelItem[] = rawModels
+      .map((entry): PanelAiTestModelItem | null => {
+        if (!entry || typeof entry !== 'object') return null;
+        const obj = entry as Record<string, unknown>;
+        const id = typeof obj.id === 'string' ? obj.id : '';
+        if (!VALID_AI_AGENT_IDS.has(id as PanelVisionAgentId)) return null;
+        const role = obj.role === 'standby' ? 'standby' : 'primary';
+        return {
+          id: id as PanelVisionAgentId,
+          label: typeof obj.label === 'string' ? obj.label : id,
+          providerLabel:
+            typeof obj.providerLabel === 'string' ? obj.providerLabel : '',
+          role,
+          model: typeof obj.model === 'string' ? obj.model : '',
+          configured: obj.configured === true,
+        };
+      })
+      .filter((item): item is PanelAiTestModelItem => item !== null);
+
+    return { ok: true, models };
+  } catch {
+    return {
+      ok: false,
+      status: 0,
+      error: 'No pudimos conectar con el servidor.',
+    };
+  }
+}
+
+export async function runPanelAiVisionTestRequest(input: {
+  gateToken: string;
+  vaultToken: string;
+  agentId: PanelVisionAgentId;
+  dataBase64: string;
+  mimeType: string;
+}): Promise<PanelAiTestRunResult> {
+  const token = await getAccessToken();
+  if (!token || !input.gateToken) {
+    return {
+      ok: false,
+      status: 401,
+      code: 'GATE_EXPIRED',
+      error: 'Sesión expirada.',
+    };
+  }
+  if (!input.vaultToken) {
+    return {
+      ok: false,
+      status: 401,
+      code: 'VAULT_EXPIRED',
+      error: 'La verificación de 15 dígitos expiró.',
+    };
+  }
+
+  try {
+    const res = await fetch(
+      resolveApiUrl('/api/account/panel-gate/ai-test'),
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'X-Panel-Gate-Token': input.gateToken,
+          'X-Panel-Vault-Token': input.vaultToken,
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
+        body: JSON.stringify({
+          agentId: input.agentId,
+          dataBase64: input.dataBase64,
+          mimeType: input.mimeType,
+        }),
+        cache: 'no-store',
+      },
+    );
+
+    const json = (await res.json().catch(() => null)) as Record<
+      string,
+      unknown
+    > | null;
+
+    if (!res.ok || !json || json.ok !== true || !json.result) {
+      return {
+        ok: false,
+        status: res.status,
+        code: typeof json?.code === 'string' ? json.code : undefined,
+        error:
+          typeof json?.error === 'string' && json.error.trim()
+            ? json.error.trim()
+            : 'No pudimos ejecutar la prueba de IA.',
+      };
+    }
+
+    const r = json.result as Record<string, unknown>;
+    const rawId = typeof r.agentId === 'string' ? r.agentId : input.agentId;
+    const agentId: PanelVisionAgentId = VALID_AI_AGENT_IDS.has(
+      rawId as PanelVisionAgentId,
+    )
+      ? (rawId as PanelVisionAgentId)
+      : input.agentId;
+
+    const usageObj =
+      r.usage && typeof r.usage === 'object'
+        ? (r.usage as Record<string, unknown>)
+        : null;
+    const usage: PanelAiTestUsage | undefined = usageObj
+      ? {
+          promptTokens:
+            typeof usageObj.promptTokens === 'number'
+              ? usageObj.promptTokens
+              : undefined,
+          completionTokens:
+            typeof usageObj.completionTokens === 'number'
+              ? usageObj.completionTokens
+              : undefined,
+          totalTokens:
+            typeof usageObj.totalTokens === 'number'
+              ? usageObj.totalTokens
+              : undefined,
+          costUsd:
+            typeof usageObj.costUsd === 'number' ? usageObj.costUsd : undefined,
+        }
+      : undefined;
+
+    return {
+      ok: true,
+      result: {
+        ok: r.ok === true,
+        agentId,
+        role: r.role === 'standby' ? 'standby' : 'primary',
+        model: typeof r.model === 'string' ? r.model : '',
+        provider: typeof r.provider === 'string' ? r.provider : undefined,
+        durationMs: typeof r.durationMs === 'number' ? r.durationMs : 0,
+        usage,
+        rawJson: r.rawJson,
+        rawText: typeof r.rawText === 'string' ? r.rawText : undefined,
+        error: typeof r.error === 'string' ? r.error : undefined,
+        status: typeof r.status === 'number' ? r.status : undefined,
+      },
+    };
+  } catch {
+    return {
+      ok: false,
+      status: 0,
+      error: 'No pudimos conectar con el servidor.',
+    };
+  }
+}
+
 const RECOVERY_TOKEN_STORAGE_KEY = 'botvex_admin_recovery_token_v1';
 
 export function readStoredPanelRecoveryToken(): string {
