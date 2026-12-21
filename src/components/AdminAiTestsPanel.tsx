@@ -299,7 +299,7 @@ export function AdminAiTestsPanel({
           <div
             role="radiogroup"
             aria-label="Seleccionar modelo de IA"
-            className="flex flex-col gap-2 max-w-[440px]"
+            className="flex flex-col gap-2 max-w-[380px]"
           >
             {primaryModels.map((item) => {
               const selected = item.id === selectedAgentId;
@@ -316,14 +316,9 @@ export function AdminAiTestsPanel({
                       : 'border-slate-200 bg-white text-slate-800 hover:border-slate-300 hover:bg-slate-50/60'
                   }`}
                 >
-                  <div className="min-w-0 flex-1">
-                    <div className="text-[13.5px] font-medium leading-tight truncate">
-                      {item.label}
-                    </div>
-                    <div className="text-[11.5px] text-slate-500 font-mono truncate mt-0.5">
-                      {item.model}
-                    </div>
-                  </div>
+                  <span className="text-[13.5px] font-medium leading-tight truncate min-w-0">
+                    {item.label}
+                  </span>
                   <div className="flex items-center gap-2 shrink-0">
                     {!item.configured && (
                       <span className="text-[11px] font-medium text-amber-700">
@@ -370,14 +365,9 @@ export function AdminAiTestsPanel({
                       : 'border-slate-200 bg-white text-slate-800 hover:border-slate-300 hover:bg-slate-50/60'
                   }`}
                 >
-                  <div className="min-w-0 flex-1">
-                    <div className="text-[13.5px] font-medium leading-tight truncate">
-                      {item.label}
-                    </div>
-                    <div className="text-[11.5px] text-slate-500 font-mono truncate mt-0.5">
-                      {item.model}
-                    </div>
-                  </div>
+                  <span className="text-[13.5px] font-medium leading-tight truncate min-w-0">
+                    {item.label}
+                  </span>
                   <div className="flex items-center gap-2 shrink-0">
                     {!item.configured && (
                       <span className="text-[11px] font-medium text-amber-700">
@@ -438,24 +428,19 @@ export function AdminAiTestsPanel({
             )}
           </button>
 
-          {selectedModel && !testing && (
-            <div className="text-[12px] text-slate-500 min-w-0">
-              <div className="font-medium text-slate-800 truncate">
-                {selectedModel.label}
-              </div>
-              <button
-                type="button"
-                onClick={handlePickImage}
-                className="mt-1 text-blue-600 hover:text-blue-700 font-medium cursor-pointer"
-              >
-                {previewUrl ? 'Probar otra imagen' : 'Elegir archivo'}
-              </button>
-            </div>
+          {previewUrl && !testing && (
+            <button
+              type="button"
+              onClick={handlePickImage}
+              className="text-[12.5px] text-blue-600 hover:text-blue-700 font-medium cursor-pointer"
+            >
+              Probar otra imagen
+            </button>
           )}
 
           {testing && (
             <span className="text-[12.5px] text-slate-500">
-              Probando {selectedModel?.label || selectedAgentId}…
+              Probando…
             </span>
           )}
         </div>

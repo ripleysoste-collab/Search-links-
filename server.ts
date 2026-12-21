@@ -186,6 +186,7 @@ import {
 } from './lib/corporatePauses.ts';
 import { getSuspendedServices } from './lib/suspendedServices.ts';
 import { verifyAndParseResendWebhook } from './lib/resendEmail.ts';
+import { triggerWelcomeEmailForNewUser } from './lib/welcomeEmail.ts';
 import {
   buildClearTurnstileCookieHeader,
   buildUserTurnstileCookieHeader,
@@ -2848,6 +2849,22 @@ async function startServer() {
       email: authUser.email,
     });
     return res.status(200).json({ ok: true, moderation });
+  });
+
+  app.post('/api/account/welcome-email', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    const authUser = await verifySupabaseBearerUser(req.headers);
+    if (!authUser) {
+      return res
+        .status(401)
+        .json({ ok: false, error: 'Inicia sesión para continuar.' });
+    }
+    const outcome = await triggerWelcomeEmailForNewUser({
+      userId: authUser.userId,
+      fallbackEmail: authUser.email,
+    });
+    return res.status(200).json(outcome);
   });
 
   app.options('/api/v1/sync/pull', (_req, res) => {

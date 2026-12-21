@@ -401,6 +401,251 @@ export async function sendModerationNoticeEmail(
   }
 }
 
+export const DEFAULT_BRAND_BASE_URL = 'https://www.botvexapi.com';
+export const WELCOME_EMAIL_MAX_ACCOUNT_AGE_MS = 24 * 60 * 60 * 1000;
+const WELCOME_EMAIL_MAX_FUTURE_SKEW_MS = 5 * 60 * 1000;
+
+export function resolveSafeBrandBaseUrl(
+  env: NodeJS.ProcessEnv = process.env,
+): string {
+  const candidates = [
+    cleanEnv(env.APP_URL),
+    cleanEnv(env.RENDER_EXTERNAL_URL),
+    DEFAULT_BRAND_BASE_URL,
+  ];
+  for (const raw of candidates) {
+    if (!raw) continue;
+    try {
+      const parsed = new URL(raw);
+      if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+        return parsed.origin;
+      }
+    } catch {
+      // try next candidate
+    }
+  }
+  return DEFAULT_BRAND_BASE_URL;
+}
+
+export function isEligibleForWelcomeEmail(
+  createdAtIso: string | null | undefined,
+  nowMs: number = Date.now(),
+): boolean {
+  if (!createdAtIso || typeof createdAtIso !== 'string') return false;
+  const createdMs = Date.parse(createdAtIso);
+  if (!Number.isFinite(createdMs)) return false;
+  const ageMs = nowMs - createdMs;
+  return (
+    ageMs >= -WELCOME_EMAIL_MAX_FUTURE_SKEW_MS &&
+    ageMs <= WELCOME_EMAIL_MAX_ACCOUNT_AGE_MS
+  );
+}
+
+export interface BuildWelcomeEmailInput {
+  toEmail: string;
+  displayName?: string | null;
+  baseUrl?: string;
+}
+
+export function buildWelcomeEmail(input: BuildWelcomeEmailInput): {
+  subject: string;
+  html: string;
+  text: string;
+} {
+  const rawBase = (input.baseUrl || DEFAULT_BRAND_BASE_URL).trim();
+  let safeOrigin = DEFAULT_BRAND_BASE_URL;
+  try {
+    const parsed = new URL(rawBase);
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+      safeOrigin = parsed.origin;
+    }
+  } catch {
+    safeOrigin = DEFAULT_BRAND_BASE_URL;
+  }
+
+  const trimmedName =
+    typeof input.displayName === 'string'
+      ? input.displayName.replace(/[\r\n\t]+/g, ' ').trim().slice(0, 60)
+      : '';
+  const greetingName = trimmedName ? trimmedName.split(/\s+/)[0] : '';
+  const greetingLine = greetingName ? `Hi ${greetingName},` : 'Hello,';
+  const safeGreetingLine = escapeHtml(greetingLine);
+  const safeEmail = escapeHtml(input.toEmail);
+
+  const links = {
+    home: safeOrigin,
+    contentPolicy: `${safeOrigin}/politicas-de-contenido`,
+    privacyPolicy: `${safeOrigin}/politicas-de-privacidad`,
+    terms: `${safeOrigin}/terminos-y-condiciones`,
+    cookiePolicy: `${safeOrigin}/politicas-de-cookies`,
+    refundPolicy: `${safeOrigin}/politicas-de-reembolso`,
+  };
+
+  const subject = 'Welcome to the Search Link family!';
+
+  const text = [
+    'Search Link Corp — BotVex API',
+    '',
+    'WELCOME TO THE SEARCH LINK FAMILY!',
+    '',
+    greetingLine,
+    '',
+    `Congratulations and welcome to Search Link! Your account (${input.toEmail}) is now active, and we are genuinely excited to have you with us.`,
+    '',
+    'WHAT YOU CAN DO',
+    '- Turn product links or uploaded images into structured, searchable catalogs.',
+    '- Organize products cleanly by category and subcategory for your store or application.',
+    '- Access your catalog data through fast, reliable BotVex API endpoints and monitor usage from your workspace.',
+    '',
+    'PLEASE KEEP IN MIND (WHAT NOT TO DO)',
+    '- Do not upload explicit, sexually suggestive, violent, hateful, dangerous, or illegal content.',
+    '- Do not submit blank/solid images, isolated numbers, memes, chat screenshots, or content unrelated to real products or services.',
+    '- Do not upload materials you do not have permission to use, abuse platform rate limits, or attempt to bypass security controls.',
+    '',
+    'Keeping your catalogs clean and compliant helps protect everyone on the platform and ensures the best performance for your projects.',
+    '',
+    `Open Search Link: ${links.home}`,
+    '',
+    'POLICIES & DOCUMENTATION',
+    `Content Policy: ${links.contentPolicy}`,
+    `Terms & Conditions: ${links.terms}`,
+    `Privacy Policy: ${links.privacyPolicy}`,
+    `Cookie Policy: ${links.cookiePolicy}`,
+    `Refund Policy: ${links.refundPolicy}`,
+    '',
+    'Warm regards,',
+    'The Search Link Family',
+  ].join('\n');
+
+  const innerHtml = `
+    <h1 style="margin:0 0 16px 0;font-size:22px;line-height:1.3;font-weight:700;letter-spacing:-0.02em;color:#020617;text-align:center;">
+      Welcome to the Search Link family!
+    </h1>
+    <p style="margin:0 0 14px 0;font-size:14.5px;line-height:1.65;color:#334155;">
+      ${safeGreetingLine}
+    </p>
+    <p style="margin:0 0 18px 0;font-size:14.5px;line-height:1.65;color:#334155;">
+      Congratulations on joining <strong style="color:#0f172a;">Search Link</strong>! Your account (<strong style="color:#0f172a;">${safeEmail}</strong>) is ready, and we are thrilled to welcome you to the family. Here is a quick overview to help you get started right away.
+    </p>
+
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:18px 0;background-color:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;">
+      <tr>
+        <td style="padding:18px 20px;">
+          <p style="margin:0 0 10px 0;font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:#2563eb;">
+            What you can do
+          </p>
+          <ul style="margin:0;padding-left:18px;font-size:13.5px;line-height:1.65;color:#334155;">
+            <li style="margin-bottom:6px;">Turn product links or uploaded images into structured, searchable catalogs.</li>
+            <li style="margin-bottom:6px;">Organize items automatically with clear names, descriptions, categories, and subcategories.</li>
+            <li style="margin:0;">Connect your catalog to your apps or storefront using fast BotVex API endpoints and manage your services from one workspace.</li>
+          </ul>
+        </td>
+      </tr>
+    </table>
+
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:16px 0;background-color:#ffffff;border:1px solid #e2e8f0;border-radius:12px;">
+      <tr>
+        <td style="padding:18px 20px;">
+          <p style="margin:0 0 10px 0;font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:#64748b;">
+            Friendly guidelines &middot; what not to do
+          </p>
+          <ul style="margin:0;padding-left:18px;font-size:13.5px;line-height:1.65;color:#475569;">
+            <li style="margin-bottom:6px;">Do not upload explicit, violent, hateful, dangerous, or illegal content.</li>
+            <li style="margin-bottom:6px;">Avoid blank or solid-color images, pure numbers, memes, chat screenshots, or anything unrelated to real commercial products or services.</li>
+            <li style="margin:0;">Do not upload assets you do not have permission to use, spam endpoints, or attempt to bypass platform limits or security controls.</li>
+          </ul>
+        </td>
+      </tr>
+    </table>
+
+    <p style="margin:18px 0 6px 0;font-size:14px;line-height:1.6;color:#334155;text-align:center;">
+      We are glad you are here. Ready to build your first catalog?
+    </p>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:16px 0 22px 0;">
+      <tr>
+        <td align="center">
+          <a href="${escapeHtml(links.home)}" style="display:inline-block;padding:11px 28px;background-color:#2563eb;color:#ffffff;font-size:14px;font-weight:600;text-decoration:none;border-radius:999px;">
+            Open Search Link
+          </a>
+        </td>
+      </tr>
+    </table>
+
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:8px 0 0 0;border-top:1px solid #f1f5f9;">
+      <tr>
+        <td style="padding-top:18px;text-align:center;">
+          <p style="margin:0 0 8px 0;font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:#64748b;">
+            Policies &amp; documentation
+          </p>
+          <p style="margin:0;font-size:12.5px;line-height:1.9;color:#64748b;">
+            <a href="${escapeHtml(links.contentPolicy)}" style="color:#2563eb;text-decoration:none;font-weight:500;">Content Policy</a>
+            &nbsp;&middot;&nbsp;
+            <a href="${escapeHtml(links.terms)}" style="color:#2563eb;text-decoration:none;font-weight:500;">Terms &amp; Conditions</a>
+            &nbsp;&middot;&nbsp;
+            <a href="${escapeHtml(links.privacyPolicy)}" style="color:#2563eb;text-decoration:none;font-weight:500;">Privacy Policy</a>
+            <br />
+            <a href="${escapeHtml(links.cookiePolicy)}" style="color:#2563eb;text-decoration:none;font-weight:500;">Cookie Policy</a>
+            &nbsp;&middot;&nbsp;
+            <a href="${escapeHtml(links.refundPolicy)}" style="color:#2563eb;text-decoration:none;font-weight:500;">Refund Policy</a>
+          </p>
+        </td>
+      </tr>
+    </table>`;
+
+  return { subject, html: wrapEmailShell(subject, innerHtml), text };
+}
+
+export async function sendWelcomeEmail(
+  input: BuildWelcomeEmailInput,
+): Promise<SendModerationEmailResult> {
+  const apiKey = getResendApiKey();
+  if (!apiKey) {
+    return { sent: false, error: 'RESEND_API_KEY no configurada.' };
+  }
+
+  const message = buildWelcomeEmail({
+    toEmail: input.toEmail,
+    displayName: input.displayName,
+    baseUrl: input.baseUrl ?? resolveSafeBrandBaseUrl(),
+  });
+
+  try {
+    const response = await fetch(RESEND_API_ENDPOINT, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      body: JSON.stringify({
+        from: getResendFromEmail(),
+        to: [input.toEmail],
+        subject: message.subject,
+        html: message.html,
+        text: message.text,
+      }),
+    });
+
+    const json = (await response.json().catch(() => null)) as Record<
+      string,
+      unknown
+    > | null;
+
+    if (!response.ok) {
+      const apiMsg =
+        typeof json?.message === 'string' && json.message.trim()
+          ? json.message.trim()
+          : `Error HTTP ${response.status} al enviar correo de bienvenida.`;
+      return { sent: false, error: apiMsg };
+    }
+
+    const emailId = typeof json?.id === 'string' ? json.id : undefined;
+    return { sent: true, emailId };
+  } catch {
+    return { sent: false, error: 'No se pudo conectar con Resend.' };
+  }
+}
+
 function getHeaderString(
   headers: IncomingHttpHeaders,
   name: string,

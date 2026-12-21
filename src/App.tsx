@@ -1554,6 +1554,61 @@ export default function App() {
     syncPlatformReleaseNotifications(uid, localeRef.current);
     void pullAndIngestServerNotifications(uid, tRef.current);
 
+    // One-time welcome email trigger for newly registered accounts (server enforces idempotency via app_metadata).
+    const welcomeEmailKey = `searchlink_welcome_email_done_${uid}`;
+    let alreadyCheckedLocal = false;
+    try {
+      alreadyCheckedLocal = window.localStorage.getItem(welcomeEmailKey) === '1';
+    } catch {
+      alreadyCheckedLocal = false;
+    }
+    if (!alreadyCheckedLocal) {
+      const createdAtMs = authUser.created_at ? Date.parse(authUser.created_at) : Number.NaN;
+      const maxAgeMs = 24 * 60 * 60 * 1000;
+      const ageMs = Number.isFinite(createdAtMs) ? Date.now() - createdAtMs : Number.POSITIVE_INFINITY;
+      if (ageMs < -5 * 60 * 1000 || ageMs > maxAgeMs) {
+        try {
+          window.localStorage.setItem(welcomeEmailKey, '1');
+        } catch {
+          // ignore storage restrictions
+        }
+      } else {
+        void (async () => {
+          try {
+            const accessToken = await getSupabaseAccessToken();
+            if (!accessToken) return;
+            const res = await fetch(resolveApiUrl('/api/account/welcome-email'), {
+              method: 'POST',
+              headers: {
+                Authorization: `Bearer ${accessToken}`,
+                Accept: 'application/json',
+              },
+              cache: 'no-store',
+            });
+            const data = (await res.json().catch(() => null)) as {
+              ok?: boolean;
+              status?: string;
+            } | null;
+            if (
+              res.ok &&
+              data?.ok === true &&
+              data.status &&
+              data.status !== 'send_failed' &&
+              data.status !== 'in_progress'
+            ) {
+              try {
+                window.localStorage.setItem(welcomeEmailKey, '1');
+              } catch {
+                // ignore storage restrictions
+              }
+            }
+          } catch {
+            // Silent fail — server retries on next session if needed
+          }
+        })();
+      }
+    }
+
     const handlePullNow = () => {
       void pullAndIngestServerNotifications(uid, tRef.current);
     };
