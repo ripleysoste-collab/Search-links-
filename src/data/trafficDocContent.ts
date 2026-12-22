@@ -62,7 +62,7 @@ export const TRAFFIC_DOC_CONTENT: Record<SupportedLocale, PrivacyPolicyDocument>
       {
         id: 'seguridad-rapida-post-y-rotacion',
         number: '04',
-        title: 'Seguridad rápida por cabecera HTTP, Esquema y Rotar',
+        title: 'Seguridad rápida por cabecera HTTP, No-code y Rotar',
         paragraphs: [
           'La API Key identifica al servicio, pero si alguien descubre tu endpoint y tu llave —o si quieres garantizar que únicamente tus propios servidores, bots o automatizaciones puedan consultar el servicio—, Seguridad rápida exige una segunda llave privada en cada petición.',
           'BotVex API genera automáticamente una clave secreta de 46 caracteres (con prefijo sl_core_) y te entrega el nombre exacto de la cabecera HTTP (X-SearchLink-Signature), que puedes copiar tocándola debajo del recuadro de la clave.',
@@ -72,7 +72,7 @@ export const TRAFFIC_DOC_CONTENT: Record<SupportedLocale, PrivacyPolicyDocument>
           'Modo avanzado HMAC-SHA256 (opcional): si tu equipo técnico prefiere no enviar el secreto en claro por cabecera, también puede firmar el body JSON por método POST con HMAC-SHA256 y enviarlo en X-SearchLink-Signature como sha256=<hex>.',
           'Encendido manual o automático sin fricción: en Limitar puedes encender o apagar el interruptor de Seguridad rápida y pulsar «Guardar», o dejarlo en espera para no interrumpir integraciones previas; en cuanto entre la primera petición con cabecera o firma válida, se activa sola.',
           'Bloqueo total a terceros (HTTP 403): una vez activa, toda llamada sin esa cabecera o firma válida es rechazada de inmediato con HTTP 403 antes de ejecutar búsquedas o gastar cuota.',
-          'Esquema y Rotar: debajo de «Guardar» tienes «Esquema» con ejemplos listos para copiar, y «Rotar» para generar una nueva clave secreta al instante invalidando la anterior y devolviendo el servicio a modo en espera.',
+          'No-code y Rotar: debajo de «Guardar» tienes «No-code» con ejemplos listos para copiar, y «Rotar» para generar una nueva clave secreta al instante invalidando la anterior y devolviendo el servicio a modo en espera.',
         ],
         table: {
           headers: ['Mecanismo', 'Qué protege', 'Cómo actúa', 'Impacto en cuota'],
@@ -214,7 +214,7 @@ export const TRAFFIC_DOC_CONTENT: Record<SupportedLocale, PrivacyPolicyDocument>
       {
         id: 'quick-security-post-and-rotate',
         number: '04',
-        title: 'Quick security with HTTP header, Schema, and Rotate',
+        title: 'Quick security with HTTP header, No-code, and Rotate',
         paragraphs: [
           'Your API Key identifies the service, but if someone discovers your endpoint and key—or if you want to ensure only your own authorized servers or automations can query the service—Quick security requires a second private secret on every request.',
           'BotVex API automatically generates a 46-character secret key (prefixed with sl_core_) and gives you the exact HTTP header name (X-SearchLink-Signature), which you can tap to copy directly below the secret field.',
@@ -224,7 +224,7 @@ export const TRAFFIC_DOC_CONTENT: Record<SupportedLocale, PrivacyPolicyDocument>
           'Optional Advanced HMAC-SHA256 Mode: if your engineering team prefers signed requests, you can also sign the exact JSON POST body with HMAC-SHA256 and pass sha256=<hex> in X-SearchLink-Signature.',
           'Manual switch or zero-friction auto-arm: in Limit you can flip the Quick security toggle ON/OFF and click Save, or leave it on standby so existing integrations continue working until your first request arrives with the valid header or signature.',
           'Full third-party lock (HTTP 403): once active, any request missing that valid header or signature is immediately rejected with HTTP 403 before running lookups or spending plan quota.',
-          'Schema and Rotate: below Save, click Schema for copy-ready examples, or Rotate to generate a fresh secret key immediately and return Quick security to standby until re-armed.',
+          'No-code and Rotate: below Save, click No-code for copy-ready examples, or Rotate to generate a fresh secret key immediately and return Quick security to standby until re-armed.',
         ],
         table: {
           headers: ['Control', 'What it protects', 'How it enforces', 'Quota impact'],
@@ -366,7 +366,7 @@ export const TRAFFIC_DOC_CONTENT: Record<SupportedLocale, PrivacyPolicyDocument>
       {
         id: 'seguranca-rapida-post-e-rotacao',
         number: '04',
-        title: 'Segurança rápida por cabeçalho HTTP, Esquema e Rotar',
+        title: 'Segurança rápida por cabeçalho HTTP, No-code e Rotar',
         paragraphs: [
           'Sua API Key identifica o serviço, mas se alguém descobrir seu endpoint e sua chave — ou se você quiser garantir que apenas seus próprios servidores ou automações consultem o serviço — a Segurança rápida exige uma segunda chave privada em cada requisição.',
           'A BotVex API gera automaticamente uma chave secreta de 46 caracteres (com prefixo sl_core_) e exibe o nome exato do cabeçalho HTTP (X-SearchLink-Signature), que pode ser copiado com um toque abaixo do campo da chave.',
@@ -376,7 +376,7 @@ export const TRAFFIC_DOC_CONTENT: Record<SupportedLocale, PrivacyPolicyDocument>
           'Modo avançado HMAC-SHA256 (opcional): se preferir assinatura criptográfica, você também pode assinar o corpo JSON em POST com HMAC-SHA256 e enviar sha256=<hex> em X-SearchLink-Signature.',
           'Ativação manual ou automática sem atrito: em Limitar você pode ligar ou desligar o interruptor de Segurança rápida e clicar em «Salvar», ou deixar em espera para ativar automaticamente assim que chegar a primeira chamada com o cabeçalho ou assinatura válidos.',
           'Bloqueio total de terceiros (HTTP 403): uma vez ativa, qualquer chamada sem esse cabeçalho ou assinatura válida é rejeitada na hora com HTTP 403 sem consultar o catálogo nem gastar sua cota.',
-          'Esquema e Rotar: abaixo de «Salvar», o link «Esquema» traz exemplos prontos para copiar, e «Rotar» cria uma nova chave secreta imediatamente, invalidando a anterior e voltando para o modo em espera.',
+          'No-code e Rotar: abaixo de «Salvar», o link «No-code» traz exemplos prontos para copiar, e «Rotar» cria uma nova chave secreta imediatamente, invalidando a anterior e voltando para o modo em espera.',
         ],
         table: {
           headers: ['Controle', 'O que protege', 'Como atua', 'Impacto na cota'],

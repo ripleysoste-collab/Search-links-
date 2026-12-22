@@ -127,9 +127,9 @@ const TOUR_SCENES: readonly TourSceneConfig[] = [
     durationMs: 10500,
     tag: { es: 'Productividad', en: 'Productivity', pt: 'Produtividade' },
     caption: {
-      es: 'Descarga catálogos en PDF, JSON o esquema ZIP',
-      en: 'Export catalogs in PDF, JSON, or ZIP schema',
-      pt: 'Baixe catálogos em PDF, JSON ou esquema ZIP',
+      es: 'Descarga catálogos en PDF, JSON o no-code ZIP',
+      en: 'Export catalogs in PDF, JSON, or no-code ZIP',
+      pt: 'Baixe catálogos em PDF, JSON ou no-code ZIP',
     },
   },
   {

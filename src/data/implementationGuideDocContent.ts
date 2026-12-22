@@ -15,7 +15,7 @@ export const IMPLEMENTATION_GUIDE_DOC_CONTENT: Record<
     version: '1.0',
     appliesToLabel: 'Ámbito',
     appliesTo:
-      'Esquema OpenAPI 3.1.0, Paquete ZIP oficial, n8n, Make, ManyChat, Bots IA y Backend Empresarial',
+      'No-code (OpenAPI 3.1.0), Paquete ZIP oficial, n8n, Make, ManyChat, Bots IA y Backend Empresarial',
     backLabel: 'Cerrar',
     tocHeading: 'Contenido del documento',
     mobileTocToggleLabel: 'Índice de secciones',
@@ -25,10 +25,10 @@ export const IMPLEMENTATION_GUIDE_DOC_CONTENT: Record<
       {
         id: 'paquete-oficial-y-esquema',
         number: '01',
-        title: 'Qué incluye el Esquema oficial y el paquete ZIP de cada servicio',
+        title: 'Qué incluye el No-code oficial y el paquete ZIP de cada servicio',
         paragraphs: [
-          'Cada servicio creado en BotVex API genera automáticamente dentro de Organización -> Ver esquema una especificación estándar OpenAPI 3.1.0 y un paquete ZIP descargable listo para usar sin programar desde cero. Antes de abrir tu herramienta No-Code o tu cliente corporativo, conviene conocer los cuatro archivos del paquete y sus parámetros reales.',
-          'Todas las consultas de catálogo se realizan mediante peticiones HTTPS GET hacia la ruta /api/v1/services/<slug> autenticadas con tu llave sl_core_... en la cabecera x-api-key (o Authorization: Bearer <API_KEY>). Para proteger tu cuenta, el esquema exportado utiliza un marcador de posición y nunca incrusta tu llave privada en texto plano; debes copiarla desde Organización -> Ver API.',
+          'Cada servicio creado en BotVex API genera automáticamente dentro de Organización -> Ver no-code una especificación estándar OpenAPI 3.1.0 y un paquete ZIP descargable listo para usar sin programar desde cero. Antes de abrir tu herramienta No-Code o tu cliente corporativo, conviene conocer los cuatro archivos del paquete y sus parámetros reales.',
+          'Todas las consultas de catálogo se realizan mediante peticiones HTTPS GET hacia la ruta /api/v1/services/<slug> autenticadas con tu llave sl_core_... en la cabecera x-api-key (o Authorization: Bearer <API_KEY>). Para proteger tu cuenta, el no-code exportado utiliza un marcador de posición y nunca incrusta tu llave privada en texto plano; debes copiarla desde Organización -> Ver API.',
         ],
         bullets: [
           'openapi-botvex-api.json: especificación OpenAPI 3.1.0 completa con servidores, esquemas de seguridad (ApiKeyAuth y BearerAuth), operación searchCatalogProducts, parámetros de consulta y modelos SearchLinkCoreResponse y SearchLinkCoreProduct.',
@@ -163,7 +163,7 @@ export const IMPLEMENTATION_GUIDE_DOC_CONTENT: Record<
           '1. Validación en Swagger UI, Postman o Insomnia: el equipo importa openapi-botvex-api.json en su colección corporativa para inspeccionar parámetros, cabeceras y códigos de respuesta (200, 401, 429) antes de escribir una línea de código.',
           '2. Generación automática de clientes tipados: mediante herramientas estándar como openapi-typescript u openapi-generator, generan clientes y tipos oficiales (SearchLinkCoreResponse, SearchLinkCoreProduct) con autocompletado y validación en tiempo de compilación.',
           '3. Patrón Backend-for-Frontend (BFF) y bóveda de secretos: en producción corporativa nunca se expone la llave sl_core_... en aplicaciones web públicas ni apps móviles; la clave vive en variables de entorno o gestores de secretos (AWS Secrets Manager, GCP Secret Manager, Vault) y solo el servidor backend consulta a BotVex API.',
-          '4. Seguridad criptográfica adicional: el equipo activa Seguridad rápida desde Tráfico para exigir X-SearchLink-Signature (ya sea secreto fijo en GET o firma HMAC-SHA256 con timestamp en POST según el esquema técnico), y restringe ráfagas con límites por minuto/hora/día.',
+          '4. Seguridad criptográfica adicional: el equipo activa Seguridad rápida desde Tráfico para exigir X-SearchLink-Signature (ya sea secreto fijo en GET o firma HMAC-SHA256 con timestamp en POST según el no-code técnico), y restringe ráfagas con límites por minuto/hora/día.',
           '5. Escalado con Modo Agencia y caché corporativa: si la empresa opera infraestructura propia o catálogos masivos, conecta su servidor mediante Modo Agencia con webhooks firmados y aplica caché corta (por ejemplo 30-120 segundos por consulta q) en su capa intermedia para reducir latencia y consumo de cuota.',
         ],
         table: {
@@ -226,7 +226,7 @@ export const IMPLEMENTATION_GUIDE_DOC_CONTENT: Record<
     version: '1.0',
     appliesToLabel: 'Scope',
     appliesTo:
-      'OpenAPI 3.1.0 Schema, Official ZIP Bundle, n8n, Make, ManyChat, AI Bots & Enterprise Backends',
+      'No-code (OpenAPI 3.1.0), Official ZIP Bundle, n8n, Make, ManyChat, AI Bots & Enterprise Backends',
     backLabel: 'Close',
     tocHeading: 'Document contents',
     mobileTocToggleLabel: 'Section index',
@@ -236,10 +236,10 @@ export const IMPLEMENTATION_GUIDE_DOC_CONTENT: Record<
       {
         id: 'official-bundle-and-schema',
         number: '01',
-        title: 'What the official Schema and per-service ZIP bundle include',
+        title: 'What the official No-code bundle and per-service ZIP include',
         paragraphs: [
-          'Every service created inside BotVex API automatically generates a standard OpenAPI 3.1.0 specification and a downloadable ZIP bundle under Organization -> View Schema. Before configuring your No-Code workflow or corporate backend, review the four included files and request parameters.',
-          'All catalog lookups run as HTTPS GET requests to /api/v1/services/<slug> authenticated with your sl_core_... key in the x-api-key header (or Authorization: Bearer <API_KEY>). For account protection, exported schemas use a key placeholder and never embed your raw secret; copy your live key from Organization -> View API Key.',
+          'Every service created inside BotVex API automatically generates a standard OpenAPI 3.1.0 specification and a downloadable ZIP bundle under Organization -> View no-code. Before configuring your No-Code workflow or corporate backend, review the four included files and request parameters.',
+          'All catalog lookups run as HTTPS GET requests to /api/v1/services/<slug> authenticated with your sl_core_... key in the x-api-key header (or Authorization: Bearer <API_KEY>). For account protection, exported no-code bundles use a key placeholder and never embed your raw secret; copy your live key from Organization -> View API Key.',
         ],
         bullets: [
           'openapi-botvex-api.json: complete OpenAPI 3.1.0 specification containing servers, ApiKeyAuth / BearerAuth security schemes, the searchCatalogProducts operation, query parameters, and SearchLinkCoreResponse / SearchLinkCoreProduct models.',
@@ -437,7 +437,7 @@ export const IMPLEMENTATION_GUIDE_DOC_CONTENT: Record<
     version: '1.0',
     appliesToLabel: 'Escopo',
     appliesTo:
-      'Esquema OpenAPI 3.1.0, Pacote ZIP oficial, n8n, Make, ManyChat, Bots de IA e Backend Empresarial',
+      'No-code (OpenAPI 3.1.0), Pacote ZIP oficial, n8n, Make, ManyChat, Bots de IA e Backend Empresarial',
     backLabel: 'Fechar',
     tocHeading: 'Conteúdo do documento',
     mobileTocToggleLabel: 'Índice de seções',
@@ -447,9 +447,9 @@ export const IMPLEMENTATION_GUIDE_DOC_CONTENT: Record<
       {
         id: 'pacote-oficial-e-esquema',
         number: '01',
-        title: 'O que inclui o Esquema oficial e o pacote ZIP de cada serviço',
+        title: 'O que inclui o No-code oficial e o pacote ZIP de cada serviço',
         paragraphs: [
-          'Cada serviço criado na BotVex API gera automaticamente em Organização -> Ver esquema uma especificação OpenAPI 3.1.0 e um pacote ZIP pronto para uso sem programar do zero. Antes de configurar sua ferramenta No-Code ou seu servidor corporativo, conheça os quatro arquivos incluídos.',
+          'Cada serviço criado na BotVex API gera automaticamente em Organização -> Ver no-code uma especificação OpenAPI 3.1.0 e um pacote ZIP pronto para uso sem programar do zero. Antes de configurar sua ferramenta No-Code ou seu servidor corporativo, conheça os quatro arquivos incluídos.',
           'Todas as buscas de catálogo são feitas via HTTPS GET em /api/v1/services/<slug> autenticadas com sua chave sl_core_... no cabeçalho x-api-key (ou Authorization: Bearer <API_KEY>). Por segurança, o arquivo exportado traz um marcador de posição e nunca expõe sua chave real; copie sua chave em Organização -> Ver API.',
         ],
         bullets: [

@@ -238,7 +238,7 @@ function buildServiceOpenApiSchemaObject(
     info: {
       title: `${serviceName} · BotVex API`,
       version: '1.0.0',
-      description: `Esquema oficial de conexión para bots y agentes IA de ${orgName} en BotVex API (operada por Search Link Core). Permite buscar productos en vivo y obtener URLs optimizadas (WebP o JPG) listas para WhatsApp, Telegram, web chat o automatizaciones.${categoriesHint}${subcategoriesHint}`,
+      description: `No-code oficial de conexión para bots y agentes IA de ${orgName} en BotVex API (operada por Search Link Core). Permite buscar productos en vivo y obtener URLs optimizadas (WebP o JPG) listas para WhatsApp, Telegram, web chat o automatizaciones.${categoriesHint}${subcategoriesHint}`,
     },
     servers: [
       {

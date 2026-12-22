@@ -390,9 +390,9 @@ export const CONTACT_SUPPORT_CONTENT: Record<
         category: 'api',
         title: 'No logro conectar mi API con n8n, Make, ManyChat, WhatsApp o GPT',
         summary:
-          'Las tarjetas no muestran imagen, el esquema OpenAPI da error o no sabes mapear el JSON.',
+          'Las tarjetas no muestran imagen, el no-code (OpenAPI) da error o no sabes mapear el JSON.',
         details: [
-          'Nuestro Manual de implementación incluye el esquema OpenAPI 3.1.0 listo para importar y ejemplos para enviar el campo imagen_url como imagen real en WhatsApp, Instagram, Telegram, n8n y Make.',
+          'Nuestro Manual de implementación incluye el no-code (OpenAPI 3.1.0) listo para importar y ejemplos para enviar el campo imagen_url como imagen real en WhatsApp, Instagram, Telegram, n8n y Make.',
           'Si ya seguiste la guía y tu flujo aún devuelve vacío o error de formato, envíanos en qué plataforma integras y qué respuesta obtienes.',
         ],
         checklist: [
@@ -1361,7 +1361,7 @@ export const CONTACT_SUPPORT_CONTENT: Record<
         category: 'api',
         title: 'Ajuda para conectar n8n, Make, ManyChat, WhatsApp ou Custom GPT',
         summary:
-          'Dúvidas no mapeamento de imagen_url ou importação do esquema OpenAPI 3.1.0.',
+          'Dúvidas no mapeamento de imagen_url ou importação do no-code (OpenAPI 3.1.0).',
         details: [
           'Veja nosso Manual de implementação ou envie em qual plataforma você integra e o erro retornado.',
         ],
