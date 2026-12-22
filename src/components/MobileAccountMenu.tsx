@@ -58,6 +58,7 @@ import { AdvancedSettingsView } from './AdvancedSettingsView';
 import { NotificationsView } from './NotificationsView';
 import { AccountQuotaView } from './AccountQuotaView';
 import { InstructionsView } from './InstructionsView';
+import { InstructionsInfoButton } from './InstructionsInfoButton';
 import { useNotifications } from '../lib/notificationsStore';
 import { MobileJsonEditorModal } from './MobileJsonEditorModal';
 import {
@@ -2602,6 +2603,7 @@ export function MobileAccountMenu({
                 <span className="text-[15px] font-semibold tracking-tight text-slate-950 truncate">
                   {t.instructions.title}
                 </span>
+                <InstructionsInfoButton />
               </div>
 
               {detectedInstructionCountry?.flag && (

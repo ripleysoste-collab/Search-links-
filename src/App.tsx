@@ -3265,6 +3265,7 @@ export default function App() {
     setIsMobileMenuOpen(false);
     setIsMobileNotificationsOpen(false);
     setIsMobileQuotaOpen(false);
+    setIsMobileInstructionsOpen(false);
     setIsMobileAccountModalOpen(false);
     setIsMobileLanguageModalOpen(false);
     setIsMobileConnectServerOpen(false);
@@ -3504,6 +3505,7 @@ export default function App() {
       setIsMobileMenuOpen(false);
       setIsMobileNotificationsOpen(false);
       setIsMobileQuotaOpen(false);
+      setIsMobileInstructionsOpen(false);
       setIsMobileAccountModalOpen(false);
       setIsMobileLanguageModalOpen(false);
       setIsMobileConnectServerOpen(false);
@@ -3526,6 +3528,7 @@ export default function App() {
       setIsMobileMenuOpen(false);
       setIsMobileNotificationsOpen(false);
       setIsMobileQuotaOpen(false);
+      setIsMobileInstructionsOpen(false);
       setIsMobileAccountModalOpen(false);
       setIsMobileLanguageModalOpen(false);
       setIsMobileConnectServerOpen(false);
@@ -3559,6 +3562,7 @@ export default function App() {
         setIsMobileMenuOpen(false);
         setIsMobileNotificationsOpen(false);
         setIsMobileQuotaOpen(false);
+        setIsMobileInstructionsOpen(false);
         setIsMobileAccountModalOpen(false);
         setIsMobileLanguageModalOpen(false);
         setIsMobileConnectServerOpen(false);
@@ -3577,6 +3581,7 @@ export default function App() {
       setIsMobileMenuOpen(false);
       setIsMobileNotificationsOpen(false);
       setIsMobileQuotaOpen(false);
+      setIsMobileInstructionsOpen(false);
       setIsMobileAccountModalOpen(false);
       setIsMobileLanguageModalOpen(false);
       setIsMobileConnectServerOpen(false);
@@ -3597,6 +3602,7 @@ export default function App() {
       setIsMobileMenuOpen(false);
       setIsMobileNotificationsOpen(false);
       setIsMobileQuotaOpen(false);
+      setIsMobileInstructionsOpen(false);
       setIsMobileAccountModalOpen(false);
       setIsMobileLanguageModalOpen(false);
       setIsMobileConnectServerOpen(false);
@@ -3642,6 +3648,7 @@ export default function App() {
       setIsMobileMenuOpen(false);
       setIsMobileNotificationsOpen(false);
       setIsMobileQuotaOpen(false);
+      setIsMobileInstructionsOpen(false);
       setIsMobileAccountModalOpen(false);
       setIsMobileLanguageModalOpen(false);
       setIsMobileConnectServerOpen(false);
@@ -4073,6 +4080,7 @@ export default function App() {
         setDesktopMenuView('menu');
         setIsMobileNotificationsOpen(false);
         setIsMobileQuotaOpen(false);
+        setIsMobileInstructionsOpen(false);
         setIsMobileAccountModalOpen(false);
         setIsMobileLanguageModalOpen(false);
         setIsMobileConnectServerOpen(false);
@@ -4713,6 +4721,7 @@ export default function App() {
         setIsMobileMenuOpen(false);
         setIsMobileNotificationsOpen(false);
         setIsMobileQuotaOpen(false);
+        setIsMobileInstructionsOpen(false);
         setIsMobileAccountModalOpen(false);
         setIsMobileLanguageModalOpen(false);
         setIsMobileConnectServerOpen(false);
@@ -4839,6 +4848,7 @@ export default function App() {
         setIsMobileMenuOpen(false);
         setIsMobileNotificationsOpen(false);
         setIsMobileQuotaOpen(false);
+        setIsMobileInstructionsOpen(false);
         setIsMobileAccountModalOpen(false);
         setIsMobileLanguageModalOpen(false);
         setIsMobileConnectServerOpen(false);
@@ -4918,6 +4928,7 @@ export default function App() {
         setIsMobileMenuOpen(false);
         setIsMobileNotificationsOpen(false);
         setIsMobileQuotaOpen(false);
+        setIsMobileInstructionsOpen(false);
         setIsMobileAccountModalOpen(false);
         setIsMobileLanguageModalOpen(false);
         setIsMobileConnectServerOpen(false);
@@ -5619,6 +5630,7 @@ export default function App() {
     setIsMobileMenuOpen(false);
     setIsMobileNotificationsOpen(false);
     setIsMobileQuotaOpen(false);
+    setIsMobileInstructionsOpen(false);
     setIsMobileAccountModalOpen(false);
     setIsMobileLanguageModalOpen(false);
     setIsMobileConnectServerOpen(false);

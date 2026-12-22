@@ -1,6 +1,7 @@
 import { resolveApiUrl } from './apiConfig';
 import type { MappedImageMetadata } from './imageCompression';
 import { getSupabaseAccessToken } from './supabaseClient';
+import { readCurrentLocalUserInstructionTexts } from './userInstructionsLocal';
 
 export type MappingQueueItemUploadStatus =
   | 'pending'
@@ -177,6 +178,7 @@ export async function startBackgroundMappingJob(
   signal?: AbortSignal,
 ): Promise<MappingQueueJobClient> {
   const token = await getSupabaseAccessToken();
+  const userInstructions = await readCurrentLocalUserInstructionTexts();
   const res = await fetch(resolveApiUrl('/api/jobs/map'), {
     method: 'POST',
     credentials: 'include',
@@ -184,7 +186,10 @@ export async function startBackgroundMappingJob(
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
       'Content-Type': 'application/json',
     },
-    body: JSON.stringify(payload),
+    body: JSON.stringify({
+      ...payload,
+      ...(userInstructions.length > 0 ? { userInstructions } : {}),
+    }),
     signal,
   });
 

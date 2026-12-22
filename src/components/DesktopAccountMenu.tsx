@@ -50,6 +50,7 @@ import { AdvancedSettingsView } from './AdvancedSettingsView';
 import { NotificationsView } from './NotificationsView';
 import { AccountQuotaView } from './AccountQuotaView';
 import { InstructionsView } from './InstructionsView';
+import { InstructionsInfoButton } from './InstructionsInfoButton';
 import { useNotifications } from '../lib/notificationsStore';
 import { LIGHT_TOKEN_CLASSES, tokenizeJsonLine } from './MobileJsonEditorModal';
 import {
@@ -978,6 +979,13 @@ export function DesktopAccountMenu({
                       <span className="text-[15px] font-semibold tracking-tight text-slate-950 truncate">
                         {topTitle}
                       </span>
+                    </div>
+                  ) : view === 'instructions' ? (
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <span className="text-sm font-semibold tracking-tight text-slate-950 truncate">
+                        {t.instructions.title}
+                      </span>
+                      <InstructionsInfoButton />
                     </div>
                   ) : (
                     <span className="text-sm font-semibold tracking-tight text-slate-950 truncate">

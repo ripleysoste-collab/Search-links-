@@ -187,17 +187,7 @@ import {
 import { getSuspendedServices } from './lib/suspendedServices.ts';
 import { verifyAndParseResendWebhook } from './lib/resendEmail.ts';
 import { triggerWelcomeEmailForNewUser } from './lib/welcomeEmail.ts';
-import {
-  addUserInstructions,
-  deleteUserInstruction,
-  listUserInstructions,
-  pruneUserInstructionsCache,
-} from './lib/userInstructions.ts';
-import {
-  USER_INSTRUCTIONS_MAX_CHARS,
-  USER_INSTRUCTIONS_MAX_COUNT,
-  USER_INSTRUCTIONS_MIN_CHARS,
-} from './lib/userInstructionsShared.ts';
+import { sanitizeUserInstructionsList } from './lib/userInstructionsShared.ts';
 import {
   buildClearTurnstileCookieHeader,
   buildUserTurnstileCookieHeader,
@@ -1883,6 +1873,7 @@ async function startServer() {
           keyHash,
           items,
           pendingUploads,
+          userInstructions: sanitizeUserInstructionsList(body.userInstructions),
         });
 
         return res.status(202).json({ ok: true, job });
@@ -2083,6 +2074,7 @@ async function startServer() {
           preUploadedR2Key: verifiedPreUploadedKey,
           preUploadedSizeBytes: verifiedPreUploadedSizeBytes,
           savedPercent,
+          userInstructions: sanitizeUserInstructionsList(body.userInstructions),
         });
 
         return res.status(202).json({ ok: true, job });
@@ -2963,109 +2955,21 @@ async function startServer() {
     res.setHeader('Cache-Control', 'no-store');
     const authUser = await verifySupabaseBearerUser(req.headers);
     if (!authUser) {
-      return res.status(401).json({ error: 'Inicia sesión para ver tus instrucciones.' });
+      return res.status(401).json({ error: 'Inicia sesión para continuar.' });
     }
-    try {
-      const [detected, listed] = await Promise.all([
-        detectAiResponseLocaleFromRequest(req.headers, req.socket?.remoteAddress),
-        listUserInstructions(authUser.userId),
-      ]);
-      return res.json({
-        ok: true,
-        items: listed.items,
-        storageReady: listed.storageReady,
-        countryCode: detected.countryCode,
-        minChars: USER_INSTRUCTIONS_MIN_CHARS,
-        maxChars: USER_INSTRUCTIONS_MAX_CHARS,
-        maxCount: USER_INSTRUCTIONS_MAX_COUNT,
-      });
-    } catch (err) {
-      return res.status(500).json({
-        ok: false,
-        error: sanitizePublicErrorMessage(err, 'No se pudieron cargar las instrucciones.'),
-      });
-    }
-  });
-
-  app.post('/api/account/instructions', async (req, res) => {
-    res.setHeader('Cache-Control', 'no-store');
-    const authUser = await verifySupabaseBearerUser(req.headers);
-    if (!authUser) {
-      return res.status(401).json({ error: 'Inicia sesión para guardar instrucciones.' });
-    }
-    const rawText = typeof req.body?.text === 'string' ? req.body.text : '';
     try {
       const detected = await detectAiResponseLocaleFromRequest(
         req.headers,
         req.socket?.remoteAddress,
       );
-      const saved = await addUserInstructions({
-        userId: authUser.userId,
-        rawText,
-        countryCode: detected.countryCode,
-      });
-      if (!saved.ok) {
-        const status = saved.errorCode === 'storage_unavailable' ? 503 : 400;
-        return res.status(status).json({
-          ok: false,
-          errorCode: saved.errorCode,
-          invalidLength: saved.invalidLength,
-          items: saved.items,
-          storageReady: saved.storageReady,
-          countryCode: detected.countryCode,
-          minChars: USER_INSTRUCTIONS_MIN_CHARS,
-          maxChars: USER_INSTRUCTIONS_MAX_CHARS,
-          maxCount: USER_INSTRUCTIONS_MAX_COUNT,
-        });
-      }
-      return res.status(201).json({
-        ok: true,
-        items: saved.items,
-        addedCount: saved.addedCount,
-        storageReady: saved.storageReady,
-        countryCode: detected.countryCode,
-        minChars: USER_INSTRUCTIONS_MIN_CHARS,
-        maxChars: USER_INSTRUCTIONS_MAX_CHARS,
-        maxCount: USER_INSTRUCTIONS_MAX_COUNT,
-      });
-    } catch (err) {
-      return res.status(500).json({
-        ok: false,
-        error: sanitizePublicErrorMessage(err, 'No se pudieron guardar las instrucciones.'),
-      });
-    }
-  });
-
-  app.delete('/api/account/instructions/:id', async (req, res) => {
-    res.setHeader('Cache-Control', 'no-store');
-    const authUser = await verifySupabaseBearerUser(req.headers);
-    if (!authUser) {
-      return res.status(401).json({ error: 'No autorizado.' });
-    }
-    const instructionId = String(req.params.id || '').trim();
-    try {
-      const removed = await deleteUserInstruction({
-        userId: authUser.userId,
-        instructionId,
-      });
-      if (!removed.ok) {
-        const status = removed.errorCode === 'storage_unavailable' ? 503 : 400;
-        return res.status(status).json({
-          ok: false,
-          errorCode: removed.errorCode,
-          items: removed.items,
-          storageReady: removed.storageReady,
-        });
-      }
       return res.json({
         ok: true,
-        items: removed.items,
-        storageReady: removed.storageReady,
+        countryCode: detected.countryCode,
       });
-    } catch (err) {
-      return res.status(500).json({
-        ok: false,
-        error: sanitizePublicErrorMessage(err, 'No se pudo eliminar la instrucción.'),
+    } catch {
+      return res.json({
+        ok: true,
+        countryCode: null,
       });
     }
   });
@@ -3952,7 +3856,6 @@ async function startServer() {
     pruneNotificationCaches();
     pruneFinishedMappingJobsInMemory();
     pruneRouteRateLimiters();
-    pruneUserInstructionsCache();
   }, 10 * 60_000);
   if (typeof memoryPruneInterval.unref === 'function') {
     memoryPruneInterval.unref();

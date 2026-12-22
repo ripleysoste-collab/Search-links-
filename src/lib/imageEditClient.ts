@@ -1,5 +1,6 @@
 import { resolveApiUrl } from './apiConfig';
 import { getSupabaseAccessToken } from './supabaseClient';
+import { readCurrentLocalUserInstructionTexts } from './userInstructionsLocal';
 
 export type ImageEditStage =
   | 'red_compressing'
@@ -64,6 +65,7 @@ export async function startRemoteServiceImageEdit(input: {
     throw new Error('Inicia sesión para editar imágenes.');
   }
 
+  const userInstructions = await readCurrentLocalUserInstructionTexts();
   const response = await fetch(
     resolveApiUrl(`/api/services/${encodeURIComponent(input.serviceId)}/edit-image`),
     {
@@ -88,6 +90,7 @@ export async function startRemoteServiceImageEdit(input: {
               dataBase64: input.dataBase64,
             }),
         savedPercent: input.savedPercent,
+        ...(userInstructions.length > 0 ? { userInstructions } : {}),
       }),
     },
   );

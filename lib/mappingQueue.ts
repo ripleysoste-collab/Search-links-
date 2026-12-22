@@ -32,7 +32,7 @@ import {
   triggerServerAgencyAutoSyncOnServiceCreated,
   triggerServerAgencyAutoSyncOnServiceUpdated,
 } from './agencySync.ts';
-import { getUserInstructionTextsForMapper } from './userInstructions.ts';
+import { sanitizeUserInstructionsList } from './userInstructionsShared.ts';
 import {
   getGlobalAiConcurrency,
   getGlobalMaxActiveJobs,
@@ -192,6 +192,7 @@ export interface CreateMappingJobInput {
   keyHash: string;
   items: MappingQueueItemInput[];
   pendingUploads?: Map<string, PendingR2UploadPayload>;
+  userInstructions?: string[];
 }
 
 interface JobRuntimeContext {
@@ -209,6 +210,7 @@ interface JobRuntimeContext {
   serviceWriteChain: Promise<void>;
   severeFailureTriggered: boolean;
   severeFailureReason: string | null;
+  userInstructions: string[];
 }
 
 const NO_ACTIVE_JOB_CACHE_TTL_MS = 30_000;
@@ -1108,7 +1110,7 @@ async function runQueueWorker(jobId: string): Promise<void> {
             .join(' · ')
         : undefined;
 
-    const userInstructions = await getUserInstructionTextsForMapper(job.userId);
+    const userInstructions = ctx.userInstructions;
 
     const waitOptionalBurstCooldown = async () => {
       if (configuredBatchPause <= 0 || configuredCooldownMs <= 0) return;
@@ -1721,6 +1723,7 @@ export async function createAndStartMappingJob(
     serviceWriteChain: Promise.resolve(),
     severeFailureTriggered: false,
     severeFailureReason: null,
+    userInstructions: sanitizeUserInstructionsList(input.userInstructions),
   };
 
   noActiveJobCache.delete(input.authUser.userId);
@@ -2019,6 +2022,7 @@ async function restoreHydratedJobIntoScheduler(
       serviceWriteChain: Promise.resolve(),
       severeFailureTriggered: false,
       severeFailureReason: null,
+      userInstructions: [],
     };
     runtimeByJobId.set(hydrated.id, ctx);
 
@@ -2066,6 +2070,7 @@ async function restoreHydratedJobIntoScheduler(
       serviceWriteChain: Promise.resolve(),
       severeFailureTriggered: false,
       severeFailureReason: null,
+      userInstructions: [],
     });
     enqueueOrStartJob(hydrated.id);
   }

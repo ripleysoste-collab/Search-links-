@@ -31,7 +31,7 @@ import {
 } from './supabaseServer.ts';
 import { detectImageFormat, processAndStoreUploadedImage } from './uploadHandler.ts';
 import { pushServerNotification } from './serverNotificationsFeed.ts';
-import { getUserInstructionTextsForMapper } from './userInstructions.ts';
+import { sanitizeUserInstructionsList } from './userInstructionsShared.ts';
 
 export type ImageEditStage =
   | 'yellow_uploading_r2'
@@ -81,6 +81,7 @@ export interface StartServiceImageEditInput {
   preUploadedR2Key?: string;
   preUploadedSizeBytes?: number;
   savedPercent: number;
+  userInstructions?: string[];
 }
 
 const VISUAL_STAGE_BEAT_MS = 420;
@@ -627,6 +628,7 @@ async function runEditImageWorker(options: {
   preUploadedR2Key?: string;
   preUploadedSizeBytes?: number;
   savedPercent: number;
+  userInstructions?: string[];
 }): Promise<void> {
   const {
     job,
@@ -636,6 +638,7 @@ async function runEditImageWorker(options: {
     preUploadedR2Key,
     preUploadedSizeBytes,
     savedPercent,
+    userInstructions: rawUserInstructions,
   } = options;
   const activeKey = `${job.userId}:${job.serviceId}:${job.productId}`;
   let uploadedNewR2Key: string | null = preUploadedR2Key || null;
@@ -746,7 +749,7 @@ async function runEditImageWorker(options: {
     const editContextHint =
       editContextParts.length > 0 ? editContextParts.join(' · ') : undefined;
 
-    const userInstructions = await getUserInstructionTextsForMapper(job.userId);
+    const userInstructions = sanitizeUserInstructionsList(rawUserInstructions);
     const mapped = await scheduleVisionAgentTask(
       { userId: job.userId, priority: 'express' },
       (assignedAgent) =>
@@ -1140,6 +1143,7 @@ export async function startServiceImageEditJob(
     preUploadedR2Key: input.preUploadedR2Key,
     preUploadedSizeBytes: input.preUploadedSizeBytes,
     savedPercent: input.savedPercent,
+    userInstructions: sanitizeUserInstructionsList(input.userInstructions),
   });
 
   return job;

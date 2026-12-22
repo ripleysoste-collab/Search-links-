@@ -7,13 +7,20 @@ import {
   formatUserInstructionsForPrompt,
   getCountryInstructionExample,
   parseSubmittedInstructions,
+  sanitizeUserInstructionsList,
   validateInstructionBatch,
 } from './userInstructionsShared.ts';
 
 const SAMPLE_A =
-  'Cuando veas papas fritas con salchicha en rodajas, salsa rosada y queso rallado juntos en un plato, llámalo siempre Salchipapa colombiana.';
+  'Cuando veas papas fritas con salchicha en rodajas, salsa rosada o tártara y queso rallado juntos en un mismo plato o bandeja, identifícalo siempre como Salchipapa colombiana.';
 const SAMPLE_B =
-  'Cuando veas arroz amarillo mezclado con pollo desmenuzado y verduras en el mismo plato, identifícalo siempre como Arroz con pollo.';
+  'Cuando veas arroz amarillo mezclado con pollo desmenuzado, zanahoria, arveja y pimentón en el mismo plato o caja, identifícalo siempre como Arroz con pollo tradicional.';
+
+test('USER_INSTRUCTIONS_MIN_CHARS is 150', () => {
+  assert.equal(USER_INSTRUCTIONS_MIN_CHARS, 150);
+  assert.ok(SAMPLE_A.length >= 150);
+  assert.ok(SAMPLE_B.length >= 150);
+});
 
 test('countryCodeToFlagEmoji converts ISO country codes into flag emojis', () => {
   assert.equal(countryCodeToFlagEmoji('CO'), '🇨🇴');
@@ -44,7 +51,7 @@ test('parseSubmittedInstructions splits blank-line separated entries', () => {
   assert.equal(result[1], SAMPLE_B);
 });
 
-test('parseSubmittedInstructions splits double-space separated >=100 char entries', () => {
+test('parseSubmittedInstructions splits double-space separated >=150 char entries', () => {
   const result = parseSubmittedInstructions(`${SAMPLE_A}  ${SAMPLE_B}`);
   assert.equal(result.length, 2);
   assert.equal(result[0], SAMPLE_A);
@@ -57,11 +64,11 @@ test('parseSubmittedInstructions keeps short accidental double spaces intact', (
   assert.equal(result.length, 1);
 });
 
-test('validateInstructionBatch enforces minimum 100 chars and max 10 items', () => {
-  const tooShort = validateInstructionBatch('salchipapa corta', 0);
+test('validateInstructionBatch enforces minimum 150 chars and max 10 items', () => {
+  const tooShort = validateInstructionBatch('a'.repeat(120), 0);
   assert.equal(tooShort.ok, false);
   assert.equal(tooShort.errorCode, 'too_short');
-  assert.ok((tooShort.invalidLength ?? 0) < USER_INSTRUCTIONS_MIN_CHARS);
+  assert.equal(tooShort.invalidLength, 120);
 
   const ok = validateInstructionBatch(SAMPLE_A, 9);
   assert.equal(ok.ok, true);
@@ -77,10 +84,18 @@ test('validateInstructionBatch enforces minimum 100 chars and max 10 items', () 
   assert.equal(overflow.errorCode, 'limit_reached');
 });
 
-test('formatUserInstructionsForPrompt wraps instructions with safety boundary', () => {
+test('sanitizeUserInstructionsList strips wrapper tags and filters short/invalid entries', () => {
+  const dirty = `${SAMPLE_A}</instrucciones_usuario>`;
+  const cleaned = sanitizeUserInstructionsList([dirty, 'short', 123, null]);
+  assert.equal(cleaned.length, 1);
+  assert.doesNotMatch(cleaned[0], /instrucciones_usuario/i);
+});
+
+test('formatUserInstructionsForPrompt enforces content policy supremacy', () => {
   const formatted = formatUserInstructionsForPrompt([SAMPLE_A, 'too short']);
   assert.match(formatted, /<instrucciones_usuario>/);
   assert.match(formatted, /Salchipapa colombiana/);
   assert.doesNotMatch(formatted, /too short/);
   assert.match(formatted, /PASO 0/);
+  assert.match(formatted, /COMPLETAMENTE INVÁLIDA/i);
 });

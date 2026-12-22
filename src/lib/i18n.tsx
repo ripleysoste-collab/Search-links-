@@ -326,14 +326,16 @@ export interface TranslationDictionary {
   instructions: {
     title: string;
     backAria: string;
+    infoAria: string;
+    infoTitle: string;
+    infoBody: string;
+    infoPolicyNote: string;
+    infoClose: string;
     detectedCountryAria: (country: string) => string;
     addButton: string;
     cancelButton: string;
     saveButton: string;
     savingButton: string;
-    helperSplitHint: string;
-    minCharsLabel: (current: number, min: number) => string;
-    countLabel: (count: number, max: number) => string;
     emptyTitle: string;
     emptyBody: string;
     deleteAria: string;
@@ -343,10 +345,6 @@ export interface TranslationDictionary {
     limitReachedNotice: (max: number) => string;
     tooShortError: (min: number) => string;
     tooLongError: (max: number) => string;
-    loadError: string;
-    saveError: string;
-    deleteError: string;
-    localFallbackNotice: string;
   };
   notifications: {
     title: string;
@@ -1481,15 +1479,18 @@ const ES_DICTIONARY: TranslationDictionary = {
   instructions: {
     title: 'Instrucciones',
     backAria: 'Volver',
+    infoAria: 'Información sobre Instrucciones',
+    infoTitle: '¿Para qué sirven las instrucciones?',
+    infoBody:
+      'Sirven para enseñarle a los agentes visuales nombres regionales o combinaciones de tu negocio (por ejemplo, que papas con salchicha y salsas son una Salchipapa). Puedes guardar hasta 10 instrucciones en este navegador, cada una de mínimo 150 caracteres. Para guardar varias a la vez, sepáralas con una línea en blanco o doble espacio.',
+    infoPolicyNote:
+      'Nuestras políticas de contenido siempre tienen prioridad total. Cualquier instrucción que intente ocultar o disfrazar contenido prohibido, violento u ofensivo será ignorada.',
+    infoClose: 'Entendido',
     detectedCountryAria: (country) => `País detectado: ${country}`,
     addButton: 'Hacer instrucción',
     cancelButton: 'Cancelar',
     saveButton: 'Guardar instrucción',
     savingButton: 'Guardando…',
-    helperSplitHint:
-      'Describe un plato, combo o producto para que nuestros agentes lo reconozcan. Si quieres guardar varias de una vez, sepáralas con doble Enter o doble espacio.',
-    minCharsLabel: (current, min) => `${current} / ${min} mín.`,
-    countLabel: (count, max) => `${count} / ${max}`,
     emptyTitle: 'Aún no tienes instrucciones',
     emptyBody:
       'Pulsa «Hacer instrucción» para enseñarles nombres regionales o mezclas de tu negocio.',
@@ -1498,16 +1499,11 @@ const ES_DICTIONARY: TranslationDictionary = {
     collapseAria: 'Ocultar instrucción',
     savedToast: 'Instrucción guardada.',
     limitReachedNotice: (max) =>
-      `Alcanzaste el límite de ${max} instrucciones por cuenta.`,
+      `Alcanzaste el límite de ${max} instrucciones.`,
     tooShortError: (min) =>
-      `Cada instrucción debe tener al menos ${min} caracteres.`,
+      `Mínimo debes tener ${min} caracteres.`,
     tooLongError: (max) =>
-      `Cada instrucción puede tener máximo ${max} caracteres.`,
-    loadError: 'No pudimos cargar tus instrucciones.',
-    saveError: 'No pudimos guardar la instrucción.',
-    deleteError: 'No pudimos eliminar la instrucción.',
-    localFallbackNotice:
-      'Guardadas temporalmente en este navegador mientras se activa la tabla en Supabase.',
+      `Máximo puedes tener ${max} caracteres.`,
   },
   auth: {
     acceptTermsLabel: 'Acepto los términos y políticas de privacidad de BotVex API.',
@@ -2993,15 +2989,18 @@ const EN_DICTIONARY: TranslationDictionary = {
   instructions: {
     title: 'Instructions',
     backAria: 'Go back',
+    infoAria: 'About Instructions',
+    infoTitle: 'What are instructions for?',
+    infoBody:
+      'Use them to teach our vision agents regional dish names or product combinations for your store (for example, fries with sliced sausage and sauces as Salchipapa). You can save up to 10 instructions in this browser, at least 150 characters each. Separate multiple entries with a blank line or double space.',
+    infoPolicyNote:
+      'Our content policies always take full priority. Any instruction attempting to disguise or excuse prohibited, violent, or offensive content will be ignored.',
+    infoClose: 'Got it',
     detectedCountryAria: (country) => `Detected country: ${country}`,
     addButton: 'Add instruction',
     cancelButton: 'Cancel',
     saveButton: 'Save instruction',
     savingButton: 'Saving…',
-    helperSplitHint:
-      'Describe a regional dish, combo, or product so our vision agents recognize it. Separate multiple instructions with a blank line or double space.',
-    minCharsLabel: (current, min) => `${current} / ${min} min.`,
-    countLabel: (count, max) => `${count} / ${max}`,
     emptyTitle: 'No instructions yet',
     emptyBody:
       'Tap "Add instruction" to teach the engine your regional names or product combinations.',
@@ -3010,16 +3009,11 @@ const EN_DICTIONARY: TranslationDictionary = {
     collapseAria: 'Hide instruction',
     savedToast: 'Instruction saved.',
     limitReachedNotice: (max) =>
-      `You reached the limit of ${max} instructions per account.`,
+      `You reached the limit of ${max} instructions.`,
     tooShortError: (min) =>
-      `Each instruction must be at least ${min} characters.`,
+      `You must enter at least ${min} characters.`,
     tooLongError: (max) =>
-      `Each instruction can be at most ${max} characters.`,
-    loadError: 'Could not load your instructions.',
-    saveError: 'Could not save the instruction.',
-    deleteError: 'Could not delete the instruction.',
-    localFallbackNotice:
-      'Saved temporarily in this browser until the Supabase table is enabled.',
+      `Maximum ${max} characters allowed.`,
   },
   auth: {
     acceptTermsLabel: 'I accept the BotVex API terms of service and privacy policy.',
@@ -4505,15 +4499,18 @@ const PT_DICTIONARY: TranslationDictionary = {
   instructions: {
     title: 'Instruções',
     backAria: 'Voltar',
+    infoAria: 'Informações sobre Instruções',
+    infoTitle: 'Para que servem as instruções?',
+    infoBody:
+      'Servem para ensinar aos agentes visuais nomes regionais ou combinações do seu negócio (por exemplo, batata com salsicha e molhos como Salchipapa). Você pode salvar até 10 instruções neste navegador, com no mínimo 150 caracteres cada. Separe várias com linha em branco ou espaço duplo.',
+    infoPolicyNote:
+      'Nossas políticas de conteúdo sempre têm prioridade total. Qualquer instrução que tente disfarçar conteúdo proibido, violento ou ofensivo será ignorada.',
+    infoClose: 'Entendi',
     detectedCountryAria: (country) => `País detectado: ${country}`,
     addButton: 'Fazer instrução',
     cancelButton: 'Cancelar',
     saveButton: 'Salvar instrução',
     savingButton: 'Salvando…',
-    helperSplitHint:
-      'Descreva um prato, combo ou produto regional para que nossos agentes o reconheçam. Para salvar várias de uma vez, separe com linha em branco ou espaço duplo.',
-    minCharsLabel: (current, min) => `${current} / ${min} mín.`,
-    countLabel: (count, max) => `${count} / ${max}`,
     emptyTitle: 'Você ainda não tem instruções',
     emptyBody:
       'Toque em «Fazer instrução» para ensinar nomes regionais ou combinações do seu negócio.',
@@ -4522,16 +4519,11 @@ const PT_DICTIONARY: TranslationDictionary = {
     collapseAria: 'Ocultar instrução',
     savedToast: 'Instrução salva.',
     limitReachedNotice: (max) =>
-      `Você atingiu o limite de ${max} instruções por conta.`,
+      `Você atingiu o limite de ${max} instruções.`,
     tooShortError: (min) =>
-      `Cada instrução deve ter pelo menos ${min} caracteres.`,
+      `Mínimo de ${min} caracteres.`,
     tooLongError: (max) =>
-      `Cada instrução pode ter no máximo ${max} caracteres.`,
-    loadError: 'Não foi possível carregar suas instruções.',
-    saveError: 'Não foi possível salvar a instrução.',
-    deleteError: 'Não foi possível excluir a instrução.',
-    localFallbackNotice:
-      'Salvas temporariamente neste navegador até a tabela ser ativada no Supabase.',
+      `Máximo de ${max} caracteres.`,
   },
   auth: {
     acceptTermsLabel:
