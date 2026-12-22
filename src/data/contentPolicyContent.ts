@@ -6,9 +6,9 @@ export const CONTENT_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocume
     documentTitle: 'Políticas de contenido',
     documentCategory: 'Documentación de seguridad y moderación',
     effectiveLabel: 'Última actualización',
-    effectiveDate: '16 de diciembre de 2026',
+    effectiveDate: '22 de diciembre de 2026',
     versionLabel: 'Versión',
-    version: '1.2',
+    version: '1.3',
     appliesToLabel: 'Ámbito',
     appliesTo: 'BotVex API y BotVex Asistente',
     backLabel: 'Cerrar',
@@ -97,6 +97,7 @@ export const CONTENT_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocume
         title: 'Uso íntegro de BotVex Asistente y endpoints Core',
         paragraphs: [
           'Los servicios conectados mediante BotVex API y el asistente conversacional BotVex Asistente deben operar exclusivamente sobre información veraz de catálogo. Está prohibido manipular metadatos para inyectar instrucciones ocultas (prompt injection), engañar a usuarios finales sobre disponibilidad o seguridad de artículos, o emplear el asistente para distribuir enlaces maliciosos.',
+          'Subordinación absoluta de la función Instrucciones: las instrucciones personalizadas opcionales (guardadas en el navegador local, mínimo 150 caracteres y máximo 10 entradas) sirven únicamente para reconocer nombres regionales o combinaciones legítimas de productos. Estas Políticas de contenido siempre tienen prioridad total: cualquier instrucción que intente disfrazar, renombrar, normalizar o justificar contenido prohibido, violento, sangriento, ofensivo o macabro (por ejemplo, afirmar que un cuchillo con sangre es un juguete) carece de validez y es ignorada por completo.',
         ],
       },
       {
@@ -105,7 +106,7 @@ export const CONTENT_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocume
         title: 'Medidas de cumplimiento, revisión cero tolerancia y eliminación definitiva',
         paragraphs: [
           'BotVex API mantiene tolerancia cero frente al uso de imágenes sin permiso, la suplantación de identidad y la falsificación de rostros. Ante cualquier denuncia verificable recibida en report@botvexapi.com o detección de abuso grave, la cuenta denunciada ingresa de inmediato en etapa de revisión y sus servicios públicos pueden quedar bloqueados preventivamente.',
-          'Si durante la revisión se comprueba falsificación de rostro o identidad, robo deliberado de catálogos o violación grave de estas políticas, no habrá apelaciones ni forma alguna de reactivación: la cuenta pasa directamente de revisión a eliminación definitiva junto con todas sus imágenes y servicios. Asimismo, BotVex API se reserva el derecho total de eliminar definitivamente cualquier cuenta que vulnere nuestras políticas o intente eludir la moderación.',
+          'Si durante la revisión se comprueba falsificación de rostro o identidad, robo deliberado de catálogos o violación grave de estas políticas, no habrá apelaciones ni forma alguna de reactivación: la cuenta pasa directamente de revisión a eliminación definitiva junto con todas sus imágenes y servicios. Asimismo, BotVex API se reserva el derecho total de eliminar definitivamente cualquier cuenta que vulnere nuestras políticas o intente eludir la moderación. Los cambios de estado (entrada en revisión, reactivación y bloqueo definitivo) se notifican formalmente al correo registrado desde no-reply@botvexapi.com, gestionándose apelaciones durante una revisión activa exclusivamente a través de appeals@botvexapi.com.',
         ],
       },
     ],
@@ -117,9 +118,9 @@ export const CONTENT_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocume
     documentTitle: 'Content Policies',
     documentCategory: 'Safety and Moderation Documentation',
     effectiveLabel: 'Last updated',
-    effectiveDate: 'December 16, 2026',
+    effectiveDate: 'December 22, 2026',
     versionLabel: 'Version',
-    version: '1.2',
+    version: '1.3',
     appliesToLabel: 'Scope',
     appliesTo: 'BotVex API, and BotVex AI',
     backLabel: 'Close',
@@ -208,6 +209,7 @@ export const CONTENT_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocume
         title: 'Integrity of BotVex AI and Core endpoints',
         paragraphs: [
           'Services exposed via BotVex API and the BotVex AI tester must rely on accurate catalog data. Inserting hidden prompt-injection instructions into product fields, misleading end buyers, or distributing malicious links through conversational responses is strictly prohibited.',
+          'Strict subordination of the Instructions feature: optional custom instructions (stored locally in the browser, minimum 150 characters and up to 10 entries) exist solely to help identify legitimate regional product names or combinations. These Content Policies always hold absolute priority: any instruction attempting to disguise, relabel, normalize, or excuse prohibited, violent, bloodied, offensive, or macabre content (for example, claiming a bloodied knife is a toy) is completely invalid and ignored.',
         ],
       },
       {
@@ -216,7 +218,7 @@ export const CONTENT_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocume
         title: 'Enforcement, zero-tolerance review, and permanent deletion',
         paragraphs: [
           'BotVex API enforces strict zero tolerance for unauthorized image usage, identity impersonation, and face falsification. Upon receiving a verifiable report at report@botvexapi.com or detecting severe abuse, the reported account enters an immediate review stage and affected endpoints may be locked.',
-          'Once face or identity falsification, deliberate catalog theft, or serious policy breach is confirmed, there are no appeals and no possibility of reactivation—the account moves straight from review to permanent deletion along with all associated media and services. BotVex API reserves full authority to permanently delete any account that violates platform policies or attempts to evade moderation.',
+          'Once face or identity falsification, deliberate catalog theft, or serious policy breach is confirmed, there are no appeals and no possibility of reactivation—the account moves straight from review to permanent deletion along with all associated media and services. BotVex API reserves full authority to permanently delete any account that violates platform policies or attempts to evade moderation. Account state changes (review initiated, restored, and permanently blocked) are formally sent via transactional email to the registered address from no-reply@botvexapi.com, with appeals during active review handled exclusively via appeals@botvexapi.com.',
         ],
       },
     ],
@@ -228,9 +230,9 @@ export const CONTENT_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocume
     documentTitle: 'Políticas de conteúdo',
     documentCategory: 'Documentação de segurança e moderação',
     effectiveLabel: 'Última atualização',
-    effectiveDate: '16 de dezembro de 2026',
+    effectiveDate: '22 de dezembro de 2026',
     versionLabel: 'Versão',
-    version: '1.2',
+    version: '1.3',
     appliesToLabel: 'Escopo',
     appliesTo: 'BotVex API e BotVex Asistente',
     backLabel: 'Fechar',
@@ -319,6 +321,7 @@ export const CONTENT_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocume
         title: 'Integridade do BotVex Asistente e endpoints Core',
         paragraphs: [
           'Os serviços conectados à BotVex API e ao assistente BotVex Asistente devem utilizar exclusivamente informações comerciais legítimas. É proibido inserir instruções ocultas (prompt injection) em descrições, enganar consumidores ou distribuir links maliciosos via respostas conversacionais.',
+          'Subordinação absoluta da função Instruções: instruções personalizadas opcionais (salvas localmente no navegador, mínimo de 150 caracteres e até 10 entradas) servem apenas para reconhecer nomes regionais ou combinações legítimas de produtos. Estas Políticas de conteúdo têm sempre prioridade total: qualquer instrução que tente disfarçar, renomear, normalizar ou justificar conteúdo proibido, violento, ensanguentado, ofensivo ou macabro (por exemplo, afirmar que uma faca com sangue é um brinquedo) é totalmente inválida e ignorada.',
         ],
       },
       {
@@ -327,7 +330,7 @@ export const CONTENT_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocume
         title: 'Medidas de cumprimento, tolerância zero e exclusão definitiva',
         paragraphs: [
           'A BotVex API aplica tolerância zero contra uso não autorizado de imagens, falsidade ideológica e falsificação de rostos. Diante de qualquer denúncia verificável enviada para report@botvexapi.com ou detecção de abuso grave, a conta denunciada entra imediatamente em etapa de revisão e pode ter os serviços bloqueados.',
-          'Comprovada a falsificação de rosto ou identidade, roubo de catálogos ou infração grave destas políticas, não haverá recursos nem qualquer possibilidade de reativação: a conta é excluída definitivamente junto com todas as imagens e serviços. A BotVex API reserva-se o direito pleno de excluir definitivamente qualquer conta que viole nossas políticas ou tente burlar a moderação.',
+          'Comprovada a falsificação de rosto ou identidade, roubo de catálogos ou infração grave destas políticas, não haverá recursos nem qualquer possibilidade de reativação: a conta é excluída definitivamente junto com todas as imagens e serviços. A BotVex API reserva-se o direito pleno de excluir definitivamente qualquer conta que viole nossas políticas ou tente burlar a moderação. As mudanças de estado (entrada em revisão, reativação e bloqueio definitivo) são comunicadas formalmente por e-mail transacional a partir de no-reply@botvexapi.com, com apelações durante revisão ativa tratadas exclusivamente via appeals@botvexapi.com.',
         ],
       },
     ],

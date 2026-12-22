@@ -41,9 +41,9 @@ export const PRIVACY_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocume
     documentTitle: 'Políticas de privacidad y uso',
     documentCategory: 'Documentación legal y de ingeniería de privacidad',
     effectiveLabel: 'Última actualización',
-    effectiveDate: '16 de diciembre de 2026',
+    effectiveDate: '22 de diciembre de 2026',
     versionLabel: 'Versión',
-    version: '1.2',
+    version: '1.3',
     appliesToLabel: 'Ámbito',
     appliesTo: 'BotVex API y BotVex Asistente',
     backLabel: 'Cerrar',
@@ -75,6 +75,7 @@ export const PRIVACY_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocume
           'Credenciales de acceso a BotVex API: al generar o rotar una clave API con prefijo slk_, la clave completa se muestra una única vez al titular en la sesión del navegador. En la base de datos persistimos únicamente un hash criptográfico unidireccional SHA-256 junto con un prefijo abreviado de identificación visual; nunca conservamos la clave secreta en texto plano.',
           'Entradas de URLs y archivos multimedia aportados por el usuario: direcciones web pegadas en el extractor público o autenticado, archivos de imagen cargados desde el dispositivo local, dimensiones, peso en bytes y proporción de compresión WebP resultante.',
           'Datos técnicos de red, cuota y localización lingüística: dirección IP de origen (tratada de forma transitoria para limitación de frecuencia, prevención de fraude y selección inicial de idioma por país), encabezados técnicos HTTP estándar (User-Agent, idioma del navegador) y cookies firmadas de estado de cuota.',
+          'Registros de correos electrónicos transaccionales (Resend): marca temporal de envío único del correo de bienvenida (welcome_email_sent_at en metadatos de Supabase Auth) y uso de la dirección de correo electrónico verificada de tu cuenta exclusivamente para comunicaciones operativas, de seguridad y de moderación (bienvenida, entrada en revisión, reactivación y suspensión o bloqueo definitivo). No enviamos boletines publicitarios ni correo no solicitado.',
         ],
       },
       {
@@ -124,6 +125,12 @@ export const PRIVACY_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocume
               retention: 'Mientras exista la cuenta; las suscripciones activas se cancelan de inmediato al eliminar la cuenta',
             },
             {
+              category: 'Comunicaciones transaccionales por correo',
+              collectedData: 'Correo verificado y registro welcome_email_sent_at (sin cuerpo publicitario)',
+              processor: 'Resend Inc. (no-reply@botvexapi.com / appeals@botvexapi.com) y Supabase Auth',
+              retention: 'Envío puntual por evento operativo; marca temporal conservada mientras exista la cuenta',
+            },
+            {
               category: 'Caché de rendimiento',
               collectedData: 'Validación JWT, conteo de cuota y manifest Core',
               processor: 'Memoria RAM volátil en Render',
@@ -162,6 +169,7 @@ export const PRIVACY_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocume
         bullets: [
           'Sesión de autenticación (Supabase Auth): almacena en el navegador los tokens de sesión necesarios para mantener tu acceso autenticado de forma segura y renovar credenciales OAuth.',
           'Preferencia manual de idioma (localStorage sl_locale): recuerda si seleccionaste explícitamente Español, English o Português para que toda la interfaz conserve tu elección.',
+          'Instrucciones personalizadas (localStorage): se almacenan únicamente de forma local en tu navegador (hasta 10 entradas, mínimo 150 caracteres cada una) y se envían temporalmente junto con tus lotes o ediciones de imagen para ayudar a nombrar combinaciones regionales lícitas, sin almacenarse en nuestra base de datos general y siempre subordinadas al 100% a nuestras políticas de contenido.',
           'Continuidad operativa (localStorage): conserva temporalmente el identificador de trabajos en curso y los metadatos locales de Organización para evitar pérdidas visuales ante recargas de página.',
           'Cookies HTTP-only firmadas con HMAC-SHA256: protegen las cuotas gratuitas de extracción para visitantes no autenticados y los límites diarios del simulador conversacional frente a manipulaciones del lado del cliente.',
         ],
@@ -180,6 +188,7 @@ export const PRIVACY_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocume
           'Google LLC (Google Gemini API): inspección multimodal de seguridad y extracción semántica de atributos de producto a partir de las imágenes enviadas al flujo de mapeo.',
           'Groq Inc.: inferencia lingüística de baja latencia para responder consultas sobre el catálogo del servicio activo en BotVex Asistente.',
           'Creem (Merchant of Record autorizado): encargado del cobro seguro en línea, cálculo de impuestos locales, facturación fiscal, gestión de suscripciones (renovación automática u opción de un solo mes) y procesamiento de reembolsos.',
+          'Resend Inc.: infraestructura de envío de correos electrónicos transaccionales esenciales de cuenta, bienvenida, revisión, apelación, reactivación y suspensión o bloqueo definitivo.',
         ],
       },
       {
@@ -209,6 +218,7 @@ export const PRIVACY_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocume
         paragraphs: [
           'De conformidad con la normativa aplicable en materia de protección de datos —incluyendo el Reglamento General de Protección de Datos (RGPD/GDPR), la Lei Geral de Proteção de Dados (LGPD), la California Consumer Privacy Act (CCPA/CPRA) y las leyes latinoamericanas de hábeas data—, tienes derecho a conocer qué datos conservamos sobre ti, solicitar la rectificación de información inexacta, oponerte a determinados tratamientos, exportar tus catálogos y solicitar la supresión definitiva de tu cuenta y activos almacenados.',
           'Estos controles se ejercen directamente dentro de tu sesión autenticada en BotVex API: desde los paneles de Cuenta, Organización, Mi tienda y Ajustes avanzados puedes editar el nombre y logotipo de tu organización, renombrar, pausar o rotar tus claves API de BotVex API, gestionar tu suscripción o facturación, eliminar tus imágenes de Cloudflare R2 o solicitar el borrado definitivo de tu cuenta. Al borrar definitivamente una cuenta gratuita, eliminamos de inmediato tu perfil, servicios, claves API e imágenes de R2, conservando únicamente un identificador irreversible por hash SHA-256 con el saldo de cuota gratuita ya consumida como medida antifraude; si la cuenta eliminada contaba con una suscripción de pago activa (Plus, Plus+, Pro o Pro+), nuestro servidor cancela de forma inmediata cualquier suscripción activa vinculada para evitar cobros futuros sorpresivos, se pierde el periodo pagado restante, se reinicia el saldo antifraude anterior y un eventual regreso posterior iniciará en el Plan Gratuito.',
+          'Al registrarte o mantener una cuenta activa en BotVex API, aceptas recibir correos electrónicos transaccionales esenciales vinculados a la operación, seguridad y moderación de tu cuenta (correo único de bienvenida, avisos de entrada en revisión, notificaciones de reactivación y avisos formales de suspensión o bloqueo definitivo).',
           'Search Link Core y BotVex API podrán actualizar estas Políticas de privacidad y uso cuando incorporemos nuevas funcionalidades técnicas, cambiemos proveedores de infraestructura o se produzcan modificaciones normativas. Toda actualización sustancial se reflejará en la fecha y número de versión publicados al pie de este documento.',
         ],
       },
@@ -221,9 +231,9 @@ export const PRIVACY_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocume
     documentTitle: 'Privacy and Usage Policies',
     documentCategory: 'Legal and Privacy Engineering Documentation',
     effectiveLabel: 'Last updated',
-    effectiveDate: 'December 16, 2026',
+    effectiveDate: 'December 22, 2026',
     versionLabel: 'Version',
-    version: '1.2',
+    version: '1.3',
     appliesToLabel: 'Scope',
     appliesTo: 'BotVex API and BotVex AI',
     backLabel: 'Close',
@@ -255,6 +265,7 @@ export const PRIVACY_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocume
           'BotVex API credentials: when you issue or rotate an API key with the slk_ prefix, the plaintext secret is displayed once in your browser session. Our database stores only a one-way SHA-256 cryptographic digest together with a short 12-character display prefix; raw secret keys cannot be recovered after issuance.',
           'User-submitted URLs and media files: public webpage addresses pasted into the extraction bar, image files uploaded from your device, pixel dimensions, file sizes, and resulting WebP compression ratios.',
           'Network, quota, and locale telemetry: origin IP address (processed transiently for rate limiting, abuse mitigation, and initial country-level interface language selection), standard HTTP request headers (User-Agent, Accept-Language), and HMAC-signed quota cookies.',
+          'Transactional email delivery records (Resend): a one-time welcome email delivery timestamp (welcome_email_sent_at in Supabase Auth metadata) and use of your verified account email solely for essential operational, security, and moderation notices (welcome email, account review, restoration, and permanent suspension/blocking). We do not send promotional newsletters or unsolicited marketing.',
         ],
       },
       {
@@ -304,6 +315,12 @@ export const PRIVACY_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocume
               retention: 'While account remains active; active subscriptions are canceled immediately on account deletion',
             },
             {
+              category: 'Transactional email notices',
+              collectedData: 'Verified email address and welcome_email_sent_at timestamp (no ad copy)',
+              processor: 'Resend Inc. (no-reply@botvexapi.com / appeals@botvexapi.com) & Supabase Auth',
+              retention: 'Dispatched per operational event; timestamp retained while account exists',
+            },
+            {
               category: 'Performance caches',
               collectedData: 'JWT verification, image quota count, Core manifest',
               processor: 'Volatile RAM cache on Render',
@@ -342,6 +359,7 @@ export const PRIVACY_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocume
         bullets: [
           'Authentication session tokens (Supabase Auth): maintains your authenticated state and OAuth session refresh.',
           'Manual language preference (localStorage sl_locale): persists your explicit choice between Español, English, and Português.',
+          'Custom Instructions (localStorage): stored solely in your browser (up to 10 entries, minimum 150 characters each) and transmitted transiently with your mapping or image-edit requests to assist legitimate regional naming, without being persisted to our central database and strictly subordinate to our Content Policies.',
           'Operational continuity (localStorage): temporarily caches active job identifiers and local Organization state so reloads do not interrupt ongoing status tracking.',
           'HMAC-SHA256 signed HTTP-only cookies: enforce guest extraction quotas and daily AI chat simulator limits against client-side tampering.',
         ],
@@ -360,6 +378,7 @@ export const PRIVACY_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocume
           'Google LLC (Google Gemini API): multimodal safety screening and structured product attribute generation.',
           'Groq Inc.: low-latency language model inference scoped strictly to the queried service catalog.',
           'Creem (Authorized Merchant of Record): processes online checkout payments, local tax/VAT calculation, tax invoices, subscription lifecycle (automatic renewal or single-month opt-out), and refunds.',
+          'Resend Inc.: transactional email infrastructure delivering essential account notifications, including welcome emails, account review/appeal notices, restorations, and permanent suspension/blocking notices.',
         ],
       },
       {
@@ -389,6 +408,7 @@ export const PRIVACY_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocume
         paragraphs: [
           'Depending on your jurisdiction—including under the EU/UK GDPR, Brazil LGPD, California CCPA/CPRA, and Latin American data-protection statutes—you have the right to request access to your personal data, rectify inaccurate details, object to specific processing activities, export structured catalog records, and request permanent erasure of your account and media assets.',
           'These controls are available directly within your authenticated BotVex API session: from your Account, Organization, My Store, and Advanced settings panels you can edit your organization details, pause or rotate BotVex API keys, manage your billing/subscription, purge Cloudflare R2 media, or permanently delete your account. Upon permanent deletion of a free-tier account, your profile, services, API keys, and R2 media are erased immediately, retaining only a one-way SHA-256 email hash with your consumed free-tier usage strictly for anti-abuse enforcement; if the deleted account held an active paid subscription (Plus, Plus+, Pro, or Pro+), our server immediately cancels any active paid subscription to prevent any future surprise charges, any remaining paid time is forfeited, that prior counter resets, and any future sign-in starts on the Free plan.',
+          'By registering or maintaining an active BotVex API account, you authorize delivery of essential transactional emails tied to account operation, security, and moderation (one-time welcome email, review notices, restoration notices, and formal suspension or permanent blocking notices).',
           'Search Link Core and BotVex API may revise these Privacy and Usage Policies as our technical architecture, sub-processors, or regulatory obligations evolve. Material updates will be reflected in the effective date and version summary published at the bottom of this document.',
         ],
       },
@@ -401,9 +421,9 @@ export const PRIVACY_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocume
     documentTitle: 'Políticas de privacidade e uso',
     documentCategory: 'Documentação jurídica e de engenharia de privacidade',
     effectiveLabel: 'Última atualização',
-    effectiveDate: '16 de dezembro de 2026',
+    effectiveDate: '22 de dezembro de 2026',
     versionLabel: 'Versão',
-    version: '1.2',
+    version: '1.3',
     appliesToLabel: 'Escopo',
     appliesTo: 'BotVex API e BotVex Asistente',
     backLabel: 'Fechar',
@@ -435,6 +455,7 @@ export const PRIVACY_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocume
           'Credenciais de acesso BotVex API: ao gerar ou rotacionar uma API Key com prefixo slk_, a chave completa é exibida uma única vez na sessão do navegador. No banco de dados armazenamos exclusivamente um hash criptográfico unidirecional SHA-256 acompanhado de um prefixo curto de identificação; nunca guardamos a chave secreta em texto simples.',
           'URLs e arquivos de mídia fornecidos pelo usuário: endereços web inseridos no extrator, arquivos de imagem carregados do dispositivo local, dimensões, tamanho em bytes e taxa de compressão WebP.',
           'Dados técnicos de rede, cota e idioma: endereço IP de origem (tratado de maneira transitória para limitação de taxa, prevenção a fraudes e detecção inicial de idioma por país), cabeçalhos HTTP padrão e cookies assinados de controle de cota.',
+          'Registros de e-mails transacionais (Resend): carimbo de data/hora do envio único do e-mail de boas-vindas (welcome_email_sent_at nos metadados do Supabase Auth) e uso do e-mail verificado exclusivamente para comunicações operacionais, de segurança e de moderação (boas-vindas, entrada em revisão, reativação e suspensão ou bloqueio definitivo). Não enviamos newsletters promocionais nem spam.',
         ],
       },
       {
@@ -484,6 +505,12 @@ export const PRIVACY_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocume
               retention: 'Enquanto a conta permanecer ativa; assinaturas ativas são canceladas na hora ao excluir a conta',
             },
             {
+              category: 'Comunicações transacionais por e-mail',
+              collectedData: 'E-mail verificado e carimbo welcome_email_sent_at (sem conteúdo publicitário)',
+              processor: 'Resend Inc. (no-reply@botvexapi.com / appeals@botvexapi.com) e Supabase Auth',
+              retention: 'Envio pontual por evento operacional; registro mantido enquanto a conta existir',
+            },
+            {
               category: 'Caches de desempenho',
               collectedData: 'Validação JWT, contagem de cota e manifest Core',
               processor: 'Memória RAM volátil no Render',
@@ -522,6 +549,7 @@ export const PRIVACY_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocume
         bullets: [
           'Sessão autenticada (Supabase Auth): mantém seu acesso autenticado e a renovação segura dos tokens OAuth.',
           'Preferência manual de idioma (localStorage sl_locale): preserva sua escolha explícita entre Español, English e Português.',
+          'Instruções personalizadas (localStorage): ficam armazenadas apenas localmente no seu navegador (até 10 entradas, mínimo de 150 caracteres cada) e são enviadas de forma transitória junto com lotes ou edições de imagem para auxiliar nomes regionais legítimos, sem gravação no banco de dados central e sempre subordinadas às nossas Políticas de conteúdo.',
           'Continuidade operacional (localStorage): guarda temporariamente identificadores de fila ativa e estado local da Organização para evitar perda visual em recarregamentos.',
           'Cookies HTTP-only assinados com HMAC-SHA256: protegem as cotas gratuitas de extração para visitantes e os limites diários do simulador conversacional contra adulteração.',
         ],
@@ -540,6 +568,7 @@ export const PRIVACY_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocume
           'Google LLC (Google Gemini API): inspeção multimodal de segurança e extração semântica de atributos de catálogo.',
           'Groq Inc.: inferência linguística de baixa latência restrita ao catálogo do serviço ativo.',
           'Creem (Merchant of Record autorizado): responsável pelos pagamentos online, recolhimento de impostos locais, faturas fiscais, gestão de assinaturas (renovação automática ou contratação por um único mês) e reembolsos.',
+          'Resend Inc.: infraestrutura de envio de e-mails transacionais essenciais da conta, incluindo boas-vindas, avisos de revisão/apelação, reativação e suspensão ou bloqueio definitivo.',
         ],
       },
       {
@@ -569,6 +598,7 @@ export const PRIVACY_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocume
         paragraphs: [
           'Nos termos da legislação aplicável — incluindo a Lei Geral de Proteção de Dados (LGPD), o Regulamento Geral sobre a Proteção de Dados (GDPR), a CCPA/CPRA e demais normas de proteção de dados — você tem direito à confirmação de tratamento, acesso aos dados, correção de informações inexatas, oposição, portabilidade do catálogo e eliminação definitiva da conta e das mídias armazenadas.',
           'Esses controles são exercidos diretamente dentro da sua sessão autenticada na BotVex API: pelos painéis Conta, Organização, Minha loja e Configurações avançadas você pode editar dados da organização, pausar ou rotacionar API Keys da BotVex API, gerenciar sua assinatura, apagar mídias do Cloudflare R2 ou excluir definitivamente sua conta. Ao excluir definitivamente uma conta gratuita, apagamos imediatamente seu perfil, serviços, chaves API e imagens do R2, mantendo apenas um identificador irreversível em hash SHA-256 com o consumo já utilizado no plano gratuito estritamente para prevenção antifraude; se a conta excluída possuía assinatura paga ativa (Plus, Plus+, Pro ou Pro+), nosso servidor cancela imediatamente qualquer assinatura ativa vinculada para evitar cobranças futuras inesperadas, o tempo restante do plano pago é perdido, esse saldo anterior é zerado e um eventual retorno futuro começará no Plano Gratuito.',
+          'Ao criar ou manter uma conta ativa na BotVex API, você concorda em receber e-mails transacionais essenciais ligados à operação, segurança e moderação da conta (e-mail único de boas-vindas, avisos de entrada em revisão, notificações de reativação e avisos formais de suspensão ou bloqueio definitivo).',
           'A Search Link Core e a BotVex API podem atualizar estas Políticas de privacidade e uso periodicamente para refletir evoluções técnicas, novos suboperadores ou exigências legais. Alterações relevantes serão indicadas pela data de atualização e número de versão exibidos ao final deste documento.',
         ],
       },

@@ -1506,12 +1506,13 @@ const ES_DICTIONARY: TranslationDictionary = {
       `Máximo puedes tener ${max} caracteres.`,
   },
   auth: {
-    acceptTermsLabel: 'Acepto los términos y políticas de privacidad de BotVex API.',
+    acceptTermsLabel:
+      'Acepto los términos y políticas de privacidad de BotVex API, incluido el envío de correos esenciales de cuenta, bienvenida y seguridad.',
     acceptTermsPrefix: 'Acepto los ',
     acceptTermsLinkLabel: 'términos',
     acceptTermsMiddle: ' y ',
     acceptPrivacyLinkLabel: 'políticas de privacidad',
-    acceptTermsSuffix: ' de BotVex API.',
+    acceptTermsSuffix: ' de BotVex API, incluido el envío de correos esenciales de cuenta, bienvenida y seguridad.',
     bullet1: 'Sesión segura y cifrada con Google',
     bullet2: 'Catálogos y medios sincronizados en la nube',
     bullet3: 'API Keys y endpoints de BotVex API al instante',
@@ -3016,12 +3017,13 @@ const EN_DICTIONARY: TranslationDictionary = {
       `Maximum ${max} characters allowed.`,
   },
   auth: {
-    acceptTermsLabel: 'I accept the BotVex API terms of service and privacy policy.',
+    acceptTermsLabel:
+      'I accept the BotVex API terms of service and privacy policy, including essential account, welcome, and security emails.',
     acceptTermsPrefix: 'I accept the BotVex API ',
     acceptTermsLinkLabel: 'terms of service',
     acceptTermsMiddle: ' and ',
     acceptPrivacyLinkLabel: 'privacy policy',
-    acceptTermsSuffix: '.',
+    acceptTermsSuffix: ', including essential account, welcome, and security emails.',
     bullet1: 'Encrypted Google authentication',
     bullet2: 'Cloud-synced catalogs & optimized media',
     bullet3: 'Instant BotVex API Keys & endpoints',
@@ -4527,12 +4529,12 @@ const PT_DICTIONARY: TranslationDictionary = {
   },
   auth: {
     acceptTermsLabel:
-      'Aceito os termos de serviço e a política de privacidade da BotVex API.',
+      'Aceito os termos de serviço e a política de privacidade da BotVex API, incluindo o envio de e-mails essenciais da conta, boas-vindas e segurança.',
     acceptTermsPrefix: 'Aceito os ',
     acceptTermsLinkLabel: 'termos de serviço',
     acceptTermsMiddle: ' e a ',
     acceptPrivacyLinkLabel: 'política de privacidade',
-    acceptTermsSuffix: ' da BotVex API.',
+    acceptTermsSuffix: ' da BotVex API, incluindo o envio de e-mails essenciais da conta, boas-vindas e segurança.',
     bullet1: 'Sessão segura e criptografada com Google',
     bullet2: 'Catálogos e mídias sincronizados na nuvem',
     bullet3: 'API Keys e endpoints da BotVex API na hora',

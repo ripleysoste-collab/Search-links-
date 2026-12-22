@@ -6,9 +6,9 @@ export const TERMS_AND_CONDITIONS_CONTENT: Record<SupportedLocale, PrivacyPolicy
     documentTitle: 'Términos y condiciones',
     documentCategory: 'Documentación legal y condiciones del servicio',
     effectiveLabel: 'Última actualización',
-    effectiveDate: '16 de diciembre de 2026',
+    effectiveDate: '22 de diciembre de 2026',
     versionLabel: 'Versión',
-    version: '1.2',
+    version: '1.3',
     appliesToLabel: 'Ámbito',
     appliesTo: 'BotVex API y BotVex Asistente',
     backLabel: 'Cerrar',
@@ -33,6 +33,7 @@ export const TERMS_AND_CONDITIONS_CONTENT: Record<SupportedLocale, PrivacyPolicy
         paragraphs: [
           'Para crear una cuenta autenticada en BotVex API debes ser mayor de 18 años o contar con plena capacidad legal para contratar y operar servicios digitales en tu jurisdicción. Si utilizas la plataforma en representación de una persona jurídica o comercio, declaras tener facultades suficientes para obligar a dicha entidad bajo estos términos.',
           'El acceso autenticado se realiza únicamente mediante Google OAuth. Eres responsable exclusivo de mantener la seguridad de tu cuenta de Google, de la veracidad del nombre y logotipo configurados en tu panel de Organización y de toda actividad ejecutada bajo tus credenciales o claves API emitidas.',
+          'Al registrarte en BotVex API, aceptas recibir correos electrónicos transaccionales esenciales enviados a tu dirección registrada (a través de Resend desde no-reply@botvexapi.com), incluyendo un correo único de bienvenida, avisos de entrada en revisión (con canal de apelación en appeals@botvexapi.com), notificaciones de reactivación y avisos formales de suspensión o bloqueo definitivo. Estas comunicaciones forman parte operativa del servicio y no constituyen publicidad no solicitada.',
         ],
       },
       {
@@ -83,6 +84,7 @@ export const TERMS_AND_CONDITIONS_CONTENT: Record<SupportedLocale, PrivacyPolicy
         paragraphs: [
           'Está terminantemente prohibido procesar a través de BotVex API material pornográfico, desnudez sexualizada explícita, explotación o abuso sexual, violencia letal o gráfica extrema, armas ensanguentadas, mutilaciones, restos humanos, incitación al odio, estafas o contenido ilegal.',
           'BotVex API aplica filtros automáticos de bloqueo inmediato de dominios incompatibles y evaluación visual multimodal sobre las imágenes enviadas al procesamiento en segundo plano. Cuando un lote infringe nuestras políticas de seguridad, aceptas expresamente que la plataforma detenga el trabajo de inmediato, elimine las imágenes implicadas de Cloudflare R2 y revierta cualquier registro provisional asociado sin derecho a compensación.',
+          'Las instrucciones personalizadas opcionales guardadas en el navegador local sirven únicamente para ayudar a nombrar productos o combinaciones regionales permitidas. Ninguna instrucción del usuario puede anular, flexibilizar ni eludir nuestras Políticas de contenido.',
         ],
       },
       {
@@ -110,7 +112,7 @@ export const TERMS_AND_CONDITIONS_CONTENT: Record<SupportedLocale, PrivacyPolicy
         title: 'Suspensión, eliminación definitiva de cuentas y actualización de estos términos',
         paragraphs: [
           'Puedes dejar de utilizar BotVex API, desactivar tus servicios públicos o rotar tus credenciales en cualquier momento directamente desde tu cuenta autenticada. Search Link Core y BotVex API se reservan el derecho total e incondicional de suspender, bloquear y eliminar definitivamente cualquier cuenta, dirección IP, servicio, clave API y archivo almacenado cuando se incumplan estos Términos y condiciones, se vulneren las Políticas de contenido o se comprometa la seguridad e integridad de la plataforma o los derechos de terceros.',
-          'En particular, mantenemos tolerancia cero frente a denuncias verificadas de uso no autorizado de imágenes (derechos de autor) y frente a la suplantación de identidad o falsificación de rostros (incluidas denuncias recibidas en report@botvexapi.com). Toda cuenta denunciada y verificada ingresa de inmediato en etapa de revisión; si se comprueba falsificación, suplantación o infracción grave, no habrá apelaciones ni posibilidad alguna de reactivación y la cuenta será eliminada definitivamente.',
+          'En particular, mantenemos tolerancia cero frente a denuncias verificadas de uso no autorizado de imágenes (derechos de autor) y frente a la suplantación de identidad o falsificación de rostros (incluidas denuncias recibidas en report@botvexapi.com). Toda cuenta denunciada y verificada ingresa de inmediato en etapa de revisión; si se comprueba falsificación, suplantación o infracción grave, no habrá apelaciones ni posibilidad alguna de reactivación y la cuenta será eliminada definitivamente. Todas las decisiones de revisión, reactivación y bloqueo definitivo se notifican también por correo electrónico transaccional a la dirección asociada a la cuenta (apelaciones durante revisión activa únicamente en appeals@botvexapi.com).',
           'Podemos actualizar estos Términos y condiciones para reflejar nuevas capacidades técnicas, ajustes de cuotas o cambios regulatorios. La versión vigente se identificará siempre mediante la fecha de actualización indicada al final de este documento; el uso continuado de BotVex API tras una actualización implica la aceptación de las condiciones revisadas.',
         ],
       },
@@ -123,9 +125,9 @@ export const TERMS_AND_CONDITIONS_CONTENT: Record<SupportedLocale, PrivacyPolicy
     documentTitle: 'Terms and Conditions',
     documentCategory: 'Legal Documentation and Service Terms',
     effectiveLabel: 'Last updated',
-    effectiveDate: 'December 16, 2026',
+    effectiveDate: 'December 22, 2026',
     versionLabel: 'Version',
-    version: '1.2',
+    version: '1.3',
     appliesToLabel: 'Scope',
     appliesTo: 'BotVex API and BotVex AI',
     backLabel: 'Close',
@@ -150,6 +152,7 @@ export const TERMS_AND_CONDITIONS_CONTENT: Record<SupportedLocale, PrivacyPolicy
         paragraphs: [
           'To register an authenticated BotVex API account, you must be at least 18 years old or have full legal capacity to enter into binding agreements in your jurisdiction. If you use BotVex API on behalf of a company or organization, you represent that you are authorized to bind that entity to these terms.',
           'Authenticated access is provided exclusively through Google OAuth. You are solely responsible for safeguarding your Google account, ensuring the accuracy of your Organization profile details, and all actions performed using your session or issued API keys.',
+          'By registering for BotVex API, you agree to receive essential transactional emails sent to your registered address (via Resend from no-reply@botvexapi.com), including a one-time welcome email, account review notices (with appeals handled exclusively via appeals@botvexapi.com), restoration notices, and formal permanent suspension or blocking notices. These are operational service messages rather than promotional newsletters.',
         ],
       },
       {
@@ -200,6 +203,7 @@ export const TERMS_AND_CONDITIONS_CONTENT: Record<SupportedLocale, PrivacyPolicy
         paragraphs: [
           'Using BotVex API to process explicit pornography, sexualized nudity, sexual exploitation, extreme graphic violence, bloodied weapons, mutilations, human remains, hate speech, fraud, or unlawful material is strictly forbidden.',
           'BotVex API operates instant domain blocklists and automated multimodal safety inspection across background jobs. If a batch violates our content safety thresholds, you expressly agree that BotVex API may immediately halt processing, purge all associated media from Cloudflare R2, and roll back incomplete database records without liability.',
+          'Optional custom instructions saved locally in your browser may only assist with naming legitimate regional dishes or products. No user instruction may ever override, weaken, or bypass our Content Policies.',
         ],
       },
       {
@@ -227,7 +231,7 @@ export const TERMS_AND_CONDITIONS_CONTENT: Record<SupportedLocale, PrivacyPolicy
         title: 'Suspension, permanent account deletion, and modifications to terms',
         paragraphs: [
           'You may stop using BotVex API, deactivate public services, or rotate API credentials at any time directly from your authenticated workspace. Search Link Core and BotVex API reserve the full, unconditional right to suspend, lock, and permanently delete any account, IP address, service, API key, and stored media whenever a user breaches these Terms and Conditions, violates our Content Policies, infringes third-party rights, or threatens platform integrity.',
-          'In particular, we enforce strict zero tolerance on verified reports of unauthorized image use (copyright) and identity impersonation or face falsification (including reports submitted to report@botvexapi.com). Every reported and verified account enters an immediate review stage; once falsification or grave infringement is confirmed, there are no appeals and no possibility of reactivation—the account is permanently deleted.',
+          'In particular, we enforce strict zero tolerance on verified reports of unauthorized image use (copyright) and identity impersonation or face falsification (including reports submitted to report@botvexapi.com). Every reported and verified account enters an immediate review stage; once falsification or grave infringement is confirmed, there are no appeals and no possibility of reactivation—the account is permanently deleted. Account review, restoration, and permanent blocking decisions are also formally delivered by transactional email to the registered account address (appeals during active review are handled exclusively at appeals@botvexapi.com).',
           'We may revise these Terms and Conditions periodically to reflect new technical capabilities, quota updates, or legal requirements. The current version is indicated by the update date shown at the bottom of this document; continued use after updates take effect constitutes acceptance of the revised terms.',
         ],
       },
@@ -240,9 +244,9 @@ export const TERMS_AND_CONDITIONS_CONTENT: Record<SupportedLocale, PrivacyPolicy
     documentTitle: 'Termos e condições',
     documentCategory: 'Documentação jurídica e termos do serviço',
     effectiveLabel: 'Última atualização',
-    effectiveDate: '16 de dezembro de 2026',
+    effectiveDate: '22 de dezembro de 2026',
     versionLabel: 'Versão',
-    version: '1.2',
+    version: '1.3',
     appliesToLabel: 'Escopo',
     appliesTo: 'BotVex API e BotVex Asistente',
     backLabel: 'Fechar',
@@ -267,6 +271,7 @@ export const TERMS_AND_CONDITIONS_CONTENT: Record<SupportedLocale, PrivacyPolicy
         paragraphs: [
           'Para criar uma conta autenticada na BotVex API, você deve ter no mínimo 18 anos ou plena capacidade civil para contratar serviços digitais em sua jurisdição. Caso utilize a plataforma em nome de uma empresa ou organização, declara possuir autorização para representá-la.',
           'O acesso autenticado ocorre exclusivamente via Google OAuth. Você é o único responsável pela segurança da sua conta Google, pela veracidade das informações configuradas na Organização e por todas as ações executadas com suas credenciais ou API Keys.',
+          'Ao se cadastrar na BotVex API, você concorda em receber e-mails transacionais essenciais enviados para o endereço cadastrado (via Resend a partir de no-reply@botvexapi.com), incluindo um e-mail único de boas-vindas, avisos de entrada em revisão (com apelações tratadas exclusivamente em appeals@botvexapi.com), notificações de reativação e avisos formais de suspensão ou bloqueio definitivo. São comunicações operacionais do serviço, não newsletters promocionais.',
         ],
       },
       {
@@ -317,6 +322,7 @@ export const TERMS_AND_CONDITIONS_CONTENT: Record<SupportedLocale, PrivacyPolicy
         paragraphs: [
           'É terminantemente proibido processar na BotVex API pornografia explícita, nudez sexualizada, exploração sexual, violência gráfica extrema, armas ensanguentadas, mutilações, cadáveres, discurso de ódio, fraudes ou material ilícito.',
           'A BotVex API aplica bloqueio instantâneo de domínios incompatíveis e inspeção multimodal automatizada no processamento em segundo plano. Caso um lote viole nossas políticas de segurança, você concorda expressamente que a plataforma interrompa imediatamente a fila, exclua todas as imagens relacionadas no Cloudflare R2 e reverta registros provisórios no banco de dados.',
+          'Instruções personalizadas opcionais salvas localmente no navegador servem apenas para auxiliar na nomeação de produtos ou combinações regionais permitidas. Nenhuma instrução do usuário pode anular, flexibilizar ou contornar nossas Políticas de conteúdo.',
         ],
       },
       {
@@ -344,7 +350,7 @@ export const TERMS_AND_CONDITIONS_CONTENT: Record<SupportedLocale, PrivacyPolicy
         title: 'Suspensão, exclusão definitiva de contas e atualizações destes termos',
         paragraphs: [
           'Você pode encerrar o uso da BotVex API, desativar serviços públicos ou rotacionar credenciais a qualquer momento diretamente em sua conta autenticada. A Search Link Core e a BotVex API reservam-se o direito pleno e incondicional de suspender, bloquear e excluir definitivamente qualquer conta, endereço IP, serviço, API Key e arquivo armazenado que viole estes Termos e condições, infrinja as Políticas de conteúdo ou ameace a segurança da plataforma e direitos de terceiros.',
-          'Em especial, aplicamos tolerância zero a denúncias verificadas de uso não autorizado de imagens (direitos autorais) e falsidade ideológica ou falsificação de rostos (incluindo relatos recebidos em report@botvexapi.com). Toda conta denunciada com evidência verificada entra imediatamente em etapa de revisão; confirmada a falsificação ou infração grave, não haverá apelação nem possibilidade de reativação, resultando na exclusão definitiva da conta.',
+          'Em especial, aplicamos tolerância zero a denúncias verificadas de uso não autorizado de imagens (direitos autorais) e falsidade ideológica ou falsificação de rostos (incluindo relatos recebidos em report@botvexapi.com). Toda conta denunciada com evidência verificada entra imediatamente em etapa de revisão; confirmada a falsificação ou infração grave, não haverá apelação nem possibilidade de reativação, resultando na exclusão definitiva da conta. Todas as decisões de revisão, reativação e bloqueio definitivo também são comunicadas formalmente por e-mail transacional para o endereço cadastrado (apelações durante revisão ativa exclusivamente em appeals@botvexapi.com).',
           'Estes Termos e condições podem ser atualizados periodicamente para refletir evoluções técnicas, ajustes de cotas ou exigências legais. A versão em vigor estará indicada pela data ao final deste documento, e o uso contínuo após atualizações representa concordância com as novas condições.',
         ],
       },
