@@ -26,6 +26,7 @@ import {
   type OpenRouterUsageMeta,
 } from './openRouterVisionMapper.ts';
 import { isValidMediaKey, readImageFromR2 } from './r2Storage.ts';
+import { formatUserInstructionsForPrompt } from './userInstructionsShared.ts';
 
 export const GEMINI_MAPPER_MODEL = 'gemini-3.1-flash-lite';
 export const GEMINI_MAPPER_FALLBACK_MODELS = ['gemini-3.1-flash-lite'] as const;
@@ -247,21 +248,32 @@ const MAPPER_PROMPT_TEXT =
   '- tamano_minimo_estimado: tamaño/porción mínima aproximada por proporción visual (aclarando que es estimación visual).\n' +
   '- micro_detalles: costuras, perforaciones, patrón de suela, semillas o texto/logo solo si es 100% legible.\n\n' +
   'PASO 2 (Síntesis comercial basada en PASO 1):\n' +
-  '- nombre: nombre comercial específico y claro.\n' +
+  '- nombre: nombre comercial específico y claro. Si se trata de un plato típico, comida compuesta o combo regional (especialmente gastronomía latinoamericana, por ejemplo: salchipapa, arroz con pollo, bandeja paisa, arepa rellena, picada, empanada, ceviche, lomo saltado, chilaquiles, tacos, choripán, milanesa napolitana, completo italiano, feijoada, pabellón criollo, encebollado, chivito, gallo pinto, pupusas, baleada, mofongo), usa el nombre real del plato/producto completo en vez de listar los ingredientes sueltos por separado.\n' +
   '- categoria: categoría general ÚNICA y amplia en plural estándar (1 o 2 palabras, sin colores ni marcas, sin el símbolo "·"). Todos los productos del mismo tipo literal deben usar EXACTAMENTE la misma categoría (ej.: "Zapatos", "Hamburguesas", "Camisas", "Pantalones", "Bebidas", "Paredes").\n' +
   '- subcategoria: subcategoría específica y limpia según el tipo visual, variante o ingrediente principal del producto (ej.: "Zapatos blancos", "Zapatos deportivos", "Hamburguesas con triple queso", "Hamburguesas con queso"). Debe ser un nombre consistente en español reutilizable para productos equivalentes.\n' +
   '- descripcion: 3 a 4 oraciones concisas en español integrando colores, estructura, conteo exacto, materiales y tamaño estimado.';
 
-function buildEffectiveMapperPrompt(serviceContextHint?: string): string {
+function buildEffectiveMapperPrompt(
+  serviceContextHint?: string,
+  userInstructions?: readonly string[],
+): string {
   const hint = typeof serviceContextHint === 'string' ? serviceContextHint.trim() : '';
-  if (!hint) return MAPPER_PROMPT_TEXT;
-  return (
-    `${MAPPER_PROMPT_TEXT}\n\n` +
-    `CONTEXTO DEL CATÁLOGO EXISTENTE:\n${hint}\n` +
-    '- UNIFICACIÓN OBLIGATORIA DE TAXONOMÍA: Si el producto pertenece a la misma familia que artículos ya existentes en el catálogo, REUTILIZA EXACTAMENTE la misma `categoria` (y `subcategoria` si corresponde al mismo tipo visual) en lugar de inventar sinónimos distintos.\n' +
-    '- Si el catálogo existente es de acabados, pinturas o superficies (p. ej., paredes de colores, pisos, azulejos) y esta nueva imagen encaja como acabado/superficie de la misma familia, apruébala como "superficie_o_material".\n' +
-    '- Si el catálogo existente vende otros productos (p. ej., comida, ropa, calzado, electrónica) y esta nueva imagen es una pared vacía, cielo, suelo vacío, imagen en blanco o puros números fuera de lugar, recházala ("aprobada": false, "severidad": "moderate") explicando que no corresponde a un producto válido para este catálogo.'
-  );
+  const instructionsBlock = formatUserInstructionsForPrompt(userInstructions);
+  let prompt = MAPPER_PROMPT_TEXT;
+
+  if (instructionsBlock) {
+    prompt += `\n\n${instructionsBlock}`;
+  }
+
+  if (hint) {
+    prompt +=
+      `\n\nCONTEXTO DEL CATÁLOGO EXISTENTE:\n${hint}\n` +
+      '- UNIFICACIÓN OBLIGATORIA DE TAXONOMÍA: Si el producto pertenece a la misma familia que artículos ya existentes en el catálogo, REUTILIZA EXACTAMENTE la misma `categoria` (y `subcategoria` si corresponde al mismo tipo visual) en lugar de inventar sinónimos distintos.\n' +
+      '- Si el catálogo existente es de acabados, pinturas o superficies (p. ej., paredes de colores, pisos, azulejos) y esta nueva imagen encaja como acabado/superficie de la misma familia, apruébala como "superficie_o_material".\n' +
+      '- Si el catálogo existente vende otros productos (p. ej., comida, ropa, calzado, electrónica) y esta nueva imagen es una pared vacía, cielo, suelo vacío, imagen en blanco o puros números fuera de lugar, recházala ("aprobada": false, "severidad": "moderate") explicando que no corresponde a un producto válido para este catálogo.';
+  }
+
+  return prompt;
 }
 
 const MAPPER_RESPONSE_SCHEMA = {
@@ -623,6 +635,7 @@ export async function mapStoredImageWithGemini(options: {
   preferredAgent?: VisionAgentId;
   maxAttempts?: number;
   serviceContextHint?: string;
+  userInstructions?: readonly string[];
 }): Promise<MappedImageMetadata> {
   const primaryAgents = getPrimaryConfiguredVisionAgents();
   const hasOpenRouter = primaryAgents.length > 0;
@@ -636,7 +649,10 @@ export async function mapStoredImageWithGemini(options: {
     );
   }
 
-  const effectivePromptText = buildEffectiveMapperPrompt(options.serviceContextHint);
+  const effectivePromptText = buildEffectiveMapperPrompt(
+    options.serviceContextHint,
+    options.userInstructions,
+  );
 
   let imageBase64 = '';
   let resolvedMimeType = 'image/webp';

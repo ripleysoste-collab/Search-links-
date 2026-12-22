@@ -236,6 +236,7 @@ export interface TranslationDictionary {
     myStore: string;
     organization: string;
     quota: string;
+    instructions: string;
     signOut: string;
     signOutError: string;
     usernameLabel: string;
@@ -321,6 +322,31 @@ export interface TranslationDictionary {
     editsPlanTotalLabel: string;
     overLimitImagesNotice: (used: number, limit: number) => string;
     viewPlansLink: string;
+  };
+  instructions: {
+    title: string;
+    backAria: string;
+    detectedCountryAria: (country: string) => string;
+    addButton: string;
+    cancelButton: string;
+    saveButton: string;
+    savingButton: string;
+    helperSplitHint: string;
+    minCharsLabel: (current: number, min: number) => string;
+    countLabel: (count: number, max: number) => string;
+    emptyTitle: string;
+    emptyBody: string;
+    deleteAria: string;
+    expandAria: string;
+    collapseAria: string;
+    savedToast: string;
+    limitReachedNotice: (max: number) => string;
+    tooShortError: (min: number) => string;
+    tooLongError: (max: number) => string;
+    loadError: string;
+    saveError: string;
+    deleteError: string;
+    localFallbackNotice: string;
   };
   notifications: {
     title: string;
@@ -1348,6 +1374,7 @@ const ES_DICTIONARY: TranslationDictionary = {
     myStore: 'Mi tienda',
     organization: 'Organización',
     quota: 'Cuota',
+    instructions: 'Instrucciones',
     signOut: 'Cerrar sesión',
     signOutError: 'No se pudo cerrar sesión. Intenta de nuevo.',
     usernameLabel: 'Nombre',
@@ -1450,6 +1477,37 @@ const ES_DICTIONARY: TranslationDictionary = {
     overLimitImagesNotice: (used, limit) =>
       `Conservas ${used.toLocaleString()} imágenes activas (límite del plan actual: ${limit.toLocaleString()}). Ninguna se borra ni se apaga; para subir nuevas libera espacio o amplía tu plan.`,
     viewPlansLink: 'Ver planes',
+  },
+  instructions: {
+    title: 'Instrucciones',
+    backAria: 'Volver',
+    detectedCountryAria: (country) => `País detectado: ${country}`,
+    addButton: 'Hacer instrucción',
+    cancelButton: 'Cancelar',
+    saveButton: 'Guardar instrucción',
+    savingButton: 'Guardando…',
+    helperSplitHint:
+      'Describe un plato, combo o producto para que nuestros agentes lo reconozcan. Si quieres guardar varias de una vez, sepáralas con doble Enter o doble espacio.',
+    minCharsLabel: (current, min) => `${current} / ${min} mín.`,
+    countLabel: (count, max) => `${count} / ${max}`,
+    emptyTitle: 'Aún no tienes instrucciones',
+    emptyBody:
+      'Pulsa «Hacer instrucción» para enseñarles nombres regionales o mezclas de tu negocio.',
+    deleteAria: 'Eliminar instrucción',
+    expandAria: 'Ver instrucción completa',
+    collapseAria: 'Ocultar instrucción',
+    savedToast: 'Instrucción guardada.',
+    limitReachedNotice: (max) =>
+      `Alcanzaste el límite de ${max} instrucciones por cuenta.`,
+    tooShortError: (min) =>
+      `Cada instrucción debe tener al menos ${min} caracteres.`,
+    tooLongError: (max) =>
+      `Cada instrucción puede tener máximo ${max} caracteres.`,
+    loadError: 'No pudimos cargar tus instrucciones.',
+    saveError: 'No pudimos guardar la instrucción.',
+    deleteError: 'No pudimos eliminar la instrucción.',
+    localFallbackNotice:
+      'Guardadas temporalmente en este navegador mientras se activa la tabla en Supabase.',
   },
   auth: {
     acceptTermsLabel: 'Acepto los términos y políticas de privacidad de BotVex API.',
@@ -2828,6 +2886,7 @@ const EN_DICTIONARY: TranslationDictionary = {
     myStore: 'My store',
     organization: 'Organization',
     quota: 'Quota',
+    instructions: 'Instructions',
     signOut: 'Sign out',
     signOutError: 'Could not sign out. Please try again.',
     usernameLabel: 'Name',
@@ -2930,6 +2989,37 @@ const EN_DICTIONARY: TranslationDictionary = {
     overLimitImagesNotice: (used, limit) =>
       `You keep ${used.toLocaleString()} active images (current plan limit: ${limit.toLocaleString()}). Existing images remain live; free up space or upgrade to upload new ones.`,
     viewPlansLink: 'View plans',
+  },
+  instructions: {
+    title: 'Instructions',
+    backAria: 'Go back',
+    detectedCountryAria: (country) => `Detected country: ${country}`,
+    addButton: 'Add instruction',
+    cancelButton: 'Cancel',
+    saveButton: 'Save instruction',
+    savingButton: 'Saving…',
+    helperSplitHint:
+      'Describe a regional dish, combo, or product so our vision agents recognize it. Separate multiple instructions with a blank line or double space.',
+    minCharsLabel: (current, min) => `${current} / ${min} min.`,
+    countLabel: (count, max) => `${count} / ${max}`,
+    emptyTitle: 'No instructions yet',
+    emptyBody:
+      'Tap "Add instruction" to teach the engine your regional names or product combinations.',
+    deleteAria: 'Delete instruction',
+    expandAria: 'Show full instruction',
+    collapseAria: 'Hide instruction',
+    savedToast: 'Instruction saved.',
+    limitReachedNotice: (max) =>
+      `You reached the limit of ${max} instructions per account.`,
+    tooShortError: (min) =>
+      `Each instruction must be at least ${min} characters.`,
+    tooLongError: (max) =>
+      `Each instruction can be at most ${max} characters.`,
+    loadError: 'Could not load your instructions.',
+    saveError: 'Could not save the instruction.',
+    deleteError: 'Could not delete the instruction.',
+    localFallbackNotice:
+      'Saved temporarily in this browser until the Supabase table is enabled.',
   },
   auth: {
     acceptTermsLabel: 'I accept the BotVex API terms of service and privacy policy.',
@@ -4308,6 +4398,7 @@ const PT_DICTIONARY: TranslationDictionary = {
     myStore: 'Minha loja',
     organization: 'Organização',
     quota: 'Cota',
+    instructions: 'Instruções',
     signOut: 'Sair',
     signOutError: 'Não foi possível sair. Tente novamente.',
     usernameLabel: 'Nome',
@@ -4410,6 +4501,37 @@ const PT_DICTIONARY: TranslationDictionary = {
     overLimitImagesNotice: (used, limit) =>
       `Você mantém ${used.toLocaleString()} imagens ativas (limite atual: ${limit.toLocaleString()}). Nada é apagado; para enviar novas, libere espaço ou atualize seu plano.`,
     viewPlansLink: 'Ver planos',
+  },
+  instructions: {
+    title: 'Instruções',
+    backAria: 'Voltar',
+    detectedCountryAria: (country) => `País detectado: ${country}`,
+    addButton: 'Fazer instrução',
+    cancelButton: 'Cancelar',
+    saveButton: 'Salvar instrução',
+    savingButton: 'Salvando…',
+    helperSplitHint:
+      'Descreva um prato, combo ou produto regional para que nossos agentes o reconheçam. Para salvar várias de uma vez, separe com linha em branco ou espaço duplo.',
+    minCharsLabel: (current, min) => `${current} / ${min} mín.`,
+    countLabel: (count, max) => `${count} / ${max}`,
+    emptyTitle: 'Você ainda não tem instruções',
+    emptyBody:
+      'Toque em «Fazer instrução» para ensinar nomes regionais ou combinações do seu negócio.',
+    deleteAria: 'Excluir instrução',
+    expandAria: 'Ver instrução completa',
+    collapseAria: 'Ocultar instrução',
+    savedToast: 'Instrução salva.',
+    limitReachedNotice: (max) =>
+      `Você atingiu o limite de ${max} instruções por conta.`,
+    tooShortError: (min) =>
+      `Cada instrução deve ter pelo menos ${min} caracteres.`,
+    tooLongError: (max) =>
+      `Cada instrução pode ter no máximo ${max} caracteres.`,
+    loadError: 'Não foi possível carregar suas instruções.',
+    saveError: 'Não foi possível salvar a instrução.',
+    deleteError: 'Não foi possível excluir a instrução.',
+    localFallbackNotice:
+      'Salvas temporariamente neste navegador até a tabela ser ativada no Supabase.',
   },
   auth: {
     acceptTermsLabel:

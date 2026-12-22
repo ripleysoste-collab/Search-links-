@@ -31,6 +31,7 @@ import {
 } from './supabaseServer.ts';
 import { detectImageFormat, processAndStoreUploadedImage } from './uploadHandler.ts';
 import { pushServerNotification } from './serverNotificationsFeed.ts';
+import { getUserInstructionTextsForMapper } from './userInstructions.ts';
 
 export type ImageEditStage =
   | 'yellow_uploading_r2'
@@ -745,6 +746,7 @@ async function runEditImageWorker(options: {
     const editContextHint =
       editContextParts.length > 0 ? editContextParts.join(' · ') : undefined;
 
+    const userInstructions = await getUserInstructionTextsForMapper(job.userId);
     const mapped = await scheduleVisionAgentTask(
       { userId: job.userId, priority: 'express' },
       (assignedAgent) =>
@@ -754,6 +756,7 @@ async function runEditImageWorker(options: {
           preferredAgent: assignedAgent,
           maxAttempts: 3,
           serviceContextHint: editContextHint,
+          userInstructions,
         }),
     );
 

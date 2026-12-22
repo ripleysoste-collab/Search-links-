@@ -118,6 +118,7 @@ import {
   NOTIFICATIONS_PATH,
   PLANS_PATH,
   QUOTA_PATH,
+  INSTRUCTIONS_PATH,
   SEARCH_IA_PATH,
   SYNC_SECRET_PATH,
   type AppRoute,
@@ -516,6 +517,7 @@ export default function App() {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isMobileNotificationsOpen, setIsMobileNotificationsOpen] = useState(false);
   const [isMobileQuotaOpen, setIsMobileQuotaOpen] = useState(false);
+  const [isMobileInstructionsOpen, setIsMobileInstructionsOpen] = useState(false);
   const [isMobileAccountModalOpen, setIsMobileAccountModalOpen] = useState(false);
   const [isMobileLanguageModalOpen, setIsMobileLanguageModalOpen] = useState(false);
   const [isMobileConnectServerOpen, setIsMobileConnectServerOpen] = useState(false);
@@ -1732,6 +1734,7 @@ export default function App() {
       routeKind === 'advanced-settings' ||
       routeKind === 'organization' ||
       routeKind === 'quota' ||
+      routeKind === 'instructions' ||
       routeKind === 'store' ||
       routeKind === 'schema' ||
       routeKind === 'api-key' ||
@@ -4110,6 +4113,7 @@ export default function App() {
 
     setIsMobileNotificationsOpen(route.kind === 'notifications');
     setIsMobileQuotaOpen(route.kind === 'quota');
+    setIsMobileInstructionsOpen(route.kind === 'instructions');
     setIsMobileAccountModalOpen(route.kind === 'google-account');
     setIsMobileAdvancedSettingsOpen(route.kind === 'advanced-settings');
     setIsMobilePanelOpen(route.kind === 'organization');
@@ -4124,6 +4128,7 @@ export default function App() {
         isMobilePanelOpen ||
         isMobileNotificationsOpen ||
         isMobileQuotaOpen ||
+        isMobileInstructionsOpen ||
         isMobileAccountModalOpen ||
         isMobileLanguageModalOpen ||
         isMobileConnectServerOpen ||
@@ -4399,6 +4404,7 @@ export default function App() {
     }
     if (isMobileNotificationsOpen) return { kind: 'notifications' };
     if (isMobileQuotaOpen) return { kind: 'quota' };
+    if (isMobileInstructionsOpen) return { kind: 'instructions' };
     if (isMobileConnectServerOpen) return { kind: 'connect-server' };
     if (isMobileSyncSecretOpen) return { kind: 'sync-secret' };
     if (isMobileAdvancedSettingsOpen) return { kind: 'advanced-settings' };
@@ -5783,6 +5789,7 @@ export default function App() {
       !isMobileMenuOpen &&
       !isMobileNotificationsOpen &&
       !isMobileQuotaOpen &&
+      !isMobileInstructionsOpen &&
       !isMobileAccountModalOpen &&
       !isMobileLanguageModalOpen &&
       !isMobileConnectServerOpen &&
@@ -5870,6 +5877,7 @@ export default function App() {
           isDesktopMenuOpen ||
           isMobileNotificationsOpen ||
           isMobileQuotaOpen ||
+          isMobileInstructionsOpen ||
           isMobileAccountModalOpen ||
           isMobileLanguageModalOpen ||
           isMobileConnectServerOpen ||
@@ -5905,6 +5913,7 @@ export default function App() {
     isMobileMenuOpen,
     isMobileNotificationsOpen,
     isMobileQuotaOpen,
+    isMobileInstructionsOpen,
     isMobileAccountModalOpen,
     isMobileLanguageModalOpen,
     isMobileConnectServerOpen,
@@ -7288,6 +7297,7 @@ export default function App() {
     }
     if (isMobileNotificationsOpen) return NOTIFICATIONS_PATH;
     if (isMobileQuotaOpen) return QUOTA_PATH;
+    if (isMobileInstructionsOpen) return INSTRUCTIONS_PATH;
     if (isMobileAccountModalOpen) return GOOGLE_ACCOUNT_PATH;
     if (isMobileLanguageModalOpen) return LANGUAGE_PATH;
     if (isMobileConnectServerOpen) return CONNECT_SERVER_PATH;
@@ -8510,6 +8520,7 @@ export default function App() {
           !isMobileImageBankActive &&
           !isMobileNotificationsOpen &&
           !isMobileQuotaOpen &&
+          !isMobileInstructionsOpen &&
           !isMobileAccountModalOpen &&
           !isMobileLanguageModalOpen &&
           !isMobileConnectServerOpen &&
@@ -8952,6 +8963,7 @@ export default function App() {
           menuOpen={isMobileMenuOpen}
           notificationsModalOpen={isMobileNotificationsOpen}
           quotaModalOpen={isMobileQuotaOpen}
+          instructionsModalOpen={isMobileInstructionsOpen}
           accountModalOpen={isMobileAccountModalOpen}
           languageModalOpen={isMobileLanguageModalOpen}
           connectServerModalOpen={isMobileConnectServerOpen}
@@ -8991,6 +9003,8 @@ export default function App() {
           onCloseNotificationsModal={() => navigateToAppRoute({ kind: 'home' })}
           onOpenQuotaModal={() => navigateToAppRoute({ kind: 'quota' })}
           onCloseQuotaModal={() => navigateToAppRoute({ kind: 'home' })}
+          onOpenInstructionsModal={() => navigateToAppRoute({ kind: 'instructions' })}
+          onCloseInstructionsModal={() => navigateToAppRoute({ kind: 'home' })}
           onOpenAccountModal={() => navigateToAppRoute({ kind: 'google-account' })}
           onCloseAccountModal={() => navigateToAppRoute({ kind: 'home' })}
           onOpenLanguageModal={() => navigateToAppRoute({ kind: 'language' })}

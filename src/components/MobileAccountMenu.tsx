@@ -57,6 +57,7 @@ import {
 import { AdvancedSettingsView } from './AdvancedSettingsView';
 import { NotificationsView } from './NotificationsView';
 import { AccountQuotaView } from './AccountQuotaView';
+import { InstructionsView } from './InstructionsView';
 import { useNotifications } from '../lib/notificationsStore';
 import { MobileJsonEditorModal } from './MobileJsonEditorModal';
 import {
@@ -94,6 +95,7 @@ interface MobileAccountMenuProps {
   menuOpen: boolean;
   notificationsModalOpen: boolean;
   quotaModalOpen: boolean;
+  instructionsModalOpen: boolean;
   accountModalOpen: boolean;
   languageModalOpen: boolean;
   connectServerModalOpen: boolean;
@@ -142,6 +144,8 @@ interface MobileAccountMenuProps {
   onCloseNotificationsModal: () => void;
   onOpenQuotaModal: () => void;
   onCloseQuotaModal: () => void;
+  onOpenInstructionsModal: () => void;
+  onCloseInstructionsModal: () => void;
   onOpenAccountModal: () => void;
   onCloseAccountModal: () => void;
   onOpenLanguageModal: () => void;
@@ -222,6 +226,7 @@ export function MobileAccountMenu({
   menuOpen,
   notificationsModalOpen,
   quotaModalOpen,
+  instructionsModalOpen,
   accountModalOpen,
   languageModalOpen,
   connectServerModalOpen,
@@ -259,6 +264,8 @@ export function MobileAccountMenu({
   onCloseNotificationsModal,
   onOpenQuotaModal,
   onCloseQuotaModal,
+  onOpenInstructionsModal,
+  onCloseInstructionsModal,
   onOpenAccountModal,
   onCloseAccountModal,
   onOpenLanguageModal,
@@ -307,6 +314,11 @@ export function MobileAccountMenu({
 }: MobileAccountMenuProps) {
   const shouldReduceMotion = useReducedMotion();
   const { locale, source, countryCode, setManualLocale, t } = useI18n();
+  const [detectedInstructionCountry, setDetectedInstructionCountry] = useState<{
+    countryCode: string;
+    flag: string;
+    countryName: string;
+  } | null>(null);
   const [docsExpanded, setDocsExpanded] = useState(false);
   const [confirmSignOut, setConfirmSignOut] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
@@ -804,6 +816,18 @@ export function MobileAccountMenu({
                       className="w-full py-3 text-left text-[14px] font-medium text-slate-900 hover:text-slate-950 transition-colors cursor-pointer"
                     >
                       {t.menu.quota}
+                    </button>
+                  </li>
+                  <li>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onCloseMenu();
+                        onOpenInstructionsModal();
+                      }}
+                      className="w-full py-3 text-left text-[14px] font-medium text-slate-900 hover:text-slate-950 transition-colors cursor-pointer"
+                    >
+                      {t.menu.instructions}
                     </button>
                   </li>
                   <li>
@@ -2547,6 +2571,56 @@ export function MobileAccountMenu({
               onOpenPlans={() => {
                 onOpenPlans();
               }}
+            />
+          </motion.section>
+        )}
+      </AnimatePresence>
+
+      {/* 3c-quater. Mobile full-screen white Instrucciones view (back arrow + IP flag, no X) */}
+      <AnimatePresence initial={false}>
+        {instructionsModalOpen && (
+          <motion.section
+            role="dialog"
+            aria-modal="true"
+            aria-label={t.instructions.title}
+            initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 12 }}
+            animate={shouldReduceMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
+            exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 10 }}
+            transition={{ duration: shouldReduceMotion ? 0 : 0.24, ease: [0.22, 1, 0.36, 1] }}
+            className="fixed inset-0 z-50 lg:hidden bg-white flex flex-col"
+          >
+            <header className="flex items-center justify-between px-4 pt-3.5 pb-3 border-b border-slate-200/80 bg-white shrink-0 z-20">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <button
+                  type="button"
+                  onClick={onCloseInstructionsModal}
+                  aria-label={t.instructions.backAria}
+                  className="w-8 h-8 -ml-1.5 rounded-full flex items-center justify-center text-slate-600 hover:text-slate-950 hover:bg-slate-100/90 transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+                >
+                  <ArrowLeft className="w-4.5 h-4.5" aria-hidden="true" />
+                </button>
+                <span className="text-[15px] font-semibold tracking-tight text-slate-950 truncate">
+                  {t.instructions.title}
+                </span>
+              </div>
+
+              {detectedInstructionCountry?.flag && (
+                <span
+                  aria-label={t.instructions.detectedCountryAria(
+                    detectedInstructionCountry.countryName,
+                  )}
+                  title={detectedInstructionCountry.countryName}
+                  className="text-lg leading-none select-none shrink-0 pr-0.5"
+                >
+                  {detectedInstructionCountry.flag}
+                </span>
+              )}
+            </header>
+
+            <InstructionsView
+              userId={user.id}
+              variant="mobile"
+              onCountryDetected={setDetectedInstructionCountry}
             />
           </motion.section>
         )}

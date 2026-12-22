@@ -32,6 +32,7 @@ import {
   triggerServerAgencyAutoSyncOnServiceCreated,
   triggerServerAgencyAutoSyncOnServiceUpdated,
 } from './agencySync.ts';
+import { getUserInstructionTextsForMapper } from './userInstructions.ts';
 import {
   getGlobalAiConcurrency,
   getGlobalMaxActiveJobs,
@@ -1107,6 +1108,8 @@ async function runQueueWorker(jobId: string): Promise<void> {
             .join(' · ')
         : undefined;
 
+    const userInstructions = await getUserInstructionTextsForMapper(job.userId);
+
     const waitOptionalBurstCooldown = async () => {
       if (configuredBatchPause <= 0 || configuredCooldownMs <= 0) return;
       if (burstCooldownPromise) {
@@ -1183,6 +1186,7 @@ async function runQueueWorker(jobId: string): Promise<void> {
                 preferredAgent: assignedAgent,
                 maxAttempts: 3,
                 serviceContextHint: appendServiceContextHint,
+                userInstructions,
               }),
           );
 

@@ -49,6 +49,7 @@ import {
 import { AdvancedSettingsView } from './AdvancedSettingsView';
 import { NotificationsView } from './NotificationsView';
 import { AccountQuotaView } from './AccountQuotaView';
+import { InstructionsView } from './InstructionsView';
 import { useNotifications } from '../lib/notificationsStore';
 import { LIGHT_TOKEN_CLASSES, tokenizeJsonLine } from './MobileJsonEditorModal';
 import {
@@ -84,6 +85,7 @@ export type DesktopMenuView =
   | 'advanced-settings'
   | 'organization'
   | 'quota'
+  | 'instructions'
   | 'connect-server'
   | 'sync-secret'
   | 'store'
@@ -233,6 +235,11 @@ export function DesktopAccountMenu({
 }: DesktopAccountMenuProps) {
   const shouldReduceMotion = useReducedMotion();
   const { locale, source, countryCode, setManualLocale, t } = useI18n();
+  const [detectedInstructionCountry, setDetectedInstructionCountry] = useState<{
+    countryCode: string;
+    flag: string;
+    countryName: string;
+  } | null>(null);
   const [docsExpanded, setDocsExpanded] = useState(false);
   const [schemaCopied, setSchemaCopied] = useState(false);
   const [confirmSignOut, setConfirmSignOut] = useState(false);
@@ -541,6 +548,7 @@ export function DesktopAccountMenu({
     view === 'advanced-settings' ||
     view === 'organization' ||
     view === 'quota' ||
+    view === 'instructions' ||
     view === 'connect-server' ||
     view === 'sync-secret' ||
     view === 'store' ||
@@ -599,6 +607,8 @@ export function DesktopAccountMenu({
           ? t.menu.organization
           : view === 'quota'
             ? t.quota.title
+          : view === 'instructions'
+            ? t.instructions.title
           : view === 'connect-server'
             ? t.connectServer.title
             : view === 'sync-secret'
@@ -656,6 +666,8 @@ export function DesktopAccountMenu({
                   ? t.menu.organization
                   : view === 'quota'
                     ? t.quota.title
+                  : view === 'instructions'
+                    ? t.instructions.title
                   : view === 'connect-server'
                     ? t.connectServer.title
                     : view === 'sync-secret'
@@ -1223,50 +1235,64 @@ export function DesktopAccountMenu({
                     </button>
                   )}
 
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (isDesktopServerTestActive) {
-                        setIsTestingServer(false);
-                      } else if (isDesktopServerUpdatesActive) {
-                        setSelectedDesktopUpdate(null);
-                        setDesktopUpdateCopied(false);
-                        setIsViewingServerUpdates(false);
-                      } else if (isDesktopSecretKeyActive) {
-                        setIsViewingSecretKey(false);
-                      } else if (isDesktopSecretHelpActive) {
-                        setIsHelpingSecret(false);
-                      } else if (isDesktopApiHelpActive) {
-                        setIsHelpingApiKey(false);
-                      } else if (isDesktopSyncSecretHelpActive) {
-                        setIsHelpingSyncSecret(false);
-                      } else if (isDesktopQuickSecuritySchemaActive) {
-                        setIsHelpingQuickSecurity(false);
-                      } else {
-                        onClose();
+                  {view === 'instructions' ? (
+                    detectedInstructionCountry?.flag ? (
+                      <span
+                        aria-label={t.instructions.detectedCountryAria(
+                          detectedInstructionCountry.countryName,
+                        )}
+                        title={detectedInstructionCountry.countryName}
+                        className="text-lg leading-none select-none shrink-0 pr-0.5"
+                      >
+                        {detectedInstructionCountry.flag}
+                      </span>
+                    ) : null
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (isDesktopServerTestActive) {
+                          setIsTestingServer(false);
+                        } else if (isDesktopServerUpdatesActive) {
+                          setSelectedDesktopUpdate(null);
+                          setDesktopUpdateCopied(false);
+                          setIsViewingServerUpdates(false);
+                        } else if (isDesktopSecretKeyActive) {
+                          setIsViewingSecretKey(false);
+                        } else if (isDesktopSecretHelpActive) {
+                          setIsHelpingSecret(false);
+                        } else if (isDesktopApiHelpActive) {
+                          setIsHelpingApiKey(false);
+                        } else if (isDesktopSyncSecretHelpActive) {
+                          setIsHelpingSyncSecret(false);
+                        } else if (isDesktopQuickSecuritySchemaActive) {
+                          setIsHelpingQuickSecurity(false);
+                        } else {
+                          onClose();
+                        }
+                      }}
+                      aria-label={
+                        isDesktopServerTestActive
+                          ? t.connectServer.testCloseAria
+                          : isDesktopServerUpdatesActive
+                            ? t.connectServer.updatesCloseAria
+                            : isDesktopSecretKeyActive
+                              ? t.connectServer.secretKeyCloseAria
+                              : isDesktopSecretHelpActive
+                                ? t.connectServer.secretHelpCloseAria
+                                : isDesktopApiHelpActive
+                                  ? t.org.apiHelpCloseAria
+                                  : isDesktopSyncSecretHelpActive
+                                    ? t.syncSecret.helpCloseAria
+                                    : isDesktopQuickSecuritySchemaActive
+                                      ? t.org.trafficLimitQuickSecuritySchemaCloseAria
+                                      : t.menu.closeMenuAria
                       }
-                    }}
-                    aria-label={
-                      isDesktopServerTestActive
-                        ? t.connectServer.testCloseAria
-                        : isDesktopServerUpdatesActive
-                          ? t.connectServer.updatesCloseAria
-                          : isDesktopSecretKeyActive
-                            ? t.connectServer.secretKeyCloseAria
-                            : isDesktopSecretHelpActive
-                              ? t.connectServer.secretHelpCloseAria
-                              : isDesktopApiHelpActive
-                                ? t.org.apiHelpCloseAria
-                                : isDesktopSyncSecretHelpActive
-                                  ? t.syncSecret.helpCloseAria
-                                  : isDesktopQuickSecuritySchemaActive
-                                    ? t.org.trafficLimitQuickSecuritySchemaCloseAria
-                                    : t.menu.closeMenuAria
-                    }
-                    className="w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-900 hover:bg-slate-100/90 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 cursor-pointer shrink-0"
-                  >
-                    <X className="w-4 h-4" aria-hidden="true" />
-                  </button>
+                      className="w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-900 hover:bg-slate-100/90 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 cursor-pointer shrink-0"
+                    >
+                      <X className="w-4 h-4" aria-hidden="true" />
+                    </button>
+                  )}
                 </div>
               </div>
             )}
@@ -1344,6 +1370,15 @@ export function DesktopAccountMenu({
                         className="w-full py-3 text-left text-[14px] font-medium text-slate-800 hover:text-slate-950 transition-colors duration-150 focus-visible:outline-none focus-visible:text-slate-950 cursor-pointer"
                       >
                         {t.menu.quota}
+                      </button>
+                    </li>
+                    <li>
+                      <button
+                        type="button"
+                        onClick={() => onViewChange('instructions')}
+                        className="w-full py-3 text-left text-[14px] font-medium text-slate-800 hover:text-slate-950 transition-colors duration-150 focus-visible:outline-none focus-visible:text-slate-950 cursor-pointer"
+                      >
+                        {t.menu.instructions}
                       </button>
                     </li>
                     <li>
@@ -2134,6 +2169,21 @@ export function DesktopAccountMenu({
                     onOpenPlans={() => {
                       onOpenPlans();
                     }}
+                  />
+                </motion.div>
+              ) : view === 'instructions' ? (
+                <motion.div
+                  key="desktop-instructions-view"
+                  initial={shouldReduceMotion ? undefined : { opacity: 0, x: 14 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={shouldReduceMotion ? undefined : { opacity: 0, x: 14 }}
+                  transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+                  className="flex-1 min-h-0 bg-white flex flex-col"
+                >
+                  <InstructionsView
+                    userId={user.id}
+                    variant="desktop"
+                    onCountryDetected={setDetectedInstructionCountry}
                   />
                 </motion.div>
               ) : view === 'notifications' ? (
