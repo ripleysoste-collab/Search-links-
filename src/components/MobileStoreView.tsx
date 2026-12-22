@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { motion, useReducedMotion } from 'motion/react';
+import { motion } from 'motion/react';
 import { useI18n } from '../lib/i18n';
 import type { OrganizationServiceItem } from './DesktopOrganizationView';
 
@@ -15,7 +15,6 @@ export function MobileStoreView({
   organizationLogoUrl,
 }: MobileStoreViewProps) {
   const { t } = useI18n();
-  const shouldReduceMotion = useReducedMotion();
   const [expandedProductId, setExpandedProductId] = useState<string | null>(null);
   const [failedImageIds, setFailedImageIds] = useState<Record<string, boolean>>({});
 
@@ -23,67 +22,11 @@ export function MobileStoreView({
 
   return (
     <div className="relative flex-1 min-h-0 flex flex-col overflow-hidden">
-      {/* Authentic Search Link mobile luminous radiant backdrop */}
+      {/* Clean pure white mobile backdrop */}
       <div
         aria-hidden="true"
-        className="pointer-events-none select-none absolute inset-0 z-0 overflow-hidden"
-        style={{
-          background:
-            'linear-gradient(160deg, #eef6ff 0%, #f8fbff 42%, #ffffff 70%, #f2fbf6 100%)',
-        }}
-      >
-        <motion.div
-          animate={
-            shouldReduceMotion
-              ? undefined
-              : {
-                  x: [-14, 22, -8, -14],
-                  y: [-10, 18, 8, -10],
-                  scale: [1, 1.07, 0.96, 1],
-                }
-          }
-          transition={{ duration: 18, repeat: Infinity, ease: 'easeInOut' }}
-          className="absolute -top-20 -left-16 w-[85%] h-[42%] rounded-full blur-3xl will-change-transform"
-          style={{
-            background:
-              'radial-gradient(circle, rgba(59, 130, 246, 0.26) 0%, rgba(96, 165, 250, 0.13) 55%, transparent 76%)',
-          }}
-        />
-        <motion.div
-          animate={
-            shouldReduceMotion
-              ? undefined
-              : {
-                  x: [16, -20, 12, 16],
-                  y: [8, -14, 18, 8],
-                  scale: [1.02, 0.95, 1.06, 1.02],
-                }
-          }
-          transition={{ duration: 21, repeat: Infinity, ease: 'easeInOut' }}
-          className="absolute -top-12 -right-20 w-[82%] h-[40%] rounded-full blur-3xl will-change-transform"
-          style={{
-            background:
-              'radial-gradient(circle, rgba(234, 67, 53, 0.18) 0%, rgba(245, 158, 11, 0.14) 50%, transparent 76%)',
-          }}
-        />
-        <motion.div
-          animate={
-            shouldReduceMotion
-              ? undefined
-              : {
-                  x: [12, -22, 10, 12],
-                  y: [-12, 16, -6, -12],
-                  scale: [1, 1.08, 0.97, 1],
-                }
-          }
-          transition={{ duration: 19, repeat: Infinity, ease: 'easeInOut' }}
-          className="absolute -bottom-20 -right-14 w-[88%] h-[44%] rounded-full blur-3xl will-change-transform"
-          style={{
-            background:
-              'radial-gradient(circle, rgba(16, 185, 129, 0.20) 0%, rgba(59, 130, 246, 0.14) 52%, transparent 76%)',
-          }}
-        />
-      </div>
+        className="pointer-events-none select-none absolute inset-0 z-0 bg-white"
+      />
 
       {/* Scrollable Comfortable 2-column Boutique Grid */}
       <div className="relative z-10 flex-1 overflow-y-auto px-4 py-4 space-y-4">

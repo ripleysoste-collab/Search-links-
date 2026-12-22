@@ -101,7 +101,7 @@ export class AppErrorBoundary extends Component<
     return (
       <main
         role="alert"
-        className="min-h-dvh w-full bg-[#f4fbf7] text-slate-950 flex flex-col items-center justify-center px-6 py-12 text-center"
+        className="min-h-dvh w-full bg-white text-slate-950 flex flex-col items-center justify-center px-6 py-12 text-center"
       >
         <div className="w-full max-w-[400px] rounded-3xl bg-white border border-slate-200/85 shadow-[0_18px_48px_-18px_rgba(15,23,42,0.12)] px-6 py-8">
           <h1 className="text-lg font-semibold tracking-tight text-slate-950">

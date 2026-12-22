@@ -26,15 +26,7 @@ export function HttpStatusView({
       : '';
 
   return (
-    <main className="relative min-h-dvh w-full bg-[#f4fbf7] lg:bg-white flex items-center justify-center px-6 py-12 overflow-x-hidden">
-      <div
-        aria-hidden="true"
-        className="pointer-events-none select-none fixed inset-0 z-0 lg:hidden"
-        style={{
-          background:
-            'radial-gradient(circle at 85% 88%, rgba(16,185,129,0.13) 0%, transparent 56%), radial-gradient(circle at 16% 18%, rgba(16,185,129,0.08) 0%, transparent 54%), linear-gradient(180deg, #f8fcfa 0%, #f4fbf7 52%, #f2fbf6 100%)',
-        }}
-      />
+    <main className="relative min-h-dvh w-full bg-white flex items-center justify-center px-6 py-12 overflow-x-hidden">
 
       <div className="relative z-10 w-full max-w-xl flex flex-col items-center text-center">
         <h1 className="text-2xl sm:text-3xl lg:text-4xl font-semibold tracking-tight text-slate-900">

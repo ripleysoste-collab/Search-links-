@@ -398,16 +398,7 @@ export function LegalDocumentPage({
   };
 
   return (
-    <div className="relative min-h-dvh w-full bg-[#f4fbf7] lg:bg-white text-slate-900 antialiased selection:bg-slate-900 selection:text-white">
-      {/* Mobile-only unified canvas matching the main home backdrop */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none select-none fixed inset-0 z-0 overflow-hidden lg:hidden"
-        style={{
-          background:
-            'radial-gradient(circle at 85% 88%, rgba(16,185,129,0.13) 0%, transparent 56%), radial-gradient(circle at 16% 18%, rgba(16,185,129,0.08) 0%, transparent 54%), linear-gradient(180deg, #f8fcfa 0%, #f4fbf7 52%, #f2fbf6 100%)',
-        }}
-      />
+    <div className="relative min-h-dvh w-full bg-white text-slate-900 antialiased selection:bg-slate-900 selection:text-white">
 
       {/* ============================================================
           DESKTOP TOP HEADER: CLEAN WHITE BAR, LOGO LEFT, LANGUAGE + X RIGHT (lg+)
@@ -453,7 +444,7 @@ export function LegalDocumentPage({
       {/* ============================================================
           MOBILE TOP HEADER: FROSTED MAIN CANVAS BAR (< lg)
          ============================================================ */}
-      <header className="lg:hidden sticky top-0 z-30 bg-[#f6fcf9]/82 backdrop-blur-md border-b border-slate-900/[0.06]">
+      <header className="lg:hidden sticky top-0 z-30 bg-white/92 backdrop-blur-md border-b border-slate-900/[0.06]">
         <div className="px-5 h-13.5 flex items-center justify-between gap-3">
           <SearchLinkLogo size="sm" />
 

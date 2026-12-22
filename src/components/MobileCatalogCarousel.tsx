@@ -2037,7 +2037,7 @@ function ExtractingPlaceholder() {
           />
         ))}
       </div>
-      <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-[#f4fbf7]/70 backdrop-blur-[2px]">
+      <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-white/75 backdrop-blur-[2px]">
         <Loader2 className="w-6 h-6 text-blue-600 animate-spin" aria-hidden="true" />
         <span className="text-xs font-medium text-slate-700">
           {t.pipeline.searchingImages}

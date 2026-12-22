@@ -725,7 +725,7 @@ function CloudConsumptionSection({
             id="cloud-stream-heading"
             className="text-[clamp(1.75rem,3vw,2.65rem)] font-semibold tracking-[-0.025em] leading-[1.12] text-slate-950 [text-wrap:balance]"
           >
-            Ingested in the cloud, emitted as real catalog media.
+            Compressed in the cloud, ready for every bot.
           </h2>
           <p className="text-[14.5px] sm:text-[15.5px] leading-[1.6] text-slate-600 max-w-[54ch]">
             Every catalog image is compressed to WebP, absorbed into global edge
@@ -748,7 +748,7 @@ function CloudConsumptionSection({
       >
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute left-2 sm:left-8 lg:left-14 top-1/2 -translate-y-1/2 w-[220px] h-[220px] sm:w-[320px] sm:h-[320px] lg:w-[400px] lg:h-[400px] rounded-full bg-emerald-400/18 blur-3xl z-0"
+          className="hidden lg:block pointer-events-none absolute left-2 sm:left-8 lg:left-14 top-1/2 -translate-y-1/2 w-[220px] h-[220px] sm:w-[320px] sm:h-[320px] lg:w-[400px] lg:h-[400px] rounded-full bg-emerald-400/18 blur-3xl z-0"
         />
 
         <svg
@@ -856,8 +856,8 @@ function CloudConsumptionSection({
                   gradientUnits="userSpaceOnUse"
                 >
                   <stop offset="0%" stopColor="#ffffff" stopOpacity="0.96" />
-                  <stop offset="55%" stopColor="#f4fbf7" stopOpacity="0.92" />
-                  <stop offset="100%" stopColor="#e6f7ef" stopOpacity="0.88" />
+                  <stop offset="55%" stopColor="#f8fafc" stopOpacity="0.95" />
+                  <stop offset="100%" stopColor="#f1f5f9" stopOpacity="0.92" />
                 </linearGradient>
               </defs>
 
@@ -2344,15 +2344,18 @@ export function DashboardPresentationPage({
   };
 
   return (
-    <div
-      className="relative min-h-dvh w-full overflow-x-hidden bg-[#f4fbf7] text-slate-900 flex flex-col"
-      style={{
-        backgroundColor: '#f4fbf7',
-        backgroundImage:
-          'radial-gradient(circle at 85% 88%, rgba(16,185,129,0.13) 0%, transparent 56%), radial-gradient(circle at 16% 18%, rgba(16,185,129,0.08) 0%, transparent 54%), linear-gradient(180deg, #f8fcfa 0%, #f4fbf7 52%, #f2fbf6 100%)',
-      }}
-    >
-      {/* Transparent Top Bar Floating Directly on the Mint Interface (No White Box) */}
+    <div className="relative min-h-dvh w-full overflow-x-hidden bg-white text-slate-900 flex flex-col">
+      {/* Desktop-only ambient mint canvas; mobile stays clean pure white */}
+      <div
+        aria-hidden="true"
+        className="hidden lg:block pointer-events-none select-none fixed inset-0 z-0"
+        style={{
+          backgroundColor: '#f4fbf7',
+          backgroundImage:
+            'radial-gradient(circle at 85% 88%, rgba(16,185,129,0.13) 0%, transparent 56%), radial-gradient(circle at 16% 18%, rgba(16,185,129,0.08) 0%, transparent 54%), linear-gradient(180deg, #f8fcfa 0%, #f4fbf7 52%, #f2fbf6 100%)',
+        }}
+      />
+      {/* Transparent Top Bar Floating Directly on the Page Surface (No Box) */}
       <header className="relative z-40 w-full bg-transparent">
         <div className="max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4 sm:gap-8">
           <button

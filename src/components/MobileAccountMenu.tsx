@@ -728,9 +728,9 @@ export function MobileAccountMenu({
                   ? { duration: 0 }
                   : { duration: 0.3, ease: [0.22, 1, 0.36, 1] }
               }
-              className="absolute top-0 right-0 bottom-0 w-[62%] max-w-[248px] min-w-[208px] bg-[#dbeafe] bg-[radial-gradient(circle_at_90%_8%,rgba(125,211,252,0.52)_0%,transparent_54%),radial-gradient(circle_at_12%_86%,rgba(96,165,250,0.34)_0%,transparent_60%),linear-gradient(180deg,#e6f1ff_0%,#d7e9ff_50%,#c6dfff_100%)] backdrop-blur-xl border-l border-sky-300/80 shadow-[-16px_0_42px_-12px_rgba(15,43,82,0.26)] flex flex-col"
+              className="absolute top-0 right-0 bottom-0 w-[62%] max-w-[248px] min-w-[208px] bg-white border-l border-slate-200/85 shadow-[-16px_0_42px_-12px_rgba(15,23,42,0.18)] flex flex-col"
             >
-              <div className="flex items-center justify-between px-4 pt-4 pb-3.5 border-b border-sky-900/[0.11] shrink-0">
+              <div className="flex items-center justify-between px-4 pt-4 pb-3.5 border-b border-slate-200/80 shrink-0">
                 <span className="text-sm font-semibold tracking-tight text-slate-950">
                   {t.menu.account}
                 </span>
@@ -738,14 +738,14 @@ export function MobileAccountMenu({
                   type="button"
                   onClick={onCloseMenu}
                   aria-label={t.menu.closeMenuAria}
-                  className="w-8 h-8 -mr-1 rounded-full flex items-center justify-center bg-white/55 border border-white/70 text-slate-600 hover:text-slate-950 hover:bg-white/80 active:bg-white/95 transition-colors cursor-pointer"
+                  className="w-8 h-8 -mr-1 rounded-full flex items-center justify-center text-slate-500 hover:text-slate-900 hover:bg-slate-100 active:bg-slate-200/70 transition-colors cursor-pointer"
                 >
                   <X className="w-4 h-4" aria-hidden="true" />
                 </button>
               </div>
 
               <nav aria-label={t.menu.accountOptionsAria} className="flex-1 overflow-y-auto px-4 py-3">
-                <ul className="divide-y divide-sky-900/[0.10]">
+                <ul className="divide-y divide-slate-200/75">
                   <li>
                     <button
                       type="button"
@@ -914,7 +914,7 @@ export function MobileAccountMenu({
                     >
                       <span>{t.menu.documentation}</span>
                       <ChevronDown
-                        className={`w-4 h-4 text-sky-900/55 transition-transform duration-200 shrink-0 ${
+                        className={`w-4 h-4 text-slate-400 transition-transform duration-200 shrink-0 ${
                           docsExpanded ? 'rotate-180 text-slate-900' : ''
                         }`}
                         aria-hidden="true"
@@ -936,14 +936,14 @@ export function MobileAccountMenu({
                           transition={{ duration: shouldReduceMotion ? 0 : 0.2, ease: [0.22, 1, 0.36, 1] }}
                           className="overflow-hidden"
                         >
-                          <ul className="pl-2.5 pb-2.5 pt-0.5 space-y-1 border-l border-sky-900/[0.14] ml-0.5">
+                          <ul className="pl-2.5 pb-2.5 pt-0.5 space-y-1 border-l border-slate-200 ml-0.5">
                             <li>
                               <button
                                 type="button"
                                 onClick={() => {
                                   onOpenDocumentation('company');
                                 }}
-                                className="w-full py-2 px-1.5 text-left text-[13px] font-medium text-slate-900 hover:text-black hover:bg-white/55 active:bg-white/75 rounded-lg transition-colors cursor-pointer"
+                                className="w-full py-2 px-1.5 text-left text-[13px] font-medium text-slate-900 hover:text-slate-950 hover:bg-slate-50 active:bg-slate-100 rounded-lg transition-colors cursor-pointer"
                               >
                                 {t.menu.companyDocumentation}
                               </button>
@@ -954,7 +954,7 @@ export function MobileAccountMenu({
                                 onClick={() => {
                                   onOpenDocumentation('privacy');
                                 }}
-                                className="w-full py-2 px-1.5 text-left text-[13px] font-medium text-slate-900 hover:text-black hover:bg-white/55 active:bg-white/75 rounded-lg transition-colors cursor-pointer"
+                                className="w-full py-2 px-1.5 text-left text-[13px] font-medium text-slate-900 hover:text-slate-950 hover:bg-slate-50 active:bg-slate-100 rounded-lg transition-colors cursor-pointer"
                               >
                                 {t.menu.privacyAndUse}
                               </button>
@@ -965,7 +965,7 @@ export function MobileAccountMenu({
                                 onClick={() => {
                                   onOpenDocumentation('terms');
                                 }}
-                                className="w-full py-2 px-1.5 text-left text-[13px] font-medium text-slate-900 hover:text-black hover:bg-white/55 active:bg-white/75 rounded-lg transition-colors cursor-pointer"
+                                className="w-full py-2 px-1.5 text-left text-[13px] font-medium text-slate-900 hover:text-slate-950 hover:bg-slate-50 active:bg-slate-100 rounded-lg transition-colors cursor-pointer"
                               >
                                 {t.menu.termsAndConditions}
                               </button>
@@ -976,7 +976,7 @@ export function MobileAccountMenu({
                                 onClick={() => {
                                   onOpenDocumentation('content');
                                 }}
-                                className="w-full py-2 px-1.5 text-left text-[13px] font-medium text-slate-900 hover:text-black hover:bg-white/55 active:bg-white/75 rounded-lg transition-colors cursor-pointer"
+                                className="w-full py-2 px-1.5 text-left text-[13px] font-medium text-slate-900 hover:text-slate-950 hover:bg-slate-50 active:bg-slate-100 rounded-lg transition-colors cursor-pointer"
                               >
                                 {t.menu.contentPolicies}
                               </button>
@@ -987,7 +987,7 @@ export function MobileAccountMenu({
                                 onClick={() => {
                                   onOpenDocumentation('cookies');
                                 }}
-                                className="w-full py-2 px-1.5 text-left text-[13px] font-medium text-slate-900 hover:text-black hover:bg-white/55 active:bg-white/75 rounded-lg transition-colors cursor-pointer"
+                                className="w-full py-2 px-1.5 text-left text-[13px] font-medium text-slate-900 hover:text-slate-950 hover:bg-slate-50 active:bg-slate-100 rounded-lg transition-colors cursor-pointer"
                               >
                                 {t.menu.cookiePolicies}
                               </button>
@@ -998,7 +998,7 @@ export function MobileAccountMenu({
                                 onClick={() => {
                                   onOpenDocumentation('refund');
                                 }}
-                                className="w-full py-2 px-1.5 text-left text-[13px] font-medium text-slate-900 hover:text-black hover:bg-white/55 active:bg-white/75 rounded-lg transition-colors cursor-pointer"
+                                className="w-full py-2 px-1.5 text-left text-[13px] font-medium text-slate-900 hover:text-slate-950 hover:bg-slate-50 active:bg-slate-100 rounded-lg transition-colors cursor-pointer"
                               >
                                 {t.menu.refundPolicies}
                               </button>
@@ -1009,7 +1009,7 @@ export function MobileAccountMenu({
                                 onClick={() => {
                                   onOpenDocumentation('agency');
                                 }}
-                                className="w-full py-2 px-1.5 text-left text-[13px] font-medium text-slate-900 hover:text-black hover:bg-white/55 active:bg-white/75 rounded-lg transition-colors cursor-pointer"
+                                className="w-full py-2 px-1.5 text-left text-[13px] font-medium text-slate-900 hover:text-slate-950 hover:bg-slate-50 active:bg-slate-100 rounded-lg transition-colors cursor-pointer"
                               >
                                 {t.menu.agencyMode}
                               </button>
@@ -1020,7 +1020,7 @@ export function MobileAccountMenu({
                                 onClick={() => {
                                   onOpenDocumentation('agency-guide');
                                 }}
-                                className="w-full py-2 px-1.5 text-left text-[13px] font-medium text-slate-900 hover:text-black hover:bg-white/55 active:bg-white/75 rounded-lg transition-colors cursor-pointer"
+                                className="w-full py-2 px-1.5 text-left text-[13px] font-medium text-slate-900 hover:text-slate-950 hover:bg-slate-50 active:bg-slate-100 rounded-lg transition-colors cursor-pointer"
                               >
                                 {t.menu.agencyModeGuide}
                               </button>
@@ -1031,7 +1031,7 @@ export function MobileAccountMenu({
                                 onClick={() => {
                                   onOpenDocumentation('agency-liability');
                                 }}
-                                className="w-full py-2 px-1.5 text-left text-[13px] font-medium text-slate-900 hover:text-black hover:bg-white/55 active:bg-white/75 rounded-lg transition-colors cursor-pointer"
+                                className="w-full py-2 px-1.5 text-left text-[13px] font-medium text-slate-900 hover:text-slate-950 hover:bg-slate-50 active:bg-slate-100 rounded-lg transition-colors cursor-pointer"
                               >
                                 {t.menu.agencyModeLiability}
                               </button>
@@ -1042,7 +1042,7 @@ export function MobileAccountMenu({
                                 onClick={() => {
                                   onOpenDocumentation('liability');
                                 }}
-                                className="w-full py-2 px-1.5 text-left text-[13px] font-medium text-slate-900 hover:text-black hover:bg-white/55 active:bg-white/75 rounded-lg transition-colors cursor-pointer"
+                                className="w-full py-2 px-1.5 text-left text-[13px] font-medium text-slate-900 hover:text-slate-950 hover:bg-slate-50 active:bg-slate-100 rounded-lg transition-colors cursor-pointer"
                               >
                                 {t.menu.intellectualPropertyAndLiability}
                               </button>
@@ -1053,7 +1053,7 @@ export function MobileAccountMenu({
                                 onClick={() => {
                                   onOpenDocumentation('traffic');
                                 }}
-                                className="w-full py-2 px-1.5 text-left text-[13px] font-medium text-slate-900 hover:text-black hover:bg-white/55 active:bg-white/75 rounded-lg transition-colors cursor-pointer"
+                                className="w-full py-2 px-1.5 text-left text-[13px] font-medium text-slate-900 hover:text-slate-950 hover:bg-slate-50 active:bg-slate-100 rounded-lg transition-colors cursor-pointer"
                               >
                                 {t.menu.trafficDocumentation}
                               </button>
@@ -1064,7 +1064,7 @@ export function MobileAccountMenu({
                                 onClick={() => {
                                   onOpenDocumentation('image-edit');
                                 }}
-                                className="w-full py-2 px-1.5 text-left text-[13px] font-medium text-slate-900 hover:text-black hover:bg-white/55 active:bg-white/75 rounded-lg transition-colors cursor-pointer"
+                                className="w-full py-2 px-1.5 text-left text-[13px] font-medium text-slate-900 hover:text-slate-950 hover:bg-slate-50 active:bg-slate-100 rounded-lg transition-colors cursor-pointer"
                               >
                                 {t.menu.imageEditDocumentation}
                               </button>
@@ -1075,7 +1075,7 @@ export function MobileAccountMenu({
                                 onClick={() => {
                                   onOpenDocumentation('catalog-extraction');
                                 }}
-                                className="w-full py-2 px-1.5 text-left text-[13px] font-medium text-slate-900 hover:text-black hover:bg-white/55 active:bg-white/75 rounded-lg transition-colors cursor-pointer"
+                                className="w-full py-2 px-1.5 text-left text-[13px] font-medium text-slate-900 hover:text-slate-950 hover:bg-slate-50 active:bg-slate-100 rounded-lg transition-colors cursor-pointer"
                               >
                                 {t.menu.extractionDocumentation}
                               </button>
@@ -1086,7 +1086,7 @@ export function MobileAccountMenu({
                                 onClick={() => {
                                   onOpenDocumentation('implementation-guide');
                                 }}
-                                className="w-full py-2 px-1.5 text-left text-[13px] font-medium text-slate-900 hover:text-black hover:bg-white/55 active:bg-white/75 rounded-lg transition-colors cursor-pointer"
+                                className="w-full py-2 px-1.5 text-left text-[13px] font-medium text-slate-900 hover:text-slate-950 hover:bg-slate-50 active:bg-slate-100 rounded-lg transition-colors cursor-pointer"
                               >
                                 {t.menu.implementationDocumentation}
                               </button>
@@ -1097,7 +1097,7 @@ export function MobileAccountMenu({
                                 onClick={() => {
                                   onOpenDocumentation('subscriptions');
                                 }}
-                                className="w-full py-2 px-1.5 text-left text-[13px] font-medium text-slate-900 hover:text-black hover:bg-white/55 active:bg-white/75 rounded-lg transition-colors cursor-pointer"
+                                className="w-full py-2 px-1.5 text-left text-[13px] font-medium text-slate-900 hover:text-slate-950 hover:bg-slate-50 active:bg-slate-100 rounded-lg transition-colors cursor-pointer"
                               >
                                 {t.menu.subscriptionsDocumentation}
                               </button>
@@ -1108,7 +1108,7 @@ export function MobileAccountMenu({
                                 onClick={() => {
                                   onOpenDocumentation('customer-payments');
                                 }}
-                                className="w-full py-2 px-1.5 text-left text-[13px] font-medium text-slate-900 hover:text-black hover:bg-white/55 active:bg-white/75 rounded-lg transition-colors cursor-pointer"
+                                className="w-full py-2 px-1.5 text-left text-[13px] font-medium text-slate-900 hover:text-slate-950 hover:bg-slate-50 active:bg-slate-100 rounded-lg transition-colors cursor-pointer"
                               >
                                 {t.menu.customerPaymentsDocumentation}
                               </button>
@@ -1119,7 +1119,7 @@ export function MobileAccountMenu({
                                 onClick={() => {
                                   onOpenDocumentation('contact');
                                 }}
-                                className="w-full py-2 px-1.5 text-left text-[13px] font-medium text-slate-900 hover:text-black hover:bg-white/55 active:bg-white/75 rounded-lg transition-colors cursor-pointer"
+                                className="w-full py-2 px-1.5 text-left text-[13px] font-medium text-slate-900 hover:text-slate-950 hover:bg-slate-50 active:bg-slate-100 rounded-lg transition-colors cursor-pointer"
                               >
                                 {t.menu.contactUs}
                               </button>

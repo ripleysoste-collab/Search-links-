@@ -211,14 +211,10 @@ export function WelcomeSurveyOverlay({
       data-testid="welcome-survey-overlay"
       className="fixed inset-0 z-[110] flex flex-col justify-between overflow-y-auto px-5 py-7 sm:px-8 sm:py-10 lg:px-12 lg:py-12"
     >
-      {/* Mobile-only ambient mint backdrop identical to mobile home */}
+      {/* Mobile-only clean white backdrop */}
       <div
         aria-hidden="true"
-        className="pointer-events-none select-none fixed inset-0 z-0 lg:hidden"
-        style={{
-          background:
-            'radial-gradient(circle at 85% 88%, rgba(16,185,129,0.13) 0%, transparent 56%), radial-gradient(circle at 16% 18%, rgba(16,185,129,0.08) 0%, transparent 54%), linear-gradient(180deg, #f8fcfa 0%, #f4fbf7 52%, #f2fbf6 100%)',
-        }}
+        className="pointer-events-none select-none fixed inset-0 z-0 bg-white lg:hidden"
       />
 
       {/* Desktop-only daytime desert backdrop identical to desktop home */}
@@ -243,7 +239,7 @@ export function WelcomeSurveyOverlay({
             type="button"
             onClick={handleBack}
             disabled={isSubmitting}
-            className="inline-flex items-center gap-1.5 min-h-[40px] px-3 rounded-xl text-xs font-medium text-emerald-950/75 hover:text-emerald-950 hover:bg-emerald-950/[0.06] lg:text-white/85 lg:hover:text-white lg:hover:bg-white/10 transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-800 lg:focus-visible:ring-white"
+            className="inline-flex items-center gap-1.5 min-h-[40px] px-3 rounded-xl text-xs font-medium text-slate-600 hover:text-slate-950 hover:bg-slate-100 lg:text-white/85 lg:hover:text-white lg:hover:bg-white/10 transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 lg:focus-visible:ring-white"
           >
             <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
             <span>{t.welcomeSurvey.backLabel}</span>
@@ -293,7 +289,7 @@ export function WelcomeSurveyOverlay({
                 <h1 className="text-2xl sm:text-3xl lg:text-[2.35rem] lg:leading-[1.15] font-semibold tracking-tight text-slate-900 lg:text-white [text-wrap:balance] lg:drop-shadow-[0_2px_14px_rgba(0,0,0,0.45)]">
                   {questionCopy.title}
                 </h1>
-                <p className="mt-2.5 text-sm sm:text-base text-emerald-950/70 lg:text-white/85 [text-wrap:balance] lg:drop-shadow-[0_1px_10px_rgba(0,0,0,0.4)]">
+                <p className="mt-2.5 text-sm sm:text-base text-slate-600 lg:text-white/85 [text-wrap:balance] lg:drop-shadow-[0_1px_10px_rgba(0,0,0,0.4)]">
                   {questionCopy.subtitle}
                 </p>
               </div>
@@ -318,14 +314,14 @@ export function WelcomeSurveyOverlay({
                       disabled={isSubmitting}
                       data-testid={`welcome-survey-option-${opt.code}`}
                       onClick={() => void handleSelectOption(opt.code)}
-                      className={`group relative w-full text-left rounded-2xl backdrop-blur-md transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-900 lg:focus-visible:ring-white disabled:opacity-65 disabled:cursor-wait flex flex-row items-center gap-3.5 ${
+                      className={`group relative w-full text-left rounded-2xl backdrop-blur-md transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 lg:focus-visible:ring-white disabled:opacity-65 disabled:cursor-wait flex flex-row items-center gap-3.5 ${
                         isWideSlim
                           ? 'min-h-[58px] lg:min-h-[60px] px-4 py-3 lg:px-5 lg:py-3'
                           : 'min-h-[72px] lg:min-h-[96px] px-4 py-3.5 lg:px-5 lg:py-4'
                       } ${
                         isSelected
-                          ? 'bg-emerald-950 text-white border border-emerald-950 shadow-[0_12px_28px_rgba(6,78,59,0.22)] lg:bg-white/22 lg:text-white lg:border-white/80 lg:shadow-[0_14px_34px_rgba(0,0,0,0.36)] lg:scale-[1.01]'
-                          : 'bg-emerald-950/[0.06] hover:bg-emerald-950/[0.1] text-slate-900 border border-emerald-900/15 shadow-[0_6px_18px_rgba(6,78,59,0.06)] lg:bg-slate-950/48 lg:hover:bg-slate-950/64 lg:text-white lg:border-white/22 lg:hover:border-white/45 lg:shadow-[0_14px_34px_rgba(0,0,0,0.32)] active:scale-[0.99]'
+                          ? 'bg-slate-950 text-white border border-slate-950 shadow-[0_12px_28px_rgba(15,23,42,0.16)] lg:bg-white/22 lg:text-white lg:border-white/80 lg:shadow-[0_14px_34px_rgba(0,0,0,0.36)] lg:scale-[1.01]'
+                          : 'bg-white hover:bg-slate-50 text-slate-900 border border-slate-200 shadow-[0_4px_14px_rgba(15,23,42,0.04)] lg:bg-slate-950/48 lg:hover:bg-slate-950/64 lg:text-white lg:border-white/22 lg:hover:border-white/45 lg:shadow-[0_14px_34px_rgba(0,0,0,0.32)] active:scale-[0.99]'
                       }`}
                     >
                       <span
@@ -334,7 +330,7 @@ export function WelcomeSurveyOverlay({
                         } ${
                           isSelected
                             ? 'bg-white/15 text-white lg:bg-white lg:text-slate-950'
-                            : 'bg-emerald-900/10 text-emerald-950 group-hover:bg-emerald-950 group-hover:text-white lg:bg-white/12 lg:text-white lg:group-hover:bg-white lg:group-hover:text-slate-950'
+                            : 'bg-slate-100 text-slate-900 group-hover:bg-slate-950 group-hover:text-white lg:bg-white/12 lg:text-white lg:group-hover:bg-white lg:group-hover:text-slate-950'
                         }`}
                       >
                         {isSubmitting && pendingCode === opt.code ? (
@@ -359,7 +355,7 @@ export function WelcomeSurveyOverlay({
                             className={`mt-0.5 text-xs leading-snug ${
                               isSelected
                                 ? 'text-white/80 lg:text-white/85'
-                                : 'text-emerald-950/65 lg:text-white/75'
+                                : 'text-slate-500 lg:text-white/75'
                             }`}
                           >
                             {copy.hint}

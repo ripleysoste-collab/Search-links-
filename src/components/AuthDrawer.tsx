@@ -468,7 +468,7 @@ export function AuthDrawer({
                 ? { duration: 0 }
                 : { duration: isDesktop ? 0.36 : 0.26, ease: [0.22, 1, 0.36, 1] }
             }
-            className="relative z-10 w-full h-dvh lg:w-1/2 lg:h-full bg-[#f8fbff] lg:bg-white lg:shadow-[-24px_0_80px_-16px_rgba(15,23,42,0.35)] lg:border-l lg:border-slate-200/80 flex flex-col overflow-hidden"
+            className="relative z-10 w-full h-dvh lg:w-1/2 lg:h-full bg-white lg:shadow-[-24px_0_80px_-16px_rgba(15,23,42,0.35)] lg:border-l lg:border-slate-200/80 flex flex-col overflow-hidden"
           >
             {/* Mobile-only dedicated editorial studio product backdrop filling the mobile screen */}
             <div

@@ -89,8 +89,7 @@ export function PageCloudLoader({
           transition={{ duration: shouldReduceMotion ? 0 : 0.22, ease: [0.22, 1, 0.36, 1] }}
           className={positionClass}
           style={{
-            background:
-              'radial-gradient(circle at 85% 88%, rgba(16,185,129,0.13) 0%, transparent 56%), radial-gradient(circle at 16% 18%, rgba(16,185,129,0.08) 0%, transparent 54%), linear-gradient(180deg, #f8fcfa 0%, #f4fbf7 52%, #f2fbf6 100%)',
+            background: '#ffffff',
           }}
         >
           <div className="relative w-[196px] h-[148px] flex flex-col items-center justify-start">

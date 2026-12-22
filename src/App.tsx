@@ -7405,7 +7405,7 @@ export default function App() {
           onGoHome={handleReturnHomeFromStatus}
         />
       ) : activeDocRoute === 'contact' ? (
-        <Suspense fallback={<div className="min-h-dvh w-full bg-[#f4fbf7]" />}>
+        <Suspense fallback={<div className="min-h-dvh w-full bg-white" />}>
           <LazyContactSupportPage
             onClose={closeDocumentationRoute}
             onNavigateDoc={(nextDocId) =>
@@ -7419,7 +7419,7 @@ export default function App() {
           />
         </Suspense>
       ) : activeDocRoute ? (
-        <Suspense fallback={<div className="min-h-dvh w-full bg-[#f4fbf7]" />}>
+        <Suspense fallback={<div className="min-h-dvh w-full bg-white" />}>
           <LazyLegalDocumentPage
             docId={activeDocRoute}
             onClose={closeDocumentationRoute}
@@ -7434,7 +7434,7 @@ export default function App() {
           />
         </Suspense>
       ) : activePlanDetailId ? (
-        <Suspense fallback={<div className="min-h-dvh w-full bg-[#f4fbf7]" />}>
+        <Suspense fallback={<div className="min-h-dvh w-full bg-white" />}>
           <LazyPlanDetailPage
             planId={activePlanDetailId}
             autoRenew={planAutoRenew}
@@ -7457,7 +7457,7 @@ export default function App() {
           />
         </Suspense>
       ) : isPlansRoute ? (
-        <Suspense fallback={<div className="min-h-dvh w-full bg-[#f4fbf7]" />}>
+        <Suspense fallback={<div className="min-h-dvh w-full bg-white" />}>
           <LazyPlanesPage
             onClose={closePlansRoute}
             onOpenPlanDetail={openPlanDetailRoute}
@@ -7481,7 +7481,7 @@ export default function App() {
           />
         </Suspense>
       ) : showWelcomeSurvey ? (
-        <Suspense fallback={<div className="min-h-dvh w-full bg-[#f4fbf7]" />}>
+        <Suspense fallback={<div className="min-h-dvh w-full bg-white" />}>
           <LazyWelcomeSurveyOverlay
             open={showWelcomeSurvey}
             onSubmitAnswers={handleSubmitWelcomeSurvey}
@@ -7489,7 +7489,7 @@ export default function App() {
           />
         </Suspense>
       ) : isDashboardRoute ? (
-        <Suspense fallback={<div className="min-h-dvh w-full bg-[#f4fbf7]" />}>
+        <Suspense fallback={<div className="min-h-dvh w-full bg-white" />}>
           <LazyDashboardPresentationPage
             isAuthenticated={Boolean(authUser)}
             onOpenAuth={openAuthFlow}
@@ -7502,18 +7502,14 @@ export default function App() {
         </Suspense>
       ) : (
         <main
-          className={`bg-[#f4fbf7] lg:bg-[#0e1013] relative min-h-dvh w-full overflow-x-hidden flex flex-row items-stretch ${
+          className={`bg-white lg:bg-[#0e1013] relative min-h-dvh w-full overflow-x-hidden flex flex-row items-stretch ${
             isDesktopSplitActive ? 'lg:h-dvh lg:overflow-hidden' : ''
           }`}
         >
-      {/* Mobile-only unified lightweight ambient backdrop matching the bottom animation canvas */}
+      {/* Mobile-only clean white backdrop */}
       <div
         aria-hidden="true"
-        className="pointer-events-none select-none fixed inset-0 z-0 overflow-hidden lg:hidden"
-        style={{
-          background:
-            'radial-gradient(circle at 85% 88%, rgba(16,185,129,0.13) 0%, transparent 56%), radial-gradient(circle at 16% 18%, rgba(16,185,129,0.08) 0%, transparent 54%), linear-gradient(180deg, #f8fcfa 0%, #f4fbf7 52%, #f2fbf6 100%)',
-        }}
+        className="pointer-events-none select-none fixed inset-0 z-0 overflow-hidden bg-white lg:hidden"
       />
 
       {/* Desktop-only AI-generated daytime desert background */}
