@@ -3,8 +3,10 @@ import test from 'node:test';
 import {
   ACCOUNT_CREATED_STORAGE_KEY,
   clearAccountCreatedInBrowser,
+  computeQuotaRetryDelayMs,
   hasCreatedAccountInBrowser,
   isBootReadyForReveal,
+  isRetryableQuotaStatus,
   markAccountCreatedInBrowser,
   shouldShowInitialBootLoader,
   shouldShowLandingDashboard,
@@ -240,4 +242,74 @@ test('isBootReadyForReveal remains false until runtime suspension status, auth, 
     }),
     true,
   );
+});
+
+test('isBootReadyForReveal holds loader for authenticated users until plan tier is confirmed and no sync error exists', () => {
+  assert.equal(
+    isBootReadyForReveal({
+      isRuntimeStatusResolved: true,
+      isAuthResolved: true,
+      isRecoveryChecking: false,
+      isRouteBootLoading: false,
+      isCheckingWelcomeSurvey: false,
+      isAuthenticated: true,
+      isPlanTierResolved: false,
+    }),
+    false,
+  );
+  assert.equal(
+    isBootReadyForReveal({
+      isRuntimeStatusResolved: true,
+      isAuthResolved: true,
+      isRecoveryChecking: false,
+      isRouteBootLoading: false,
+      isCheckingWelcomeSurvey: false,
+      isAuthenticated: true,
+      isPlanTierResolved: true,
+      hasBootSyncError: true,
+    }),
+    false,
+  );
+  assert.equal(
+    isBootReadyForReveal({
+      isRuntimeStatusResolved: true,
+      isAuthResolved: true,
+      isRecoveryChecking: false,
+      isRouteBootLoading: false,
+      isCheckingWelcomeSurvey: false,
+      isAuthenticated: true,
+      isPlanTierResolved: true,
+      hasBootSyncError: false,
+    }),
+    true,
+  );
+  assert.equal(
+    isBootReadyForReveal({
+      isRuntimeStatusResolved: true,
+      isAuthResolved: true,
+      isRecoveryChecking: false,
+      isRouteBootLoading: false,
+      isCheckingWelcomeSurvey: false,
+      isAuthenticated: false,
+      isPlanTierResolved: false,
+    }),
+    true,
+  );
+});
+
+test('quota retry helpers classify transient failures and bound backoff delays', () => {
+  assert.equal(isRetryableQuotaStatus(null), true);
+  assert.equal(isRetryableQuotaStatus(401), true);
+  assert.equal(isRetryableQuotaStatus(408), true);
+  assert.equal(isRetryableQuotaStatus(429), true);
+  assert.equal(isRetryableQuotaStatus(500), true);
+  assert.equal(isRetryableQuotaStatus(503), true);
+  assert.equal(isRetryableQuotaStatus(400), false);
+  assert.equal(isRetryableQuotaStatus(403), false);
+  assert.equal(isRetryableQuotaStatus(404), false);
+
+  assert.equal(computeQuotaRetryDelayMs(0, 450), 450);
+  assert.equal(computeQuotaRetryDelayMs(1, 450), 900);
+  assert.equal(computeQuotaRetryDelayMs(2, 450), 1800);
+  assert.equal(computeQuotaRetryDelayMs(5, 450), 2400);
 });

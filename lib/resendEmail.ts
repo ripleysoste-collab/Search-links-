@@ -517,82 +517,94 @@ export function buildWelcomeEmail(input: BuildWelcomeEmailInput): {
     'The Search Link Family',
   ].join('\n');
 
-  const innerHtml = `
-    <h1 style="margin:0 0 16px 0;font-size:22px;line-height:1.3;font-weight:700;letter-spacing:-0.02em;color:#020617;text-align:center;">
-      Welcome to the Search Link family!
-    </h1>
-    <p style="margin:0 0 14px 0;font-size:14.5px;line-height:1.65;color:#334155;">
-      ${safeGreetingLine}
-    </p>
-    <p style="margin:0 0 18px 0;font-size:14.5px;line-height:1.65;color:#334155;">
-      Congratulations on joining <strong style="color:#0f172a;">Search Link</strong>! Your account (<strong style="color:#0f172a;">${safeEmail}</strong>) is ready, and we are thrilled to welcome you to the family. Here is a quick overview to help you get started right away.
-    </p>
+  const html = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>${escapeHtml(subject)}</title>
+</head>
+<body style="margin:0;padding:0;background-color:#ffffff;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#0f172a;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="width:100%;background-color:#ffffff;">
+    <tr>
+      <td style="padding:32px 24px 40px 24px;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="width:100%;background-color:#ffffff;">
+          <tr>
+            <td style="padding:0 0 24px 0;">
+              <img src="${BRAND_LOGO_URL}" alt="Search Link" width="44" height="44" style="display:block;border:0;border-radius:10px;" />
+              <p style="margin:10px 0 0 0;font-size:13px;font-weight:600;letter-spacing:0.01em;color:#475569;">
+                Search Link Corp &middot; BotVex API
+              </p>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:0;">
+              <h1 style="margin:0 0 18px 0;font-size:24px;line-height:1.3;font-weight:700;letter-spacing:-0.02em;color:#020617;">
+                Welcome to the Search Link family!
+              </h1>
+              <p style="margin:0 0 14px 0;font-size:15px;line-height:1.65;color:#334155;">
+                ${safeGreetingLine}
+              </p>
+              <p style="margin:0 0 24px 0;font-size:15px;line-height:1.65;color:#334155;">
+                Congratulations on joining <strong style="color:#0f172a;">Search Link</strong>! Your account (<strong style="color:#0f172a;">${safeEmail}</strong>) is ready, and we are thrilled to welcome you to the family. Here is a quick overview to help you get started right away.
+              </p>
 
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:18px 0;background-color:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;">
-      <tr>
-        <td style="padding:18px 20px;">
-          <p style="margin:0 0 10px 0;font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:#2563eb;">
-            What you can do
-          </p>
-          <ul style="margin:0;padding-left:18px;font-size:13.5px;line-height:1.65;color:#334155;">
-            <li style="margin-bottom:6px;">Turn product links or uploaded images into structured, searchable catalogs.</li>
-            <li style="margin-bottom:6px;">Organize items automatically with clear names, descriptions, categories, and subcategories.</li>
-            <li style="margin:0;">Connect your catalog to your apps or storefront using fast BotVex API endpoints and manage your services from one workspace.</li>
-          </ul>
-        </td>
-      </tr>
-    </table>
+              <p style="margin:0 0 10px 0;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:#2563eb;">
+                What you can do
+              </p>
+              <ul style="margin:0 0 24px 0;padding-left:20px;font-size:15px;line-height:1.7;color:#334155;">
+                <li style="margin-bottom:6px;">Turn product links or uploaded images into structured, searchable catalogs.</li>
+                <li style="margin-bottom:6px;">Organize items automatically with clear names, descriptions, categories, and subcategories.</li>
+                <li style="margin:0;">Connect your catalog to your apps or storefront using fast BotVex API endpoints and manage your services from one workspace.</li>
+              </ul>
 
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:16px 0;background-color:#ffffff;border:1px solid #e2e8f0;border-radius:12px;">
-      <tr>
-        <td style="padding:18px 20px;">
-          <p style="margin:0 0 10px 0;font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:#64748b;">
-            Friendly guidelines &middot; what not to do
-          </p>
-          <ul style="margin:0;padding-left:18px;font-size:13.5px;line-height:1.65;color:#475569;">
-            <li style="margin-bottom:6px;">Do not upload explicit, violent, hateful, dangerous, or illegal content.</li>
-            <li style="margin-bottom:6px;">Avoid blank or solid-color images, pure numbers, memes, chat screenshots, or anything unrelated to real commercial products or services.</li>
-            <li style="margin:0;">Do not upload assets you do not have permission to use, spam endpoints, or attempt to bypass platform limits or security controls.</li>
-          </ul>
-        </td>
-      </tr>
-    </table>
+              <p style="margin:0 0 10px 0;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:#64748b;">
+                Friendly guidelines &middot; what not to do
+              </p>
+              <ul style="margin:0 0 26px 0;padding-left:20px;font-size:15px;line-height:1.7;color:#475569;">
+                <li style="margin-bottom:6px;">Do not upload explicit, violent, hateful, dangerous, or illegal content.</li>
+                <li style="margin-bottom:6px;">Avoid blank or solid-color images, pure numbers, memes, chat screenshots, or anything unrelated to real commercial products or services.</li>
+                <li style="margin:0;">Do not upload assets you do not have permission to use, spam endpoints, or attempt to bypass platform limits or security controls.</li>
+              </ul>
 
-    <p style="margin:18px 0 6px 0;font-size:14px;line-height:1.6;color:#334155;text-align:center;">
-      We are glad you are here. Ready to build your first catalog?
-    </p>
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:16px 0 22px 0;">
-      <tr>
-        <td align="center">
-          <a href="${escapeHtml(links.home)}" style="display:inline-block;padding:11px 28px;background-color:#2563eb;color:#ffffff;font-size:14px;font-weight:600;text-decoration:none;border-radius:999px;">
-            Open Search Link
-          </a>
-        </td>
-      </tr>
-    </table>
+              <p style="margin:0 0 18px 0;font-size:15px;line-height:1.65;color:#334155;">
+                We are glad you are here. Ready to build your first catalog?
+              </p>
+              <p style="margin:0 0 32px 0;">
+                <a href="${escapeHtml(links.home)}" style="display:inline-block;padding:11px 28px;background-color:#2563eb;color:#ffffff;font-size:14.5px;font-weight:600;text-decoration:none;border-radius:999px;">
+                  Open Search Link
+                </a>
+              </p>
 
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:8px 0 0 0;border-top:1px solid #f1f5f9;">
-      <tr>
-        <td style="padding-top:18px;text-align:center;">
-          <p style="margin:0 0 8px 0;font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:#64748b;">
-            Policies &amp; documentation
-          </p>
-          <p style="margin:0;font-size:12.5px;line-height:1.9;color:#64748b;">
-            <a href="${escapeHtml(links.contentPolicy)}" style="color:#2563eb;text-decoration:none;font-weight:500;">Content Policy</a>
-            &nbsp;&middot;&nbsp;
-            <a href="${escapeHtml(links.terms)}" style="color:#2563eb;text-decoration:none;font-weight:500;">Terms &amp; Conditions</a>
-            &nbsp;&middot;&nbsp;
-            <a href="${escapeHtml(links.privacyPolicy)}" style="color:#2563eb;text-decoration:none;font-weight:500;">Privacy Policy</a>
-            <br />
-            <a href="${escapeHtml(links.cookiePolicy)}" style="color:#2563eb;text-decoration:none;font-weight:500;">Cookie Policy</a>
-            &nbsp;&middot;&nbsp;
-            <a href="${escapeHtml(links.refundPolicy)}" style="color:#2563eb;text-decoration:none;font-weight:500;">Refund Policy</a>
-          </p>
-        </td>
-      </tr>
-    </table>`;
+              <hr style="border:0;border-top:1px solid #e2e8f0;margin:0 0 20px 0;" />
 
-  return { subject, html: wrapEmailShell(subject, innerHtml), text };
+              <p style="margin:0 0 8px 0;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:#64748b;">
+                Policies &amp; documentation
+              </p>
+              <p style="margin:0 0 18px 0;font-size:13.5px;line-height:1.8;color:#64748b;">
+                <a href="${escapeHtml(links.contentPolicy)}" style="color:#2563eb;text-decoration:none;font-weight:500;">Content Policy</a>
+                &nbsp;&middot;&nbsp;
+                <a href="${escapeHtml(links.terms)}" style="color:#2563eb;text-decoration:none;font-weight:500;">Terms &amp; Conditions</a>
+                &nbsp;&middot;&nbsp;
+                <a href="${escapeHtml(links.privacyPolicy)}" style="color:#2563eb;text-decoration:none;font-weight:500;">Privacy Policy</a>
+                &nbsp;&middot;&nbsp;
+                <a href="${escapeHtml(links.cookiePolicy)}" style="color:#2563eb;text-decoration:none;font-weight:500;">Cookie Policy</a>
+                &nbsp;&middot;&nbsp;
+                <a href="${escapeHtml(links.refundPolicy)}" style="color:#2563eb;text-decoration:none;font-weight:500;">Refund Policy</a>
+              </p>
+              <p style="margin:0;font-size:12.5px;line-height:1.5;color:#94a3b8;">
+                Sent on behalf of Search Link Corp &middot; Parent company of BotVex API
+              </p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+
+  return { subject, html, text };
 }
 
 export async function sendWelcomeEmail(

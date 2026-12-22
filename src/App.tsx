@@ -201,6 +201,7 @@ import {
 } from './lib/mappingQueueClient';
 import {
   fetchAccountQuotaSummary,
+  fetchAccountQuotaSummaryWithRetry,
   fetchBrowserEndpointResolution,
   getClientPlanLimitsForTier,
   type AccountModerationInfo,
@@ -751,6 +752,8 @@ export default function App() {
   });
   const [isInterfaceTransitionLoading, setIsInterfaceTransitionLoading] =
     useState(false);
+  const [bootSyncError, setBootSyncError] = useState<string | null>(null);
+  const [bootRetryTick, setBootRetryTick] = useState(0);
   const [cloudLoaderPlacement, setCloudLoaderPlacement] =
     useState<PageCloudLoaderPlacement>('full');
   const [showDesktopBelowShowcase, setShowDesktopBelowShowcase] =
@@ -1869,14 +1872,18 @@ export default function App() {
   };
 
   useEffect(() => {
-    if (!isRouteBootLoading) return;
+    if (!isRouteBootLoading && !(authUser && !isPlanTierResolved)) return;
     const safetyTimer = window.setTimeout(() => {
+      if (authUserRef.current && !isPlanTierResolvedRef.current) {
+        setBootSyncError(tRef.current.common.bootSyncError);
+        return;
+      }
       pendingInitialHydrationRef.current = false;
       setIsRuntimeStatusResolved(true);
       setIsRouteBootLoading(false);
-    }, 7000);
+    }, 15000);
     return () => window.clearTimeout(safetyTimer);
-  }, [isRouteBootLoading]);
+  }, [authUser, isPlanTierResolved, isRouteBootLoading, bootRetryTick]);
 
   useEffect(() => {
     if (!isInterfaceTransitionLoading) return;
@@ -1900,30 +1907,39 @@ export default function App() {
     localServicesFallback: OrganizationServiceItem[] = orgServicesRef.current,
   ): Promise<{
     resolvedTier: PlanTier;
+    planConfirmed: boolean;
     latestServices: OrganizationServiceItem[];
   }> => {
     const [
       { organization, tableMissing: orgMissing },
       { services: remoteServices, tableMissing: srvMissing },
-      quotaSummary,
+      quotaResult,
     ] = await Promise.all([
       fetchUserOrganizationSafe(),
       fetchUserCoreServicesSafe(),
-      fetchAccountQuotaSummary(),
+      fetchAccountQuotaSummaryWithRetry({
+        maxAttempts: 4,
+        baseDelayMs: 450,
+      }),
     ]);
 
-    const resolvedTier: PlanTier = quotaSummary?.planTier ?? 'free';
-    accountPlanTierRef.current = resolvedTier;
-    setAccountPlanTier(resolvedTier);
-    isPlanTierResolvedRef.current = true;
-    setIsPlanTierResolved(true);
-    setIsPanelAdmin(quotaSummary?.isPanelAdmin === true);
-    if (quotaSummary?.moderation) {
-      setAccountModeration(quotaSummary.moderation);
-    }
-
+    const quotaSummary = quotaResult.ok ? quotaResult.data : null;
+    const planConfirmed = quotaResult.ok;
+    const resolvedTier: PlanTier = quotaSummary
+      ? (quotaSummary.planTier ?? 'free')
+      : accountPlanTierRef.current;
 
     if (quotaSummary) {
+      accountPlanTierRef.current = resolvedTier;
+      setAccountPlanTier(resolvedTier);
+      isPlanTierResolvedRef.current = true;
+      setIsPlanTierResolved(true);
+      setBootSyncError(null);
+      setIsPanelAdmin(quotaSummary.isPanelAdmin === true);
+      if (quotaSummary.moderation) {
+        setAccountModeration(quotaSummary.moderation);
+      }
+
       const tierLimits = getClientPlanLimitsForTier(resolvedTier);
       setCarriedFreeImagesUsed(quotaSummary.carriedFreeImagesUsed);
       setFreeEditsUsed(quotaSummary.freeEditsUsed ?? 0);
@@ -1936,7 +1952,7 @@ export default function App() {
       );
     }
 
-    if (resolvedTier !== 'free') {
+    if (planConfirmed && resolvedTier !== 'free') {
       setImageBankCooldownUntilMs(0);
       setImageBankCooldownRemainingSec(0);
       setShowImageBankCooldownNotice(false);
@@ -2037,7 +2053,7 @@ export default function App() {
       }
     }
 
-    return { resolvedTier, latestServices };
+    return { resolvedTier, planConfirmed, latestServices };
   };
 
   useEffect(() => {
@@ -2058,6 +2074,7 @@ export default function App() {
       setAccountPlanTier('free');
       isPlanTierResolvedRef.current = false;
       setIsPlanTierResolved(false);
+      setBootSyncError(null);
       setIsPanelAdmin(false);
       setIsAdminPanelOpen(false);
       setAccountModeration(null);
@@ -2185,7 +2202,7 @@ export default function App() {
         }
 
         const shouldCheckBackgroundJob = !activeJobIdRef.current;
-        const [{ resolvedTier, latestServices }, activeJob, surveyStatus] =
+        const [{ resolvedTier, planConfirmed, latestServices }, activeJob, surveyStatus] =
           await Promise.all([
             syncAccountWorkspaceFromServer(
               authUser,
@@ -2202,6 +2219,11 @@ export default function App() {
 
         if (!active) return;
 
+        if (!planConfirmed && !isPlanTierResolvedRef.current) {
+          setBootSyncError(tRef.current.common.bootSyncError);
+          return;
+        }
+
         if (shouldCheckSurvey) {
           checkedSurveyEmailRef.current = normalizedEmailKey;
           if (isDevSurveyPreview) {
@@ -2213,7 +2235,7 @@ export default function App() {
           }
         }
 
-        if (resolvedTier !== 'free') {
+        if (planConfirmed && resolvedTier !== 'free') {
           if (pendingProtectedRouteRef.current?.kind === 'connect-server') {
             pendingProtectedRouteRef.current = null;
             applyRouteToState({ kind: 'connect-server' }, { services: latestServices });
@@ -2222,10 +2244,11 @@ export default function App() {
             applyRouteToState({ kind: 'sync-secret' }, { services: latestServices });
           }
         } else if (
-          pendingProtectedRouteRef.current?.kind === 'connect-server' ||
-          currentPathnameRoute?.kind === 'connect-server' ||
-          pendingProtectedRouteRef.current?.kind === 'sync-secret' ||
-          currentPathnameRoute?.kind === 'sync-secret'
+          planConfirmed &&
+          (pendingProtectedRouteRef.current?.kind === 'connect-server' ||
+            currentPathnameRoute?.kind === 'connect-server' ||
+            pendingProtectedRouteRef.current?.kind === 'sync-secret' ||
+            currentPathnameRoute?.kind === 'sync-secret')
         ) {
           const isSyncSecretAttempt =
             pendingProtectedRouteRef.current?.kind === 'sync-secret' ||
@@ -2342,7 +2365,9 @@ export default function App() {
         // Ensure boot loader and survey gating always recover cleanly on unexpected failure
       } finally {
         if (active) {
-          if (!didDispatchBootFinish && pendingInitialHydrationRef.current) {
+          const canFinalizeBoot =
+            !authUserRef.current || isPlanTierResolvedRef.current;
+          if (!didDispatchBootFinish && pendingInitialHydrationRef.current && canFinalizeBoot) {
             const fallbackRoute =
               typeof window !== 'undefined'
                 ? parseAppRoute(window.location.pathname)
@@ -2367,7 +2392,7 @@ export default function App() {
     return () => {
       active = false;
     };
-  }, [authUser]);
+  }, [authUser?.id, bootRetryTick]);
 
   const applyQueueJobProgress = (job: MappingQueueJobClient) => {
     const nextUploadStatuses: Record<string, ImageUploadStatus> = {};
@@ -4119,10 +4144,11 @@ export default function App() {
       syncAccountWorkspaceFromServer(currentUser),
       preloadRouteModule(route, { isDesktop: isDesktopViewportRef.current }),
     ])
-      .then(([{ resolvedTier, latestServices }]) => {
+      .then(([{ resolvedTier, planConfirmed, latestServices }]) => {
         if (seq !== interfaceNavSeqRef.current) return;
         if (
           (route.kind === 'connect-server' || route.kind === 'sync-secret') &&
+          planConfirmed &&
           resolvedTier === 'free'
         ) {
           applyRouteToState(route, { services: latestServices });
@@ -5423,11 +5449,12 @@ export default function App() {
                 isDesktop: isDesktopViewportRef.current,
               }),
             ])
-              .then(async ([{ resolvedTier, latestServices }]) => {
+              .then(async ([{ resolvedTier, planConfirmed, latestServices }]) => {
                 if (seq !== interfaceNavSeqRef.current) return;
                 if (
                   (nextRoute.kind === 'connect-server' ||
                     nextRoute.kind === 'sync-secret') &&
+                  planConfirmed &&
                   resolvedTier === 'free'
                 ) {
                   applyRouteToState(nextRoute, { services: latestServices });
@@ -7105,8 +7132,17 @@ export default function App() {
       !activeDocRoute &&
       !isPlansRoute &&
       !activePlanDetailId,
+    isAuthenticated: Boolean(authUser),
+    isPlanTierResolved,
+    hasBootSyncError: Boolean(bootSyncError),
   });
   const isCloudPageLoading = showInitialBootMask || isInterfaceTransitionLoading;
+  const handleRetryBootSync = () => {
+    setBootSyncError(null);
+    pendingInitialHydrationRef.current = true;
+    setIsRouteBootLoading(true);
+    setBootRetryTick((tick) => tick + 1);
+  };
 
   const handleReturnHomeFromStatus = () => {
     const showLanding = shouldShowLandingDashboard({
@@ -7303,6 +7339,8 @@ export default function App() {
       <PageCloudLoader
         visible={isCloudPageLoading}
         placement={showInitialBootMask ? 'full' : cloudLoaderPlacement}
+        errorMessage={showInitialBootMask ? bootSyncError : null}
+        onRetry={showInitialBootMask && bootSyncError ? handleRetryBootSync : undefined}
       />
       {showInitialBootMask ? null : isRecoveryActive ? (
         authUser && isPlanTierResolved && isPanelAdmin && isAdminPanelOpen ? (

@@ -1,5 +1,9 @@
 import { resolveApiUrl } from './apiConfig';
-import { getSupabaseAccessToken } from './supabaseClient';
+import {
+  computeQuotaRetryDelayMs,
+  isRetryableQuotaStatus,
+} from './dashboardEntryState';
+import { getSupabaseAccessToken, supabase } from './supabaseClient';
 
 export type PlanTier = 'free' | 'plus' | 'plus_max' | 'pro' | 'pro_max';
 
@@ -208,24 +212,82 @@ async function getRequiredAccessToken(): Promise<string> {
   return token;
 }
 
-export async function fetchAccountQuotaSummary(): Promise<AccountQuotaSummary | null> {
-  try {
-    const token = await getSupabaseAccessToken();
-    if (!token) return null;
-    const response = await fetch(resolveApiUrl('/api/account/quota'), {
-      method: 'GET',
-      credentials: 'include',
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
-      cache: 'no-store',
-    });
-    if (!response.ok) return null;
-    const data = (await response.json()) as AccountQuotaSummary;
-    return data?.ok ? data : null;
-  } catch {
-    return null;
+export type AccountQuotaFetchResult =
+  | { ok: true; data: AccountQuotaSummary }
+  | { ok: false; reason: 'unauthenticated' | 'server' };
+
+export async function fetchAccountQuotaSummaryWithRetry(options?: {
+  maxAttempts?: number;
+  baseDelayMs?: number;
+}): Promise<AccountQuotaFetchResult> {
+  const maxAttempts = Math.max(1, options?.maxAttempts ?? 4);
+  const baseDelayMs = Math.max(100, options?.baseDelayMs ?? 450);
+  let didRefreshSession = false;
+
+  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+    try {
+      let token = await getSupabaseAccessToken();
+      if (!token && supabase && !didRefreshSession) {
+        didRefreshSession = true;
+        try {
+          const { data: refreshed } = await supabase.auth.refreshSession();
+          token = refreshed.session?.access_token ?? null;
+        } catch {
+          token = null;
+        }
+      }
+      if (!token) {
+        if (attempt < maxAttempts - 1) {
+          await new Promise((r) => setTimeout(r, computeQuotaRetryDelayMs(attempt, baseDelayMs)));
+          continue;
+        }
+        return { ok: false, reason: 'unauthenticated' };
+      }
+
+      const response = await fetch(resolveApiUrl('/api/account/quota'), {
+        method: 'GET',
+        credentials: 'include',
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+        cache: 'no-store',
+      });
+
+      if (response.ok) {
+        const data = (await response.json()) as AccountQuotaSummary;
+        if (data?.ok) {
+          return { ok: true, data };
+        }
+      } else if (response.status === 401 && supabase && !didRefreshSession) {
+        didRefreshSession = true;
+        try {
+          await supabase.auth.refreshSession();
+        } catch {
+          // Will retry with backoff below
+        }
+      } else if (!isRetryableQuotaStatus(response.status)) {
+        return { ok: false, reason: 'server' };
+      }
+
+      if (attempt < maxAttempts - 1) {
+        await new Promise((r) => setTimeout(r, computeQuotaRetryDelayMs(attempt, baseDelayMs)));
+      }
+    } catch {
+      if (attempt < maxAttempts - 1) {
+        await new Promise((r) => setTimeout(r, computeQuotaRetryDelayMs(attempt, baseDelayMs)));
+      }
+    }
   }
+
+  return { ok: false, reason: 'server' };
+}
+
+export async function fetchAccountQuotaSummary(): Promise<AccountQuotaSummary | null> {
+  const result = await fetchAccountQuotaSummaryWithRetry({
+    maxAttempts: 2,
+    baseDelayMs: 300,
+  });
+  return result.ok ? result.data : null;
 }
 
 export type BrowserEndpointResolutionClientResult =

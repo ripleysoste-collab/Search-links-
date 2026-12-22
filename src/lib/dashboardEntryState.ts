@@ -92,13 +92,25 @@ export function isBootReadyForReveal({
   isRecoveryChecking,
   isRouteBootLoading,
   isCheckingWelcomeSurvey,
+  isAuthenticated = false,
+  isPlanTierResolved = true,
+  hasBootSyncError = false,
 }: {
   isRuntimeStatusResolved: boolean;
   isAuthResolved: boolean;
   isRecoveryChecking: boolean;
   isRouteBootLoading: boolean;
   isCheckingWelcomeSurvey: boolean;
+  isAuthenticated?: boolean;
+  isPlanTierResolved?: boolean;
+  hasBootSyncError?: boolean;
 }): boolean {
+  if (hasBootSyncError) {
+    return false;
+  }
+  if (isAuthenticated && !isPlanTierResolved) {
+    return false;
+  }
   return (
     isRuntimeStatusResolved &&
     isAuthResolved &&
@@ -106,4 +118,17 @@ export function isBootReadyForReveal({
     !isRouteBootLoading &&
     !isCheckingWelcomeSurvey
   );
+}
+
+export function isRetryableQuotaStatus(status: number | null): boolean {
+  if (status === null) return true;
+  return status === 401 || status === 408 || status === 429 || status >= 500;
+}
+
+export function computeQuotaRetryDelayMs(
+  attemptIndex: number,
+  baseDelayMs = 450,
+): number {
+  const safeAttempt = Math.max(0, Math.floor(attemptIndex));
+  return Math.min(2400, baseDelayMs * Math.pow(2, safeAttempt));
 }

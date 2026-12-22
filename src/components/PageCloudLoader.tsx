@@ -6,6 +6,8 @@ export type PageCloudLoaderPlacement = 'full' | 'right-half' | 'left-half';
 interface PageCloudLoaderProps {
   visible: boolean;
   placement?: PageCloudLoaderPlacement;
+  errorMessage?: string | null;
+  onRetry?: () => void;
 }
 
 interface FloatingFrameConfig {
@@ -60,6 +62,8 @@ function WireframeImageCard({ stroke }: { stroke: string }) {
 export function PageCloudLoader({
   visible,
   placement = 'full',
+  errorMessage = null,
+  onRetry,
 }: PageCloudLoaderProps) {
   const { t } = useI18n();
   const shouldReduceMotion = useReducedMotion();
@@ -230,9 +234,26 @@ export function PageCloudLoader({
             </div>
           </div>
 
-          <p className="mt-2 text-[13.5px] font-medium tracking-[0.02em] text-slate-700">
-            {t.common.loading}
-          </p>
+          {errorMessage ? (
+            <div className="mt-3 max-w-[300px] text-center flex flex-col items-center gap-3">
+              <p className="text-[13.5px] leading-snug text-slate-700">
+                {errorMessage}
+              </p>
+              {onRetry && (
+                <button
+                  type="button"
+                  onClick={onRetry}
+                  className="px-4 py-2 min-h-[38px] rounded-full bg-slate-950 hover:bg-slate-800 text-white text-[13px] font-semibold transition-colors cursor-pointer"
+                >
+                  {t.common.retry}
+                </button>
+              )}
+            </div>
+          ) : (
+            <p className="mt-2 text-[13.5px] font-medium tracking-[0.02em] text-slate-700">
+              {t.common.loading}
+            </p>
+          )}
         </motion.div>
       )}
     </AnimatePresence>

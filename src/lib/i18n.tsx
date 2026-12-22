@@ -56,6 +56,8 @@ export interface TranslationDictionary {
     edit: string;
     generalCategory: string;
     loading: string;
+    bootSyncError: string;
+    retry: string;
     nextBtn: string;
     productFallback: string;
     skip: string;
@@ -1024,6 +1026,8 @@ const ES_DICTIONARY: TranslationDictionary = {
     edit: 'Editar',
     generalCategory: 'General',
     loading: 'Cargando',
+    bootSyncError: 'No pudimos confirmar tu cuenta en este momento. Reintenta para continuar.',
+    retry: 'Reintentar',
     nextBtn: 'Siguiente',
     productFallback: 'Producto',
     skip: 'Omitir',
@@ -2501,6 +2505,8 @@ const EN_DICTIONARY: TranslationDictionary = {
     edit: 'Edit',
     generalCategory: 'General',
     loading: 'Loading',
+    bootSyncError: 'We could not confirm your account right now. Retry to continue.',
+    retry: 'Retry',
     nextBtn: 'Next',
     productFallback: 'Product',
     skip: 'Skip',
@@ -3979,6 +3985,8 @@ const PT_DICTIONARY: TranslationDictionary = {
     edit: 'Editar',
     generalCategory: 'Geral',
     loading: 'Carregando',
+    bootSyncError: 'Não foi possível confirmar sua conta agora. Tente novamente para continuar.',
+    retry: 'Tentar novamente',
     nextBtn: 'Próximo',
     productFallback: 'Produto',
     skip: 'Pular',

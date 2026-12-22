@@ -221,7 +221,7 @@ const FAN_CARDS: FanCardSpec[] = [
     inputPlaceholder: 'Message',
     timestamp: '10:42',
     desktopArcClass: 'md:-rotate-[5deg] md:translate-y-5 md:z-10',
-    mobileArcClass: 'max-md:-rotate-[2.5deg] max-md:translate-y-2',
+    mobileArcClass: '',
     items: [
       {
         src: prodEspressoBag,
@@ -247,7 +247,7 @@ const FAN_CARDS: FanCardSpec[] = [
     inputPlaceholder: 'Message...',
     timestamp: '14:18',
     desktopArcClass: 'md:-rotate-[2.5deg] md:translate-y-1.5 md:z-20',
-    mobileArcClass: 'max-md:-rotate-[1deg] max-md:translate-y-0.5',
+    mobileArcClass: '',
     items: [
       {
         src: skincareSerumGlass,
@@ -273,7 +273,7 @@ const FAN_CARDS: FanCardSpec[] = [
     inputPlaceholder: 'Write a message...',
     timestamp: '11:05',
     desktopArcClass: 'md:rotate-0 md:-translate-y-2.5 md:z-30',
-    mobileArcClass: 'max-md:rotate-0 max-md:-translate-y-1 max-md:z-20',
+    mobileArcClass: '',
     items: [
       {
         src: prodLeatherTote,
@@ -299,7 +299,7 @@ const FAN_CARDS: FanCardSpec[] = [
     inputPlaceholder: 'Aa',
     timestamp: '16:20',
     desktopArcClass: 'md:rotate-[2.5deg] md:translate-y-1.5 md:z-20',
-    mobileArcClass: 'max-md:rotate-[1deg] max-md:translate-y-0.5',
+    mobileArcClass: '',
     items: [
       {
         src: prodCeramicLamp,
@@ -325,7 +325,7 @@ const FAN_CARDS: FanCardSpec[] = [
     inputPlaceholder: 'Message #crave-order',
     timestamp: '21:10',
     desktopArcClass: 'md:rotate-[5deg] md:translate-y-5 md:z-10',
-    mobileArcClass: 'max-md:rotate-[2.5deg] max-md:translate-y-2',
+    mobileArcClass: '',
     items: [
       {
         src: ff01Cheeseburger,
@@ -358,15 +358,7 @@ function PlatformLogo({ id }: { id: FanPlatformId }) {
   }
 }
 
-function StaticChatFanCard({
-  card,
-  index,
-  reduceMotion,
-}: {
-  card: FanCardSpec;
-  index: number;
-  reduceMotion: boolean | null;
-}) {
+function StaticChatFanCard({ card }: { card: FanCardSpec }) {
   const isDiscord = card.id === 'discord';
   const [waBgFailed, setWaBgFailed] = useState(false);
 
@@ -416,22 +408,16 @@ function StaticChatFanCard({
   })();
 
   return (
-    <motion.div
+    <div
       role="group"
       aria-label={`${card.label} visual catalog preview`}
-      initial={false}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{
-        duration: reduceMotion ? 0 : 0.45,
-        delay: reduceMotion ? 0 : index * 0.055,
-        ease: [0.22, 1, 0.36, 1],
-      }}
-      className={`snap-center shrink-0 w-[160px] md:w-[132px] lg:w-[156px] min-[1200px]:w-[146px] xl:w-[154px] 2xl:w-[162px] h-[312px] md:h-[296px] lg:h-[318px] rounded-[22px] overflow-hidden flex flex-col select-none pointer-events-none transition-transform duration-300 ${
+      className={`shrink-0 w-[160px] md:w-[132px] lg:w-[156px] min-[1200px]:w-[146px] xl:w-[154px] 2xl:w-[162px] h-[312px] md:h-[296px] lg:h-[318px] rounded-[22px] select-none pointer-events-none ${
         isDiscord
-          ? 'bg-[#2B2D31] ring-1 ring-slate-950/30 shadow-[0_22px_44px_-16px_rgba(15,23,42,0.38)]'
-          : 'bg-white ring-1 ring-slate-900/[0.08] shadow-[0_20px_42px_-16px_rgba(15,23,42,0.22)]'
+          ? 'bg-[#2B2D31] border border-slate-950/35 shadow-[0_6px_16px_rgba(15,23,42,0.14)] md:shadow-[0_18px_36px_-10px_rgba(15,23,42,0.32)]'
+          : 'bg-white border border-slate-900/[0.08] shadow-[0_6px_16px_rgba(15,23,42,0.06)] md:shadow-[0_16px_32px_-10px_rgba(15,23,42,0.16)]'
       } ${card.mobileArcClass} ${card.desktopArcClass}`}
     >
+      <div className="w-full h-full rounded-[21px] overflow-hidden flex flex-col">
       {/* Platform Header */}
       <div
         className={`px-2.5 py-2 flex items-center gap-2 border-b shrink-0 ${
@@ -577,7 +563,8 @@ function StaticChatFanCard({
           />
         </div>
       </div>
-    </motion.div>
+      </div>
+    </div>
   );
 }
 
@@ -2462,9 +2449,9 @@ export function DashboardPresentationPage({
         {/* 1. First Screen Stage — Hero Copy + 5 Fanned Distinct Chat Cards */}
         <section
           aria-labelledby="dashboard-hero-title"
-          className="w-full max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 pt-4 pb-10 sm:pt-8 sm:pb-14 lg:min-h-[calc(100dvh-72px)] lg:flex lg:items-center"
+          className="w-full max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 pt-2 pb-8 sm:pt-8 sm:pb-14 lg:min-h-[calc(100dvh-72px)] lg:flex lg:items-center"
         >
-          <div className="w-full grid grid-cols-1 min-[1200px]:grid-cols-12 items-center gap-10 min-[1200px]:gap-8">
+          <div className="w-full grid grid-cols-1 min-[1200px]:grid-cols-12 items-center gap-4 sm:gap-8 min-[1200px]:gap-8">
             <motion.div
               initial={false}
               animate={{ opacity: 1, y: 0 }}
@@ -2472,9 +2459,9 @@ export function DashboardPresentationPage({
                 duration: shouldReduceMotion ? 0 : 0.45,
                 ease: [0.22, 1, 0.36, 1],
               }}
-              className="min-[1200px]:col-span-4 space-y-6 max-w-xl"
+              className="min-[1200px]:col-span-4 space-y-2.5 sm:space-y-6 max-w-xl"
             >
-              <div className="space-y-4">
+              <div className="space-y-2.5 sm:space-y-4">
                 <h1
                   id="dashboard-hero-title"
                   className="text-[clamp(2.15rem,3.4vw,3.1rem)] font-semibold tracking-[-0.03em] leading-[1.06] text-slate-950 [text-wrap:balance]"
@@ -2482,7 +2469,7 @@ export function DashboardPresentationPage({
                   One visual catalog API for every messaging channel.
                 </h1>
 
-                <p className="text-[15px] sm:text-[15.5px] leading-[1.65] text-slate-600 max-w-[44ch]">
+                <p className="text-[15px] sm:text-[15.5px] leading-[1.6] sm:leading-[1.65] text-slate-600 max-w-[44ch]">
                   Turn any Shopify, WooCommerce, or custom store link into a
                   structured, fast-loading WebP JSON catalog API. Connect one REST
                   endpoint to n8n, Make, or AI bots so customers receive real
@@ -2491,7 +2478,7 @@ export function DashboardPresentationPage({
                 </p>
               </div>
 
-              <div className="flex flex-wrap items-center gap-4 pt-1">
+              <div className="hidden md:flex flex-wrap items-center gap-4 pt-1">
                 <button
                   type="button"
                   onClick={handlePrimaryStart}
@@ -2521,20 +2508,15 @@ export function DashboardPresentationPage({
                 <div
                   role="group"
                   aria-label="Supported messaging platforms visual showcase"
-                  className="flex flex-nowrap items-center justify-start md:justify-center gap-3 md:gap-2.5 xl:gap-3 overflow-x-auto md:overflow-visible px-2 pt-5 pb-8 md:py-8 snap-x snap-mandatory [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                  className="flex flex-nowrap items-center justify-start md:justify-center gap-3.5 md:gap-2.5 xl:gap-3 overflow-x-auto md:overflow-visible px-3 pt-4 pb-8 md:py-8 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
                 >
-                  {FAN_CARDS.map((card, index) => (
-                    <StaticChatFanCard
-                      key={card.id}
-                      card={card}
-                      index={index}
-                      reduceMotion={shouldReduceMotion}
-                    />
+                  {FAN_CARDS.map((card) => (
+                    <StaticChatFanCard key={card.id} card={card} />
                   ))}
                 </div>
               </div>
 
-              <p className="mt-1 text-center min-[1200px]:text-right text-[11.5px] text-slate-500">
+              <p className="-mt-1 md:mt-1 text-center min-[1200px]:text-right text-[11.5px] text-slate-500">
                 WhatsApp · Instagram · Telegram · Messenger · Discord
               </p>
             </div>
