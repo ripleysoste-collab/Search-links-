@@ -753,17 +753,8 @@ export function DesktopAccountMenu({
               >
                 <motion.div
                   key={view}
-                  initial={
-                    shouldReduceMotion
-                      ? false
-                      : { opacity: 0, scale: 1.03, y: -6 }
-                  }
+                  initial={false}
                   animate={{ opacity: 1, scale: 1, y: 0 }}
-                  transition={
-                    shouldReduceMotion
-                      ? { duration: 0 }
-                      : { duration: 0.72, ease: [0.22, 1, 0.36, 1] }
-                  }
                   className="relative w-full h-full"
                 >
                   <img

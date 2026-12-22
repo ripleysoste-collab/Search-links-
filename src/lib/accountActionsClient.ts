@@ -290,6 +290,42 @@ export async function fetchAccountQuotaSummary(): Promise<AccountQuotaSummary | 
   return result.ok ? result.data : null;
 }
 
+let lastQuotaCache: {
+  userId: string;
+  summary: AccountQuotaSummary;
+  fetchedAtMs: number;
+} | null = null;
+
+export function cacheAccountQuotaSummary(
+  userId: string,
+  summary: AccountQuotaSummary,
+): void {
+  if (!userId || !summary?.ok) return;
+  lastQuotaCache = {
+    userId,
+    summary,
+    fetchedAtMs: Date.now(),
+  };
+}
+
+export function getCachedAccountQuotaSummary(
+  userId: string,
+  maxAgeMs = 15_000,
+): { summary: AccountQuotaSummary; ageMs: number } | null {
+  if (!userId || !lastQuotaCache || lastQuotaCache.userId !== userId) {
+    return null;
+  }
+  const ageMs = Date.now() - lastQuotaCache.fetchedAtMs;
+  if (ageMs < 0 || ageMs > maxAgeMs) {
+    return null;
+  }
+  return { summary: lastQuotaCache.summary, ageMs };
+}
+
+export function clearCachedAccountQuotaSummary(): void {
+  lastQuotaCache = null;
+}
+
 export type BrowserEndpointResolutionClientResult =
   | { ok: true; status: 200; data: unknown }
   | { ok: false; status: 404 | 503; suspendMessage?: string; error?: string };

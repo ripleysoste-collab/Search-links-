@@ -1137,7 +1137,7 @@ export function MobileAccountMenu({
       </AnimatePresence>
 
       {/* 2. Mobile full-screen white studio Google Account view */}
-      <AnimatePresence>
+      <AnimatePresence initial={false}>
         {accountModalOpen && (
           <motion.section
             role="dialog"
@@ -1159,17 +1159,8 @@ export function MobileAccountMenu({
               className="pointer-events-none select-none absolute inset-0 z-0 overflow-hidden bg-white"
             >
               <motion.div
-                initial={
-                  shouldReduceMotion
-                    ? false
-                    : { opacity: 0, scale: 1.03, y: -6 }
-                }
+                initial={false}
                 animate={{ opacity: 1, scale: 1, y: 0 }}
-                transition={
-                  shouldReduceMotion
-                    ? { duration: 0 }
-                    : { duration: 0.72, ease: [0.22, 1, 0.36, 1] }
-                }
                 className="relative w-full h-[46dvh] min-h-[260px] max-h-[410px] overflow-hidden"
               >
                 <img
@@ -1398,7 +1389,7 @@ export function MobileAccountMenu({
       </AnimatePresence>
 
       {/* 3. Mobile full-screen Organización & Mi tienda flow */}
-      <AnimatePresence>
+      <AnimatePresence initial={false}>
         {panelOpen && (
           <motion.section
             role="dialog"
@@ -1438,17 +1429,8 @@ export function MobileAccountMenu({
                 className="pointer-events-none select-none absolute inset-0 z-0 overflow-hidden bg-white"
               >
                 <motion.div
-                  initial={
-                    shouldReduceMotion
-                      ? false
-                      : { opacity: 0, scale: 1.03, y: -6 }
-                  }
+                  initial={false}
                   animate={{ opacity: 1, scale: 1, y: 0 }}
-                  transition={
-                    shouldReduceMotion
-                      ? { duration: 0 }
-                      : { duration: 0.72, ease: [0.22, 1, 0.36, 1] }
-                  }
                   className="relative w-full h-[38dvh] min-h-[215px] max-h-[320px] overflow-hidden"
                 >
                   <img
@@ -1910,7 +1892,7 @@ export function MobileAccountMenu({
       </AnimatePresence>
 
       {/* Mobile full-screen white Schema Viewer modal (Copy, ZIP download, X to return) */}
-      <AnimatePresence>
+      <AnimatePresence initial={false}>
         {panelOpen && selectedSchemaService && activeSchemaInput && (
           <MobileJsonEditorModal
             jsonText={schemaJsonText}
@@ -1927,7 +1909,7 @@ export function MobileAccountMenu({
       </AnimatePresence>
 
       {/* 3b. Mobile full-screen white Conecta tu servidor + swipeable Rápido y ejecutable */}
-      <AnimatePresence>
+      <AnimatePresence initial={false}>
         {connectServerModalOpen && !isFreePlan && (
           <motion.section
             role="dialog"
@@ -2070,7 +2052,7 @@ export function MobileAccountMenu({
       </AnimatePresence>
 
       {/* 3b-bis. Mobile full-screen Server Test dialog */}
-      <AnimatePresence>
+      <AnimatePresence initial={false}>
         {connectServerModalOpen && !isFreePlan && isServerConnected && mobileTestOpen && (
           <motion.section
             role="dialog"
@@ -2107,7 +2089,7 @@ export function MobileAccountMenu({
       </AnimatePresence>
 
       {/* 3b-ter. Mobile full-screen Secret Key Help Manual dialog */}
-      <AnimatePresence>
+      <AnimatePresence initial={false}>
         {connectServerModalOpen && !isFreePlan && mobileSecretHelpOpen && (
           <motion.section
             role="dialog"
@@ -2140,7 +2122,7 @@ export function MobileAccountMenu({
       </AnimatePresence>
 
       {/* 3b-ter-bis. Mobile full-screen API Key Ayuda dialog */}
-      <AnimatePresence>
+      <AnimatePresence initial={false}>
         {panelOpen &&
           panelSubView === 'api-key' &&
           selectedApiKeyService &&
@@ -2180,7 +2162,7 @@ export function MobileAccountMenu({
       </AnimatePresence>
 
       {/* 3b-ter-ter. Mobile full-screen Quick Security Schema dialog */}
-      <AnimatePresence>
+      <AnimatePresence initial={false}>
         {panelOpen &&
           !isFreePlan &&
           panelSubView === 'traffic-security' &&
@@ -2239,7 +2221,7 @@ export function MobileAccountMenu({
       </AnimatePresence>
 
       {/* 3b-quater. Mobile full-screen Tus actualizaciones dialog */}
-      <AnimatePresence>
+      <AnimatePresence initial={false}>
         {connectServerModalOpen && !isFreePlan && mobileUpdatesOpen && (
           <motion.section
             role="dialog"
@@ -2272,7 +2254,7 @@ export function MobileAccountMenu({
       </AnimatePresence>
 
       {/* 3b-quinquies. Mobile full-screen Tu clave secreta dialog */}
-      <AnimatePresence>
+      <AnimatePresence initial={false}>
         {connectServerModalOpen && !isFreePlan && mobileSecretKeyOpen && (
           <motion.section
             role="dialog"
@@ -2305,7 +2287,7 @@ export function MobileAccountMenu({
       </AnimatePresence>
 
       {/* 3b-sexies. Mobile full-screen standalone Clave secreta (sync secret) dialog */}
-      <AnimatePresence>
+      <AnimatePresence initial={false}>
         {syncSecretModalOpen && !isFreePlan && (
           <motion.section
             role="dialog"
@@ -2374,7 +2356,7 @@ export function MobileAccountMenu({
       </AnimatePresence>
 
       {/* 3c. Mobile full-screen white Ajustes avanzados view */}
-      <AnimatePresence>
+      <AnimatePresence initial={false}>
         {advancedSettingsModalOpen && (
           <motion.section
             role="dialog"
@@ -2428,7 +2410,7 @@ export function MobileAccountMenu({
       </AnimatePresence>
 
       {/* 3c-bis. Mobile full-screen white studio Notificaciones view */}
-      <AnimatePresence>
+      <AnimatePresence initial={false}>
         {notificationsModalOpen && (
           <motion.section
             role="dialog"
@@ -2449,17 +2431,8 @@ export function MobileAccountMenu({
                 className="pointer-events-none select-none absolute inset-0 z-0 overflow-hidden bg-white"
               >
                 <motion.div
-                  initial={
-                    shouldReduceMotion
-                      ? false
-                      : { opacity: 0, scale: 1.03, y: -6 }
-                  }
+                  initial={false}
                   animate={{ opacity: 1, scale: 1, y: 0 }}
-                  transition={
-                    shouldReduceMotion
-                      ? { duration: 0 }
-                      : { duration: 0.72, ease: [0.22, 1, 0.36, 1] }
-                  }
                   className="relative w-full h-[43dvh] min-h-[245px] max-h-[380px] overflow-hidden"
                 >
                   <img
@@ -2540,7 +2513,7 @@ export function MobileAccountMenu({
       </AnimatePresence>
 
       {/* 3c-ter. Mobile full-screen white Cuota de imágenes view */}
-      <AnimatePresence>
+      <AnimatePresence initial={false}>
         {quotaModalOpen && (
           <motion.section
             role="dialog"
@@ -2580,7 +2553,7 @@ export function MobileAccountMenu({
       </AnimatePresence>
 
       {/* 4. Mobile full-screen white studio Idioma interface */}
-      <AnimatePresence>
+      <AnimatePresence initial={false}>
         {languageModalOpen && (
           <motion.section
             role="dialog"
@@ -2601,17 +2574,8 @@ export function MobileAccountMenu({
               className="pointer-events-none select-none absolute inset-0 z-0 overflow-hidden bg-white"
             >
               <motion.div
-                initial={
-                  shouldReduceMotion
-                    ? false
-                    : { opacity: 0, scale: 1.03, y: -6 }
-                }
+                initial={false}
                 animate={{ opacity: 1, scale: 1, y: 0 }}
-                transition={
-                  shouldReduceMotion
-                    ? { duration: 0 }
-                    : { duration: 0.72, ease: [0.22, 1, 0.36, 1] }
-                }
                 className="relative w-full h-[43dvh] min-h-[245px] max-h-[380px] overflow-hidden"
               >
                 <img

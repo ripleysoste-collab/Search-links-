@@ -210,16 +210,8 @@ export function PlanesPage({
       >
         {!backdropFailed && (
           <motion.div
-            initial={
-              shouldReduceMotion
-                ? false
-                : { opacity: 0, scale: 1.03, y: -6 }
-            }
+            initial={false}
             animate={{ opacity: 1, scale: 1, y: 0 }}
-            transition={{
-              duration: shouldReduceMotion ? 0 : 0.72,
-              ease: [0.22, 1, 0.36, 1],
-            }}
             className="relative w-full h-full"
           >
             <img
@@ -249,16 +241,8 @@ export function PlanesPage({
       >
         {!backdropFailed && (
           <motion.div
-            initial={
-              shouldReduceMotion
-                ? false
-                : { opacity: 0, scale: 1.02 }
-            }
+            initial={false}
             animate={{ opacity: 1, scale: 1 }}
-            transition={{
-              duration: shouldReduceMotion ? 0 : 0.72,
-              ease: [0.22, 1, 0.36, 1],
-            }}
             className="relative max-w-[1360px] mx-auto px-10 h-full flex justify-end"
           >
             <div className="relative w-[34%] xl:w-[32%] mr-28 h-full overflow-hidden">

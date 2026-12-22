@@ -200,6 +200,8 @@ import {
   type MappingQueueJobStatus,
 } from './lib/mappingQueueClient';
 import {
+  cacheAccountQuotaSummary,
+  clearCachedAccountQuotaSummary,
   fetchAccountQuotaSummary,
   fetchAccountQuotaSummaryWithRetry,
   fetchBrowserEndpointResolution,
@@ -1323,9 +1325,11 @@ export default function App() {
 
     const bootFetchPromise = (async () => {
       try {
+        const bootToken = await getSupabaseAccessToken().catch(() => null);
         const res = await fetch(resolveApiUrl('/api/extract'), {
           method: 'GET',
           credentials: 'include',
+          headers: bootToken ? { Authorization: `Bearer ${bootToken}` } : undefined,
           cache: 'no-store',
           signal: controller.signal,
         });
@@ -1336,7 +1340,7 @@ export default function App() {
         };
         if (active) {
           applyRuntimeStatusPayload(data, {
-            isAuthenticated: Boolean(authUserRef.current),
+            isAuthenticated: Boolean(authUserRef.current || bootToken),
           });
         }
       } catch {
@@ -1358,12 +1362,17 @@ export default function App() {
     };
   }, [applyRuntimeStatusPayload]);
 
-  // Refresh authenticated extract status silently when signed-in state changes.
+  // Refresh authenticated extract status silently when signed-in state changes after boot.
   useEffect(() => {
     if (!authUser) return;
     let active = true;
     setGuestIpBlocked(false);
     setExtractError(null);
+    if (pendingInitialHydrationRef.current) {
+      return () => {
+        active = false;
+      };
+    }
     void (async () => {
       const token = await getSupabaseAccessToken();
       if (!token || !active) return;
@@ -1930,6 +1939,7 @@ export default function App() {
       : accountPlanTierRef.current;
 
     if (quotaSummary) {
+      cacheAccountQuotaSummary(currentUser.id, quotaSummary);
       accountPlanTierRef.current = resolvedTier;
       setAccountPlanTier(resolvedTier);
       isPlanTierResolvedRef.current = true;
@@ -2070,6 +2080,7 @@ export default function App() {
       orgServicesRef.current = [];
       setOrgServices([]);
       setCarriedFreeImagesUsed(0);
+      clearCachedAccountQuotaSummary();
       accountPlanTierRef.current = 'free';
       setAccountPlanTier('free');
       isPlanTierResolvedRef.current = false;
@@ -8495,29 +8506,27 @@ export default function App() {
       </AnimatePresence>
 
       {/* Mobile-only: Google-wireframe style non-interactive guided sketch animation below showcase boxes */}
-      <AnimatePresence>
+      <AnimatePresence initial={false}>
         {!isDesktopViewport &&
           !hasSearched &&
           !isFileUploadFlow &&
           !isExtracting &&
-          !isMobileImageBankActive && (
+          !isMobileImageBankActive &&
+          !isMobileNotificationsOpen &&
+          !isMobileQuotaOpen &&
+          !isMobileAccountModalOpen &&
+          !isMobileLanguageModalOpen &&
+          !isMobileConnectServerOpen &&
+          !isMobileSyncSecretOpen &&
+          !isMobileAdvancedSettingsOpen &&
+          !isMobilePanelOpen &&
+          !isAuthOpen &&
+          !activeChatServiceId && (
             <Suspense fallback={null}>
               <LazyMobilePlatformSketchTour
                 key="mobile-sketch-tour"
                 visible
-                paused={
-                  isMobileMenuOpen ||
-                  isMobileNotificationsOpen ||
-                  isMobileQuotaOpen ||
-                  isMobileAccountModalOpen ||
-                  isMobileLanguageModalOpen ||
-                  isMobileConnectServerOpen ||
-                  isMobileSyncSecretOpen ||
-                  isMobileAdvancedSettingsOpen ||
-                  isMobilePanelOpen ||
-                  isAuthOpen ||
-                  Boolean(activeChatServiceId)
-                }
+                paused={isMobileMenuOpen}
               />
             </Suspense>
           )}

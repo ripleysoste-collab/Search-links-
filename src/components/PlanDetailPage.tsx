@@ -204,20 +204,8 @@ export function PlanDetailPage({
         {!backdropFailed && (
           <motion.div
             key={`mobile-bg-${plan.id}`}
-            initial={
-              shouldReduceMotion
-                ? { opacity: 1 }
-                : { opacity: 0, scale: 1.03, y: -6 }
-            }
-            animate={
-              shouldReduceMotion
-                ? { opacity: 1 }
-                : { opacity: 1, scale: 1, y: 0 }
-            }
-            transition={{
-              duration: shouldReduceMotion ? 0 : 0.65,
-              ease: [0.22, 1, 0.36, 1],
-            }}
+            initial={false}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
             className="absolute inset-x-0 top-0 h-[50dvh] overflow-hidden"
           >
             <img
@@ -250,16 +238,8 @@ export function PlanDetailPage({
         {!backdropFailed && (
           <motion.div
             key={`desktop-bg-${plan.id}`}
-            initial={
-              shouldReduceMotion
-                ? { opacity: 1 }
-                : { opacity: 0, scale: 1.02 }
-            }
+            initial={false}
             animate={{ opacity: 1, scale: 1 }}
-            transition={{
-              duration: shouldReduceMotion ? 0 : 0.7,
-              ease: [0.22, 1, 0.36, 1],
-            }}
             className="absolute top-0 bottom-[22%] left-0 w-[52%] overflow-hidden"
           >
             <img

@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { DataPanelSpinner } from './DataPanelSpinner';
 import {
   CLIENT_PLAN_LIMITS_BY_TIER,
+  cacheAccountQuotaSummary,
   fetchAccountQuotaSummary,
+  getCachedAccountQuotaSummary,
   type AccountQuotaSummary,
   type PlanTier,
 } from '../lib/accountActionsClient';
@@ -81,9 +83,14 @@ export function AccountQuotaView({
   onOpenPlans,
 }: AccountQuotaViewProps) {
   const { t } = useI18n();
-  const [activePlanTier, setActivePlanTier] = useState<PlanTier>(planTier);
-  const [summary, setSummary] = useState<AccountQuotaSummary | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
+  const initialCached = getCachedAccountQuotaSummary(userId, 15_000);
+  const [activePlanTier, setActivePlanTier] = useState<PlanTier>(
+    initialCached?.summary.planTier ?? planTier,
+  );
+  const [summary, setSummary] = useState<AccountQuotaSummary | null>(
+    initialCached?.summary ?? null,
+  );
+  const [isLoading, setIsLoading] = useState(!initialCached);
   const [updatingCards, setUpdatingCards] = useState<Partial<Record<QuotaCardKey, boolean>>>(
     {},
   );
@@ -101,10 +108,43 @@ export function AccountQuotaView({
 
   useEffect(() => {
     let active = true;
-    setIsLoading(true);
-    setSummary(null);
+    const cached = getCachedAccountQuotaSummary(userId, 15_000);
     setUpdatingCards({});
-    lastValuesRef.current = null;
+    if (cached) {
+      const nextTier: PlanTier = cached.summary.planTier ?? planTier;
+      const limits = CLIENT_PLAN_LIMITS_BY_TIER[nextTier];
+      lastValuesRef.current = {
+        imagesConsumed: Math.max(0, Math.trunc(cached.summary.totalFreeImagesUsed || 0)),
+        imagesPlanTotal:
+          typeof cached.summary.freeLimit === 'number' && Number.isFinite(cached.summary.freeLimit)
+            ? Math.max(0, Math.trunc(cached.summary.freeLimit))
+            : limits.maxImages,
+        imagesEditedTotal: Math.max(
+          0,
+          Math.trunc(
+            typeof cached.summary.totalEditsUsed === 'number' &&
+              Number.isFinite(cached.summary.totalEditsUsed)
+              ? cached.summary.totalEditsUsed
+              : typeof cached.summary.freeEditsUsed === 'number' &&
+                  Number.isFinite(cached.summary.freeEditsUsed)
+                ? cached.summary.freeEditsUsed
+                : 0,
+          ),
+        ),
+        editsPlanTotal:
+          typeof cached.summary.freeEditsLimit === 'number' &&
+          Number.isFinite(cached.summary.freeEditsLimit)
+            ? Math.max(0, Math.trunc(cached.summary.freeEditsLimit))
+            : limits.maxImageEditsMonthly,
+      };
+      setActivePlanTier(nextTier);
+      setSummary(cached.summary);
+      setIsLoading(false);
+    } else {
+      setIsLoading(true);
+      setSummary(null);
+      lastValuesRef.current = null;
+    }
 
     const computeSnapshotValues = (nextSummary: AccountQuotaSummary) => {
       const nextTier: PlanTier = nextSummary.planTier ?? activePlanTier;
@@ -164,6 +204,7 @@ export function AccountQuotaView({
             return;
           }
 
+          cacheAccountQuotaSummary(userId, res);
           const { nextTier, values: nextVals } = computeSnapshotValues(res);
           const prevVals = lastValuesRef.current;
 
@@ -229,7 +270,9 @@ export function AccountQuotaView({
         });
     };
 
-    loadQuota('initial');
+    if (!cached || cached.ageMs > 5_000) {
+      loadQuota(cached ? 'silent' : 'initial');
+    }
 
     const handleQuotaEvent = () => {
       loadQuota('live_order');
