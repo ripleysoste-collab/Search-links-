@@ -1518,6 +1518,183 @@ export async function runPanelAiVisionTestRequest(input: {
   }
 }
 
+export interface PanelFileBranchItem {
+  id: string;
+  filename: string;
+  description: string;
+  contentType: string;
+  sizeBytes: number;
+  updatedAt: string;
+  sha256: string;
+}
+
+export type PanelFileBranchListResult =
+  | { ok: true; files: PanelFileBranchItem[] }
+  | { ok: false; status: number; code?: string; error: string };
+
+export type PanelFileBranchDownloadResult =
+  | { ok: true; filename: string }
+  | { ok: false; status: number; code?: string; error: string };
+
+export async function fetchPanelFileBranchRequest(input: {
+  gateToken: string;
+  vaultToken: string;
+}): Promise<PanelFileBranchListResult> {
+  const token = await getAccessToken();
+  if (!token || !input.gateToken) {
+    return {
+      ok: false,
+      status: 401,
+      code: 'GATE_EXPIRED',
+      error: 'Sesión expirada.',
+    };
+  }
+  if (!input.vaultToken) {
+    return {
+      ok: false,
+      status: 401,
+      code: 'VAULT_EXPIRED',
+      error: 'La verificación de 15 dígitos expiró.',
+    };
+  }
+
+  try {
+    const res = await fetch(resolveApiUrl('/api/account/panel-gate/files'), {
+      method: 'GET',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'X-Panel-Gate-Token': input.gateToken,
+        'X-Panel-Vault-Token': input.vaultToken,
+        Accept: 'application/json',
+      },
+      cache: 'no-store',
+    });
+
+    const json = (await res.json().catch(() => null)) as Record<
+      string,
+      unknown
+    > | null;
+
+    if (!res.ok || !json || json.ok !== true || !Array.isArray(json.files)) {
+      return {
+        ok: false,
+        status: res.status,
+        code: typeof json?.code === 'string' ? json.code : undefined,
+        error:
+          typeof json?.error === 'string' && json.error.trim()
+            ? json.error.trim()
+            : 'No pudimos cargar los archivos.',
+      };
+    }
+
+    const files: PanelFileBranchItem[] = json.files
+      .filter((item): item is Record<string, unknown> =>
+        Boolean(item && typeof item === 'object' && !Array.isArray(item)),
+      )
+      .map((item) => ({
+        id: typeof item.id === 'string' ? item.id : '',
+        filename: typeof item.filename === 'string' ? item.filename : '',
+        description:
+          typeof item.description === 'string' ? item.description : '',
+        contentType:
+          typeof item.contentType === 'string'
+            ? item.contentType
+            : 'application/octet-stream',
+        sizeBytes: typeof item.sizeBytes === 'number' ? item.sizeBytes : 0,
+        updatedAt: typeof item.updatedAt === 'string' ? item.updatedAt : '',
+        sha256: typeof item.sha256 === 'string' ? item.sha256 : '',
+      }))
+      .filter((item) => item.id && item.filename);
+
+    return { ok: true, files };
+  } catch {
+    return {
+      ok: false,
+      status: 0,
+      error: 'No pudimos conectar con el servidor.',
+    };
+  }
+}
+
+export async function downloadPanelFileBranchRequest(input: {
+  gateToken: string;
+  vaultToken: string;
+  fileId: string;
+  fallbackFilename: string;
+}): Promise<PanelFileBranchDownloadResult> {
+  const token = await getAccessToken();
+  if (!token || !input.gateToken) {
+    return {
+      ok: false,
+      status: 401,
+      code: 'GATE_EXPIRED',
+      error: 'Sesión expirada.',
+    };
+  }
+  if (!input.vaultToken) {
+    return {
+      ok: false,
+      status: 401,
+      code: 'VAULT_EXPIRED',
+      error: 'La verificación de 15 dígitos expiró.',
+    };
+  }
+
+  try {
+    const query = new URLSearchParams({ id: input.fileId }).toString();
+    const res = await fetch(
+      resolveApiUrl(`/api/account/panel-gate/files/download?${query}`),
+      {
+        method: 'GET',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'X-Panel-Gate-Token': input.gateToken,
+          'X-Panel-Vault-Token': input.vaultToken,
+        },
+        cache: 'no-store',
+      },
+    );
+
+    if (!res.ok) {
+      const json = (await res.json().catch(() => null)) as Record<
+        string,
+        unknown
+      > | null;
+      return {
+        ok: false,
+        status: res.status,
+        code: typeof json?.code === 'string' ? json.code : undefined,
+        error:
+          typeof json?.error === 'string' && json.error.trim()
+            ? json.error.trim()
+            : 'No pudimos descargar el archivo.',
+      };
+    }
+
+    const blob = await res.blob();
+    const disposition = res.headers.get('content-disposition') || '';
+    const match = /filename="([^"]+)"/i.exec(disposition);
+    const filename = match?.[1] || input.fallbackFilename;
+
+    const objectUrl = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = objectUrl;
+    anchor.download = filename;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1500);
+
+    return { ok: true, filename };
+  } catch {
+    return {
+      ok: false,
+      status: 0,
+      error: 'No pudimos conectar con el servidor.',
+    };
+  }
+}
+
 const RECOVERY_TOKEN_STORAGE_KEY = 'botvex_admin_recovery_token_v1';
 
 export function readStoredPanelRecoveryToken(): string {

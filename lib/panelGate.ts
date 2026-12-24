@@ -36,6 +36,13 @@ import {
   type AdminVisionAgentInfo,
   type AdminVisionTestResult,
 } from './geminiMapper.ts';
+import {
+  listFileBranchItems,
+  resolveSafeFileBranchEntry,
+  type FileBranchDefinition,
+  type FileBranchItem,
+} from './fileBranch.ts';
+import fs from 'node:fs';
 import { getSupabaseAdminClient } from './supabaseServer.ts';
 
 const MAX_FAILED_ATTEMPTS = 5;
@@ -1964,4 +1971,100 @@ export async function runPanelAiVisionTest(input: {
   };
 }
 
+export async function getPanelFileBranchItems(input: {
+  headers: IncomingHttpHeaders;
+}): Promise<PanelGateApiResult<{ files: FileBranchItem[] }>> {
+  const now = Date.now();
+  pruneExpiredMaps(now);
 
+  const authUser = await verifySupabaseBearerUser(input.headers);
+  if (!authUser) {
+    return { ok: false, status: 401, error: 'Inicia sesión para continuar.' };
+  }
+  if (!isPanelAdminEmail(authUser.email)) {
+    return { ok: false, status: 403, error: 'Acceso no autorizado.' };
+  }
+
+  const stageCheck = verifyPanelStageTokens({
+    headers: input.headers,
+    userId: authUser.userId,
+    now,
+  });
+  if (!stageCheck.ok) {
+    return {
+      ok: false,
+      status: 401,
+      code: stageCheck.code,
+      error: stageCheck.error,
+    };
+  }
+
+  return {
+    ok: true,
+    files: listFileBranchItems(),
+  };
+}
+
+export async function resolvePanelFileBranchDownload(input: {
+  headers: IncomingHttpHeaders;
+  fileId: unknown;
+}): Promise<
+  PanelGateApiResult<{
+    entry: FileBranchDefinition;
+    resolvedPath: string;
+    sizeBytes: number;
+  }>
+> {
+  const now = Date.now();
+  pruneExpiredMaps(now);
+
+  const authUser = await verifySupabaseBearerUser(input.headers);
+  if (!authUser) {
+    return { ok: false, status: 401, error: 'Inicia sesión para continuar.' };
+  }
+  if (!isPanelAdminEmail(authUser.email)) {
+    return { ok: false, status: 403, error: 'Acceso no autorizado.' };
+  }
+
+  const stageCheck = verifyPanelStageTokens({
+    headers: input.headers,
+    userId: authUser.userId,
+    now,
+  });
+  if (!stageCheck.ok) {
+    return {
+      ok: false,
+      status: 401,
+      code: stageCheck.code,
+      error: stageCheck.error,
+    };
+  }
+
+  const resolved = resolveSafeFileBranchEntry(input.fileId);
+  if (!resolved) {
+    return {
+      ok: false,
+      status: 404,
+      error: 'Archivo no encontrado.',
+    };
+  }
+
+  try {
+    const stat = fs.statSync(resolved.resolvedPath);
+    if (!stat.isFile()) {
+      return { ok: false, status: 404, error: 'Archivo no disponible.' };
+    }
+    return {
+      ok: true,
+      entry: resolved.entry,
+      resolvedPath: resolved.resolvedPath,
+      sizeBytes: stat.size,
+    };
+  } catch {
+    return {
+      ok: false,
+      status: 404,
+      error: 'Archivo no disponible en el servidor.',
+    };
+  }
+}

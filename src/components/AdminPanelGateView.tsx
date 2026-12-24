@@ -10,6 +10,7 @@ import {
   Ban,
   Eye,
   EyeOff,
+  FileArchive,
   FlaskConical,
   Loader2,
   Lock,
@@ -37,6 +38,7 @@ import {
 } from '../lib/panelGateClient';
 import { AdminAiTestsPanel } from './AdminAiTestsPanel';
 import { AdminCorporatePausesPanel } from './AdminCorporatePausesPanel';
+import { AdminFileBranchPanel } from './AdminFileBranchPanel';
 import { AdminProcessedAccountsPanel } from './AdminProcessedAccountsPanel';
 import { AdminRefundsPanel } from './AdminRefundsPanel';
 import { AdminSuspendedServicesPanel } from './AdminSuspendedServicesPanel';
@@ -106,7 +108,7 @@ export function AdminPanelGateView({
 
   // Stage 3: Oficinas Administrativas — Cuentas procesadas, Ver usuarios, Reembolsos, Pausas corporativas, Servicios suspendidos & Pruebas IA
   const [activeSection, setActiveSection] = useState<
-    'none' | 'processed' | 'users' | 'refunds' | 'pauses' | 'suspended' | 'ai_tests'
+    'none' | 'processed' | 'users' | 'refunds' | 'pauses' | 'suspended' | 'ai_tests' | 'files'
   >('none');
   const [users, setUsers] = useState<PanelUserSummaryItem[]>([]);
   const [usersPage, setUsersPage] = useState(1);
@@ -476,6 +478,13 @@ export function AdminPanelGateView({
     setActiveSection('ai_tests');
   }, [resetUserDetailState]);
 
+  const handleOpenFiles = useCallback(() => {
+    setModerationActionError(null);
+    setModerationActionNotice(null);
+    resetUserDetailState();
+    setActiveSection('files');
+  }, [resetUserDetailState]);
+
   const handleCloseSection = useCallback(() => {
     setActiveSection('none');
   }, []);
@@ -840,6 +849,20 @@ export function AdminPanelGateView({
                   <FlaskConical className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span>Pruebas IA</span>
                 </button>
+
+                <button
+                  type="button"
+                  onClick={handleOpenFiles}
+                  aria-pressed={activeSection === 'files'}
+                  className={`inline-flex items-center gap-2.5 h-10 px-4 rounded-full border text-[13.5px] font-medium transition-colors cursor-pointer ${
+                    activeSection === 'files'
+                      ? 'border-blue-200 bg-blue-50/70 text-blue-700'
+                      : 'border-slate-200 bg-white text-slate-800 hover:bg-slate-50 hover:border-slate-300'
+                  }`}
+                >
+                  <FileArchive className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>Rama de archivos</span>
+                </button>
               </div>
             </aside>
 
@@ -935,6 +958,15 @@ export function AdminPanelGateView({
 
               {activeSection === 'ai_tests' && gateToken && vaultToken && (
                 <AdminAiTestsPanel
+                  gateToken={gateToken}
+                  vaultToken={vaultToken}
+                  onSessionExpired={handlePausesSessionExpired}
+                  onBack={handleCloseSection}
+                />
+              )}
+
+              {activeSection === 'files' && gateToken && vaultToken && (
+                <AdminFileBranchPanel
                   gateToken={gateToken}
                   vaultToken={vaultToken}
                   onSessionExpired={handlePausesSessionExpired}

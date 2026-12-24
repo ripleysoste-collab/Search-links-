@@ -165,6 +165,7 @@ import {
   applyPanelModerationAction,
   getPanelAiTestModels,
   getPanelCorporatePauses,
+  getPanelFileBranchItems,
   getPanelGateStatus,
   getPanelSuspendedServices,
   getPanelUserDetail,
@@ -172,6 +173,7 @@ import {
   listPanelUsers,
   lockPanelGateSession,
   removePanelSuspendedService,
+  resolvePanelFileBranchDownload,
   runPanelAiVisionTest,
   savePanelCorporatePauses,
   unlockPanelGate,
@@ -2810,6 +2812,44 @@ async function startServer() {
     },
   );
 
+  app.get('/api/account/panel-gate/files', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+    const result = await getPanelFileBranchItems({ headers: req.headers });
+    return res.status(result.ok ? 200 : result.status).json(result);
+  });
+
+  app.get('/api/account/panel-gate/files/download', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+    const fileId = typeof req.query?.id === 'string' ? req.query.id : '';
+    const result = await resolvePanelFileBranchDownload({
+      headers: req.headers,
+      fileId,
+    });
+    if (!result.ok) {
+      return res.status(result.status).json(result);
+    }
+
+    res.setHeader('Content-Type', result.entry.contentType);
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename="${result.entry.filename}"`,
+    );
+    res.setHeader('Content-Length', String(result.sizeBytes));
+    const stream = fs.createReadStream(result.resolvedPath);
+    stream.on('error', () => {
+      if (!res.headersSent) {
+        res.status(500).json({ ok: false, error: 'Error al leer el archivo.' });
+      } else {
+        res.end();
+      }
+    });
+    return stream.pipe(res);
+  });
+
   app.post(
     '/api/webhooks/resend',
     express.raw({ type: '*/*', limit: '256kb' }),
@@ -3761,6 +3801,10 @@ async function startServer() {
         }
         return next(err);
       }
+    });
+
+    app.use(['/server-files', '/lambda'], (_req, res) => {
+      return res.status(404).end();
     });
 
     app.use(async (req, res, next) => {
