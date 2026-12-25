@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Info } from 'lucide-react';
+import { useI18n } from '../lib/i18n';
 
 export function CloudApiInfoButton() {
+  const { t } = useI18n();
   const shouldReduceMotion = useReducedMotion();
   const [open, setOpen] = useState(false);
 
@@ -23,7 +25,7 @@ export function CloudApiInfoButton() {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        aria-label="Información sobre Cloud API"
+        aria-label={t.cloudApi.infoAria}
         aria-haspopup="dialog"
         aria-expanded={open}
         className="w-6 h-6 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-800 hover:bg-slate-100/90 transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
@@ -36,7 +38,7 @@ export function CloudApiInfoButton() {
           <motion.div
             role="dialog"
             aria-modal="true"
-            aria-label="Sobre Cloud API"
+            aria-label={t.cloudApi.infoDialogAria}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
@@ -64,25 +66,20 @@ export function CloudApiInfoButton() {
               onClick={(event) => event.stopPropagation()}
             >
               <h2 className="text-[15px] font-semibold tracking-tight text-slate-950">
-                ¿Para qué sirve Cloud API?
+                {t.cloudApi.infoTitle}
               </h2>
               <p className="text-[13.5px] leading-relaxed text-slate-600">
-                Es una sola API para optimizar y manejar tus imágenes desde
-                cualquier app o automatización. Siempre comprime cada imagen a
-                WebP para reducir al mínimo su peso.
+                {t.cloudApi.infoBody}
               </p>
               <p className="text-[12.5px] leading-relaxed text-slate-500 border-t border-slate-100 pt-3">
-                Puedes pedir que te devuelva la imagen WebP comprimida
-                directamente o que la suba a la nube (R2) y te devuelva su URL
-                pública. Si una imagen pesa más de 4 MB, se procesa mediante un
-                espacio temporal que se borra al instante.
+                {t.cloudApi.infoSecondary}
               </p>
               <button
                 type="button"
                 onClick={() => setOpen(false)}
                 className="mt-1 w-full min-h-[40px] rounded-xl bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white text-[13.5px] font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
               >
-                Entendido
+                {t.cloudApi.infoAcknowledge}
               </button>
             </motion.div>
           </motion.div>

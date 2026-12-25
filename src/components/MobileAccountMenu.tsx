@@ -12,10 +12,12 @@ import {
   Loader2,
   Mail,
   MoreHorizontal,
+  MoreVertical,
   User as UserIcon,
   X,
 } from 'lucide-react';
 import { PlanCrownBadge } from './PlanCrownBadge';
+import type { PlanCardId } from './PlanCard';
 import type {
   OrganizationProfile,
   OrganizationServiceItem,
@@ -61,6 +63,8 @@ import { InstructionsView } from './InstructionsView';
 import { InstructionsInfoButton } from './InstructionsInfoButton';
 import { CloudApiKeyView } from './CloudApiKeyView';
 import { CloudApiInfoButton } from './CloudApiInfoButton';
+import { CloudApiImagesView } from './CloudApiImagesView';
+import { getNextCloudApiUpgradePlanId } from '../lib/cloudApiClient';
 import { useNotifications } from '../lib/notificationsStore';
 import { MobileJsonEditorModal } from './MobileJsonEditorModal';
 import {
@@ -180,6 +184,7 @@ interface MobileAccountMenuProps {
   onCloseSchema: () => void;
   onOpenDocumentation: (docId: LegalDocId) => void;
   onOpenPlans: () => void;
+  onOpenPlanDetail?: (planId: PlanCardId) => void;
   onSignOut: () => Promise<void>;
   onPurgeAllR2: () => Promise<{ deletedR2Count: number }>;
   onClearBrowserData: () => Promise<void>;
@@ -297,6 +302,7 @@ export function MobileAccountMenu({
   onCloseSchema,
   onOpenDocumentation,
   onOpenPlans,
+  onOpenPlanDetail,
   onSignOut,
   onPurgeAllR2,
   onClearBrowserData,
@@ -349,6 +355,13 @@ export function MobileAccountMenu({
   const [mobileSecretKeyOpen, setMobileSecretKeyOpen] = useState(false);
   const [mobileSyncSecretHelpOpen, setMobileSyncSecretHelpOpen] = useState(false);
   const [mobileCloudApiOpen, setMobileCloudApiOpen] = useState(false);
+  const [mobileCloudApiSubView, setMobileCloudApiSubView] = useState<
+    'key' | 'images'
+  >('key');
+  const [mobileCloudApiMenuOpen, setMobileCloudApiMenuOpen] = useState(false);
+  const [mobileCloudApiPanelNotice, setMobileCloudApiPanelNotice] = useState<
+    string | null
+  >(null);
   const [selectedMobileNotificationId, setSelectedMobileNotificationId] =
     useState<string | null>(null);
   const [connectServerPremiumNotice, setConnectServerPremiumNotice] = useState<
@@ -362,6 +375,7 @@ export function MobileAccountMenu({
   const { unreadCount: unreadNotificationsCount } = useNotifications(user.id);
   const isFreePlan = planTier === 'free';
   const isPaidPlan = planTier !== 'free';
+  const nextCloudApiUpgradePlanId = getNextCloudApiUpgradePlanId(planTier);
   const swipeTouchRef = useRef<{
     startX: number;
     startY: number;
@@ -384,8 +398,35 @@ export function MobileAccountMenu({
   useEffect(() => {
     if (!isPanelAdmin) {
       setMobileCloudApiOpen(false);
+      setMobileCloudApiSubView('key');
+      setMobileCloudApiMenuOpen(false);
+      setMobileCloudApiPanelNotice(null);
     }
   }, [isPanelAdmin]);
+
+  useEffect(() => {
+    if (!mobileCloudApiMenuOpen) return;
+    const handleOutside = (event: MouseEvent | TouchEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (!target?.closest('[data-mobile-cloud-api-menu]')) {
+        setMobileCloudApiMenuOpen(false);
+      }
+    };
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.stopPropagation();
+        setMobileCloudApiMenuOpen(false);
+      }
+    };
+    window.addEventListener('mousedown', handleOutside);
+    window.addEventListener('touchstart', handleOutside);
+    window.addEventListener('keydown', handleEscape, true);
+    return () => {
+      window.removeEventListener('mousedown', handleOutside);
+      window.removeEventListener('touchstart', handleOutside);
+      window.removeEventListener('keydown', handleEscape, true);
+    };
+  }, [mobileCloudApiMenuOpen]);
 
   const isServerConnected = serverConnState.autoSyncEnabled;
 
@@ -920,11 +961,14 @@ export function MobileAccountMenu({
                         type="button"
                         onClick={() => {
                           onCloseMenu();
+                          setMobileCloudApiSubView('key');
+                          setMobileCloudApiMenuOpen(false);
+                          setMobileCloudApiPanelNotice(null);
                           setMobileCloudApiOpen(true);
                         }}
                         className="w-full py-3 flex items-center justify-between gap-2 text-left text-[14px] font-medium text-slate-900 hover:text-slate-950 transition-colors cursor-pointer"
                       >
-                        <span>Cloud API</span>
+                        <span>{t.cloudApi.title}</span>
                       </button>
                     </li>
                   )}
@@ -2657,7 +2701,11 @@ export function MobileAccountMenu({
           <motion.section
             role="dialog"
             aria-modal="true"
-            aria-label="Cloud API"
+            aria-label={
+              mobileCloudApiSubView === 'images'
+                ? t.cloudApi.imagesTitle
+                : t.cloudApi.title
+            }
             initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 12 }}
             animate={shouldReduceMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
             exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 10 }}
@@ -2668,20 +2716,140 @@ export function MobileAccountMenu({
               <div className="flex items-center gap-2.5 min-w-0">
                 <button
                   type="button"
-                  onClick={() => setMobileCloudApiOpen(false)}
-                  aria-label="Volver al menú"
+                  onClick={() => {
+                    setMobileCloudApiMenuOpen(false);
+                    if (mobileCloudApiSubView === 'images') {
+                      setMobileCloudApiSubView('key');
+                      return;
+                    }
+                    setMobileCloudApiOpen(false);
+                  }}
+                  aria-label={
+                    mobileCloudApiSubView === 'images'
+                      ? t.cloudApi.backToCloudApiAria
+                      : t.cloudApi.backToMenuAria
+                  }
                   className="w-8 h-8 -ml-1.5 rounded-full flex items-center justify-center text-slate-600 hover:text-slate-950 hover:bg-slate-100/90 transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
                 >
                   <ArrowLeft className="w-4.5 h-4.5" aria-hidden="true" />
                 </button>
-                <span className="text-[15px] font-semibold tracking-tight text-slate-950 truncate">
-                  Cloud API
-                </span>
-                <CloudApiInfoButton />
+
+                {mobileCloudApiSubView === 'images' ? (
+                  <div className="flex items-center gap-2 min-w-0">
+                    <SearchLinkLogo size="sm" showWordmark={false} />
+                    <span className="text-[15px] font-semibold tracking-tight text-slate-950 truncate">
+                      {t.cloudApi.imagesTitle}
+                    </span>
+                  </div>
+                ) : (
+                  <>
+                    <span className="text-[15px] font-semibold tracking-tight text-slate-950 truncate">
+                      {t.cloudApi.title}
+                    </span>
+                    <CloudApiInfoButton />
+                  </>
+                )}
               </div>
+
+              {mobileCloudApiSubView === 'key' && (
+                <div data-mobile-cloud-api-menu className="relative shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setMobileCloudApiMenuOpen((prev) => !prev)}
+                    aria-haspopup="menu"
+                    aria-expanded={mobileCloudApiMenuOpen}
+                    aria-label={t.cloudApi.menuAria}
+                    className={`w-8 h-8 rounded-full flex items-center justify-center transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 ${
+                      mobileCloudApiMenuOpen
+                        ? 'bg-slate-100 text-slate-950'
+                        : 'text-slate-500 hover:text-slate-900 hover:bg-slate-100/90'
+                    }`}
+                  >
+                    <MoreVertical className="w-4.5 h-4.5" aria-hidden="true" />
+                  </button>
+
+                  <AnimatePresence>
+                    {mobileCloudApiMenuOpen && (
+                      <motion.div
+                        role="menu"
+                        aria-label={t.cloudApi.menuAria}
+                        initial={
+                          shouldReduceMotion
+                            ? { opacity: 0 }
+                            : { opacity: 0, scale: 0.96, y: -4 }
+                        }
+                        animate={{ opacity: 1, scale: 1, y: 0 }}
+                        exit={
+                          shouldReduceMotion
+                            ? { opacity: 0 }
+                            : { opacity: 0, scale: 0.96, y: -4 }
+                        }
+                        transition={{ duration: 0.14 }}
+                        className="absolute right-0 top-full mt-2 w-44 rounded-2xl border border-slate-200/95 bg-white shadow-[0_16px_40px_-12px_rgba(15,23,42,0.24)] p-1 z-30"
+                      >
+                        <ul className="divide-y divide-slate-100">
+                          <li>
+                            <button
+                              type="button"
+                              role="menuitem"
+                              onClick={() => {
+                                setMobileCloudApiMenuOpen(false);
+                                setMobileCloudApiPanelNotice(
+                                  t.cloudApi.panelComingSoonNotice,
+                                );
+                              }}
+                              className="w-full px-3 py-2.5 rounded-xl text-left text-xs font-medium text-slate-800 active:bg-slate-50 cursor-pointer whitespace-nowrap"
+                            >
+                              {t.cloudApi.menuViewPanel}
+                            </button>
+                          </li>
+                          <li>
+                            <button
+                              type="button"
+                              role="menuitem"
+                              onClick={() => {
+                                setMobileCloudApiMenuOpen(false);
+                                setMobileCloudApiPanelNotice(null);
+                                setMobileCloudApiSubView('images');
+                              }}
+                              className="w-full px-3 py-2.5 rounded-xl text-left text-xs font-medium text-slate-800 active:bg-slate-50 cursor-pointer whitespace-nowrap"
+                            >
+                              {t.cloudApi.menuViewImages}
+                            </button>
+                          </li>
+                          {nextCloudApiUpgradePlanId && onOpenPlanDetail && (
+                            <li>
+                              <button
+                                type="button"
+                                role="menuitem"
+                                onClick={() => {
+                                  setMobileCloudApiMenuOpen(false);
+                                  setMobileCloudApiOpen(false);
+                                  onOpenPlanDetail(nextCloudApiUpgradePlanId);
+                                }}
+                                className="w-full px-3 py-2.5 rounded-xl text-left text-xs font-semibold text-blue-600 active:bg-blue-50/80 cursor-pointer whitespace-nowrap"
+                              >
+                                {t.cloudApi.menuUpgrade}
+                              </button>
+                            </li>
+                          )}
+                        </ul>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
+              )}
             </header>
 
-            <CloudApiKeyView userId={user.id} variant="mobile" />
+            {mobileCloudApiSubView === 'images' ? (
+              <CloudApiImagesView userId={user.id} variant="mobile" />
+            ) : (
+              <CloudApiKeyView
+                userId={user.id}
+                variant="mobile"
+                panelNotice={mobileCloudApiPanelNotice}
+              />
+            )}
           </motion.section>
         )}
       </AnimatePresence>

@@ -187,7 +187,9 @@ import {
 import {
   authorizeCloudApiMediaQuota,
   deleteCloudApiStoredImage,
+  deletePersistentCloudApiImage,
   getOrCreatePersistentCloudApiKey,
+  listPersistentCloudApiImages,
   recordCloudApiMediaCompression,
   rotatePersistentCloudApiKey,
 } from './lib/cloudApiKeyStore.ts';
@@ -2658,6 +2660,46 @@ async function startServer() {
       workerConfigured: Boolean(readCompressWorkerConfig()),
       r2Configured: isR2Configured(),
     });
+  });
+
+  app.get('/api/account/cloud-api/images', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+    const auth = await authorizeAdminCloudApiAccount({ headers: req.headers });
+    if (!auth.ok) {
+      return res.status(auth.status).json(auth);
+    }
+    const listed = await listPersistentCloudApiImages({
+      userId: auth.userId,
+      bearerToken: auth.bearerToken,
+    });
+    if (!listed.ok) {
+      return res.status(listed.status).json(listed);
+    }
+    return res.status(200).json(listed);
+  });
+
+  app.delete('/api/account/cloud-api/images/:imageId', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+    const auth = await authorizeAdminCloudApiAccount({ headers: req.headers });
+    if (!auth.ok) {
+      return res.status(auth.status).json(auth);
+    }
+    const deleted = await deletePersistentCloudApiImage({
+      userId: auth.userId,
+      bearerToken: auth.bearerToken,
+      imageId: String(req.params.imageId || ''),
+    });
+    if (!deleted.ok) {
+      return res.status(deleted.status).json(deleted);
+    }
+    if (deleted.deletedR2Key) {
+      await deleteImageFromR2(deleted.deletedR2Key).catch(() => false);
+    }
+    return res.status(200).json(deleted);
   });
 
   app.post('/api/account/panel-gate/recovery', async (req, res) => {

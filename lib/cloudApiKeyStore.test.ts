@@ -3,8 +3,11 @@ import test from 'node:test';
 import {
   clearCloudApiKeyStoreForTests,
   CLOUD_API_KEY_PREFIX,
+  deletePersistentCloudApiImage,
   extractCloudApiKeyFromHeaders,
   getOrCreateCloudApiKey,
+  isValidCloudApiUuid,
+  listPersistentCloudApiImages,
   rotateCloudApiKey,
   verifyCloudApiKey,
 } from './cloudApiKeyStore.ts';
@@ -51,3 +54,29 @@ test('extractCloudApiKeyFromHeaders supports X-Cloud-API-Key and Bearer sl_cloud
     '',
   );
 });
+
+test('isValidCloudApiUuid accepts valid UUIDs and deletePersistentCloudApiImage rejects invalid IDs', async () => {
+  assert.equal(
+    isValidCloudApiUuid('550e8400-e29b-41d4-a716-446655440000'),
+    true,
+  );
+  assert.equal(isValidCloudApiUuid('bad-id'), false);
+
+  const denied = await deletePersistentCloudApiImage({
+    userId: 'admin-1',
+    bearerToken: 'token',
+    imageId: 'bad-id',
+  });
+  assert.equal(denied.ok, false);
+  assert.equal(denied.status, 400);
+
+  const listFallback = await listPersistentCloudApiImages({
+    userId: 'admin-1',
+    bearerToken: '',
+  });
+  assert.equal(listFallback.ok, true);
+  if (listFallback.ok) {
+    assert.deepEqual(listFallback.images, []);
+  }
+});
+

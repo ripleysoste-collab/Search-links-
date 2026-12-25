@@ -23,6 +23,24 @@ export interface CloudApiKeySummary {
   rotatedAt: string;
 }
 
+export interface CloudApiImageRecord {
+  id: string;
+  r2Key: string;
+  publicUrl: string;
+  width: number;
+  height: number;
+  bytesBefore: number;
+  bytesAfter: number;
+  savingsPercent: number;
+  createdAt: string;
+}
+
+export function isValidCloudApiUuid(value: string): boolean {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+    String(value || '').trim(),
+  );
+}
+
 export interface CloudApiPlanLimitsSpec {
   planTier: string;
   displayName: string;
@@ -596,6 +614,155 @@ export async function deleteCloudApiStoredImage(input: {
     ok: true,
     status: 200,
     deletedId: typeof payload.deleted_id === 'string' ? payload.deleted_id : undefined,
+    deletedR2Key:
+      typeof payload.deleted_r2_key === 'string'
+        ? payload.deleted_r2_key
+        : undefined,
+    freedBytes: Number(payload.freed_bytes) || 0,
+    storageUsedBytes: Number(payload.storage_used_bytes) || 0,
+    storageLimitBytes: Number(payload.storage_limit_bytes) || 0,
+  };
+}
+
+export async function listPersistentCloudApiImages(input: {
+  userId: string;
+  bearerToken: string;
+}): Promise<
+  | {
+      ok: true;
+      images: CloudApiImageRecord[];
+      storageUsedBytes: number;
+      storageLimitBytes: number;
+    }
+  | { ok: false; status: number; error: string }
+> {
+  const userClient = createUserSupabaseClient(input.bearerToken);
+  if (!userClient) {
+    return {
+      ok: true,
+      images: [],
+      storageUsedBytes: 0,
+      storageLimitBytes: 0,
+    };
+  }
+
+  const [imagesRes, usageRes] = await Promise.all([
+    userClient
+      .from('cloud_api_imagenes')
+      .select(
+        'id, r2_key, public_url, width, height, bytes_before, bytes_after, savings_percent, created_at',
+      )
+      .eq('user_id', input.userId)
+      .order('created_at', { ascending: false })
+      .limit(500),
+    userClient.rpc('get_my_cloud_api_usage'),
+  ]);
+
+  if (imagesRes.error) {
+    return {
+      ok: false,
+      status: 500,
+      error:
+        imagesRes.error.message ||
+        'No se pudieron cargar tus imágenes de Cloud API.',
+    };
+  }
+
+  const images: CloudApiImageRecord[] = Array.isArray(imagesRes.data)
+    ? imagesRes.data
+        .filter((row) => row && typeof row.id === 'string' && typeof row.public_url === 'string')
+        .map((row) => ({
+          id: String(row.id),
+          r2Key: String(row.r2_key || ''),
+          publicUrl: String(row.public_url || ''),
+          width: Number(row.width) || 0,
+          height: Number(row.height) || 0,
+          bytesBefore: Number(row.bytes_before) || 0,
+          bytesAfter: Number(row.bytes_after) || 0,
+          savingsPercent: Number(row.savings_percent) || 0,
+          createdAt: String(row.created_at || ''),
+        }))
+    : [];
+
+  const usagePayload =
+    usageRes.data && typeof usageRes.data === 'object'
+      ? (usageRes.data as Record<string, unknown>)
+      : null;
+  const computedUsed = images.reduce(
+    (sum, item) => sum + (Number.isFinite(item.bytesAfter) ? item.bytesAfter : 0),
+    0,
+  );
+
+  return {
+    ok: true,
+    images,
+    storageUsedBytes:
+      usagePayload?.ok === true && typeof usagePayload.storage_used_bytes === 'number'
+        ? usagePayload.storage_used_bytes
+        : computedUsed,
+    storageLimitBytes:
+      usagePayload?.ok === true && typeof usagePayload.storage_limit_bytes === 'number'
+        ? usagePayload.storage_limit_bytes
+        : 0,
+  };
+}
+
+export async function deletePersistentCloudApiImage(input: {
+  userId: string;
+  bearerToken: string;
+  imageId: string;
+}): Promise<{
+  ok: boolean;
+  status: number;
+  error?: string;
+  deletedId?: string;
+  deletedR2Key?: string;
+  freedBytes?: number;
+  storageUsedBytes?: number;
+  storageLimitBytes?: number;
+}> {
+  const cleanId = String(input.imageId || '').trim();
+  if (!isValidCloudApiUuid(cleanId)) {
+    return { ok: false, status: 400, error: 'Identificador de imagen inválido.' };
+  }
+
+  const userClient = createUserSupabaseClient(input.bearerToken);
+  if (!userClient) {
+    return {
+      ok: false,
+      status: 503,
+      error: 'Base de datos no configurada para eliminar imágenes.',
+    };
+  }
+
+  const { data, error } = await userClient.rpc('delete_my_cloud_api_image', {
+    p_image_id: cleanId,
+  });
+
+  if (error || !data || typeof data !== 'object') {
+    return {
+      ok: false,
+      status: 500,
+      error: error?.message || 'No se pudo eliminar la imagen en la base de datos.',
+    };
+  }
+
+  const payload = data as Record<string, unknown>;
+  if (payload.ok !== true) {
+    return {
+      ok: false,
+      status: Number(payload.status) || 404,
+      error:
+        typeof payload.error === 'string'
+          ? payload.error
+          : 'Imagen no encontrada en tu cuenta.',
+    };
+  }
+
+  return {
+    ok: true,
+    status: 200,
+    deletedId: typeof payload.deleted_id === 'string' ? payload.deleted_id : cleanId,
     deletedR2Key:
       typeof payload.deleted_r2_key === 'string'
         ? payload.deleted_r2_key

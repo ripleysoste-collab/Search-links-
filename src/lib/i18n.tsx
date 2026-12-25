@@ -313,6 +313,45 @@ export interface TranslationDictionary {
     helpExampleTitle: string;
     helpCopyExampleAria: string;
   };
+  cloudApi: {
+    title: string;
+    backToMenuAria: string;
+    backToCloudApiAria: string;
+    fieldLabel: string;
+    fieldAria: string;
+    showAria: string;
+    hideAria: string;
+    copyAria: string;
+    rotateAction: string;
+    rotatingAction: string;
+    rotateConfirmPrompt: string;
+    rotateConfirmInputAria: string;
+    rotateSuccess: string;
+    rotateError: string;
+    loadError: string;
+    infoAria: string;
+    infoDialogAria: string;
+    infoTitle: string;
+    infoBody: string;
+    infoSecondary: string;
+    infoAcknowledge: string;
+    menuAria: string;
+    menuViewPanel: string;
+    menuViewImages: string;
+    menuUpgrade: string;
+    panelComingSoonNotice: string;
+    imagesTitle: string;
+    imagesEmpty: string;
+    imagesLoadError: string;
+    imagesDeleteAria: (sizeLabel: string) => string;
+    imagesDeleteConfirmTitle: string;
+    imagesDeleteConfirmBody: (sizeLabel: string) => string;
+    imagesDeleteConfirmAction: string;
+    imagesDeletingAction: string;
+    imagesDeleteError: string;
+    authRequiredError: string;
+    networkError: string;
+  };
   quota: {
     title: string;
     closeAria: string;
@@ -1464,6 +1503,50 @@ const ES_DICTIONARY: TranslationDictionary = {
       'La plantilla de servidor descargable ya viene lista para recuperarse automáticamente al arrancar cuando detecta que su memoria está vacía. Solo asegúrate de incluir SEARCHLINK_SYNC_SECRET y SEARCHLINK_API_URL en sus variables de entorno.',
     helpExampleTitle: 'Ejemplo rápido (Node.js / fetch)',
     helpCopyExampleAria: 'Copiar ejemplo de código',
+  },
+  cloudApi: {
+    title: 'Cloud API',
+    backToMenuAria: 'Volver al menú',
+    backToCloudApiAria: 'Volver a Cloud API',
+    fieldLabel: 'API Key',
+    fieldAria: 'Clave de Cloud API',
+    showAria: 'Ver clave',
+    hideAria: 'Ocultar clave',
+    copyAria: 'Copiar clave de Cloud API',
+    rotateAction: 'Rotar clave',
+    rotatingAction: 'Rotando…',
+    rotateConfirmPrompt:
+      'Para invalidar la clave actual y generar una nueva, escribe',
+    rotateConfirmInputAria: 'Confirmar rotación de Cloud API',
+    rotateSuccess: 'Clave rotada. La clave anterior dejó de funcionar.',
+    rotateError: 'No se pudo rotar la clave de Cloud API.',
+    loadError: 'No se pudo cargar la clave de Cloud API.',
+    infoAria: 'Información sobre Cloud API',
+    infoDialogAria: 'Sobre Cloud API',
+    infoTitle: '¿Para qué sirve Cloud API?',
+    infoBody:
+      'Es una sola API para optimizar y manejar tus imágenes desde cualquier app o automatización. Siempre comprime cada imagen a WebP para reducir al mínimo su peso.',
+    infoSecondary:
+      'Puedes pedir que te devuelva la imagen WebP comprimida directamente o que la suba a la nube (R2) y te devuelva su URL pública. Si una imagen pesa más de 4 MB, se procesa mediante un espacio temporal que se borra al instante.',
+    infoAcknowledge: 'Entendido',
+    menuAria: 'Opciones de Cloud API',
+    menuViewPanel: 'Ver panel',
+    menuViewImages: 'Ver imágenes',
+    menuUpgrade: 'Actualizar',
+    panelComingSoonNotice:
+      'El panel de almacenamiento se habilitará en el siguiente paso.',
+    imagesTitle: 'Imágenes',
+    imagesEmpty: 'Aún no tienes imágenes guardadas en Cloud API.',
+    imagesLoadError: 'No se pudieron cargar tus imágenes de Cloud API.',
+    imagesDeleteAria: (sizeLabel) => `Eliminar imagen (${sizeLabel})`,
+    imagesDeleteConfirmTitle: '¿Eliminar esta imagen?',
+    imagesDeleteConfirmBody: (sizeLabel) =>
+      `¿Seguro que quieres eliminar esta imagen? Se liberarán ${sizeLabel} de tu almacenamiento.`,
+    imagesDeleteConfirmAction: 'Eliminar',
+    imagesDeletingAction: 'Eliminando…',
+    imagesDeleteError: 'No se pudo eliminar la imagen. Intenta de nuevo.',
+    authRequiredError: 'Inicia sesión para continuar.',
+    networkError: 'Error de red al consultar Cloud API.',
   },
   quota: {
     title: 'Cuota de imágenes',
@@ -2976,6 +3059,50 @@ const EN_DICTIONARY: TranslationDictionary = {
     helpExampleTitle: 'Quick example (Node.js / fetch)',
     helpCopyExampleAria: 'Copy code example',
   },
+  cloudApi: {
+    title: 'Cloud API',
+    backToMenuAria: 'Back to menu',
+    backToCloudApiAria: 'Back to Cloud API',
+    fieldLabel: 'API Key',
+    fieldAria: 'Cloud API key',
+    showAria: 'Show key',
+    hideAria: 'Hide key',
+    copyAria: 'Copy Cloud API key',
+    rotateAction: 'Rotate key',
+    rotatingAction: 'Rotating…',
+    rotateConfirmPrompt:
+      'To invalidate the current key and generate a new one, type',
+    rotateConfirmInputAria: 'Confirm Cloud API key rotation',
+    rotateSuccess: 'Key rotated. The previous key stopped working.',
+    rotateError: 'Could not rotate Cloud API key.',
+    loadError: 'Could not load Cloud API key.',
+    infoAria: 'About Cloud API',
+    infoDialogAria: 'About Cloud API',
+    infoTitle: 'What is Cloud API for?',
+    infoBody:
+      'It is a single API to optimize and manage your images from any app or automation. Every image is compressed to WebP to keep file size to a minimum.',
+    infoSecondary:
+      'You can request the compressed WebP image directly or store it in the cloud (R2) and receive its public URL. Images larger than 4 MB are processed through temporary storage that is deleted immediately.',
+    infoAcknowledge: 'Got it',
+    menuAria: 'Cloud API options',
+    menuViewPanel: 'View panel',
+    menuViewImages: 'View images',
+    menuUpgrade: 'Upgrade',
+    panelComingSoonNotice:
+      'The storage panel will be enabled in the next step.',
+    imagesTitle: 'Images',
+    imagesEmpty: 'You do not have any saved Cloud API images yet.',
+    imagesLoadError: 'Could not load your Cloud API images.',
+    imagesDeleteAria: (sizeLabel) => `Delete image (${sizeLabel})`,
+    imagesDeleteConfirmTitle: 'Delete this image?',
+    imagesDeleteConfirmBody: (sizeLabel) =>
+      `Are you sure you want to delete this image? ${sizeLabel} of your storage will be freed.`,
+    imagesDeleteConfirmAction: 'Delete',
+    imagesDeletingAction: 'Deleting…',
+    imagesDeleteError: 'Could not delete the image. Please try again.',
+    authRequiredError: 'Sign in to continue.',
+    networkError: 'Network error contacting Cloud API.',
+  },
   quota: {
     title: 'Image quota',
     closeAria: 'Close Image quota',
@@ -4486,6 +4613,50 @@ const PT_DICTIONARY: TranslationDictionary = {
       'O template para download já vem pronto para se recuperar automaticamente ao iniciar quando a memória está vazia. Basta manter SEARCHLINK_SYNC_SECRET e SEARCHLINK_API_URL configuradas.',
     helpExampleTitle: 'Exemplo rápido (Node.js / fetch)',
     helpCopyExampleAria: 'Copiar exemplo de código',
+  },
+  cloudApi: {
+    title: 'Cloud API',
+    backToMenuAria: 'Voltar ao menu',
+    backToCloudApiAria: 'Voltar para Cloud API',
+    fieldLabel: 'API Key',
+    fieldAria: 'Chave da Cloud API',
+    showAria: 'Ver chave',
+    hideAria: 'Ocultar chave',
+    copyAria: 'Copiar chave da Cloud API',
+    rotateAction: 'Rotacionar chave',
+    rotatingAction: 'Rotacionando…',
+    rotateConfirmPrompt:
+      'Para invalidar a chave atual e gerar uma nova, digite',
+    rotateConfirmInputAria: 'Confirmar rotação da Cloud API',
+    rotateSuccess: 'Chave rotacionada. A chave anterior parou de funcionar.',
+    rotateError: 'Não foi possível rotacionar a chave da Cloud API.',
+    loadError: 'Não foi possível carregar a chave da Cloud API.',
+    infoAria: 'Informações sobre a Cloud API',
+    infoDialogAria: 'Sobre a Cloud API',
+    infoTitle: 'Para que serve a Cloud API?',
+    infoBody:
+      'É uma única API para otimizar e gerenciar suas imagens em qualquer aplicativo ou automação. Toda imagem é comprimida para WebP para reduzir o peso ao mínimo.',
+    infoSecondary:
+      'Você pode solicitar a imagem WebP comprimida diretamente ou salvá-la na nuvem (R2) e receber sua URL pública. Imagens maiores que 4 MB são processadas em armazenamento temporário excluído na hora.',
+    infoAcknowledge: 'Entendi',
+    menuAria: 'Opções da Cloud API',
+    menuViewPanel: 'Ver painel',
+    menuViewImages: 'Ver imagens',
+    menuUpgrade: 'Atualizar',
+    panelComingSoonNotice:
+      'O painel de armazenamento será ativado no próximo passo.',
+    imagesTitle: 'Imagens',
+    imagesEmpty: 'Você ainda não tem imagens salvas na Cloud API.',
+    imagesLoadError: 'Não foi possível carregar suas imagens da Cloud API.',
+    imagesDeleteAria: (sizeLabel) => `Excluir imagem (${sizeLabel})`,
+    imagesDeleteConfirmTitle: 'Excluir esta imagem?',
+    imagesDeleteConfirmBody: (sizeLabel) =>
+      `Tem certeza de que deseja excluir esta imagem? ${sizeLabel} do seu armazenamento serão liberados.`,
+    imagesDeleteConfirmAction: 'Excluir',
+    imagesDeletingAction: 'Excluindo…',
+    imagesDeleteError: 'Não foi possível excluir a imagem. Tente novamente.',
+    authRequiredError: 'Faça login para continuar.',
+    networkError: 'Erro de rede ao consultar a Cloud API.',
   },
   quota: {
     title: 'Cota de imagens',

@@ -12,9 +12,14 @@ import { useI18n } from '../lib/i18n';
 interface CloudApiKeyViewProps {
   userId: string;
   variant: 'desktop' | 'mobile';
+  panelNotice?: string | null;
 }
 
-export function CloudApiKeyView({ userId, variant }: CloudApiKeyViewProps) {
+export function CloudApiKeyView({
+  userId,
+  variant,
+  panelNotice,
+}: CloudApiKeyViewProps) {
   const { t } = useI18n();
   const shouldReduceMotion = useReducedMotion();
   const rotateInputRef = useRef<HTMLInputElement>(null);
@@ -51,7 +56,7 @@ export function CloudApiKeyView({ userId, variant }: CloudApiKeyViewProps) {
         setRecord(res.data);
       } else {
         setRecord(null);
-        setLoadError(res.error || 'No se pudo cargar la clave de Cloud API.');
+        setLoadError(res.error || t.cloudApi.loadError);
       }
       setIsLoading(false);
     });
@@ -59,7 +64,7 @@ export function CloudApiKeyView({ userId, variant }: CloudApiKeyViewProps) {
     return () => {
       active = false;
     };
-  }, [userId]);
+  }, [userId, t.cloudApi.loadError]);
 
   useEffect(() => {
     if (!rotateConfirmOpen) return;
@@ -97,7 +102,7 @@ export function CloudApiKeyView({ userId, variant }: CloudApiKeyViewProps) {
     try {
       const res = await rotateCloudApiKeyRequest();
       if (!res.ok || !res.data) {
-        setRotateError(res.error || 'No se pudo rotar la clave de Cloud API.');
+        setRotateError(res.error || t.cloudApi.rotateError);
         setRotateInput('');
         return;
       }
@@ -108,9 +113,9 @@ export function CloudApiKeyView({ userId, variant }: CloudApiKeyViewProps) {
       setRotateInput('');
       setShowKey(false);
       setCopied(false);
-      setRotateSuccessMessage('Clave rotada. La clave anterior dejó de funcionar.');
+      setRotateSuccessMessage(t.cloudApi.rotateSuccess);
     } catch {
-      setRotateError('No se pudo rotar la clave de Cloud API.');
+      setRotateError(t.cloudApi.rotateError);
       setRotateInput('');
     } finally {
       rotatingGuardRef.current = false;
@@ -141,13 +146,13 @@ export function CloudApiKeyView({ userId, variant }: CloudApiKeyViewProps) {
     <div
       className={`flex-1 min-h-0 bg-white overflow-y-auto ${containerPadding} flex flex-col justify-between gap-6`}
     >
-      <div className="space-y-4">
+      <div className="space-y-3.5">
         <div>
           <label
             htmlFor={`cloud-api-key-input-${variant}`}
             className="block text-xs font-medium text-slate-950 mb-1.5"
           >
-            API Key
+            {t.cloudApi.fieldLabel}
           </label>
           <div
             className={`rounded-2xl border border-slate-200/90 bg-slate-50/75 flex items-center gap-1 px-3.5 ${boxHeightClass}`}
@@ -163,7 +168,7 @@ export function CloudApiKeyView({ userId, variant }: CloudApiKeyViewProps) {
                 readOnly
                 value={record?.apiKey || ''}
                 placeholder="sl_cloud_..."
-                aria-label="Clave de Cloud API"
+                aria-label={t.cloudApi.fieldAria}
                 autoComplete="off"
                 className="flex-1 min-w-0 bg-transparent font-mono text-xs tracking-wide text-slate-800 focus:outline-none select-all"
               />
@@ -173,8 +178,8 @@ export function CloudApiKeyView({ userId, variant }: CloudApiKeyViewProps) {
               type="button"
               disabled={isLoading || !record?.apiKey}
               onClick={() => setShowKey((prev) => !prev)}
-              aria-label={showKey ? 'Ocultar clave' : 'Ver clave'}
-              title={showKey ? 'Ocultar clave' : 'Ver clave'}
+              aria-label={showKey ? t.cloudApi.hideAria : t.cloudApi.showAria}
+              title={showKey ? t.cloudApi.hideAria : t.cloudApi.showAria}
               className={`${iconButtonClass} disabled:opacity-40 disabled:cursor-default`}
             >
               {showKey ? (
@@ -188,7 +193,7 @@ export function CloudApiKeyView({ userId, variant }: CloudApiKeyViewProps) {
               type="button"
               disabled={isLoading || !record?.apiKey}
               onClick={() => void handleCopyKey()}
-              aria-label="Copiar clave de Cloud API"
+              aria-label={t.cloudApi.copyAria}
               title={copied ? t.common.copiedFem : t.common.copy}
               className={`${iconButtonClass} disabled:opacity-40 disabled:cursor-default`}
             >
@@ -204,6 +209,40 @@ export function CloudApiKeyView({ userId, variant }: CloudApiKeyViewProps) {
           </div>
         </div>
 
+        {panelNotice && (
+          <p
+            role="status"
+            className="text-xs font-medium text-slate-600 leading-relaxed"
+          >
+            {panelNotice}
+          </p>
+        )}
+
+        {loadError && (
+          <p role="alert" className="text-xs font-medium text-rose-600 leading-relaxed">
+            {loadError}
+          </p>
+        )}
+
+        {rotateError && (
+          <p role="alert" className="text-xs font-medium text-rose-600">
+            {rotateError}
+          </p>
+        )}
+
+        {rotateSuccessMessage && (
+          <p
+            role="status"
+            className="flex items-start gap-2 text-xs font-medium text-emerald-700"
+          >
+            <Check className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+            <span>{rotateSuccessMessage}</span>
+          </p>
+        )}
+      </div>
+
+      {/* Bottom CTA & Auto-Confirm Inline Box */}
+      <div className="pt-4 border-t border-slate-200/75 shrink-0 space-y-3.5">
         <AnimatePresence initial={false}>
           {rotateConfirmOpen && (
             <motion.div
@@ -228,7 +267,7 @@ export function CloudApiKeyView({ userId, variant }: CloudApiKeyViewProps) {
             >
               <div className="rounded-2xl border border-slate-200/90 bg-slate-50/75 p-3.5 space-y-2.5">
                 <p className="text-[12px] leading-relaxed text-slate-700">
-                  Para invalidar la clave actual y generar una nueva, escribe{' '}
+                  {t.cloudApi.rotateConfirmPrompt}{' '}
                   <span className="font-semibold text-slate-950">
                     {t.connectServer.disconnectConfirmPhrase}
                   </span>
@@ -246,7 +285,7 @@ export function CloudApiKeyView({ userId, variant }: CloudApiKeyViewProps) {
                     }
                   }}
                   placeholder={t.connectServer.disconnectConfirmPlaceholder}
-                  aria-label="Confirmar rotación de Cloud API"
+                  aria-label={t.cloudApi.rotateConfirmInputAria}
                   autoComplete="off"
                   autoCorrect="off"
                   autoCapitalize="none"
@@ -273,7 +312,7 @@ export function CloudApiKeyView({ userId, variant }: CloudApiKeyViewProps) {
                         className="w-3 h-3 animate-spin"
                         aria-hidden="true"
                       />
-                      Rotando…
+                      {t.cloudApi.rotatingAction}
                     </span>
                   )}
                 </div>
@@ -293,37 +332,10 @@ export function CloudApiKeyView({ userId, variant }: CloudApiKeyViewProps) {
           {isRotating && (
             <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
           )}
-          <span>{isRotating ? 'Rotando…' : 'Rotar clave'}</span>
+          <span>
+            {isRotating ? t.cloudApi.rotatingAction : t.cloudApi.rotateAction}
+          </span>
         </button>
-
-        {loadError && (
-          <p role="alert" className="text-xs font-medium text-rose-600 leading-relaxed">
-            {loadError}
-          </p>
-        )}
-
-        {rotateError && (
-          <p role="alert" className="text-xs font-medium text-rose-600">
-            {rotateError}
-          </p>
-        )}
-
-        {rotateSuccessMessage && (
-          <p
-            role="status"
-            className="flex items-start gap-2 text-xs font-medium text-emerald-700"
-          >
-            <Check className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
-            <span>{rotateSuccessMessage}</span>
-          </p>
-        )}
-
-        {!isLoading && record && (
-          <p className="text-[11.5px] leading-relaxed text-slate-400">
-            Vista previa exclusiva de administrador. Los límites por plan,
-            esquema no-code y documentación se agregarán en el siguiente paso.
-          </p>
-        )}
       </div>
     </div>
   );

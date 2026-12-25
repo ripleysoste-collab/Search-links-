@@ -8964,6 +8964,7 @@ export default function App() {
           onProductImageDeleted={handleProductImageDeleted}
           onOpenDocumentation={openDocumentationRoute}
           onOpenPlans={() => openPlansRoute()}
+          onOpenPlanDetail={openPlanDetailRoute}
           onClose={() => navigateToAppRoute({ kind: 'home' })}
           onSignOut={handleSignOut}
           onPurgeAllR2={handlePurgeAllR2}
@@ -9108,6 +9109,7 @@ export default function App() {
           onCloseSchema={() => navigateToAppRoute({ kind: 'organization' })}
           onOpenDocumentation={openDocumentationRoute}
           onOpenPlans={() => openPlansRoute()}
+          onOpenPlanDetail={openPlanDetailRoute}
           onSignOut={handleSignOut}
           onPurgeAllR2={handlePurgeAllR2}
           onClearBrowserData={handleClearBrowserData}
