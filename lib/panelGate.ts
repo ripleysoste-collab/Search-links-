@@ -42,6 +42,10 @@ import {
   type FileBranchDefinition,
   type FileBranchItem,
 } from './fileBranch.ts';
+import {
+  extractCloudApiKeyFromHeaders,
+  verifyCloudApiKey,
+} from './cloudApiKeyStore.ts';
 import fs from 'node:fs';
 import { getSupabaseAdminClient } from './supabaseServer.ts';
 
@@ -2068,3 +2072,75 @@ export async function resolvePanelFileBranchDownload(input: {
     };
   }
 }
+
+export async function authorizeAdminCloudApiAccount(input: {
+  headers: IncomingHttpHeaders;
+}): Promise<
+  | { ok: true; userId: string; email: string }
+  | { ok: false; status: number; error: string }
+> {
+  const authUser = await verifySupabaseBearerUser(input.headers);
+  if (!authUser) {
+    return { ok: false, status: 401, error: 'Inicia sesión para continuar.' };
+  }
+  if (!isPanelAdminEmail(authUser.email)) {
+    return { ok: false, status: 403, error: 'Acceso no autorizado.' };
+  }
+  return {
+    ok: true,
+    userId: authUser.userId,
+    email: authUser.email,
+  };
+}
+
+export async function authorizeAdminMediaApi(input: {
+  headers: IncomingHttpHeaders;
+}): Promise<
+  | { ok: true; userId: string; email: string }
+  | { ok: false; status: number; code?: string; error: string }
+> {
+  const cloudApiKey = extractCloudApiKeyFromHeaders(input.headers);
+  if (cloudApiKey) {
+    const matched = verifyCloudApiKey(cloudApiKey);
+    if (!matched || !isPanelAdminEmail(matched.email)) {
+      return { ok: false, status: 401, error: 'Clave de Cloud API inválida.' };
+    }
+    return {
+      ok: true,
+      userId: matched.userId,
+      email: matched.email,
+    };
+  }
+
+  const now = Date.now();
+  pruneExpiredMaps(now);
+
+  const authUser = await verifySupabaseBearerUser(input.headers);
+  if (!authUser) {
+    return { ok: false, status: 401, error: 'Inicia sesión para continuar.' };
+  }
+  if (!isPanelAdminEmail(authUser.email)) {
+    return { ok: false, status: 403, error: 'Acceso no autorizado.' };
+  }
+
+  const stageCheck = verifyPanelStageTokens({
+    headers: input.headers,
+    userId: authUser.userId,
+    now,
+  });
+  if (!stageCheck.ok) {
+    return {
+      ok: false,
+      status: 401,
+      code: stageCheck.code,
+      error: stageCheck.error,
+    };
+  }
+
+  return {
+    ok: true,
+    userId: authUser.userId,
+    email: authUser.email,
+  };
+}
+

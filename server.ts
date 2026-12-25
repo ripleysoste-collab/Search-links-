@@ -163,6 +163,8 @@ import {
 import {
   addPanelSuspendedService,
   applyPanelModerationAction,
+  authorizeAdminCloudApiAccount,
+  authorizeAdminMediaApi,
   getPanelAiTestModels,
   getPanelCorporatePauses,
   getPanelFileBranchItems,
@@ -181,6 +183,19 @@ import {
   verifyPanelGateSession,
   verifyPanelRecoveryAccess,
 } from './lib/panelGate.ts';
+import {
+  getOrCreateCloudApiKey,
+  rotateCloudApiKey,
+} from './lib/cloudApiKeyStore.ts';
+import {
+  checkCompressWorkerHealth,
+  issueMediaUploadTicket,
+  MAX_DIRECT_IMAGE_BYTES,
+  normalizeMediaProcessPayload,
+  processMediaViaWorker,
+  readCompressWorkerConfig,
+} from './lib/mediaCompressWorker.ts';
+import { isR2Configured } from './lib/r2Storage.ts';
 import { getAccountModerationForUser } from './lib/accountModeration.ts';
 import {
   buildSinglePauseError,
@@ -2593,6 +2608,40 @@ async function startServer() {
     return res.status(result.ok ? 200 : result.status).json(result);
   });
 
+  app.get('/api/account/cloud-api-key', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+    const auth = await authorizeAdminCloudApiAccount({ headers: req.headers });
+    if (!auth.ok) {
+      return res.status(auth.status).json(auth);
+    }
+    const keyInfo = getOrCreateCloudApiKey(auth.userId, auth.email);
+    return res.status(200).json({
+      ok: true,
+      ...keyInfo,
+      workerConfigured: Boolean(readCompressWorkerConfig()),
+      r2Configured: isR2Configured(),
+    });
+  });
+
+  app.post('/api/account/cloud-api-key/rotate', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+    const auth = await authorizeAdminCloudApiAccount({ headers: req.headers });
+    if (!auth.ok) {
+      return res.status(auth.status).json(auth);
+    }
+    const keyInfo = rotateCloudApiKey(auth.userId, auth.email);
+    return res.status(200).json({
+      ok: true,
+      ...keyInfo,
+      workerConfigured: Boolean(readCompressWorkerConfig()),
+      r2Configured: isR2Configured(),
+    });
+  });
+
   app.post('/api/account/panel-gate/recovery', async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -2947,6 +2996,121 @@ async function startServer() {
       ...result.payload,
     });
   });
+
+  app.get('/api/v1/media/status', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+    const auth = await authorizeAdminMediaApi({ headers: req.headers });
+    if (!auth.ok) {
+      return res.status(auth.status).json(auth);
+    }
+    const status = await checkCompressWorkerHealth();
+    return res.status(200).json(status);
+  });
+
+  app.post(
+    '/api/v1/media/upload-ticket',
+    async (req, res, next) => {
+      res.setHeader('Cache-Control', 'no-store');
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+      const auth = await authorizeAdminMediaApi({ headers: req.headers });
+      if (!auth.ok) {
+        return res.status(auth.status).json(auth);
+      }
+      res.locals.adminMediaAuth = auth;
+      return next();
+    },
+    express.json({ type: 'application/json', limit: '16kb' }),
+    async (req, res) => {
+      const auth = res.locals.adminMediaAuth as { ok: true; userId: string; email: string };
+      const body =
+        req.body && typeof req.body === 'object' && !Array.isArray(req.body)
+          ? (req.body as Record<string, unknown>)
+          : {};
+      const ticket = await issueMediaUploadTicket({
+        ownerId: auth.userId,
+        contentType: body.contentType,
+        sizeBytes: body.sizeBytes,
+        requestOrigin: getRequestOrigin(req.headers),
+      });
+      return res.status(ticket.ok ? 200 : ticket.status).json(ticket);
+    },
+  );
+
+  app.post(
+    '/api/v1/media/process',
+    async (req, res, next) => {
+      res.setHeader('Cache-Control', 'no-store');
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+      const auth = await authorizeAdminMediaApi({ headers: req.headers });
+      if (!auth.ok) {
+        return res.status(auth.status).json(auth);
+      }
+      res.locals.adminMediaAuth = auth;
+      return next();
+    },
+    express.json({ type: 'application/json', limit: '6mb' }),
+    express.raw({ type: 'image/*', limit: MAX_DIRECT_IMAGE_BYTES }),
+    async (req, res) => {
+      const auth = res.locals.adminMediaAuth as { ok: true; userId: string; email: string };
+
+      const rawImageBuffer = Buffer.isBuffer(req.body) ? req.body : null;
+      const body =
+        !rawImageBuffer &&
+        req.body &&
+        typeof req.body === 'object' &&
+        !Array.isArray(req.body)
+          ? (req.body as Record<string, unknown>)
+          : {};
+
+      const normalized = normalizeMediaProcessPayload({
+        ownerId: auth.userId,
+        body,
+        rawImageBuffer,
+        queryOptions: {
+          mode: req.query?.mode ?? req.headers['x-botvex-mode'],
+          maxWidth: req.query?.maxWidth ?? req.headers['x-botvex-max-width'],
+          quality: req.query?.quality ?? req.headers['x-botvex-quality'],
+          responseFormat:
+            req.query?.responseFormat ?? req.headers['x-botvex-response-format'],
+        },
+        acceptHeader: String(req.headers.accept || ''),
+      });
+      if (!normalized.ok) {
+        return res.status(normalized.status).json(normalized);
+      }
+
+      const result = await processMediaViaWorker({
+        ownerId: auth.userId,
+        input: normalized.value,
+      });
+      if (!result.ok) {
+        return res.status(result.status).json(result);
+      }
+
+      if (
+        result.mode === 'binary' &&
+        normalized.value.responseFormat === 'binary' &&
+        result.dataBase64
+      ) {
+        const webpBuffer = Buffer.from(result.dataBase64, 'base64');
+        res.status(200);
+        res.setHeader('Content-Type', 'image/webp');
+        res.setHeader('X-BotVex-Width', String(result.width));
+        res.setHeader('X-BotVex-Height', String(result.height));
+        res.setHeader('X-BotVex-Bytes-Before', String(result.bytesBefore));
+        res.setHeader('X-BotVex-Bytes-After', String(result.bytesAfter));
+        res.setHeader('X-BotVex-Savings-Percent', String(result.savingsPercent));
+        res.setHeader('X-BotVex-Temp-Deleted', String(result.tempDeleted));
+        return res.send(webpBuffer);
+      }
+
+      return res.status(200).json(result);
+    },
+  );
 
   app.post('/api/v1/sync/pull', express.json({ limit: '16kb' }), async (req, res) => {
     res.setHeader('Access-Control-Allow-Origin', '*');

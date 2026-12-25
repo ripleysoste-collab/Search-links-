@@ -59,6 +59,8 @@ import { NotificationsView } from './NotificationsView';
 import { AccountQuotaView } from './AccountQuotaView';
 import { InstructionsView } from './InstructionsView';
 import { InstructionsInfoButton } from './InstructionsInfoButton';
+import { CloudApiKeyView } from './CloudApiKeyView';
+import { CloudApiInfoButton } from './CloudApiInfoButton';
 import { useNotifications } from '../lib/notificationsStore';
 import { MobileJsonEditorModal } from './MobileJsonEditorModal';
 import {
@@ -346,6 +348,7 @@ export function MobileAccountMenu({
   const [mobileUpdatesOpen, setMobileUpdatesOpen] = useState(false);
   const [mobileSecretKeyOpen, setMobileSecretKeyOpen] = useState(false);
   const [mobileSyncSecretHelpOpen, setMobileSyncSecretHelpOpen] = useState(false);
+  const [mobileCloudApiOpen, setMobileCloudApiOpen] = useState(false);
   const [selectedMobileNotificationId, setSelectedMobileNotificationId] =
     useState<string | null>(null);
   const [connectServerPremiumNotice, setConnectServerPremiumNotice] = useState<
@@ -377,6 +380,12 @@ export function MobileAccountMenu({
       setMobileSyncSecretHelpOpen(false);
     }
   }, [syncSecretModalOpen]);
+
+  useEffect(() => {
+    if (!isPanelAdmin) {
+      setMobileCloudApiOpen(false);
+    }
+  }, [isPanelAdmin]);
 
   const isServerConnected = serverConnState.autoSyncEnabled;
 
@@ -905,6 +914,20 @@ export function MobileAccountMenu({
                       {t.menu.language}
                     </button>
                   </li>
+                  {isPanelAdmin && (
+                    <li>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onCloseMenu();
+                          setMobileCloudApiOpen(true);
+                        }}
+                        className="w-full py-3 flex items-center justify-between gap-2 text-left text-[14px] font-medium text-slate-900 hover:text-slate-950 transition-colors cursor-pointer"
+                      >
+                        <span>Cloud API</span>
+                      </button>
+                    </li>
+                  )}
                   {isPanelAdmin && onOpenAdminPanel && (
                     <li>
                       <button
@@ -2624,6 +2647,41 @@ export function MobileAccountMenu({
               variant="mobile"
               onCountryDetected={setDetectedInstructionCountry}
             />
+          </motion.section>
+        )}
+      </AnimatePresence>
+
+      {/* 3c-quinquies. Admin-only Mobile full-screen white Cloud API view */}
+      <AnimatePresence initial={false}>
+        {isPanelAdmin && mobileCloudApiOpen && (
+          <motion.section
+            role="dialog"
+            aria-modal="true"
+            aria-label="Cloud API"
+            initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 12 }}
+            animate={shouldReduceMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
+            exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 10 }}
+            transition={{ duration: shouldReduceMotion ? 0 : 0.24, ease: [0.22, 1, 0.36, 1] }}
+            className="fixed inset-0 z-50 lg:hidden bg-white flex flex-col"
+          >
+            <header className="flex items-center justify-between px-4 pt-3.5 pb-3 border-b border-slate-200/80 bg-white shrink-0 z-20">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <button
+                  type="button"
+                  onClick={() => setMobileCloudApiOpen(false)}
+                  aria-label="Volver al menú"
+                  className="w-8 h-8 -ml-1.5 rounded-full flex items-center justify-center text-slate-600 hover:text-slate-950 hover:bg-slate-100/90 transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+                >
+                  <ArrowLeft className="w-4.5 h-4.5" aria-hidden="true" />
+                </button>
+                <span className="text-[15px] font-semibold tracking-tight text-slate-950 truncate">
+                  Cloud API
+                </span>
+                <CloudApiInfoButton />
+              </div>
+            </header>
+
+            <CloudApiKeyView userId={user.id} variant="mobile" />
           </motion.section>
         )}
       </AnimatePresence>

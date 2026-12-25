@@ -51,6 +51,8 @@ import { NotificationsView } from './NotificationsView';
 import { AccountQuotaView } from './AccountQuotaView';
 import { InstructionsView } from './InstructionsView';
 import { InstructionsInfoButton } from './InstructionsInfoButton';
+import { CloudApiKeyView } from './CloudApiKeyView';
+import { CloudApiInfoButton } from './CloudApiInfoButton';
 import { useNotifications } from '../lib/notificationsStore';
 import { LIGHT_TOKEN_CLASSES, tokenizeJsonLine } from './MobileJsonEditorModal';
 import {
@@ -267,6 +269,7 @@ export function DesktopAccountMenu({
     null,
   );
   const [isHelpingSyncSecret, setIsHelpingSyncSecret] = useState(false);
+  const [desktopCloudApiOpen, setDesktopCloudApiOpen] = useState(false);
   const [connectServerPremiumNotice, setConnectServerPremiumNotice] = useState<string | null>(
     null,
   );
@@ -290,6 +293,12 @@ export function DesktopAccountMenu({
   useEffect(() => {
     setImgFailed(false);
   }, [info.photoUrl]);
+
+  useEffect(() => {
+    if (!open || !isPanelAdmin) {
+      setDesktopCloudApiOpen(false);
+    }
+  }, [open, isPanelAdmin]);
 
   useEffect(() => {
     setServerConnState(loadAgencyConnectionState(user.id));
@@ -1458,6 +1467,17 @@ export function DesktopAccountMenu({
                         {t.menu.language}
                       </button>
                     </li>
+                    {isPanelAdmin && (
+                      <li>
+                        <button
+                          type="button"
+                          onClick={() => setDesktopCloudApiOpen(true)}
+                          className="w-full py-3 flex items-center justify-between gap-2 text-left text-[14px] font-medium text-slate-800 hover:text-slate-950 transition-colors duration-150 focus-visible:outline-none focus-visible:text-slate-950 cursor-pointer"
+                        >
+                          <span>Cloud API</span>
+                        </button>
+                      </li>
+                    )}
                     {isPanelAdmin && onOpenAdminPanel && (
                       <li>
                         <button
@@ -2482,6 +2502,49 @@ export function DesktopAccountMenu({
               )}
             </AnimatePresence>
           </div>
+          <AnimatePresence>
+            {isPanelAdmin && desktopCloudApiOpen && (
+              <motion.div
+                role="dialog"
+                aria-modal="true"
+                aria-label="Cloud API"
+                initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, x: 14 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, x: 14 }}
+                transition={{ duration: shouldReduceMotion ? 0 : 0.22, ease: [0.22, 1, 0.36, 1] }}
+                className="absolute inset-0 z-30 bg-white flex flex-col"
+              >
+                <div className="flex items-center justify-between px-5 py-3.5 border-b border-slate-200/80 bg-white shrink-0">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <button
+                      type="button"
+                      onClick={() => setDesktopCloudApiOpen(false)}
+                      aria-label="Volver al menú"
+                      className="w-8 h-8 -ml-1.5 rounded-full flex items-center justify-center text-slate-500 hover:text-slate-950 hover:bg-slate-100/90 transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+                    >
+                      <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+                    </button>
+                    <span className="text-sm font-semibold tracking-tight text-slate-950 truncate">
+                      Cloud API
+                    </span>
+                    <CloudApiInfoButton />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDesktopCloudApiOpen(false);
+                      onClose();
+                    }}
+                    aria-label={t.menu.closeMenuAria}
+                    className="w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-900 hover:bg-slate-100/90 transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+                  >
+                    <X className="w-4 h-4" aria-hidden="true" />
+                  </button>
+                </div>
+                <CloudApiKeyView userId={user.id} variant="desktop" />
+              </motion.div>
+            )}
+          </AnimatePresence>
         </motion.aside>
       )}
     </AnimatePresence>
