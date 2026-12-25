@@ -1,0 +1,823 @@
+import { getApiBaseUrl } from './apiConfig';
+import type { SupportedLocale } from './i18n';
+import { createZipBlob } from './schemaExport';
+
+export interface CloudApiSchemaOptions {
+  serverOrigin?: string;
+  locale?: SupportedLocale;
+}
+
+export function resolveCloudApiServerOrigin(explicitOrigin?: string): string {
+  const manual = String(explicitOrigin || '').trim().replace(/\/+$/, '');
+  if (manual && /^https?:\/\//i.test(manual)) {
+    return manual;
+  }
+
+  const configured = getApiBaseUrl();
+  if (configured) {
+    return configured;
+  }
+
+  if (typeof window !== 'undefined' && window.location?.origin) {
+    return window.location.origin.replace(/\/+$/, '');
+  }
+
+  return 'https://botvexapi.com';
+}
+
+export function buildCloudApiOpenApiSchemaObject(
+  options: CloudApiSchemaOptions = {},
+): Record<string, unknown> {
+  const serverOrigin = resolveCloudApiServerOrigin(options.serverOrigin);
+
+  return {
+    openapi: '3.1.0',
+    info: {
+      title: 'Cloud API · BotVex API',
+      version: '1.0.0',
+      description:
+        'No-code oficial de Cloud API en BotVex API (operada por Search Link Core). Una sola API para comprimir imágenes a WebP al instante, guardarlas en la nube (R2) con URL pública, reemplazar archivos existentes y liberar almacenamiento.',
+    },
+    servers: [
+      {
+        url: serverOrigin,
+        description: 'BotVex API Production Server',
+      },
+    ],
+    security: [{ CloudApiKeyAuth: [] }, { BearerAuth: [] }],
+    paths: {
+      '/api/v1/media/process': {
+        post: {
+          operationId: 'processCloudImage',
+          summary: 'Comprimir imagen a WebP o subirla a la nube (R2)',
+          description:
+            'Procesa cualquier imagen (JPEG, PNG, WebP, GIF o AVIF). Con mode="binary" devuelve la imagen WebP comprimida (en JSON base64 o binario directo). Con mode="r2" la guarda en tu espacio en la nube y devuelve su URL pública. Para imágenes mayores a 4 MB usa primero POST /api/v1/media/upload-ticket y envía el sourceKey obtenido.',
+          parameters: [
+            {
+              name: 'mode',
+              in: 'query',
+              required: false,
+              description:
+                'Solo necesario si envías el cuerpo binario directo (Content-Type: image/*). Usa "binary" para comprimir o "r2" para guardar y obtener URL.',
+              schema: {
+                type: 'string',
+                enum: ['binary', 'r2'],
+                default: 'binary',
+              },
+            },
+            {
+              name: 'maxWidth',
+              in: 'query',
+              required: false,
+              description:
+                'Ancho máximo en píxeles (64 a 2048). Solo si envías image/* directo.',
+              schema: {
+                type: 'integer',
+                minimum: 64,
+                maximum: 2048,
+                default: 1024,
+              },
+            },
+            {
+              name: 'quality',
+              in: 'query',
+              required: false,
+              description:
+                'Calidad WebP (40 a 95). Solo si envías image/* directo.',
+              schema: {
+                type: 'integer',
+                minimum: 40,
+                maximum: 95,
+                default: 82,
+              },
+            },
+            {
+              name: 'responseFormat',
+              in: 'query',
+              required: false,
+              description:
+                'Solo aplica con mode="binary": "json" (metadatos + base64) o "binary" (archivo image/webp directo).',
+              schema: {
+                type: 'string',
+                enum: ['json', 'binary'],
+                default: 'json',
+              },
+            },
+            {
+              name: 'replaceImageId',
+              in: 'query',
+              required: false,
+              description:
+                'UUID opcional de una imagen guardada para reemplazarla atómicamente al guardar en mode="r2".',
+              schema: { type: 'string', format: 'uuid' },
+            },
+          ],
+          requestBody: {
+            required: true,
+            description:
+              'Envía application/json con imageBase64 (<= 4 MB) o sourceKey (> 4 MB), o envía el binario directo con Content-Type: image/*.',
+            content: {
+              'application/json': {
+                schema: {
+                  $ref: '#/components/schemas/CloudMediaProcessRequest',
+                },
+                examples: {
+                  uploadToR2: {
+                    summary: 'Subir a la nube (R2) y obtener URL pública',
+                    value: {
+                      mode: 'r2',
+                      maxWidth: 1024,
+                      quality: 82,
+                      imageBase64: 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQ...',
+                    },
+                  },
+                  compressBinary: {
+                    summary: 'Solo comprimir a WebP y devolver resultado',
+                    value: {
+                      mode: 'binary',
+                      responseFormat: 'json',
+                      maxWidth: 1024,
+                      quality: 80,
+                      imageBase64: '/9j/4AAQSkZJRgABAQ...',
+                    },
+                  },
+                  fromTempTicket: {
+                    summary: 'Procesar imagen > 4 MB subida con upload-ticket',
+                    value: {
+                      mode: 'r2',
+                      maxWidth: 1280,
+                      quality: 82,
+                      sourceKey: 'temp/media-api/ownerhash/abc123.png',
+                    },
+                  },
+                  replaceExisting: {
+                    summary: 'Reemplazar una imagen existente en R2',
+                    value: {
+                      mode: 'r2',
+                      replaceImageId: '00000000-0000-4000-8000-000000000000',
+                      imageBase64: 'data:image/png;base64,iVBORw0KGgo...',
+                    },
+                  },
+                },
+              },
+              'image/*': {
+                schema: {
+                  type: 'string',
+                  format: 'binary',
+                },
+              },
+            },
+          },
+          responses: {
+            '200': {
+              description:
+                'Imagen procesada en WebP correctamente (JSON por defecto o binario image/webp si responseFormat="binary").',
+              content: {
+                'application/json': {
+                  schema: {
+                    $ref: '#/components/schemas/CloudMediaProcessResponse',
+                  },
+                },
+                'image/webp': {
+                  schema: {
+                    type: 'string',
+                    format: 'binary',
+                  },
+                },
+              },
+            },
+            '400': {
+              description: 'Faltan datos o payload inválido.',
+              content: {
+                'application/json': {
+                  schema: { $ref: '#/components/schemas/CloudApiErrorResponse' },
+                },
+              },
+            },
+            '401': {
+              description: 'Clave de Cloud API faltante o inválida.',
+              content: {
+                'application/json': {
+                  schema: { $ref: '#/components/schemas/CloudApiErrorResponse' },
+                },
+              },
+            },
+            '403': {
+              description:
+                'El plan actual (Gratuito) no incluye Cloud API o requiere actualización.',
+              content: {
+                'application/json': {
+                  schema: { $ref: '#/components/schemas/CloudApiErrorResponse' },
+                },
+              },
+            },
+            '404': {
+              description: 'sourceKey temporal o replaceImageId no encontrado.',
+              content: {
+                'application/json': {
+                  schema: { $ref: '#/components/schemas/CloudApiErrorResponse' },
+                },
+              },
+            },
+            '413': {
+              description:
+                'Imagen mayor a 4 MB directo (code USE_R2_TEMP_UPLOAD), supera el máximo del plan o sin espacio de almacenamiento disponible.',
+              content: {
+                'application/json': {
+                  schema: { $ref: '#/components/schemas/CloudApiErrorResponse' },
+                },
+              },
+            },
+            '415': {
+              description:
+                'Formato de imagen no compatible (solo JPEG, PNG, WebP, GIF o AVIF).',
+              content: {
+                'application/json': {
+                  schema: { $ref: '#/components/schemas/CloudApiErrorResponse' },
+                },
+              },
+            },
+            '429': {
+              description:
+                'Límite mensual de compresiones o límite por minuto alcanzado.',
+              content: {
+                'application/json': {
+                  schema: { $ref: '#/components/schemas/CloudApiErrorResponse' },
+                },
+              },
+            },
+          },
+        },
+      },
+      '/api/v1/media/upload-ticket': {
+        post: {
+          operationId: 'createCloudUploadTicket',
+          summary: 'Solicitar enlace temporal para imágenes grandes (> 4 MB)',
+          description:
+            'Genera una URL prefirmada de subida directa (PUT) a almacenamiento temporal en R2 para archivos mayores a 4 MB y hasta el máximo permitido por tu plan (hasta 20 MB). Luego envía el sourceKey devuelto a POST /api/v1/media/process; el archivo temporal se elimina al instante al procesarse.',
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': {
+                schema: {
+                  $ref: '#/components/schemas/CloudUploadTicketRequest',
+                },
+                example: {
+                  contentType: 'image/png',
+                  sizeBytes: 6291456,
+                },
+              },
+            },
+          },
+          responses: {
+            '200': {
+              description: 'Ticket temporal creado correctamente.',
+              content: {
+                'application/json': {
+                  schema: {
+                    $ref: '#/components/schemas/CloudUploadTicketResponse',
+                  },
+                },
+              },
+            },
+            '400': {
+              description: 'Tipo MIME o sizeBytes inválido.',
+              content: {
+                'application/json': {
+                  schema: { $ref: '#/components/schemas/CloudApiErrorResponse' },
+                },
+              },
+            },
+            '401': {
+              description: 'Clave de Cloud API faltante o inválida.',
+              content: {
+                'application/json': {
+                  schema: { $ref: '#/components/schemas/CloudApiErrorResponse' },
+                },
+              },
+            },
+            '413': {
+              description: 'El archivo excede el máximo de 20 MB o tu cuota.',
+              content: {
+                'application/json': {
+                  schema: { $ref: '#/components/schemas/CloudApiErrorResponse' },
+                },
+              },
+            },
+          },
+        },
+      },
+      '/api/v1/media/image': {
+        delete: {
+          operationId: 'deleteCloudImage',
+          summary: 'Eliminar una imagen guardada en la nube (R2)',
+          description:
+            'Elimina permanentemente una imagen guardada con mode="r2" usando su imageId (UUID) o r2Key y libera ese espacio de almacenamiento al instante.',
+          parameters: [
+            {
+              name: 'imageId',
+              in: 'query',
+              required: false,
+              description: 'UUID de la imagen guardada.',
+              schema: { type: 'string', format: 'uuid' },
+            },
+            {
+              name: 'r2Key',
+              in: 'query',
+              required: false,
+              description: 'Ruta R2 de la imagen guardada (alternativa a imageId).',
+              schema: { type: 'string' },
+            },
+          ],
+          requestBody: {
+            required: false,
+            content: {
+              'application/json': {
+                schema: {
+                  $ref: '#/components/schemas/CloudDeleteImageRequest',
+                },
+              },
+            },
+          },
+          responses: {
+            '200': {
+              description: 'Imagen eliminada y almacenamiento actualizado.',
+              content: {
+                'application/json': {
+                  schema: {
+                    $ref: '#/components/schemas/CloudDeleteImageResponse',
+                  },
+                },
+              },
+            },
+            '401': {
+              description: 'Clave de Cloud API faltante o inválida.',
+              content: {
+                'application/json': {
+                  schema: { $ref: '#/components/schemas/CloudApiErrorResponse' },
+                },
+              },
+            },
+            '404': {
+              description: 'Imagen no encontrada en tu cuenta.',
+              content: {
+                'application/json': {
+                  schema: { $ref: '#/components/schemas/CloudApiErrorResponse' },
+                },
+              },
+            },
+          },
+        },
+      },
+      '/api/v1/media/status': {
+        get: {
+          operationId: 'getCloudMediaStatus',
+          summary: 'Consultar estado operativo de Cloud API',
+          description:
+            'Verifica si el motor de compresión WebP y el almacenamiento en la nube (R2) están activos y respondiendo.',
+          responses: {
+            '200': {
+              description: 'Estado del servicio devuelto correctamente.',
+              content: {
+                'application/json': {
+                  schema: {
+                    $ref: '#/components/schemas/CloudMediaStatusResponse',
+                  },
+                },
+              },
+            },
+            '401': {
+              description: 'Clave de Cloud API faltante o inválida.',
+              content: {
+                'application/json': {
+                  schema: { $ref: '#/components/schemas/CloudApiErrorResponse' },
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+    components: {
+      securitySchemes: {
+        CloudApiKeyAuth: {
+          type: 'apiKey',
+          in: 'header',
+          name: 'x-cloud-api-key',
+          description: 'Tu API Key de Cloud API (prefijo sl_cloud_...).',
+        },
+        BearerAuth: {
+          type: 'http',
+          scheme: 'bearer',
+          description: 'Alternativa: Authorization: Bearer <TU_CLOUD_API_KEY_SL_CLOUD>.',
+        },
+      },
+      schemas: {
+        CloudMediaProcessRequest: {
+          type: 'object',
+          properties: {
+            mode: {
+              type: 'string',
+              enum: ['binary', 'r2'],
+              default: 'binary',
+              description:
+                '"binary" comprime a WebP y devuelve la imagen; "r2" comprime, guarda en R2 y devuelve URL pública.',
+            },
+            responseFormat: {
+              type: 'string',
+              enum: ['json', 'binary'],
+              default: 'json',
+              description:
+                'Solo aplica con mode="binary": "json" o "binary" (image/webp directo).',
+            },
+            maxWidth: {
+              type: 'integer',
+              minimum: 64,
+              maximum: 2048,
+              default: 1024,
+            },
+            quality: {
+              type: 'integer',
+              minimum: 40,
+              maximum: 95,
+              default: 82,
+            },
+            imageBase64: {
+              type: 'string',
+              description:
+                'Imagen codificada en Base64 o Data URI (máx. 4 MB). Requerido si no envías sourceKey.',
+            },
+            sourceKey: {
+              type: 'string',
+              description:
+                'Clave temporal devuelta por /api/v1/media/upload-ticket para imágenes mayores a 4 MB.',
+            },
+            replaceImageId: {
+              type: 'string',
+              format: 'uuid',
+              description:
+                'UUID opcional de una imagen guardada para reemplazarla sin ocupar espacio doble.',
+            },
+            replaceR2Key: {
+              type: 'string',
+              description:
+                'Clave R2 opcional de una imagen guardada para reemplazarla.',
+            },
+          },
+        },
+        CloudMediaProcessResponse: {
+          type: 'object',
+          properties: {
+            ok: { type: 'boolean' },
+            mode: { type: 'string', enum: ['binary', 'r2'] },
+            mimeType: { type: 'string', example: 'image/webp' },
+            width: { type: 'integer' },
+            height: { type: 'integer' },
+            bytesBefore: { type: 'integer' },
+            bytesAfter: { type: 'integer' },
+            savingsPercent: { type: 'number' },
+            tempDeleted: { type: 'boolean' },
+            imageId: {
+              type: 'string',
+              format: 'uuid',
+              description: 'Presente cuando mode="r2".',
+            },
+            key: {
+              type: 'string',
+              description: 'Ruta en R2 (presente cuando mode="r2").',
+            },
+            url: {
+              type: 'string',
+              format: 'uri',
+              description: 'URL pública en CDN (presente cuando mode="r2").',
+            },
+            replacedR2Key: {
+              type: 'string',
+              description: 'Clave R2 anterior eliminada si se usó reemplazo.',
+            },
+            dataBase64: {
+              type: 'string',
+              description:
+                'WebP comprimido en Base64 (presente cuando mode="binary" y responseFormat="json").',
+            },
+            storageUsedBytes: { type: 'integer' },
+            storageLimitBytes: { type: 'integer' },
+            compressionsMonth: { type: 'integer' },
+            monthlyCompressionsLimit: { type: 'integer' },
+          },
+          required: [
+            'ok',
+            'mode',
+            'mimeType',
+            'width',
+            'height',
+            'bytesBefore',
+            'bytesAfter',
+            'savingsPercent',
+            'tempDeleted',
+          ],
+        },
+        CloudUploadTicketRequest: {
+          type: 'object',
+          properties: {
+            contentType: {
+              type: 'string',
+              enum: [
+                'image/jpeg',
+                'image/png',
+                'image/webp',
+                'image/gif',
+                'image/avif',
+              ],
+            },
+            sizeBytes: {
+              type: 'integer',
+              minimum: 1,
+              maximum: 20971520,
+            },
+          },
+          required: ['contentType', 'sizeBytes'],
+        },
+        CloudUploadTicketResponse: {
+          type: 'object',
+          properties: {
+            ok: { type: 'boolean' },
+            sourceKey: { type: 'string' },
+            putUrl: { type: 'string', format: 'uri' },
+            contentType: { type: 'string' },
+            expiresAt: { type: 'string', format: 'date-time' },
+            maxBytes: { type: 'integer' },
+          },
+          required: ['ok', 'sourceKey', 'putUrl', 'contentType', 'expiresAt', 'maxBytes'],
+        },
+        CloudDeleteImageRequest: {
+          type: 'object',
+          properties: {
+            imageId: { type: 'string', format: 'uuid' },
+            r2Key: { type: 'string' },
+          },
+        },
+        CloudDeleteImageResponse: {
+          type: 'object',
+          properties: {
+            ok: { type: 'boolean' },
+            deletedId: { type: 'string', format: 'uuid' },
+            deletedR2Key: { type: 'string' },
+            freedBytes: { type: 'integer' },
+            storageUsedBytes: { type: 'integer' },
+            storageLimitBytes: { type: 'integer' },
+          },
+          required: ['ok', 'freedBytes', 'storageUsedBytes', 'storageLimitBytes'],
+        },
+        CloudMediaStatusResponse: {
+          type: 'object',
+          properties: {
+            ok: { type: 'boolean' },
+            workerConfigured: { type: 'boolean' },
+            r2Configured: { type: 'boolean' },
+            workerReachable: { type: 'boolean' },
+            workerStatus: { type: ['integer', 'null'] },
+            service: { type: ['string', 'null'] },
+            runtime: { type: ['string', 'null'] },
+          },
+          required: ['ok', 'workerConfigured', 'r2Configured', 'workerReachable'],
+        },
+        CloudApiErrorResponse: {
+          type: 'object',
+          properties: {
+            ok: { type: 'boolean', example: false },
+            status: { type: 'integer' },
+            code: { type: 'string' },
+            retryAfterSeconds: { type: 'integer' },
+            error: { type: 'string' },
+          },
+          required: ['ok', 'error'],
+        },
+      },
+    },
+  };
+}
+
+export function buildCloudApiOpenApiSchemaJson(
+  options: CloudApiSchemaOptions = {},
+): string {
+  return JSON.stringify(buildCloudApiOpenApiSchemaObject(options), null, 2);
+}
+
+function buildCloudApiReadmeText(
+  serverOrigin: string,
+  locale: SupportedLocale = 'es',
+): string {
+  if (locale === 'en') {
+    return [
+      'BotVex API — Cloud API No-Code Integration Bundle',
+      '====================================================================',
+      '',
+      'Files included in this ZIP:',
+      '- openapi-botvex-cloud-api.json   OpenAPI 3.1.0 schema (ChatGPT Actions, n8n, Make, LangChain)',
+      '- cloud-api-nocode-config.json    Ready-to-paste HTTP presets & examples (compress, R2 URL, large upload, delete)',
+      '',
+      'Connection details:',
+      `- Server URL     : ${serverOrigin}`,
+      `- Process URL    : ${serverOrigin}/api/v1/media/process`,
+      `- Ticket URL     : ${serverOrigin}/api/v1/media/upload-ticket`,
+      `- Delete URL     : ${serverOrigin}/api/v1/media/image`,
+      '- Auth header    : x-cloud-api-key: <YOUR_CLOUD_API_KEY>',
+      '- Alt header     : Authorization: Bearer <YOUR_CLOUD_API_KEY>',
+      '',
+      'Security note: For your protection, this export uses a placeholder key.',
+      'Copy or rotate your `sl_cloud_...` key inside Cloud API inside your BotVex API menu.',
+      '',
+    ].join('\n');
+  }
+
+  if (locale === 'pt') {
+    return [
+      'BotVex API — Pacote de Integração No-Code Cloud API',
+      '====================================================================',
+      '',
+      'Arquivos incluídos neste ZIP:',
+      '- openapi-botvex-cloud-api.json   Esquema OpenAPI 3.1.0 (ChatGPT Actions, n8n, Make, LangChain)',
+      '- cloud-api-nocode-config.json    Configuração HTTP rápida (comprimir, URL R2, arquivo > 4 MB, excluir)',
+      '',
+      'Dados de conexão:',
+      `- URL do servidor : ${serverOrigin}`,
+      `- Processar       : ${serverOrigin}/api/v1/media/process`,
+      `- Ticket (> 4 MB) : ${serverOrigin}/api/v1/media/upload-ticket`,
+      `- Excluir imagem  : ${serverOrigin}/api/v1/media/image`,
+      '- Header Auth     : x-cloud-api-key: <SUA_CLOUD_API_KEY>',
+      '- Alternativa     : Authorization: Bearer <SUA_CLOUD_API_KEY>',
+      '',
+      'Nota de segurança: por proteção, este pacote usa um marcador no lugar da chave real.',
+      'Copie ou rotacione sua chave `sl_cloud_...` dentro de Cloud API no menu da sua conta.',
+      '',
+    ].join('\n');
+  }
+
+  return [
+    'BotVex API — Paquete de Integración No-Code Cloud API',
+    '====================================================================',
+    '',
+    'Archivos incluidos en este ZIP:',
+    '- openapi-botvex-cloud-api.json   Esquema OpenAPI 3.1.0 (ChatGPT Actions, n8n, Make, LangChain)',
+    '- cloud-api-nocode-config.json    Configuración HTTP rápida (comprimir, URL R2, archivo > 4 MB, eliminar)',
+    '',
+    'Datos de conexión:',
+    `- URL del servidor : ${serverOrigin}`,
+    `- Procesar imagen  : ${serverOrigin}/api/v1/media/process`,
+    `- Ticket (> 4 MB)  : ${serverOrigin}/api/v1/media/upload-ticket`,
+    `- Eliminar imagen  : ${serverOrigin}/api/v1/media/image`,
+    '- Cabecera Auth    : x-cloud-api-key: <TU_CLOUD_API_KEY>',
+    '- Alternativa      : Authorization: Bearer <TU_CLOUD_API_KEY>',
+    '',
+    'Nota de seguridad: por protección, este paquete usa un marcador para la API Key.',
+    'Copia o rota tu llave `sl_cloud_...` directamente dentro de Cloud API en el menú de tu cuenta.',
+    '',
+  ].join('\n');
+}
+
+export function buildCloudApiSchemaBundleFiles(
+  options: CloudApiSchemaOptions = {},
+): Array<{ name: string; content: string }> {
+  const serverOrigin = resolveCloudApiServerOrigin(options.serverOrigin);
+  const processUrl = `${serverOrigin}/api/v1/media/process`;
+  const ticketUrl = `${serverOrigin}/api/v1/media/upload-ticket`;
+  const deleteUrl = `${serverOrigin}/api/v1/media/image`;
+  const statusUrl = `${serverOrigin}/api/v1/media/status`;
+
+  const openApiJson = buildCloudApiOpenApiSchemaJson(options);
+  const nocodeConfig = JSON.stringify(
+    {
+      platform: 'BotVex API',
+      product: 'Cloud API',
+      version: '1.0',
+      server_origin: serverOrigin,
+      auth: {
+        header: 'x-cloud-api-key',
+        value_placeholder: 'TU_CLOUD_API_KEY_SL_CLOUD',
+        alternative_header: 'Authorization: Bearer TU_CLOUD_API_KEY_SL_CLOUD',
+      },
+      workflows: {
+        '1_compress_and_get_public_url': {
+          method: 'POST',
+          url: processUrl,
+          headers: {
+            'Content-Type': 'application/json',
+            'x-cloud-api-key': 'TU_CLOUD_API_KEY_SL_CLOUD',
+          },
+          body: {
+            mode: 'r2',
+            maxWidth: 1024,
+            quality: 82,
+            imageBase64: 'data:image/jpeg;base64,<BASE64_IMAGEN>',
+          },
+          curl_example: `curl -X POST -H "Content-Type: application/json" -H "x-cloud-api-key: TU_CLOUD_API_KEY_SL_CLOUD" -d '{"mode":"r2","imageBase64":"<BASE64_IMAGEN>"}' "${processUrl}"`,
+        },
+        '2_compress_only_return_webp_binary': {
+          method: 'POST',
+          url: `${processUrl}?mode=binary&responseFormat=binary&maxWidth=1024&quality=82`,
+          headers: {
+            'Content-Type': 'image/jpeg',
+            'x-cloud-api-key': 'TU_CLOUD_API_KEY_SL_CLOUD',
+          },
+          body_type: 'binary file (<= 4 MB)',
+          response_content_type: 'image/webp',
+        },
+        '3_large_image_over_4mb_two_steps': {
+          step_1_request_ticket: {
+            method: 'POST',
+            url: ticketUrl,
+            headers: {
+              'Content-Type': 'application/json',
+              'x-cloud-api-key': 'TU_CLOUD_API_KEY_SL_CLOUD',
+            },
+            body: {
+              contentType: 'image/png',
+              sizeBytes: 6291456,
+            },
+          },
+          step_2_upload_file_to_putUrl: {
+            method: 'PUT',
+            url: '<putUrl del paso 1>',
+            headers: { 'Content-Type': 'image/png' },
+            body_type: 'binary file',
+          },
+          step_3_process_temp_sourceKey: {
+            method: 'POST',
+            url: processUrl,
+            headers: {
+              'Content-Type': 'application/json',
+              'x-cloud-api-key': 'TU_CLOUD_API_KEY_SL_CLOUD',
+            },
+            body: {
+              mode: 'r2',
+              sourceKey: '<sourceKey del paso 1>',
+            },
+          },
+        },
+        '4_replace_existing_image': {
+          method: 'POST',
+          url: processUrl,
+          headers: {
+            'Content-Type': 'application/json',
+            'x-cloud-api-key': 'TU_CLOUD_API_KEY_SL_CLOUD',
+          },
+          body: {
+            mode: 'r2',
+            replaceImageId: '<UUID_IMAGEN_ANTERIOR>',
+            imageBase64: '<BASE64_IMAGEN_NUEVA>',
+          },
+        },
+        '5_delete_saved_image': {
+          method: 'DELETE',
+          url: deleteUrl,
+          headers: {
+            'Content-Type': 'application/json',
+            'x-cloud-api-key': 'TU_CLOUD_API_KEY_SL_CLOUD',
+          },
+          body: {
+            imageId: '<UUID_IMAGEN>',
+          },
+        },
+        '6_health_status': {
+          method: 'GET',
+          url: statusUrl,
+          headers: {
+            'x-cloud-api-key': 'TU_CLOUD_API_KEY_SL_CLOUD',
+          },
+        },
+      },
+    },
+    null,
+    2,
+  );
+
+  return [
+    { name: 'openapi-botvex-cloud-api.json', content: openApiJson },
+    { name: 'cloud-api-nocode-config.json', content: nocodeConfig },
+    {
+      name: 'README.txt',
+      content: buildCloudApiReadmeText(serverOrigin, options.locale),
+    },
+  ];
+}
+
+export function downloadCloudApiSchemaZip(
+  options: CloudApiSchemaOptions = {},
+): void {
+  const files = buildCloudApiSchemaBundleFiles(options);
+  const blob = createZipBlob(files);
+
+  const objectUrl = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = objectUrl;
+  anchor.download = 'botvex-cloud-api-no-code.zip';
+  anchor.rel = 'noopener';
+  document.body.appendChild(anchor);
+  anchor.click();
+  document.body.removeChild(anchor);
+
+  window.setTimeout(() => {
+    URL.revokeObjectURL(objectUrl);
+  }, 4000);
+}

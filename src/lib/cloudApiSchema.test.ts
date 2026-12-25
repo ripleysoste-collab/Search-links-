@@ -1,0 +1,104 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {
+  buildCloudApiOpenApiSchemaJson,
+  buildCloudApiOpenApiSchemaObject,
+  buildCloudApiSchemaBundleFiles,
+} from './cloudApiSchema.ts';
+
+function collectRefs(node: unknown, refs: string[] = []): string[] {
+  if (!node || typeof node !== 'object') return refs;
+  if (Array.isArray(node)) {
+    for (const item of node) collectRefs(item, refs);
+    return refs;
+  }
+  for (const [k, v] of Object.entries(node as Record<string, unknown>)) {
+    if (k === '$ref' && typeof v === 'string') {
+      refs.push(v);
+    } else {
+      collectRefs(v, refs);
+    }
+  }
+  return refs;
+}
+
+test('Cloud API OpenAPI 3.1.0 schema parses cleanly and resolves every $ref', () => {
+  const raw = buildCloudApiOpenApiSchemaJson({
+    serverOrigin: 'https://botvexapi.com',
+  });
+  const parsed = JSON.parse(raw) as {
+    openapi: string;
+    servers: Array<{ url: string }>;
+    paths: Record<string, unknown>;
+    components: {
+      securitySchemes: Record<string, unknown>;
+      schemas: Record<string, unknown>;
+    };
+  };
+
+  assert.equal(parsed.openapi, '3.1.0');
+  assert.equal(parsed.servers[0]?.url, 'https://botvexapi.com');
+
+  assert.ok(parsed.paths['/api/v1/media/process']);
+  assert.ok(parsed.paths['/api/v1/media/upload-ticket']);
+  assert.ok(parsed.paths['/api/v1/media/image']);
+  assert.ok(parsed.paths['/api/v1/media/status']);
+
+  assert.ok(parsed.components.securitySchemes.CloudApiKeyAuth);
+  assert.ok(parsed.components.securitySchemes.BearerAuth);
+
+  const refs = collectRefs(parsed);
+  assert.ok(refs.length > 0);
+  for (const ref of refs) {
+    assert.ok(ref.startsWith('#/components/schemas/'), `Unexpected ref ${ref}`);
+    const schemaName = ref.replace('#/components/schemas/', '');
+    assert.ok(
+      parsed.components.schemas[schemaName],
+      `Missing component schema for ${schemaName}`,
+    );
+  }
+});
+
+test('Cloud API No-code ZIP bundle exports valid OpenAPI JSON, config JSON, and localized README', () => {
+  const filesEs = buildCloudApiSchemaBundleFiles({
+    serverOrigin: 'https://example.run.app',
+    locale: 'es',
+  });
+  const filesEn = buildCloudApiSchemaBundleFiles({
+    serverOrigin: 'https://example.run.app',
+    locale: 'en',
+  });
+  const filesPt = buildCloudApiSchemaBundleFiles({
+    serverOrigin: 'https://example.run.app',
+    locale: 'pt',
+  });
+
+  assert.deepEqual(
+    filesEs.map((f) => f.name),
+    ['openapi-botvex-cloud-api.json', 'cloud-api-nocode-config.json', 'README.txt'],
+  );
+
+  const openApi = buildCloudApiOpenApiSchemaObject({
+    serverOrigin: 'https://example.run.app',
+  });
+  assert.equal(
+    JSON.stringify(openApi, null, 2),
+    filesEs[0].content,
+  );
+
+  const config = JSON.parse(filesEs[1].content) as {
+    server_origin: string;
+    auth: { header: string; value_placeholder: string };
+    workflows: Record<string, unknown>;
+  };
+  assert.equal(config.server_origin, 'https://example.run.app');
+  assert.equal(config.auth.header, 'x-cloud-api-key');
+  assert.ok(!filesEs[1].content.includes('sl_cloud_live_real'));
+  assert.ok(config.workflows['1_compress_and_get_public_url']);
+  assert.ok(config.workflows['3_large_image_over_4mb_two_steps']);
+  assert.ok(config.workflows['5_delete_saved_image']);
+
+  assert.ok(filesEs[2].content.includes('Paquete de Integración'));
+  assert.ok(filesEn[2].content.includes('Integration Bundle'));
+  assert.ok(filesPt[2].content.includes('Pacote de Integração'));
+});

@@ -337,10 +337,13 @@ export interface TranslationDictionary {
     infoAcknowledge: string;
     menuAria: string;
     menuStorage: string;
-    menuViewPanel: string;
     menuViewImages: string;
+    menuNoCode: string;
     menuUpgrade: string;
-    panelComingSoonNotice: string;
+    noCodeTitle: string;
+    copyNoCodeAria: string;
+    downloadNoCodeZipAria: string;
+    downloadNoCodeZipTitle: string;
     storageTitle: string;
     storagePlanLimitLabel: string;
     storagePlanCompressionsLabel: string;
@@ -1544,11 +1547,13 @@ const ES_DICTIONARY: TranslationDictionary = {
     infoAcknowledge: 'Entendido',
     menuAria: 'Opciones de Cloud API',
     menuStorage: 'Almacenamiento',
-    menuViewPanel: 'Ver panel',
     menuViewImages: 'Ver imágenes',
+    menuNoCode: 'No-code',
     menuUpgrade: 'Actualizar',
-    panelComingSoonNotice:
-      'Aquí pronto podrás definir tus propios límites dentro de tu plan.',
+    noCodeTitle: 'No-code',
+    copyNoCodeAria: 'Copiar no-code',
+    downloadNoCodeZipAria: 'Descargar no-code en ZIP',
+    downloadNoCodeZipTitle: 'Descargar ZIP',
     storageTitle: 'Almacenamiento',
     storagePlanLimitLabel: 'Almacenamiento del plan',
     storagePlanCompressionsLabel: 'Compresiones del plan',
@@ -3113,11 +3118,13 @@ const EN_DICTIONARY: TranslationDictionary = {
     infoAcknowledge: 'Got it',
     menuAria: 'Cloud API options',
     menuStorage: 'Storage',
-    menuViewPanel: 'View panel',
     menuViewImages: 'View images',
+    menuNoCode: 'No-code',
     menuUpgrade: 'Upgrade',
-    panelComingSoonNotice:
-      'Here you will soon be able to set custom limits within your plan.',
+    noCodeTitle: 'No-code',
+    copyNoCodeAria: 'Copy no-code',
+    downloadNoCodeZipAria: 'Download no-code ZIP',
+    downloadNoCodeZipTitle: 'Download ZIP',
     storageTitle: 'Storage',
     storagePlanLimitLabel: 'Plan storage',
     storagePlanCompressionsLabel: 'Plan compressions',
@@ -4682,11 +4689,13 @@ const PT_DICTIONARY: TranslationDictionary = {
     infoAcknowledge: 'Entendi',
     menuAria: 'Opções da Cloud API',
     menuStorage: 'Armazenamento',
-    menuViewPanel: 'Ver painel',
     menuViewImages: 'Ver imagens',
+    menuNoCode: 'No-code',
     menuUpgrade: 'Atualizar',
-    panelComingSoonNotice:
-      'Aqui em breve você poderá definir seus próprios limites dentro do seu plano.',
+    noCodeTitle: 'No-code',
+    copyNoCodeAria: 'Copiar no-code',
+    downloadNoCodeZipAria: 'Baixar no-code em ZIP',
+    downloadNoCodeZipTitle: 'Baixar ZIP',
     storageTitle: 'Armazenamento',
     storagePlanLimitLabel: 'Armazenamento do plano',
     storagePlanCompressionsLabel: 'Compressões do plano',

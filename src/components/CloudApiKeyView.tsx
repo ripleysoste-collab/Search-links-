@@ -12,13 +12,11 @@ import { useI18n } from '../lib/i18n';
 interface CloudApiKeyViewProps {
   userId: string;
   variant: 'desktop' | 'mobile';
-  panelNotice?: string | null;
 }
 
 export function CloudApiKeyView({
   userId,
   variant,
-  panelNotice,
 }: CloudApiKeyViewProps) {
   const { t } = useI18n();
   const shouldReduceMotion = useReducedMotion();
@@ -208,15 +206,6 @@ export function CloudApiKeyView({
             </button>
           </div>
         </div>
-
-        {panelNotice && (
-          <p
-            role="status"
-            className="text-xs font-medium text-slate-600 leading-relaxed"
-          >
-            {panelNotice}
-          </p>
-        )}
 
         {loadError && (
           <p role="alert" className="text-xs font-medium text-rose-600 leading-relaxed">
