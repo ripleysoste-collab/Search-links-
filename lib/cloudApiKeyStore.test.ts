@@ -6,6 +6,7 @@ import {
   deletePersistentCloudApiImage,
   extractCloudApiKeyFromHeaders,
   getOrCreateCloudApiKey,
+  getPersistentCloudApiUsage,
   isValidCloudApiUuid,
   listPersistentCloudApiImages,
   rotateCloudApiKey,
@@ -55,7 +56,7 @@ test('extractCloudApiKeyFromHeaders supports X-Cloud-API-Key and Bearer sl_cloud
   );
 });
 
-test('isValidCloudApiUuid accepts valid UUIDs and deletePersistentCloudApiImage rejects invalid IDs', async () => {
+test('isValidCloudApiUuid accepts valid UUIDs and list/usage/delete guards behave safely', async () => {
   assert.equal(
     isValidCloudApiUuid('550e8400-e29b-41d4-a716-446655440000'),
     true,
@@ -77,6 +78,15 @@ test('isValidCloudApiUuid accepts valid UUIDs and deletePersistentCloudApiImage 
   assert.equal(listFallback.ok, true);
   if (listFallback.ok) {
     assert.deepEqual(listFallback.images, []);
+  }
+
+  const usageFallback = await getPersistentCloudApiUsage({
+    userId: 'admin-1',
+    bearerToken: '',
+  });
+  assert.equal(usageFallback.ok, true);
+  if (usageFallback.ok) {
+    assert.equal(usageFallback.usage, null);
   }
 });
 

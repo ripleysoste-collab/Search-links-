@@ -189,6 +189,7 @@ import {
   deleteCloudApiStoredImage,
   deletePersistentCloudApiImage,
   getOrCreatePersistentCloudApiKey,
+  getPersistentCloudApiUsage,
   listPersistentCloudApiImages,
   recordCloudApiMediaCompression,
   rotatePersistentCloudApiKey,
@@ -2660,6 +2661,24 @@ async function startServer() {
       workerConfigured: Boolean(readCompressWorkerConfig()),
       r2Configured: isR2Configured(),
     });
+  });
+
+  app.get('/api/account/cloud-api/usage', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+    const auth = await authorizeAdminCloudApiAccount({ headers: req.headers });
+    if (!auth.ok) {
+      return res.status(auth.status).json(auth);
+    }
+    const result = await getPersistentCloudApiUsage({
+      userId: auth.userId,
+      bearerToken: auth.bearerToken,
+    });
+    if (!result.ok) {
+      return res.status(result.status).json(result);
+    }
+    return res.status(200).json(result);
   });
 
   app.get('/api/account/cloud-api/images', async (req, res) => {

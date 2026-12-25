@@ -86,6 +86,7 @@ export function CloudApiImagesView({
     setPendingDeleteImage(null);
     setDeleteError(null);
     setIsDeleting(false);
+    window.dispatchEvent(new CustomEvent('searchlink:cloud-api-updated'));
   };
 
   return (

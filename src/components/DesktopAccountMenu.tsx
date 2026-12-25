@@ -55,6 +55,7 @@ import { InstructionsInfoButton } from './InstructionsInfoButton';
 import { CloudApiKeyView } from './CloudApiKeyView';
 import { CloudApiInfoButton } from './CloudApiInfoButton';
 import { CloudApiImagesView } from './CloudApiImagesView';
+import { CloudApiStorageView } from './CloudApiStorageView';
 import { getNextCloudApiUpgradePlanId } from '../lib/cloudApiClient';
 import { useNotifications } from '../lib/notificationsStore';
 import { LIGHT_TOKEN_CLASSES, tokenizeJsonLine } from './MobileJsonEditorModal';
@@ -276,7 +277,7 @@ export function DesktopAccountMenu({
   const [isHelpingSyncSecret, setIsHelpingSyncSecret] = useState(false);
   const [desktopCloudApiOpen, setDesktopCloudApiOpen] = useState(false);
   const [desktopCloudApiSubView, setDesktopCloudApiSubView] = useState<
-    'key' | 'images'
+    'key' | 'storage' | 'images'
   >('key');
   const [desktopCloudApiMenuOpen, setDesktopCloudApiMenuOpen] = useState(false);
   const [desktopCloudApiPanelNotice, setDesktopCloudApiPanelNotice] = useState<
@@ -2556,9 +2557,11 @@ export function DesktopAccountMenu({
                 role="dialog"
                 aria-modal="true"
                 aria-label={
-                  desktopCloudApiSubView === 'images'
-                    ? t.cloudApi.imagesTitle
-                    : t.cloudApi.title
+                  desktopCloudApiSubView === 'storage'
+                    ? t.cloudApi.storageTitle
+                    : desktopCloudApiSubView === 'images'
+                      ? t.cloudApi.imagesTitle
+                      : t.cloudApi.title
                 }
                 initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, x: 14 }}
                 animate={{ opacity: 1, x: 0 }}
@@ -2572,14 +2575,14 @@ export function DesktopAccountMenu({
                       type="button"
                       onClick={() => {
                         setDesktopCloudApiMenuOpen(false);
-                        if (desktopCloudApiSubView === 'images') {
+                        if (desktopCloudApiSubView !== 'key') {
                           setDesktopCloudApiSubView('key');
                           return;
                         }
                         setDesktopCloudApiOpen(false);
                       }}
                       aria-label={
-                        desktopCloudApiSubView === 'images'
+                        desktopCloudApiSubView !== 'key'
                           ? t.cloudApi.backToCloudApiAria
                           : t.cloudApi.backToMenuAria
                       }
@@ -2588,7 +2591,11 @@ export function DesktopAccountMenu({
                       <ArrowLeft className="w-4 h-4" aria-hidden="true" />
                     </button>
 
-                    {desktopCloudApiSubView === 'images' ? (
+                    {desktopCloudApiSubView === 'storage' ? (
+                      <span className="text-sm font-semibold tracking-tight text-slate-950 truncate">
+                        {t.cloudApi.storageTitle}
+                      </span>
+                    ) : desktopCloudApiSubView === 'images' ? (
                       <div className="flex items-center gap-2 min-w-0">
                         <SearchLinkLogo size="sm" showWordmark={false} />
                         <span className="text-[15px] font-semibold tracking-tight text-slate-950 truncate">
@@ -2649,13 +2656,12 @@ export function DesktopAccountMenu({
                                     role="menuitem"
                                     onClick={() => {
                                       setDesktopCloudApiMenuOpen(false);
-                                      setDesktopCloudApiPanelNotice(
-                                        t.cloudApi.panelComingSoonNotice,
-                                      );
+                                      setDesktopCloudApiPanelNotice(null);
+                                      setDesktopCloudApiSubView('storage');
                                     }}
                                     className="w-full px-3 py-2 rounded-xl text-left text-xs font-medium text-slate-800 hover:bg-slate-50 hover:text-slate-950 transition-colors cursor-pointer whitespace-nowrap"
                                   >
-                                    {t.cloudApi.menuViewPanel}
+                                    {t.cloudApi.menuStorage}
                                   </button>
                                 </li>
                                 <li>
@@ -2670,6 +2676,21 @@ export function DesktopAccountMenu({
                                     className="w-full px-3 py-2 rounded-xl text-left text-xs font-medium text-slate-800 hover:bg-slate-50 hover:text-slate-950 transition-colors cursor-pointer whitespace-nowrap"
                                   >
                                     {t.cloudApi.menuViewImages}
+                                  </button>
+                                </li>
+                                <li>
+                                  <button
+                                    type="button"
+                                    role="menuitem"
+                                    onClick={() => {
+                                      setDesktopCloudApiMenuOpen(false);
+                                      setDesktopCloudApiPanelNotice(
+                                        t.cloudApi.panelComingSoonNotice,
+                                      );
+                                    }}
+                                    className="w-full px-3 py-2 rounded-xl text-left text-xs font-medium text-slate-800 hover:bg-slate-50 hover:text-slate-950 transition-colors cursor-pointer whitespace-nowrap"
+                                  >
+                                    {t.cloudApi.menuViewPanel}
                                   </button>
                                 </li>
                                 {nextCloudApiUpgradePlanId && onOpenPlanDetail && (
@@ -2711,7 +2732,13 @@ export function DesktopAccountMenu({
                   </div>
                 </div>
 
-                {desktopCloudApiSubView === 'images' ? (
+                {desktopCloudApiSubView === 'storage' ? (
+                  <CloudApiStorageView
+                    userId={user.id}
+                    planTier={planTier}
+                    variant="desktop"
+                  />
+                ) : desktopCloudApiSubView === 'images' ? (
                   <CloudApiImagesView userId={user.id} variant="desktop" />
                 ) : (
                   <CloudApiKeyView

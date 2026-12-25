@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   formatCloudImageBytes,
+  formatCloudStorageLimit,
+  getCloudApiFallbackUsage,
   getNextCloudApiUpgradePlanId,
   isCloudApiImageUuid,
 } from './cloudApiHelpers.ts';
@@ -22,6 +24,18 @@ test('formatCloudImageBytes formats bytes, KB, MB, and GB cleanly', () => {
   assert.equal(formatCloudImageBytes(1536), '1.5 KB');
   assert.equal(formatCloudImageBytes(1.25 * 1024 * 1024), '1.25 MB');
   assert.equal(formatCloudImageBytes(1024 * 1024 * 1024), '1 GB');
+});
+
+test('formatCloudStorageLimit & getCloudApiFallbackUsage match official plan caps', () => {
+  const plus = getCloudApiFallbackUsage('plus');
+  assert.equal(plus.planTier, 'plus');
+  assert.equal(formatCloudStorageLimit(plus.storageLimitBytes), '50 MB');
+  assert.equal(plus.monthlyCompressionsLimit, 400);
+  assert.equal(formatCloudStorageLimit(0), '0 MB');
+
+  const proMax = getCloudApiFallbackUsage('pro_max');
+  assert.equal(formatCloudStorageLimit(proMax.storageLimitBytes), '1 GB');
+  assert.equal(proMax.monthlyCompressionsLimit, 10000);
 });
 
 test('isCloudApiImageUuid validates RFC 4122 UUIDs strictly', () => {

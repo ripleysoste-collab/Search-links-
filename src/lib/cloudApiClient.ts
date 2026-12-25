@@ -2,20 +2,28 @@ import { getSupabaseAccessToken } from './supabaseClient';
 import { resolveApiUrl } from './apiConfig';
 import {
   formatCloudImageBytes,
+  formatCloudStorageLimit,
+  getCloudApiFallbackUsage,
   getNextCloudApiUpgradePlanId,
   isCloudApiImageUuid,
+  normalizeCloudApiPlanTier,
   type CloudApiImageItem,
   type CloudApiPlanTier,
   type CloudApiUpgradePlanId,
+  type CloudApiUsageSummary,
 } from './cloudApiHelpers';
 
 export {
   formatCloudImageBytes,
+  formatCloudStorageLimit,
+  getCloudApiFallbackUsage,
   getNextCloudApiUpgradePlanId,
   isCloudApiImageUuid,
+  normalizeCloudApiPlanTier,
   type CloudApiImageItem,
   type CloudApiPlanTier,
   type CloudApiUpgradePlanId,
+  type CloudApiUsageSummary,
 };
 
 export interface CloudApiKeyRecord {
@@ -46,6 +54,12 @@ export interface DeleteCloudApiImageResult {
   freedBytes?: number;
   storageUsedBytes?: number;
   storageLimitBytes?: number;
+  error?: string;
+}
+
+export interface CloudApiUsageResult {
+  ok: boolean;
+  usage?: CloudApiUsageSummary | null;
   error?: string;
 }
 
@@ -109,6 +123,44 @@ export function fetchCloudApiKey(): Promise<CloudApiKeyResult> {
 
 export function rotateCloudApiKeyRequest(): Promise<CloudApiKeyResult> {
   return callCloudApiKeyEndpoint('/api/account/cloud-api-key/rotate', 'POST');
+}
+
+export async function fetchCloudApiUsage(): Promise<CloudApiUsageResult> {
+  const token = await getSupabaseAccessToken();
+  if (!token) {
+    return { ok: false, error: '' };
+  }
+
+  try {
+    const response = await fetch(resolveApiUrl('/api/account/cloud-api/usage'), {
+      method: 'GET',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: 'application/json',
+      },
+      cache: 'no-store',
+    });
+
+    const payload = (await response.json().catch(() => null)) as {
+      ok?: boolean;
+      usage?: CloudApiUsageSummary | null;
+      error?: string;
+    } | null;
+
+    if (!response.ok || !payload?.ok) {
+      return {
+        ok: false,
+        error: payload?.error || '',
+      };
+    }
+
+    return {
+      ok: true,
+      usage: payload.usage ?? null,
+    };
+  } catch {
+    return { ok: false, error: '' };
+  }
 }
 
 export async function fetchCloudApiImages(): Promise<CloudApiImagesResult> {

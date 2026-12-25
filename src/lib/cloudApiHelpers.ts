@@ -19,8 +19,101 @@ export interface CloudApiImageItem {
   createdAt: string;
 }
 
+export interface CloudApiUsageSummary {
+  planTier: CloudApiPlanTier;
+  displayName: string;
+  cloudApiEnabled: boolean;
+  storageUsedBytes: number;
+  storageLimitBytes: number;
+  maxFileBytes: number;
+  compressionsMonth: number;
+  compressionsTotal: number;
+  monthlyCompressionsLimit: number;
+  perMinuteLimit: number;
+  imagesCount: number;
+}
+
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+export const CLOUD_API_PLAN_FALLBACKS: Record<
+  CloudApiPlanTier,
+  Omit<
+    CloudApiUsageSummary,
+    'storageUsedBytes' | 'compressionsMonth' | 'compressionsTotal' | 'imagesCount'
+  >
+> = {
+  free: {
+    planTier: 'free',
+    displayName: 'Gratuito',
+    cloudApiEnabled: false,
+    storageLimitBytes: 0,
+    maxFileBytes: 0,
+    monthlyCompressionsLimit: 0,
+    perMinuteLimit: 0,
+  },
+  plus: {
+    planTier: 'plus',
+    displayName: 'Plus',
+    cloudApiEnabled: true,
+    storageLimitBytes: 52_428_800,
+    maxFileBytes: 8_388_608,
+    monthlyCompressionsLimit: 400,
+    perMinuteLimit: 15,
+  },
+  plus_max: {
+    planTier: 'plus_max',
+    displayName: 'Plus+',
+    cloudApiEnabled: true,
+    storageLimitBytes: 157_286_400,
+    maxFileBytes: 12_582_912,
+    monthlyCompressionsLimit: 1200,
+    perMinuteLimit: 30,
+  },
+  pro: {
+    planTier: 'pro',
+    displayName: 'Pro',
+    cloudApiEnabled: true,
+    storageLimitBytes: 524_288_000,
+    maxFileBytes: 20_971_520,
+    monthlyCompressionsLimit: 4000,
+    perMinuteLimit: 60,
+  },
+  pro_max: {
+    planTier: 'pro_max',
+    displayName: 'Pro+',
+    cloudApiEnabled: true,
+    storageLimitBytes: 1_073_741_824,
+    maxFileBytes: 20_971_520,
+    monthlyCompressionsLimit: 10000,
+    perMinuteLimit: 120,
+  },
+};
+
+export function normalizeCloudApiPlanTier(raw?: string | null): CloudApiPlanTier {
+  switch (raw) {
+    case 'plus':
+    case 'plus_max':
+    case 'pro':
+    case 'pro_max':
+      return raw;
+    default:
+      return 'free';
+  }
+}
+
+export function getCloudApiFallbackUsage(
+  planTier?: string | null,
+): CloudApiUsageSummary {
+  const tier = normalizeCloudApiPlanTier(planTier);
+  return {
+    ...CLOUD_API_PLAN_FALLBACKS[tier],
+    storageUsedBytes: 0,
+    compressionsMonth: 0,
+    compressionsTotal: 0,
+    imagesCount: 0,
+  };
+}
 
 export function isCloudApiImageUuid(value: string): boolean {
   return UUID_REGEX.test(String(value || '').trim());
@@ -68,3 +161,13 @@ export function formatCloudImageBytes(rawBytes: number): string {
   const gb = mb / 1024;
   return `${Number(gb.toFixed(2))} GB`;
 }
+
+/**
+ * Formats storage limits cleanly (e.g. 50 MB, 150 MB, 500 MB, 1 GB, or 0 MB).
+ */
+export function formatCloudStorageLimit(rawBytes: number): string {
+  const bytes = Number.isFinite(rawBytes) && rawBytes > 0 ? rawBytes : 0;
+  if (bytes === 0) return '0 MB';
+  return formatCloudImageBytes(bytes);
+}
+

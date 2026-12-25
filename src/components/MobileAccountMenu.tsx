@@ -64,6 +64,7 @@ import { InstructionsInfoButton } from './InstructionsInfoButton';
 import { CloudApiKeyView } from './CloudApiKeyView';
 import { CloudApiInfoButton } from './CloudApiInfoButton';
 import { CloudApiImagesView } from './CloudApiImagesView';
+import { CloudApiStorageView } from './CloudApiStorageView';
 import { getNextCloudApiUpgradePlanId } from '../lib/cloudApiClient';
 import { useNotifications } from '../lib/notificationsStore';
 import { MobileJsonEditorModal } from './MobileJsonEditorModal';
@@ -356,7 +357,7 @@ export function MobileAccountMenu({
   const [mobileSyncSecretHelpOpen, setMobileSyncSecretHelpOpen] = useState(false);
   const [mobileCloudApiOpen, setMobileCloudApiOpen] = useState(false);
   const [mobileCloudApiSubView, setMobileCloudApiSubView] = useState<
-    'key' | 'images'
+    'key' | 'storage' | 'images'
   >('key');
   const [mobileCloudApiMenuOpen, setMobileCloudApiMenuOpen] = useState(false);
   const [mobileCloudApiPanelNotice, setMobileCloudApiPanelNotice] = useState<
@@ -2702,9 +2703,11 @@ export function MobileAccountMenu({
             role="dialog"
             aria-modal="true"
             aria-label={
-              mobileCloudApiSubView === 'images'
-                ? t.cloudApi.imagesTitle
-                : t.cloudApi.title
+              mobileCloudApiSubView === 'storage'
+                ? t.cloudApi.storageTitle
+                : mobileCloudApiSubView === 'images'
+                  ? t.cloudApi.imagesTitle
+                  : t.cloudApi.title
             }
             initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 12 }}
             animate={shouldReduceMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
@@ -2718,14 +2721,14 @@ export function MobileAccountMenu({
                   type="button"
                   onClick={() => {
                     setMobileCloudApiMenuOpen(false);
-                    if (mobileCloudApiSubView === 'images') {
+                    if (mobileCloudApiSubView !== 'key') {
                       setMobileCloudApiSubView('key');
                       return;
                     }
                     setMobileCloudApiOpen(false);
                   }}
                   aria-label={
-                    mobileCloudApiSubView === 'images'
+                    mobileCloudApiSubView !== 'key'
                       ? t.cloudApi.backToCloudApiAria
                       : t.cloudApi.backToMenuAria
                   }
@@ -2734,7 +2737,11 @@ export function MobileAccountMenu({
                   <ArrowLeft className="w-4.5 h-4.5" aria-hidden="true" />
                 </button>
 
-                {mobileCloudApiSubView === 'images' ? (
+                {mobileCloudApiSubView === 'storage' ? (
+                  <span className="text-[15px] font-semibold tracking-tight text-slate-950 truncate">
+                    {t.cloudApi.storageTitle}
+                  </span>
+                ) : mobileCloudApiSubView === 'images' ? (
                   <div className="flex items-center gap-2 min-w-0">
                     <SearchLinkLogo size="sm" showWordmark={false} />
                     <span className="text-[15px] font-semibold tracking-tight text-slate-950 truncate">
@@ -2794,13 +2801,12 @@ export function MobileAccountMenu({
                               role="menuitem"
                               onClick={() => {
                                 setMobileCloudApiMenuOpen(false);
-                                setMobileCloudApiPanelNotice(
-                                  t.cloudApi.panelComingSoonNotice,
-                                );
+                                setMobileCloudApiPanelNotice(null);
+                                setMobileCloudApiSubView('storage');
                               }}
                               className="w-full px-3 py-2.5 rounded-xl text-left text-xs font-medium text-slate-800 active:bg-slate-50 cursor-pointer whitespace-nowrap"
                             >
-                              {t.cloudApi.menuViewPanel}
+                              {t.cloudApi.menuStorage}
                             </button>
                           </li>
                           <li>
@@ -2815,6 +2821,21 @@ export function MobileAccountMenu({
                               className="w-full px-3 py-2.5 rounded-xl text-left text-xs font-medium text-slate-800 active:bg-slate-50 cursor-pointer whitespace-nowrap"
                             >
                               {t.cloudApi.menuViewImages}
+                            </button>
+                          </li>
+                          <li>
+                            <button
+                              type="button"
+                              role="menuitem"
+                              onClick={() => {
+                                setMobileCloudApiMenuOpen(false);
+                                setMobileCloudApiPanelNotice(
+                                  t.cloudApi.panelComingSoonNotice,
+                                );
+                              }}
+                              className="w-full px-3 py-2.5 rounded-xl text-left text-xs font-medium text-slate-800 active:bg-slate-50 cursor-pointer whitespace-nowrap"
+                            >
+                              {t.cloudApi.menuViewPanel}
                             </button>
                           </li>
                           {nextCloudApiUpgradePlanId && onOpenPlanDetail && (
@@ -2841,7 +2862,13 @@ export function MobileAccountMenu({
               )}
             </header>
 
-            {mobileCloudApiSubView === 'images' ? (
+            {mobileCloudApiSubView === 'storage' ? (
+              <CloudApiStorageView
+                userId={user.id}
+                planTier={planTier}
+                variant="mobile"
+              />
+            ) : mobileCloudApiSubView === 'images' ? (
               <CloudApiImagesView userId={user.id} variant="mobile" />
             ) : (
               <CloudApiKeyView

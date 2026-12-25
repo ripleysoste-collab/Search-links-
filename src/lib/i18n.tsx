@@ -336,10 +336,23 @@ export interface TranslationDictionary {
     infoSecondary: string;
     infoAcknowledge: string;
     menuAria: string;
+    menuStorage: string;
     menuViewPanel: string;
     menuViewImages: string;
     menuUpgrade: string;
     panelComingSoonNotice: string;
+    storageTitle: string;
+    storagePlanLimitLabel: string;
+    storagePlanCompressionsLabel: string;
+    storageCompressionsUsedLabel: string;
+    storageUsedTotalLabel: string;
+    storageLoadError: string;
+    storagePlanDetailsLine: (
+      planName: string,
+      maxFileLabel: string,
+      perMinuteLimit: number,
+      imagesCount: number,
+    ) => string;
     imagesTitle: string;
     imagesEmpty: string;
     imagesLoadError: string;
@@ -1530,11 +1543,25 @@ const ES_DICTIONARY: TranslationDictionary = {
       'Puedes pedir que te devuelva la imagen WebP comprimida directamente o que la suba a la nube (R2) y te devuelva su URL pública. Si una imagen pesa más de 4 MB, se procesa mediante un espacio temporal que se borra al instante.',
     infoAcknowledge: 'Entendido',
     menuAria: 'Opciones de Cloud API',
+    menuStorage: 'Almacenamiento',
     menuViewPanel: 'Ver panel',
     menuViewImages: 'Ver imágenes',
     menuUpgrade: 'Actualizar',
     panelComingSoonNotice:
-      'El panel de almacenamiento se habilitará en el siguiente paso.',
+      'Aquí pronto podrás definir tus propios límites dentro de tu plan.',
+    storageTitle: 'Almacenamiento',
+    storagePlanLimitLabel: 'Almacenamiento del plan',
+    storagePlanCompressionsLabel: 'Compresiones del plan',
+    storageCompressionsUsedLabel: 'Compresiones consumidas',
+    storageUsedTotalLabel: 'Almacenamiento consumido',
+    storageLoadError: 'No se pudo cargar tu almacenamiento de Cloud API.',
+    storagePlanDetailsLine: (
+      planName,
+      maxFileLabel,
+      perMinuteLimit,
+      imagesCount,
+    ) =>
+      `Plan ${planName} · Máx. ${maxFileLabel} por imagen · ${perMinuteLimit.toLocaleString()}/min · ${imagesCount.toLocaleString()} ${imagesCount === 1 ? 'imagen' : 'imágenes'}`,
     imagesTitle: 'Imágenes',
     imagesEmpty: 'Aún no tienes imágenes guardadas en Cloud API.',
     imagesLoadError: 'No se pudieron cargar tus imágenes de Cloud API.',
@@ -3085,11 +3112,25 @@ const EN_DICTIONARY: TranslationDictionary = {
       'You can request the compressed WebP image directly or store it in the cloud (R2) and receive its public URL. Images larger than 4 MB are processed through temporary storage that is deleted immediately.',
     infoAcknowledge: 'Got it',
     menuAria: 'Cloud API options',
+    menuStorage: 'Storage',
     menuViewPanel: 'View panel',
     menuViewImages: 'View images',
     menuUpgrade: 'Upgrade',
     panelComingSoonNotice:
-      'The storage panel will be enabled in the next step.',
+      'Here you will soon be able to set custom limits within your plan.',
+    storageTitle: 'Storage',
+    storagePlanLimitLabel: 'Plan storage',
+    storagePlanCompressionsLabel: 'Plan compressions',
+    storageCompressionsUsedLabel: 'Compressions used',
+    storageUsedTotalLabel: 'Storage used',
+    storageLoadError: 'Could not load your Cloud API storage.',
+    storagePlanDetailsLine: (
+      planName,
+      maxFileLabel,
+      perMinuteLimit,
+      imagesCount,
+    ) =>
+      `${planName} plan · Max ${maxFileLabel} per image · ${perMinuteLimit.toLocaleString()}/min · ${imagesCount.toLocaleString()} ${imagesCount === 1 ? 'image' : 'images'}`,
     imagesTitle: 'Images',
     imagesEmpty: 'You do not have any saved Cloud API images yet.',
     imagesLoadError: 'Could not load your Cloud API images.',
@@ -4640,11 +4681,25 @@ const PT_DICTIONARY: TranslationDictionary = {
       'Você pode solicitar a imagem WebP comprimida diretamente ou salvá-la na nuvem (R2) e receber sua URL pública. Imagens maiores que 4 MB são processadas em armazenamento temporário excluído na hora.',
     infoAcknowledge: 'Entendi',
     menuAria: 'Opções da Cloud API',
+    menuStorage: 'Armazenamento',
     menuViewPanel: 'Ver painel',
     menuViewImages: 'Ver imagens',
     menuUpgrade: 'Atualizar',
     panelComingSoonNotice:
-      'O painel de armazenamento será ativado no próximo passo.',
+      'Aqui em breve você poderá definir seus próprios limites dentro do seu plano.',
+    storageTitle: 'Armazenamento',
+    storagePlanLimitLabel: 'Armazenamento do plano',
+    storagePlanCompressionsLabel: 'Compressões do plano',
+    storageCompressionsUsedLabel: 'Compressões usadas',
+    storageUsedTotalLabel: 'Armazenamento usado',
+    storageLoadError: 'Não foi possível carregar seu armazenamento da Cloud API.',
+    storagePlanDetailsLine: (
+      planName,
+      maxFileLabel,
+      perMinuteLimit,
+      imagesCount,
+    ) =>
+      `Plano ${planName} · Máx. ${maxFileLabel} por imagem · ${perMinuteLimit.toLocaleString()}/min · ${imagesCount.toLocaleString()} ${imagesCount === 1 ? 'imagem' : 'imagens'}`,
     imagesTitle: 'Imagens',
     imagesEmpty: 'Você ainda não tem imagens salvas na Cloud API.',
     imagesLoadError: 'Não foi possível carregar suas imagens da Cloud API.',

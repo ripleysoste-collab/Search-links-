@@ -35,6 +35,20 @@ export interface CloudApiImageRecord {
   createdAt: string;
 }
 
+export interface CloudApiUsageRecord {
+  planTier: string;
+  displayName: string;
+  cloudApiEnabled: boolean;
+  storageUsedBytes: number;
+  storageLimitBytes: number;
+  maxFileBytes: number;
+  compressionsMonth: number;
+  compressionsTotal: number;
+  monthlyCompressionsLimit: number;
+  perMinuteLimit: number;
+  imagesCount: number;
+}
+
 export function isValidCloudApiUuid(value: string): boolean {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
     String(value || '').trim(),
@@ -770,6 +784,65 @@ export async function deletePersistentCloudApiImage(input: {
     freedBytes: Number(payload.freed_bytes) || 0,
     storageUsedBytes: Number(payload.storage_used_bytes) || 0,
     storageLimitBytes: Number(payload.storage_limit_bytes) || 0,
+  };
+}
+
+export async function getPersistentCloudApiUsage(input: {
+  userId: string;
+  bearerToken: string;
+}): Promise<
+  | { ok: true; usage: CloudApiUsageRecord | null }
+  | { ok: false; status: number; error: string }
+> {
+  const userClient = createUserSupabaseClient(input.bearerToken);
+  if (!userClient) {
+    return {
+      ok: true,
+      usage: null,
+    };
+  }
+
+  const { data, error } = await userClient.rpc('get_my_cloud_api_usage');
+  if (error || !data || typeof data !== 'object') {
+    return {
+      ok: false,
+      status: 500,
+      error:
+        error?.message ||
+        'No se pudo consultar el almacenamiento de Cloud API.',
+    };
+  }
+
+  const payload = data as Record<string, unknown>;
+  if (payload.ok !== true) {
+    return {
+      ok: false,
+      status: Number(payload.status) || 403,
+      error:
+        typeof payload.error === 'string'
+          ? payload.error
+          : 'No se pudo consultar tu plan de Cloud API.',
+    };
+  }
+
+  return {
+    ok: true,
+    usage: {
+      planTier: String(payload.plan_tier || 'free'),
+      displayName: String(payload.display_name || 'Gratuito'),
+      cloudApiEnabled: Boolean(payload.cloud_api_enabled),
+      storageUsedBytes: Math.max(0, Number(payload.storage_used_bytes) || 0),
+      storageLimitBytes: Math.max(0, Number(payload.storage_limit_bytes) || 0),
+      maxFileBytes: Math.max(0, Number(payload.max_file_bytes) || 0),
+      compressionsMonth: Math.max(0, Number(payload.compressions_month) || 0),
+      compressionsTotal: Math.max(0, Number(payload.compressions_total) || 0),
+      monthlyCompressionsLimit: Math.max(
+        0,
+        Number(payload.monthly_compressions_limit) || 0,
+      ),
+      perMinuteLimit: Math.max(0, Number(payload.per_minute_limit) || 0),
+      imagesCount: Math.max(0, Number(payload.images_count) || 0),
+    },
   };
 }
 
