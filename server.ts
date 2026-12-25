@@ -3803,7 +3803,7 @@ async function startServer() {
       }
     });
 
-    app.use(['/server-files', '/lambda'], (_req, res) => {
+    app.use(['/server-files', '/lambda', '/vercel-compress'], (_req, res) => {
       return res.status(404).end();
     });
 
