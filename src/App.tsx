@@ -1556,6 +1556,39 @@ export default function App() {
     }
   }, [recoveryProbeStatus, isAuthResolved, authUser, isPlanTierResolved, isPanelAdmin]);
 
+  // TEMPORARY ADMIN FULLSCREEN TAP FOR VIDEO RECORDING — remove when user confirms
+  useEffect(() => {
+    if (!authUser || !isPlanTierResolved || !isPanelAdmin) return;
+    if (typeof document === 'undefined' || !document.fullscreenEnabled) return;
+
+    const handleAdminTapFullscreen = () => {
+      if (document.fullscreenElement) return;
+      const root = document.documentElement;
+      if (!root || typeof root.requestFullscreen !== 'function') return;
+      try {
+        const maybePromise = root.requestFullscreen({
+          navigationUI: 'hide',
+        } as FullscreenOptions);
+        if (maybePromise && typeof maybePromise.catch === 'function') {
+          maybePromise.catch(() => {
+            root.requestFullscreen().catch(() => undefined);
+          });
+        }
+      } catch {
+        try {
+          root.requestFullscreen().catch(() => undefined);
+        } catch {
+          // Ignore fullscreen rejection silently
+        }
+      }
+    };
+
+    document.addEventListener('click', handleAdminTapFullscreen, true);
+    return () => {
+      document.removeEventListener('click', handleAdminTapFullscreen, true);
+    };
+  }, [authUser, isPlanTierResolved, isPanelAdmin]);
+
   useEffect(() => {
     orgServicesRef.current = orgServices;
   }, [orgServices]);

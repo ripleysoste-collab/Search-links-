@@ -32,6 +32,9 @@ export interface NormalizedMediaProcessInput {
   quality: number;
   sourceKey: string;
   imageBase64: string;
+  inputByteLength: number;
+  replaceImageId: string;
+  replaceR2Key: string;
 }
 
 export interface MediaCompressSuccessResult {
@@ -325,6 +328,9 @@ export function normalizeMediaProcessPayload(input: {
         quality: clamped.quality,
         sourceKey: '',
         imageBase64: input.rawImageBuffer.toString('base64'),
+        inputByteLength: input.rawImageBuffer.byteLength,
+        replaceImageId: String(input.queryOptions?.replaceImageId || '').trim(),
+        replaceR2Key: String(input.queryOptions?.replaceR2Key || '').trim(),
       },
     };
   }
@@ -332,6 +338,10 @@ export function normalizeMediaProcessPayload(input: {
   const body = input.body || {};
   const sourceKey =
     typeof body.sourceKey === 'string' ? body.sourceKey.trim() : '';
+  const replaceImageId =
+    typeof body.replaceImageId === 'string' ? body.replaceImageId.trim() : '';
+  const replaceR2Key =
+    typeof body.replaceR2Key === 'string' ? body.replaceR2Key.trim() : '';
 
   if (sourceKey) {
     if (!isOwnedTempSourceKey(sourceKey, input.ownerId)) {
@@ -350,6 +360,9 @@ export function normalizeMediaProcessPayload(input: {
         quality: clamped.quality,
         sourceKey,
         imageBase64: '',
+        inputByteLength: 0,
+        replaceImageId,
+        replaceR2Key,
       },
     };
   }
@@ -378,6 +391,9 @@ export function normalizeMediaProcessPayload(input: {
       quality: clamped.quality,
       sourceKey: '',
       imageBase64: decoded.compactBase64,
+      inputByteLength: decoded.byteLength,
+      replaceImageId,
+      replaceR2Key,
     },
   };
 }

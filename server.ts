@@ -118,6 +118,7 @@ import {
   searchPublicImageBank,
 } from './lib/imageBank.ts';
 import {
+  deleteImageFromR2,
   deleteImagesFromR2,
   ensureR2BucketCorsForOrigin,
   getR2PublicBaseUrl,
@@ -184,8 +185,11 @@ import {
   verifyPanelRecoveryAccess,
 } from './lib/panelGate.ts';
 import {
-  getOrCreateCloudApiKey,
-  rotateCloudApiKey,
+  authorizeCloudApiMediaQuota,
+  deleteCloudApiStoredImage,
+  getOrCreatePersistentCloudApiKey,
+  recordCloudApiMediaCompression,
+  rotatePersistentCloudApiKey,
 } from './lib/cloudApiKeyStore.ts';
 import {
   checkCompressWorkerHealth,
@@ -2616,10 +2620,17 @@ async function startServer() {
     if (!auth.ok) {
       return res.status(auth.status).json(auth);
     }
-    const keyInfo = getOrCreateCloudApiKey(auth.userId, auth.email);
+    const persisted = await getOrCreatePersistentCloudApiKey({
+      userId: auth.userId,
+      email: auth.email,
+      bearerToken: auth.bearerToken,
+    });
+    if (!persisted.ok) {
+      return res.status(persisted.status).json(persisted);
+    }
     return res.status(200).json({
       ok: true,
-      ...keyInfo,
+      ...persisted.summary,
       workerConfigured: Boolean(readCompressWorkerConfig()),
       r2Configured: isR2Configured(),
     });
@@ -2633,10 +2644,17 @@ async function startServer() {
     if (!auth.ok) {
       return res.status(auth.status).json(auth);
     }
-    const keyInfo = rotateCloudApiKey(auth.userId, auth.email);
+    const persisted = await rotatePersistentCloudApiKey({
+      userId: auth.userId,
+      email: auth.email,
+      bearerToken: auth.bearerToken,
+    });
+    if (!persisted.ok) {
+      return res.status(persisted.status).json(persisted);
+    }
     return res.status(200).json({
       ok: true,
-      ...keyInfo,
+      ...persisted.summary,
       workerConfigured: Boolean(readCompressWorkerConfig()),
       r2Configured: isR2Configured(),
     });
@@ -3055,7 +3073,12 @@ async function startServer() {
     express.json({ type: 'application/json', limit: '6mb' }),
     express.raw({ type: 'image/*', limit: MAX_DIRECT_IMAGE_BYTES }),
     async (req, res) => {
-      const auth = res.locals.adminMediaAuth as { ok: true; userId: string; email: string };
+      const auth = res.locals.adminMediaAuth as {
+        ok: true;
+        userId: string;
+        email: string;
+        cloudApiKey?: string;
+      };
 
       const rawImageBuffer = Buffer.isBuffer(req.body) ? req.body : null;
       const body =
@@ -3076,11 +3099,44 @@ async function startServer() {
           quality: req.query?.quality ?? req.headers['x-botvex-quality'],
           responseFormat:
             req.query?.responseFormat ?? req.headers['x-botvex-response-format'],
+          replaceImageId:
+            req.query?.replaceImageId ?? req.headers['x-botvex-replace-image-id'],
+          replaceR2Key:
+            req.query?.replaceR2Key ?? req.headers['x-botvex-replace-r2-key'],
         },
         acceptHeader: String(req.headers.accept || ''),
       });
       if (!normalized.ok) {
         return res.status(normalized.status).json(normalized);
+      }
+
+      let measuredInputBytes = normalized.value.inputByteLength;
+      if (normalized.value.sourceKey) {
+        const tempMeta = await verifyImageObjectExistsInR2(
+          normalized.value.sourceKey,
+        );
+        if (!tempMeta.exists) {
+          return res.status(404).json({
+            ok: false,
+            error: 'La imagen temporal no existe en R2.',
+          });
+        }
+        measuredInputBytes = tempMeta.sizeBytes;
+      }
+
+      const quotaDecision = await authorizeCloudApiMediaQuota({
+        rawKey: auth.cloudApiKey,
+        userId: auth.userId,
+        mode: normalized.value.mode,
+        inputBytes: measuredInputBytes,
+        replaceImageId: normalized.value.replaceImageId || undefined,
+        replaceR2Key: normalized.value.replaceR2Key || undefined,
+      });
+      if (!quotaDecision.ok) {
+        if (quotaDecision.retryAfterSeconds) {
+          res.setHeader('Retry-After', String(quotaDecision.retryAfterSeconds));
+        }
+        return res.status(quotaDecision.status).json(quotaDecision);
       }
 
       const result = await processMediaViaWorker({
@@ -3089,6 +3145,34 @@ async function startServer() {
       });
       if (!result.ok) {
         return res.status(result.status).json(result);
+      }
+
+      const recorded = await recordCloudApiMediaCompression({
+        userId: auth.userId,
+        mode: result.mode,
+        r2Key: result.mode === 'r2' ? result.key : undefined,
+        publicUrl: result.mode === 'r2' ? result.url : undefined,
+        width: result.width,
+        height: result.height,
+        bytesBefore: result.bytesBefore,
+        bytesAfter: result.bytesAfter,
+        savingsPercent: result.savingsPercent,
+        replaceImageId: quotaDecision.replaceTargetId || undefined,
+      });
+
+      if (!recorded.ok) {
+        if (result.mode === 'r2' && result.key) {
+          void deleteImageFromR2(result.key).catch(() => false);
+        }
+        return res.status(recorded.status || 413).json({
+          ok: false,
+          code: recorded.code,
+          error: recorded.error || 'Almacenamiento insuficiente en tu plan.',
+        });
+      }
+
+      if (recorded.replacedR2Key && recorded.replacedR2Key !== result.key) {
+        void deleteImageFromR2(recorded.replacedR2Key).catch(() => false);
       }
 
       if (
@@ -3108,7 +3192,63 @@ async function startServer() {
         return res.send(webpBuffer);
       }
 
-      return res.status(200).json(result);
+      return res.status(200).json({
+        ...result,
+        ...(recorded.imageId ? { imageId: recorded.imageId } : {}),
+        ...(recorded.replacedR2Key ? { replacedR2Key: recorded.replacedR2Key } : {}),
+        ...(typeof recorded.storageUsedBytes === 'number'
+          ? {
+              storageUsedBytes: recorded.storageUsedBytes,
+              storageLimitBytes: recorded.storageLimitBytes,
+            }
+          : {}),
+        ...(typeof recorded.compressionsMonth === 'number'
+          ? {
+              compressionsMonth: recorded.compressionsMonth,
+              monthlyCompressionsLimit: recorded.monthlyCompressionsLimit,
+            }
+          : {}),
+      });
+    },
+  );
+
+  app.delete(
+    '/api/v1/media/image',
+    async (req, res, next) => {
+      res.setHeader('Cache-Control', 'no-store');
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+      const auth = await authorizeAdminMediaApi({ headers: req.headers });
+      if (!auth.ok) {
+        return res.status(auth.status).json(auth);
+      }
+      res.locals.adminMediaAuth = auth;
+      return next();
+    },
+    express.json({ type: 'application/json', limit: '16kb' }),
+    async (req, res) => {
+      const auth = res.locals.adminMediaAuth as { ok: true; userId: string; email: string };
+      const body =
+        req.body && typeof req.body === 'object' && !Array.isArray(req.body)
+          ? (req.body as Record<string, unknown>)
+          : {};
+      const imageId = String(
+        body.imageId ?? req.query?.imageId ?? '',
+      ).trim();
+      const r2Key = String(body.r2Key ?? req.query?.r2Key ?? '').trim();
+
+      const deleted = await deleteCloudApiStoredImage({
+        userId: auth.userId,
+        imageId: imageId || undefined,
+        r2Key: r2Key || undefined,
+      });
+      if (!deleted.ok) {
+        return res.status(deleted.status).json(deleted);
+      }
+      if (deleted.deletedR2Key) {
+        await deleteImageFromR2(deleted.deletedR2Key).catch(() => false);
+      }
+      return res.status(200).json(deleted);
     },
   );
 

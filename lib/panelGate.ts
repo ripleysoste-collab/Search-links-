@@ -43,8 +43,9 @@ import {
   type FileBranchItem,
 } from './fileBranch.ts';
 import {
+  extractBearerToken,
   extractCloudApiKeyFromHeaders,
-  verifyCloudApiKey,
+  verifyPersistentCloudApiKey,
 } from './cloudApiKeyStore.ts';
 import fs from 'node:fs';
 import { getSupabaseAdminClient } from './supabaseServer.ts';
@@ -2076,11 +2077,12 @@ export async function resolvePanelFileBranchDownload(input: {
 export async function authorizeAdminCloudApiAccount(input: {
   headers: IncomingHttpHeaders;
 }): Promise<
-  | { ok: true; userId: string; email: string }
+  | { ok: true; userId: string; email: string; bearerToken: string }
   | { ok: false; status: number; error: string }
 > {
   const authUser = await verifySupabaseBearerUser(input.headers);
-  if (!authUser) {
+  const bearerToken = extractBearerToken(input.headers);
+  if (!authUser || !bearerToken) {
     return { ok: false, status: 401, error: 'Inicia sesión para continuar.' };
   }
   if (!isPanelAdminEmail(authUser.email)) {
@@ -2090,18 +2092,19 @@ export async function authorizeAdminCloudApiAccount(input: {
     ok: true,
     userId: authUser.userId,
     email: authUser.email,
+    bearerToken,
   };
 }
 
 export async function authorizeAdminMediaApi(input: {
   headers: IncomingHttpHeaders;
 }): Promise<
-  | { ok: true; userId: string; email: string }
+  | { ok: true; userId: string; email: string; cloudApiKey?: string }
   | { ok: false; status: number; code?: string; error: string }
 > {
   const cloudApiKey = extractCloudApiKeyFromHeaders(input.headers);
   if (cloudApiKey) {
-    const matched = verifyCloudApiKey(cloudApiKey);
+    const matched = await verifyPersistentCloudApiKey(cloudApiKey);
     if (!matched || !isPanelAdminEmail(matched.email)) {
       return { ok: false, status: 401, error: 'Clave de Cloud API inválida.' };
     }
@@ -2109,6 +2112,7 @@ export async function authorizeAdminMediaApi(input: {
       ok: true,
       userId: matched.userId,
       email: matched.email,
+      cloudApiKey,
     };
   }
 

@@ -1,5 +1,10 @@
 import crypto from 'node:crypto';
 import type { IncomingHttpHeaders } from 'node:http';
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import {
+  getSupabaseAdminClient,
+  getSupabaseServerConfig,
+} from './supabaseServer.ts';
 
 export const CLOUD_API_KEY_PREFIX = 'sl_cloud_';
 
@@ -18,9 +23,64 @@ export interface CloudApiKeySummary {
   rotatedAt: string;
 }
 
-// Step 1 pre-SQL store: keeps admin Cloud API keys purely in memory until
-// final plan limits and the persistent SQL migration are approved in Step 2.
+export interface CloudApiPlanLimitsSpec {
+  planTier: string;
+  displayName: string;
+  cloudApiEnabled: boolean;
+  storageLimitBytes: number;
+  maxFileBytes: number;
+  monthlyCompressionsLimit: number;
+  perMinuteLimit: number;
+}
+
+export interface CloudApiAuthDecision {
+  ok: true;
+  userId: string;
+  planTier?: string;
+  storageUsedBytes?: number;
+  storageLimitBytes?: number;
+  maxFileBytes?: number;
+  compressionsMonth?: number;
+  monthlyCompressionsLimit?: number;
+  replaceTargetId?: string | null;
+  replaceOldR2Key?: string | null;
+}
+
+export interface CloudApiAuthDenied {
+  ok: false;
+  status: number;
+  code?: string;
+  retryAfterSeconds?: number;
+  error: string;
+}
+
+// Fallback mirror for local dev/unit tests when Supabase is not attached in env.
 const keysByUserId = new Map<string, CloudApiKeyEntry>();
+
+function createUserSupabaseClient(bearerToken: string): SupabaseClient | null {
+  const { url, key } = getSupabaseServerConfig();
+  if (!url || !key || !bearerToken) return null;
+  return createClient(url, key, {
+    auth: {
+      persistSession: false,
+      autoRefreshToken: false,
+    },
+    global: {
+      headers: {
+        Authorization: `Bearer ${bearerToken}`,
+      },
+    },
+  });
+}
+
+export function extractBearerToken(headers: IncomingHttpHeaders): string {
+  const rawAuth = headers.authorization;
+  const authHeader = Array.isArray(rawAuth) ? rawAuth[0] : rawAuth;
+  if (!authHeader || !authHeader.toLowerCase().startsWith('bearer ')) {
+    return '';
+  }
+  return authHeader.slice(7).trim();
+}
 
 export function generateCloudApiKey(): string {
   return `${CLOUD_API_KEY_PREFIX}${crypto.randomBytes(24).toString('hex')}`;
@@ -34,6 +94,29 @@ export function buildCloudApiKeyPrefix(rawKey: string): string {
   const clean = rawKey.trim();
   if (clean.length <= 18) return clean;
   return `${clean.slice(0, 15)}…${clean.slice(-4)}`;
+}
+
+function setMemoryEntry(
+  userId: string,
+  email: string,
+  apiKey: string,
+  keyPrefix: string,
+  rotatedAt: string,
+): CloudApiKeySummary {
+  const entry: CloudApiKeyEntry = {
+    userId,
+    email,
+    apiKey,
+    keyHash: hashCloudApiKey(apiKey),
+    keyPrefix,
+    rotatedAt,
+  };
+  keysByUserId.set(userId, entry);
+  return {
+    apiKey: entry.apiKey,
+    keyPrefix: entry.keyPrefix,
+    rotatedAt: entry.rotatedAt,
+  };
 }
 
 export function getOrCreateCloudApiKey(
@@ -61,19 +144,157 @@ export function rotateCloudApiKey(
   now: Date = new Date(),
 ): CloudApiKeySummary {
   const apiKey = generateCloudApiKey();
-  const entry: CloudApiKeyEntry = {
+  return setMemoryEntry(
     userId,
     email,
     apiKey,
-    keyHash: hashCloudApiKey(apiKey),
-    keyPrefix: buildCloudApiKeyPrefix(apiKey),
-    rotatedAt: now.toISOString(),
-  };
-  keysByUserId.set(userId, entry);
+    buildCloudApiKeyPrefix(apiKey),
+    now.toISOString(),
+  );
+}
+
+export async function getOrCreatePersistentCloudApiKey(input: {
+  userId: string;
+  email: string;
+  bearerToken: string;
+}): Promise<
+  | { ok: true; summary: CloudApiKeySummary }
+  | { ok: false; status: number; error: string }
+> {
+  const userClient = createUserSupabaseClient(input.bearerToken);
+  if (!userClient) {
+    return {
+      ok: true,
+      summary: getOrCreateCloudApiKey(input.userId, input.email),
+    };
+  }
+
+  const { data: existing, error: selectErr } = await userClient
+    .from('cloud_api_claves')
+    .select('api_key, key_prefix, rotated_at')
+    .eq('user_id', input.userId)
+    .maybeSingle();
+
+  if (selectErr) {
+    return {
+      ok: false,
+      status: 500,
+      error: selectErr.message || 'No se pudo consultar tu clave de Cloud API.',
+    };
+  }
+
+  if (existing && typeof existing.api_key === 'string' && existing.api_key.trim()) {
+    const apiKey = existing.api_key.trim();
+    const keyPrefix =
+      typeof existing.key_prefix === 'string' && existing.key_prefix.trim()
+        ? existing.key_prefix.trim()
+        : buildCloudApiKeyPrefix(apiKey);
+    const rotatedAt =
+      typeof existing.rotated_at === 'string' && existing.rotated_at.trim()
+        ? existing.rotated_at.trim()
+        : new Date().toISOString();
+    return {
+      ok: true,
+      summary: setMemoryEntry(input.userId, input.email, apiKey, keyPrefix, rotatedAt),
+    };
+  }
+
+  const freshKey = generateCloudApiKey();
+  const keyHash = hashCloudApiKey(freshKey);
+  const keyPrefix = buildCloudApiKeyPrefix(freshKey);
+  const nowIso = new Date().toISOString();
+
+  const { data: inserted, error: insertErr } = await userClient
+    .from('cloud_api_claves')
+    .upsert(
+      {
+        user_id: input.userId,
+        key_hash: keyHash,
+        key_prefix: keyPrefix,
+        api_key: freshKey,
+        is_active: true,
+        rotated_at: nowIso,
+      },
+      { onConflict: 'user_id' },
+    )
+    .select('api_key, key_prefix, rotated_at')
+    .single();
+
+  if (insertErr || !inserted) {
+    return {
+      ok: false,
+      status: insertErr?.message?.toLowerCase().includes('plan de pago') ? 403 : 500,
+      error: insertErr?.message || 'No se pudo generar tu clave de Cloud API.',
+    };
+  }
+
   return {
-    apiKey: entry.apiKey,
-    keyPrefix: entry.keyPrefix,
-    rotatedAt: entry.rotatedAt,
+    ok: true,
+    summary: setMemoryEntry(
+      input.userId,
+      input.email,
+      String(inserted.api_key || freshKey),
+      String(inserted.key_prefix || keyPrefix),
+      String(inserted.rotated_at || nowIso),
+    ),
+  };
+}
+
+export async function rotatePersistentCloudApiKey(input: {
+  userId: string;
+  email: string;
+  bearerToken: string;
+}): Promise<
+  | { ok: true; summary: CloudApiKeySummary }
+  | { ok: false; status: number; error: string }
+> {
+  const userClient = createUserSupabaseClient(input.bearerToken);
+  if (!userClient) {
+    return {
+      ok: true,
+      summary: rotateCloudApiKey(input.userId, input.email),
+    };
+  }
+
+  const freshKey = generateCloudApiKey();
+  const keyHash = hashCloudApiKey(freshKey);
+  const keyPrefix = buildCloudApiKeyPrefix(freshKey);
+  const nowIso = new Date().toISOString();
+
+  const { data: updated, error: upsertErr } = await userClient
+    .from('cloud_api_claves')
+    .upsert(
+      {
+        user_id: input.userId,
+        key_hash: keyHash,
+        key_prefix: keyPrefix,
+        api_key: freshKey,
+        is_active: true,
+        recent_request_timestamps: [],
+        rotated_at: nowIso,
+      },
+      { onConflict: 'user_id' },
+    )
+    .select('api_key, key_prefix, rotated_at')
+    .single();
+
+  if (upsertErr || !updated) {
+    return {
+      ok: false,
+      status: upsertErr?.message?.toLowerCase().includes('plan de pago') ? 403 : 500,
+      error: upsertErr?.message || 'No se pudo rotar tu clave de Cloud API.',
+    };
+  }
+
+  return {
+    ok: true,
+    summary: setMemoryEntry(
+      input.userId,
+      input.email,
+      String(updated.api_key || freshKey),
+      String(updated.key_prefix || keyPrefix),
+      String(updated.rotated_at || nowIso),
+    ),
   };
 }
 
@@ -116,6 +337,273 @@ export function verifyCloudApiKey(
     }
   }
   return null;
+}
+
+export async function verifyPersistentCloudApiKey(
+  rawKey: string,
+): Promise<{ userId: string; email: string } | null> {
+  const clean = String(rawKey || '').trim();
+  if (!clean.startsWith(CLOUD_API_KEY_PREFIX)) return null;
+
+  const admin = getSupabaseAdminClient();
+  if (!admin) {
+    return verifyCloudApiKey(clean);
+  }
+
+  const keyHash = hashCloudApiKey(clean);
+  const { data, error } = await admin
+    .from('cloud_api_claves')
+    .select('user_id, is_active')
+    .eq('key_hash', keyHash)
+    .eq('is_active', true)
+    .maybeSingle();
+
+  if (error || !data?.user_id) {
+    return null;
+  }
+
+  const userRes = await admin.auth.admin.getUserById(String(data.user_id));
+  const email = userRes.data?.user?.email?.trim().toLowerCase() || '';
+  if (!email) {
+    return null;
+  }
+  return { userId: String(data.user_id), email };
+}
+
+export async function authorizeCloudApiMediaQuota(input: {
+  rawKey?: string;
+  userId: string;
+  mode: 'binary' | 'r2';
+  inputBytes: number;
+  replaceImageId?: string;
+  replaceR2Key?: string;
+}): Promise<CloudApiAuthDecision | CloudApiAuthDenied> {
+  const admin = getSupabaseAdminClient();
+  if (!admin) {
+    return { ok: true, userId: input.userId };
+  }
+
+  let keyHash = input.rawKey ? hashCloudApiKey(input.rawKey) : '';
+  if (!keyHash) {
+    const { data: keyRow } = await admin
+      .from('cloud_api_claves')
+      .select('key_hash')
+      .eq('user_id', input.userId)
+      .eq('is_active', true)
+      .maybeSingle();
+    if (!keyRow?.key_hash) {
+      return { ok: true, userId: input.userId };
+    }
+    keyHash = String(keyRow.key_hash);
+  }
+
+  const isUuid =
+    Boolean(input.replaceImageId) &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+      String(input.replaceImageId),
+    );
+  if (input.replaceImageId && !isUuid) {
+    return { ok: false, status: 400, error: 'replaceImageId inválido.' };
+  }
+
+  const { data, error } = await admin.rpc('authorize_cloud_api_request_by_key_hash', {
+    p_key_hash: keyHash,
+    p_mode: input.mode,
+    p_input_bytes: Math.max(0, Math.trunc(input.inputBytes || 0)),
+    p_replace_image_id: isUuid ? input.replaceImageId : null,
+    p_replace_r2_key: input.replaceR2Key || null,
+  });
+
+  if (error || !data || typeof data !== 'object') {
+    return {
+      ok: false,
+      status: 500,
+      error: 'No se pudo validar tu cuota de Cloud API en la base de datos.',
+    };
+  }
+
+  const payload = data as Record<string, unknown>;
+  if (payload.ok !== true) {
+    return {
+      ok: false,
+      status: Number(payload.status) || 403,
+      ...(typeof payload.code === 'string' ? { code: payload.code } : {}),
+      ...(typeof payload.retry_after_seconds === 'number'
+        ? { retryAfterSeconds: payload.retry_after_seconds }
+        : {}),
+      error:
+        typeof payload.error === 'string'
+          ? payload.error
+          : 'Límite de Cloud API alcanzado.',
+    };
+  }
+
+  return {
+    ok: true,
+    userId: String(payload.user_id || input.userId),
+    planTier: typeof payload.plan_tier === 'string' ? payload.plan_tier : undefined,
+    storageUsedBytes: Number(payload.storage_used_bytes) || 0,
+    storageLimitBytes: Number(payload.storage_limit_bytes) || 0,
+    maxFileBytes: Number(payload.max_file_bytes) || 0,
+    compressionsMonth: Number(payload.compressions_month) || 0,
+    monthlyCompressionsLimit: Number(payload.monthly_compressions_limit) || 0,
+    replaceTargetId:
+      typeof payload.replace_target_id === 'string'
+        ? payload.replace_target_id
+        : null,
+    replaceOldR2Key:
+      typeof payload.replace_old_r2_key === 'string'
+        ? payload.replace_old_r2_key
+        : null,
+  };
+}
+
+export async function recordCloudApiMediaCompression(input: {
+  userId: string;
+  mode: 'binary' | 'r2';
+  r2Key?: string;
+  publicUrl?: string;
+  width: number;
+  height: number;
+  bytesBefore: number;
+  bytesAfter: number;
+  savingsPercent: number;
+  replaceImageId?: string | null;
+}): Promise<{
+  ok: boolean;
+  status?: number;
+  code?: string;
+  error?: string;
+  imageId?: string | null;
+  replacedR2Key?: string | null;
+  storageUsedBytes?: number;
+  storageLimitBytes?: number;
+  compressionsMonth?: number;
+  monthlyCompressionsLimit?: number;
+}> {
+  const admin = getSupabaseAdminClient();
+  if (!admin) {
+    return { ok: true };
+  }
+
+  const { data, error } = await admin.rpc('record_cloud_api_compression_result', {
+    p_user_id: input.userId,
+    p_mode: input.mode,
+    p_r2_key: input.r2Key || null,
+    p_public_url: input.publicUrl || null,
+    p_width: Math.max(0, Math.trunc(input.width || 0)),
+    p_height: Math.max(0, Math.trunc(input.height || 0)),
+    p_bytes_before: Math.max(0, Math.trunc(input.bytesBefore || 0)),
+    p_bytes_after: Math.max(0, Math.trunc(input.bytesAfter || 0)),
+    p_savings_percent: Math.max(0, Math.min(100, Number(input.savingsPercent) || 0)),
+    p_replace_image_id: input.replaceImageId || null,
+  });
+
+  if (error || !data || typeof data !== 'object') {
+    return {
+      ok: false,
+      status: 500,
+      error: 'No se pudo registrar el uso de Cloud API en la base de datos.',
+    };
+  }
+
+  const payload = data as Record<string, unknown>;
+  if (payload.ok !== true) {
+    return {
+      ok: false,
+      status: Number(payload.status) || 413,
+      code: typeof payload.code === 'string' ? payload.code : undefined,
+      error:
+        typeof payload.error === 'string'
+          ? payload.error
+          : 'No se pudo guardar la imagen en tu cuota.',
+    };
+  }
+
+  return {
+    ok: true,
+    imageId: typeof payload.image_id === 'string' ? payload.image_id : null,
+    replacedR2Key:
+      typeof payload.replaced_r2_key === 'string'
+        ? payload.replaced_r2_key
+        : null,
+    storageUsedBytes: Number(payload.storage_used_bytes) || 0,
+    storageLimitBytes: Number(payload.storage_limit_bytes) || 0,
+    compressionsMonth: Number(payload.compressions_month) || 0,
+    monthlyCompressionsLimit: Number(payload.monthly_compressions_limit) || 0,
+  };
+}
+
+export async function deleteCloudApiStoredImage(input: {
+  userId: string;
+  imageId?: string;
+  r2Key?: string;
+}): Promise<{
+  ok: boolean;
+  status: number;
+  error?: string;
+  deletedId?: string;
+  deletedR2Key?: string;
+  freedBytes?: number;
+  storageUsedBytes?: number;
+  storageLimitBytes?: number;
+}> {
+  const admin = getSupabaseAdminClient();
+  if (!admin) {
+    return {
+      ok: false,
+      status: 503,
+      error: 'Base de datos no configurada para eliminación persistente.',
+    };
+  }
+
+  const isUuid =
+    Boolean(input.imageId) &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+      String(input.imageId),
+    );
+  if (input.imageId && !isUuid) {
+    return { ok: false, status: 400, error: 'imageId inválido.' };
+  }
+
+  const { data, error } = await admin.rpc('delete_cloud_api_image', {
+    p_user_id: input.userId,
+    p_image_id: isUuid ? input.imageId : null,
+    p_r2_key: input.r2Key ? input.r2Key.trim() : null,
+  });
+
+  if (error || !data || typeof data !== 'object') {
+    return {
+      ok: false,
+      status: 500,
+      error: 'No se pudo eliminar la imagen en la base de datos.',
+    };
+  }
+
+  const payload = data as Record<string, unknown>;
+  if (payload.ok !== true) {
+    return {
+      ok: false,
+      status: Number(payload.status) || 404,
+      error:
+        typeof payload.error === 'string'
+          ? payload.error
+          : 'Imagen no encontrada en tu cuenta.',
+    };
+  }
+
+  return {
+    ok: true,
+    status: 200,
+    deletedId: typeof payload.deleted_id === 'string' ? payload.deleted_id : undefined,
+    deletedR2Key:
+      typeof payload.deleted_r2_key === 'string'
+        ? payload.deleted_r2_key
+        : undefined,
+    freedBytes: Number(payload.freed_bytes) || 0,
+    storageUsedBytes: Number(payload.storage_used_bytes) || 0,
+    storageLimitBytes: Number(payload.storage_limit_bytes) || 0,
+  };
 }
 
 export function clearCloudApiKeyStoreForTests(): void {
