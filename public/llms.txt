@@ -1,32 +1,57 @@
 # BotVex API
 
-> BotVex API (by Search Link Core) converts any e-commerce store URL or product batch into fast, structured REST JSON and edge WebP visual catalog APIs built for AI agents, WhatsApp, Instagram, Telegram, Messenger, Discord, n8n, and Make.
+> BotVex API (by Search Link Core) es una API de catálogo visual e imágenes WebP para bots de WhatsApp e IA. Convierte cualquier URL de tienda (Shopify, WooCommerce, Tiendanube o sitios propios) o lote de fotos en endpoints REST JSON y comprime imágenes en tiempo real mediante Cloud API (POST /api/v1/media/process) para WhatsApp, Instagram, Telegram, Messenger, Discord, n8n, Make y ManyChat.
 
-BotVex API automates storefront discovery, runs a three-agent AI vision pipeline to normalize product titles, categories, and descriptions, re-compresses media into lightweight WebP assets, and delivers authenticated OpenAPI 3.1.0 endpoints with traffic controls and Agency Mode.
+BotVex API (by Search Link Core) automates storefront discovery, runs a three-agent AI vision pipeline to normalize product titles, categories, and descriptions, optimizes media into lightweight WebP assets on Cloudflare R2, and delivers authenticated OpenAPI 3.1.0 endpoints with rate limits, HMAC-SHA256 Quick Security, and Agency Mode.
+
+## Qué es y para qué sirve (ES)
+
+- **API de catálogo visual**: Pega una URL pública de tienda o sube fotos de productos para obtener una API REST JSON lista para conectar a bots de ventas en WhatsApp, Instagram, Telegram, n8n, Make y ManyChat.
+- **API de imagen de WhatsApp (Cloud API)**: Envía imágenes a `POST /api/v1/media/process` para comprimirlas a WebP ligero y recibir el archivo binario optimizado o una URL pública en CDN lista para enviar por WhatsApp. Disponible en todos los planes de pago (Plus, Plus+, Pro y Pro+).
+- **Estudio IA de imágenes**: Mejora fotos de productos y recompila en WebP sin romper URLs activas en producción.
+- **Modo Agencia y seguridad**: Aísla servicios por cliente con webhooks firmados, límites por minuto/hora/día, filtro de IP y protección automática HTTP 429 sin cobros sorpresa.
+
+## Official Plans & Quotas
+
+- **Free ($0/mo)**: 20 WebP catalog images, 3 active services, 1,000 API requests/mo, 5 BotVex AI queries/day. Cloud API is Premium (requires Plus or higher).
+- **Plus ($9/mo)**: 80 WebP images, 5 services, 8,000 API requests/mo, 12 AI image edits/mo, 20 BotVex AI queries/day, Cloud API 50 MB (400 compressions/mo · 15/min).
+- **Plus+ ($15/mo)**: 160 WebP images, 10 services, 25,000 API requests/mo, 30 AI image edits/mo, 50 BotVex AI queries/day, Cloud API 150 MB (1,200 compressions/mo · 30/min).
+- **Pro ($29/mo)**: 350 WebP images, 20 services, 75,000 API requests/mo, 40 req/s anti-burst, 120 BotVex AI queries/day, Cloud API 500 MB (4,000 compressions/mo · 60/min).
+- **Pro+ ($49/mo)**: 600 WebP images, 50 services, 150,000 API requests/mo, 60 req/s anti-burst, 250 BotVex AI queries/day, Cloud API 1 GB (10,000 compressions/mo · 120/min).
 
 ## Core Documentation
 
-- [Implementation Manual (No-Code & API)](https://www.botvexapi.com/manual-de-implementacion): Connect BotVex API JSON endpoints to WhatsApp bots, ManyChat, n8n, Make, ChatGPT Actions, and custom servers.
-- [Catalog Extraction & URLs](https://www.botvexapi.com/documentacion-extraccion-de-catalogo): Automated product discovery and indexing from Shopify, WooCommerce, and custom store links.
-- [AI Image Editing Docs](https://www.botvexapi.com/documentacion-edicion-de-imagenes): Express single-image enhancement and automatic WebP compression without breaking live endpoint URLs.
-- [Traffic & Security Controls](https://www.botvexapi.com/documentacion-trafico): Protect API endpoints with request quotas, IP filters, suspension toggles, and rotating secret keys.
-- [Agency & Developer Mode](https://www.botvexapi.com/modo-agencia): Provision and manage isolated client store workspaces from a single developer account.
-- [Agency Mode Practical Guide](https://www.botvexapi.com/cosas-a-tener-en-cuenta-modo-agencia): Operational guidelines and deployment considerations for agency teams.
+- [Manual de implementación (No-Code & API)](https://www.botvexapi.com/manual-de-implementacion): Connect BotVex API OpenAPI 3.1.0 endpoints and Cloud API WebP compression to WhatsApp bots, ManyChat, n8n, Make, ChatGPT Actions, and custom servers.
+- [API de catálogo: extracción y URLs](https://www.botvexapi.com/documentacion-extraccion-de-catalogo): Automated product discovery and WebP indexing from Shopify, WooCommerce, and custom store URLs.
+- [Edición de imágenes con IA y WebP](https://www.botvexapi.com/documentacion-edicion-de-imagenes): Express single-image enhancement and automatic WebP optimization without breaking live endpoint URLs.
+- [Control de tráfico y seguridad](https://www.botvexapi.com/documentacion-trafico): Protect API endpoints with request quotas, anti-burst caps, IP filters, suspension toggles, and HMAC-SHA256 Quick Security.
+- [Modo Agencia y webhooks](https://www.botvexapi.com/modo-agencia): Provision and manage isolated client store workspaces and signed backend webhooks from one account.
+- [Guía práctica Modo Agencia](https://www.botvexapi.com/cosas-a-tener-en-cuenta-modo-agencia): Operational guidelines and deployment considerations for agency teams.
+- [Banco público de imágenes](https://www.botvexapi.com/banco-publico): Royalty-free studio product stock photography from Pexels and Pixabay.
 
 ## Plans & Billing
 
-- [Compare Plans & Quotas](https://www.botvexapi.com/planes): Compare Free ($0/mo), Plus, Plus+, Pro, and Pro+ tiers, monthly request limits, and storage allowances.
-- [Subscriptions Documentation](https://www.botvexapi.com/documentacion-suscripciones): Details on billing cycles, upgrades, renewals, and usage limits.
-- [Customer & Payments Documentation](https://www.botvexapi.com/documentacion-pagos-y-clientes): Checkout flow, invoicing, and payment processing via Creem (Merchant of Record).
-- [Refund Policy](https://www.botvexapi.com/politicas-de-reembolso): Cancellation and refund rules for BotVex API subscriptions.
+- [Comparar planes y precios ($0–$49/mes)](https://www.botvexapi.com/planes): Compare Free, Plus, Plus+, Pro, and Pro+ tiers, monthly request limits, WebP storage, and Cloud API quotas.
+- [Plan Gratuito ($0/mes)](https://www.botvexapi.com/documentacion-plan-gratuito): Specs and quotas for the Free tier.
+- [Plan Plus ($9/mes)](https://www.botvexapi.com/documentacion-plan-plus): Specs and Cloud API quotas for the Plus tier.
+- [Plan Plus+ ($15/mes)](https://www.botvexapi.com/documentacion-plan-plus-max): Specs and Cloud API quotas for the Plus+ tier.
+- [Plan Pro ($29/mes)](https://www.botvexapi.com/documentacion-plan-pro): Specs and Cloud API quotas for the Pro tier.
+- [Plan Pro+ ($49/mes)](https://www.botvexapi.com/documentacion-plan-pro-max): Specs and Cloud API quotas for the Pro+ tier.
+- [Documentación de suscripciones](https://www.botvexapi.com/documentacion-suscripciones): Billing cycles, upgrades, renewals, and zero-overage HTTP 429 protection.
+- [Pagos y clientes (Creem)](https://www.botvexapi.com/documentacion-pagos-y-clientes): Checkout flow, invoicing, and payment processing via Creem (Merchant of Record).
+- [Políticas de reembolso](https://www.botvexapi.com/politicas-de-reembolso): Cancellation and refund rules for BotVex API subscriptions.
 
 ## Company & Legal
 
-- [Search Link Core (Company)](https://www.botvexapi.com/search-link-core): Company profile and platform ownership by Search Link Core.
-- [Contact Us & Support](https://www.botvexapi.com/contactanos): Technical support channels and customer assistance.
-- [Privacy & Usage Policy](https://www.botvexapi.com/politicas-de-privacidad): How BotVex API processes, stores, and protects customer and catalog data.
-- [Terms & Conditions](https://www.botvexapi.com/terminos-y-condiciones): Service agreement and acceptable API usage guidelines.
+- [Search Link Core (Empresa)](https://www.botvexapi.com/search-link-core): Company profile and platform ownership by Search Link Core.
+- [Contáctanos y soporte](https://www.botvexapi.com/contactanos): Technical support channels (`support@botvexapi.com`) and customer assistance.
+- [Políticas de privacidad](https://www.botvexapi.com/politicas-de-privacidad): How BotVex API processes, stores, and protects customer and catalog data.
+- [Términos y condiciones](https://www.botvexapi.com/terminos-y-condiciones): Service agreement and acceptable API usage guidelines.
+- [Políticas de contenido](https://www.botvexapi.com/politicas-de-contenido): Commercial safety standards and prohibited media categories.
+- [Políticas de cookies](https://www.botvexapi.com/politicas-de-cookies): Essential session and Cloudflare Turnstile security cookies.
+- [Propiedad intelectual y responsabilidad](https://www.botvexapi.com/propiedad-intelectual-y-responsabilidad): Copyright, DMCA procedures, and liability limits.
 
 ## Agentic Discovery
 
-- [ARD Manifest](https://www.botvexapi.com/.well-known/ard.json): Agentic Resource Discovery (ARD) JSON manifest describing BotVex API agentic resources.
+- [ARD Manifest](https://www.botvexapi.com/.well-known/ard.json): Agentic Resource Discovery (ARD) JSON manifest describing BotVex API catalog and Cloud API WebP endpoints.
+- [XML Sitemap](https://www.botvexapi.com/sitemap.xml): Canonical sitemap listing all 25 indexed BotVex API URLs.

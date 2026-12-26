@@ -86,7 +86,7 @@ function AmbientProductThumbnail({
 
   return (
     <div
-      className={`${sizeClass} rounded-xl overflow-hidden bg-slate-100 border border-slate-200/70 shrink-0 flex items-center justify-center`}
+      className={`${sizeClass} rounded-xl overflow-hidden bg-white border border-slate-200/70 shrink-0 flex items-center justify-center`}
     >
       {failed ? (
         <ImageIcon className="w-4 h-4 text-slate-400" aria-hidden="true" />
@@ -152,27 +152,25 @@ function AmbientExchangeFrame({
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -6 }}
             transition={{ duration: 0.48, ease: CALM_EASE }}
-            className="flex justify-start"
+            className="flex flex-col items-start gap-1.5"
           >
-            <div className="max-w-[88%] rounded-2xl rounded-bl-sm bg-slate-50/95 border border-slate-200/80 p-2.5 space-y-1.5 shadow-[0_6px_20px_-10px_rgba(15,23,42,0.14)]">
-              <p className="px-0.5 text-[11.5px] sm:text-[12px] leading-snug text-slate-700">
-                {exchange.assistantReply}
-              </p>
-              <div className="rounded-xl bg-white border border-slate-200/75 p-1.5 flex items-center gap-2.5">
-                <AmbientProductThumbnail
-                  item={exchange.item}
-                  variant={variant}
-                />
-                <div className="min-w-0 flex-1 pr-1">
-                  <p className="text-[11.5px] sm:text-[12px] font-semibold text-slate-900 truncate">
-                    {exchange.item.name}
-                  </p>
-                  <p className="text-[10.5px] text-slate-500 truncate">
-                    {[exchange.item.category, exchange.item.serviceName]
-                      .filter(Boolean)
-                      .join(' · ')}
-                  </p>
-                </div>
+            <div className="max-w-[88%] rounded-2xl rounded-bl-sm bg-slate-50/95 border border-slate-200/80 px-3.5 py-2 text-[11.5px] sm:text-[12px] leading-snug text-slate-700">
+              {exchange.assistantReply}
+            </div>
+            <div className="max-w-[88%] rounded-2xl bg-white border border-slate-200/80 p-1.5 pr-3 flex items-center gap-2.5 shadow-[0_8px_24px_-14px_rgba(15,23,42,0.16)]">
+              <AmbientProductThumbnail
+                item={exchange.item}
+                variant={variant}
+              />
+              <div className="min-w-0 flex-1">
+                <p className="text-[11.5px] sm:text-[12px] font-semibold text-slate-900 truncate">
+                  {exchange.item.name}
+                </p>
+                <p className="text-[10.5px] text-slate-500 truncate">
+                  {[exchange.item.category, exchange.item.serviceName]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </p>
               </div>
             </div>
           </motion.div>

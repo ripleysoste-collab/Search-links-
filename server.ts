@@ -164,8 +164,8 @@ import {
 import {
   addPanelSuspendedService,
   applyPanelModerationAction,
-  authorizeAdminCloudApiAccount,
-  authorizeAdminMediaApi,
+  authorizeCloudApiAccount,
+  authorizeCloudApiMediaApi,
   getPanelAiTestModels,
   getPanelCorporatePauses,
   getPanelFileBranchItems,
@@ -2619,7 +2619,7 @@ async function startServer() {
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('X-Robots-Tag', 'noindex, nofollow');
-    const auth = await authorizeAdminCloudApiAccount({ headers: req.headers });
+    const auth = await authorizeCloudApiAccount({ headers: req.headers });
     if (!auth.ok) {
       return res.status(auth.status).json(auth);
     }
@@ -2643,7 +2643,7 @@ async function startServer() {
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('X-Robots-Tag', 'noindex, nofollow');
-    const auth = await authorizeAdminCloudApiAccount({ headers: req.headers });
+    const auth = await authorizeCloudApiAccount({ headers: req.headers });
     if (!auth.ok) {
       return res.status(auth.status).json(auth);
     }
@@ -2667,7 +2667,7 @@ async function startServer() {
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('X-Robots-Tag', 'noindex, nofollow');
-    const auth = await authorizeAdminCloudApiAccount({ headers: req.headers });
+    const auth = await authorizeCloudApiAccount({ headers: req.headers });
     if (!auth.ok) {
       return res.status(auth.status).json(auth);
     }
@@ -2685,7 +2685,7 @@ async function startServer() {
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('X-Robots-Tag', 'noindex, nofollow');
-    const auth = await authorizeAdminCloudApiAccount({ headers: req.headers });
+    const auth = await authorizeCloudApiAccount({ headers: req.headers });
     if (!auth.ok) {
       return res.status(auth.status).json(auth);
     }
@@ -2703,7 +2703,7 @@ async function startServer() {
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('X-Robots-Tag', 'noindex, nofollow');
-    const auth = await authorizeAdminCloudApiAccount({ headers: req.headers });
+    const auth = await authorizeCloudApiAccount({ headers: req.headers });
     if (!auth.ok) {
       return res.status(auth.status).json(auth);
     }
@@ -3080,7 +3080,7 @@ async function startServer() {
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('X-Robots-Tag', 'noindex, nofollow');
-    const auth = await authorizeAdminMediaApi({ headers: req.headers });
+    const auth = await authorizeCloudApiMediaApi({ headers: req.headers });
     if (!auth.ok) {
       return res.status(auth.status).json(auth);
     }
@@ -3094,7 +3094,7 @@ async function startServer() {
       res.setHeader('Cache-Control', 'no-store');
       res.setHeader('X-Content-Type-Options', 'nosniff');
       res.setHeader('X-Robots-Tag', 'noindex, nofollow');
-      const auth = await authorizeAdminMediaApi({ headers: req.headers });
+      const auth = await authorizeCloudApiMediaApi({ headers: req.headers });
       if (!auth.ok) {
         return res.status(auth.status).json(auth);
       }
@@ -3124,7 +3124,7 @@ async function startServer() {
       res.setHeader('Cache-Control', 'no-store');
       res.setHeader('X-Content-Type-Options', 'nosniff');
       res.setHeader('X-Robots-Tag', 'noindex, nofollow');
-      const auth = await authorizeAdminMediaApi({ headers: req.headers });
+      const auth = await authorizeCloudApiMediaApi({ headers: req.headers });
       if (!auth.ok) {
         return res.status(auth.status).json(auth);
       }
@@ -3279,7 +3279,7 @@ async function startServer() {
       res.setHeader('Cache-Control', 'no-store');
       res.setHeader('X-Content-Type-Options', 'nosniff');
       res.setHeader('X-Robots-Tag', 'noindex, nofollow');
-      const auth = await authorizeAdminMediaApi({ headers: req.headers });
+      const auth = await authorizeCloudApiMediaApi({ headers: req.headers });
       if (!auth.ok) {
         return res.status(auth.status).json(auth);
       }
@@ -4026,10 +4026,6 @@ async function startServer() {
   );
 
   const resolveSeoOrigin = (req: express.Request): string => {
-    const trusted = getRequestOrigin(req.headers);
-    if (trusted) {
-      return trusted;
-    }
     const rawForwardedHost =
       typeof req.headers['x-forwarded-host'] === 'string'
         ? req.headers['x-forwarded-host'].split(',')[0].trim()
@@ -4044,22 +4040,41 @@ async function startServer() {
       if (hostOnly === 'localhost' || hostOnly === '127.0.0.1') {
         return `http://${hostCandidate}`;
       }
-      if (
-        hostOnly === 'botvexapi.com' ||
-        hostOnly === 'www.botvexapi.com' ||
-        hostOnly.endsWith('.run.app') ||
-        hostOnly.endsWith('.onrender.com')
-      ) {
-        const forwardedProto =
-          typeof req.headers['x-forwarded-proto'] === 'string'
-            ? req.headers['x-forwarded-proto'].split(',')[0].trim().toLowerCase()
-            : '';
-        const proto = forwardedProto === 'http' || forwardedProto === 'https' ? forwardedProto : 'https';
-        return `${proto}://${hostCandidate}`;
+      if (hostOnly === 'botvexapi.com' || hostOnly === 'www.botvexapi.com') {
+        return 'https://www.botvexapi.com';
       }
     }
-    return 'https://botvexapi.com';
+    const trusted = getRequestOrigin(req.headers);
+    if (trusted) {
+      const lower = trusted.toLowerCase();
+      if (lower === 'https://botvexapi.com' || lower === 'http://botvexapi.com') {
+        return 'https://www.botvexapi.com';
+      }
+      return trusted;
+    }
+    return 'https://www.botvexapi.com';
   };
+
+  // Canonicalize apex domain document visits to https://www.botvexapi.com (301)
+  app.use((req, res, next) => {
+    if (req.method !== 'GET' && req.method !== 'HEAD') {
+      return next();
+    }
+    const reqPath = req.path || '/';
+    if (reqPath.startsWith('/api/') || reqPath === '/api' || reqPath.startsWith('/auth/')) {
+      return next();
+    }
+    const rawHost =
+      typeof req.headers['x-forwarded-host'] === 'string'
+        ? req.headers['x-forwarded-host'].split(',')[0].trim()
+        : typeof req.headers.host === 'string'
+          ? req.headers.host.split(',')[0].trim()
+          : '';
+    if (rawHost.split(':')[0].toLowerCase() === 'botvexapi.com') {
+      return res.redirect(301, `https://www.botvexapi.com${req.originalUrl || '/'}`);
+    }
+    return next();
+  });
 
   const shouldInjectSpaSeoHtml = (req: express.Request): boolean => {
     if (req.method !== 'GET' && req.method !== 'HEAD') {

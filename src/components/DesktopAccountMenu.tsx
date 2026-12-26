@@ -292,6 +292,9 @@ export function DesktopAccountMenu({
   const [syncSecretPremiumNotice, setSyncSecretPremiumNotice] = useState<string | null>(
     null,
   );
+  const [cloudApiPremiumNotice, setCloudApiPremiumNotice] = useState<string | null>(
+    null,
+  );
   const [trafficDownloadPremiumNotice, setTrafficDownloadPremiumNotice] = useState<string | null>(
     null,
   );
@@ -312,12 +315,15 @@ export function DesktopAccountMenu({
   }, [info.photoUrl]);
 
   useEffect(() => {
-    if (!open || !isPanelAdmin) {
+    if (!open || isFreePlan) {
       setDesktopCloudApiOpen(false);
       setDesktopCloudApiSubView('key');
       setDesktopCloudApiMenuOpen(false);
     }
-  }, [open, isPanelAdmin]);
+    if (!open) {
+      setCloudApiPremiumNotice(null);
+    }
+  }, [open, isFreePlan]);
 
   useEffect(() => {
     if (!desktopCloudApiMenuOpen) return;
@@ -663,7 +669,7 @@ export function DesktopAccountMenu({
     !isServerConnected &&
     !isDesktopServerUpdatesActive &&
     !isDesktopSecretKeyActive;
-  const isDesktopCloudApiActive = isPanelAdmin && desktopCloudApiOpen;
+  const isDesktopCloudApiActive = !isFreePlan && desktopCloudApiOpen;
   const isDesktopCloudApiImagesActive =
     isDesktopCloudApiActive && desktopCloudApiSubView === 'images';
   const isFullWorkspaceView =
@@ -1535,21 +1541,38 @@ export function DesktopAccountMenu({
                         {t.menu.language}
                       </button>
                     </li>
-                    {isPanelAdmin && (
-                      <li>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setDesktopCloudApiSubView('key');
-                            setDesktopCloudApiMenuOpen(false);
-                            setDesktopCloudApiOpen(true);
-                          }}
-                          className="w-full py-3 flex items-center justify-between gap-2 text-left text-[14px] font-medium text-slate-800 hover:text-slate-950 transition-colors duration-150 focus-visible:outline-none focus-visible:text-slate-950 cursor-pointer"
+                    <li>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (isFreePlan) {
+                            setCloudApiPremiumNotice(t.menu.cloudApiPremiumNotice);
+                            return;
+                          }
+                          setCloudApiPremiumNotice(null);
+                          setDesktopCloudApiSubView('key');
+                          setDesktopCloudApiMenuOpen(false);
+                          setDesktopCloudApiOpen(true);
+                        }}
+                        className="w-full py-3 flex items-center justify-between gap-2 text-left text-[14px] font-medium text-slate-800 hover:text-slate-950 transition-colors duration-150 focus-visible:outline-none focus-visible:text-slate-950 cursor-pointer"
+                      >
+                        <span>{t.cloudApi.title}</span>
+                        {isFreePlan && (
+                          <Crown
+                            className="w-3.5 h-3.5 text-amber-500 shrink-0"
+                            aria-label={t.menu.premiumFeatureIconAria}
+                          />
+                        )}
+                      </button>
+                      {isFreePlan && cloudApiPremiumNotice && (
+                        <p
+                          role="status"
+                          className="pb-2.5 text-xs font-medium text-amber-700 leading-snug"
                         >
-                          <span>{t.cloudApi.title}</span>
-                        </button>
-                      </li>
-                    )}
+                          {cloudApiPremiumNotice}
+                        </p>
+                      )}
+                    </li>
                     {isPanelAdmin && onOpenAdminPanel && (
                       <li>
                         <button
@@ -2575,7 +2598,7 @@ export function DesktopAccountMenu({
             </AnimatePresence>
           </div>
           <AnimatePresence>
-            {isPanelAdmin && desktopCloudApiOpen && (
+            {!isFreePlan && desktopCloudApiOpen && (
               <motion.div
                 role="dialog"
                 aria-modal="true"

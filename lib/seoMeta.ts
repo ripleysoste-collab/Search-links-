@@ -1,4 +1,5 @@
 import { HOME_FAQ_ENTRIES } from './homeFaq.ts';
+import { buildPrerenderedBodyHtml } from './seoPrerender.ts';
 
 export interface RouteSeoMeta {
   title: string;
@@ -7,7 +8,7 @@ export interface RouteSeoMeta {
   canonicalPath: string;
   ogImagePath: string;
   ogImageAlt: string;
-  robots: 'index, follow' | 'noindex, nofollow';
+  robots: 'index, follow' | 'noindex, follow' | 'noindex, nofollow';
 }
 
 const OG_IMAGES = {
@@ -178,10 +179,11 @@ const ROUTE_DOC_META: Record<string, RouteSeoMeta> = {
     robots: 'index, follow',
   },
   '/documentacion-edicion-de-imagenes': {
-    title: 'Express AI Product Photo Studio Docs — BotVex API',
+    title: 'Edición de imágenes con IA y WebP — BotVex API',
     description:
-      'Upgrade messy or dark product photos into clean studio WebP shots in one click. Re-index AI metadata automatically while keeping live bot URLs intact.',
+      'Mejora fotos de productos con IA en un clic y obtén WebP optimizado para tu API de imagen de WhatsApp y catálogo visual sin cambiar tus URLs.',
     keywords: [
+      'API de imagen de WhatsApp',
       'AI product photo studio API',
       'clean product photo background WebP',
       'catalog image re-indexing',
@@ -194,10 +196,13 @@ const ROUTE_DOC_META: Record<string, RouteSeoMeta> = {
     robots: 'index, follow',
   },
   '/documentacion-extraccion-de-catalogo': {
-    title: 'Extract Store URLs to WebP JSON APIs — BotVex Docs',
+    title: 'API de catálogo: extrae URLs a JSON WebP — BotVex API',
     description:
-      'Crawl Shopify, WooCommerce, and custom store URLs or upload local image batches. Compress automatically to 1024 px WebP on edge R2 CDN with AI indexing.',
+      'Convierte URLs de Shopify, WooCommerce o lotes de fotos en una API de catálogo visual JSON en WebP sobre CDN global con indexación multiagente IA.',
     keywords: [
+      'API de catálogo',
+      'API de catálogo visual',
+      'API de imagen de WhatsApp',
       'Shopify catalog scraper API',
       'WooCommerce image extractor API',
       'store URL to WebP JSON API',
@@ -211,10 +216,14 @@ const ROUTE_DOC_META: Record<string, RouteSeoMeta> = {
     robots: 'index, follow',
   },
   '/manual-de-implementacion': {
-    title: 'Connect Store APIs to WhatsApp & n8n — BotVex Docs',
+    title: 'Manual API de catálogo y WhatsApp (n8n/Make) — BotVex',
     description:
-      'Step-by-step OpenAPI 3.1.0 & REST guide to send WebP product cards in WhatsApp, Instagram, Telegram, n8n, Make, ManyChat & Custom GPT Actions in minutes.',
+      'Guía OpenAPI 3.1.0 y Cloud API para conectar tu API de catálogo e imagen de WhatsApp WebP a n8n, Make, ManyChat, Instagram, Telegram y ChatGPT Actions.',
     keywords: [
+      'API de imagen de WhatsApp',
+      'API de catálogo',
+      'API de catálogo para WhatsApp',
+      'Cloud API WebP compresión',
       'n8n HTTP request product catalog',
       'Make ecommerce bot API',
       'ManyChat product cards JSON',
@@ -369,50 +378,50 @@ const ROUTE_DOC_META: Record<string, RouteSeoMeta> = {
     description:
       'Start free with BotVex API ($0/mo): 20 catalog WebP images, 3 active REST services, 1,000 monthly API requests, and 5 daily AI catalog queries.',
     keywords: ['BotVex API Free plan', 'free catalog API $0/mo'],
-    canonicalPath: '/planes/gratuito',
+    canonicalPath: '/documentacion-plan-gratuito',
     ogImagePath: OG_IMAGES.plans.path,
     ogImageAlt: OG_IMAGES.plans.alt,
-    robots: 'index, follow',
+    robots: 'noindex, follow',
   },
   '/planes/plus': {
     title: 'Plus Plan ($9/mo) — BotVex API',
     description:
-      'Upgrade to BotVex API Plus ($9/mo): 80 WebP images, 5 active APIs, 8,000 monthly requests, 12 AI edits/mo, and full server sync.',
+      'Upgrade to BotVex API Plus ($9/mo): 80 WebP images, 5 active APIs, 8,000 monthly requests, 12 AI edits/mo, Cloud API 50 MB, and full server sync.',
     keywords: ['BotVex API Plus plan', '$9 product catalog API'],
-    canonicalPath: '/planes/plus',
+    canonicalPath: '/documentacion-plan-plus',
     ogImagePath: OG_IMAGES.plans.path,
     ogImageAlt: OG_IMAGES.plans.alt,
-    robots: 'index, follow',
+    robots: 'noindex, follow',
   },
   '/planes/plus-max': {
     title: 'Plus+ Plan ($15/mo) — BotVex API',
     description:
-      'Scale with BotVex API Plus+ ($15/mo): 160 WebP images, 10 active APIs, 25,000 monthly requests, 30 AI edits/mo, and 50 daily AI queries.',
+      'Scale with BotVex API Plus+ ($15/mo): 160 WebP images, 10 active APIs, 25,000 monthly requests, 30 AI edits/mo, Cloud API 150 MB, and 50 daily AI queries.',
     keywords: ['BotVex API Plus+ plan', '$15 product catalog API'],
-    canonicalPath: '/planes/plus-max',
+    canonicalPath: '/documentacion-plan-plus-max',
     ogImagePath: OG_IMAGES.plans.path,
     ogImageAlt: OG_IMAGES.plans.alt,
-    robots: 'index, follow',
+    robots: 'noindex, follow',
   },
   '/planes/pro': {
     title: 'Pro Plan ($29/mo) — BotVex API',
     description:
-      'Production performance with BotVex API Pro ($29/mo): 350 WebP images, 20 active APIs, 75,000 monthly requests, and 40 req/s anti-burst.',
+      'Production performance with BotVex API Pro ($29/mo): 350 WebP images, 20 active APIs, 75,000 monthly requests, Cloud API 500 MB, and 40 req/s anti-burst.',
     keywords: ['BotVex API Pro plan', '$29 product catalog API'],
-    canonicalPath: '/planes/pro',
+    canonicalPath: '/documentacion-plan-pro',
     ogImagePath: OG_IMAGES.plans.path,
     ogImageAlt: OG_IMAGES.plans.alt,
-    robots: 'index, follow',
+    robots: 'noindex, follow',
   },
   '/planes/pro-max': {
     title: 'Pro+ Plan ($49/mo) — BotVex API',
     description:
-      'Maximum agency capacity with BotVex API Pro+ ($49/mo): 600 WebP images, 50 active APIs, 150,000 monthly requests, and 250 daily AI queries.',
+      'Maximum agency capacity with BotVex API Pro+ ($49/mo): 600 WebP images, 50 active APIs, 150,000 monthly requests, Cloud API 1 GB, and 250 daily AI queries.',
     keywords: ['BotVex API Pro+ plan', '$49 agency catalog API'],
-    canonicalPath: '/planes/pro-max',
+    canonicalPath: '/documentacion-plan-pro-max',
     ogImagePath: OG_IMAGES.plans.path,
     ogImageAlt: OG_IMAGES.plans.alt,
-    robots: 'index, follow',
+    robots: 'noindex, follow',
   },
 };
 
@@ -644,10 +653,18 @@ const PLANS_ALIASES = new Set([
 ]);
 
 const HOME_META: RouteSeoMeta = {
-  title: 'BotVex API — Turn Store Catalogs into AI Bot APIs',
+  title: 'BotVex API — API de catálogo e imagen de WhatsApp en WebP',
   description:
-    'Convert any store URL or product batch into fast WebP JSON APIs with multi-agent AI. Connect WhatsApp, Instagram, Telegram, n8n & Make. Start free at $0/mo.',
+    'Convierte tiendas o fotos en una API de catálogo JSON e imágenes WebP para WhatsApp, Instagram, n8n y Make con IA. Empieza gratis a $0/mes.',
   keywords: [
+    'API de imagen de WhatsApp',
+    'API de imágenes para WhatsApp',
+    'API de catálogo',
+    'API de catálogo visual',
+    'API de catálogo para WhatsApp',
+    'API de productos para WhatsApp',
+    'API de compresión de imágenes WebP',
+    'Cloud API WebP',
     'visual catalog API',
     'store URL to JSON API',
     'WebP product API',
@@ -674,14 +691,15 @@ const HOME_META: RouteSeoMeta = {
 };
 
 const PLANS_META: RouteSeoMeta = {
-  title: 'Plans & Pricing ($0–$49/mo) — BotVex API',
+  title: 'Planes y precios ($0–$49/mes) — BotVex API',
   description:
-    'Start free with no credit card ($0/mo) or scale up to 150,000 API requests, 600 WebP images, and 250 daily AI chats. Compare Free, Plus, Plus+, Pro & Pro+.',
+    'Empieza gratis ($0/mes) o escala a 150,000 req/mes, 600 imágenes WebP y 1 GB de Cloud API. Compara Free, Plus, Plus+, Pro y Pro+.',
   keywords: [
     'BotVex API pricing',
     'visual catalog API plans',
     'free product catalog API $0',
     'WebP catalog storage pricing',
+    'Cloud API WebP pricing',
     'bot API subscription tiers',
     'Creem SaaS billing BotVex API',
     'planes API de catalogo visual WhatsApp',
@@ -938,6 +956,9 @@ export function buildRouteJsonLd(
       logo: { '@id': logoId },
     },
     knowsAbout: [
+      'API de imagen de WhatsApp',
+      'API de catálogo visual',
+      'Cloud API de compresión WebP',
       'Visual Catalog REST API',
       'WebP Image Optimization',
       'Shopify & WooCommerce Catalog Extraction',
@@ -952,7 +973,7 @@ export function buildRouteJsonLd(
       '@type': 'ContactPoint',
       contactType: 'customer support',
       email: 'support@botvexapi.com',
-      availableLanguage: ['English', 'Spanish', 'Portuguese'],
+      availableLanguage: ['Spanish', 'English', 'Portuguese'],
     },
   };
 
@@ -961,11 +982,11 @@ export function buildRouteJsonLd(
     '@id': websiteId,
     url: `${cleanOrigin}/`,
     name: 'BotVex API',
-    alternateName: 'Search Link Core',
+    alternateName: ['Search Link Core', 'API de catálogo e imagen de WhatsApp BotVex'],
     description: HOME_META.description,
     keywords: HOME_META.keywords?.join(', '),
     publisher: { '@id': organizationId },
-    inLanguage: ['en', 'es', 'pt'],
+    inLanguage: ['es', 'en', 'pt'],
   };
 
   const pricingOffers = buildPricingOffers(cleanOrigin);
@@ -975,7 +996,7 @@ export function buildRouteJsonLd(
     name: 'BotVex API',
     alternateName: 'Search Link Core — BotVex API',
     applicationCategory: 'DeveloperApplication',
-    applicationSubCategory: 'Visual Catalog REST API & AI Indexing',
+    applicationSubCategory: 'Visual Catalog REST API & WhatsApp WebP Image API',
     operatingSystem: 'All (Web, REST JSON API, n8n, Make, Zapier, WhatsApp, Instagram, Telegram)',
     browserRequirements: 'Requires JavaScript for web studio; REST JSON API works with any HTTP client.',
     softwareVersion: '1.0',
@@ -986,13 +1007,13 @@ export function buildRouteJsonLd(
     publisher: { '@id': organizationId },
     creator: { '@id': organizationId },
     featureList: [
-      'Automated store URL product extraction (Shopify, WooCommerce, custom catalogs)',
-      'Multi-agent AI vision classification, cleanup, and multilingual normalization',
-      '1024 px WebP asset optimization (~30-50 KB) delivered via global edge CDN',
-      'Instant REST JSON endpoints with OpenAPI 3.1.0 schema export',
-      'Direct No-Code integration with n8n, Make, Zapier, ManyChat, WhatsApp, Instagram, Telegram, Messenger & Discord',
-      'Express AI Image Studio background and studio lighting enhancement',
-      'Per-minute/hour/day rate limits, HMAC-SHA256 Quick Security, and Agency Mode webhooks',
+      'API de catálogo: extracción automática desde Shopify, WooCommerce y URLs públicas a REST JSON',
+      'API de imagen de WhatsApp (Cloud API): compresión WebP al vuelo con retorno binario o URL pública en Cloudflare R2',
+      'Indexación visual con tres agentes de IA (títulos, categorías y descripciones limpias)',
+      'Imágenes WebP de 1024 px (~30-50 KB) entregadas mediante CDN global',
+      'Esquema OpenAPI 3.1.0 descargable para ChatGPT Actions, n8n, Make, Zapier, ManyChat, WhatsApp, Instagram, Telegram y Discord',
+      'Estudio IA exprés para mejorar fotos de productos sin romper URLs activas',
+      'Límites de tráfico, Quick Security HMAC-SHA256 y Modo Agencia con webhooks aislados por cliente',
     ],
     offers: {
       '@type': 'AggregateOffer',
@@ -1032,21 +1053,39 @@ export function buildRouteJsonLd(
           height: 630,
         },
         breadcrumb: { '@id': `${canonicalUrl}#breadcrumb` },
-        inLanguage: 'en',
+        inLanguage: 'es',
       },
       {
         '@type': 'FAQPage',
         '@id': `${canonicalUrl}#faq`,
         url: canonicalUrl,
         isPartOf: { '@id': `${canonicalUrl}#webpage` },
-        mainEntity: HOME_FAQ_ENTRIES.map((faq) => ({
-          '@type': 'Question',
-          name: faq.question,
-          acceptedAnswer: {
-            '@type': 'Answer',
-            text: faq.answer,
+        mainEntity: [
+          {
+            '@type': 'Question',
+            name: '¿Qué es BotVex API y para qué sirve?',
+            acceptedAnswer: {
+              '@type': 'Answer',
+              text: 'BotVex API (de Search Link Core) convierte cualquier URL de tienda (Shopify, WooCommerce, Tiendanube o sitio propio) o lote de fotos en una API de catálogo REST JSON optimizada en WebP e indexada con IA, lista para conectar con bots de WhatsApp, Instagram, Telegram, Messenger, Discord, n8n, Make y ManyChat.',
+            },
           },
-        })),
+          {
+            '@type': 'Question',
+            name: '¿Cómo funciona la API de imagen de WhatsApp (Cloud API)?',
+            acceptedAnswer: {
+              '@type': 'Answer',
+              text: 'Cloud API (POST /api/v1/media/process) comprime imágenes al instante a formato WebP ligero y devuelve la imagen comprimida o una URL pública en CDN lista para enviar en WhatsApp y automatizaciones No-Code. Disponible desde el plan Plus ($9/mes, 50 MB) hasta Pro+ ($49/mes, 1 GB).',
+            },
+          },
+          ...HOME_FAQ_ENTRIES.map((faq) => ({
+            '@type': 'Question',
+            name: faq.question,
+            acceptedAnswer: {
+              '@type': 'Answer',
+              text: faq.answer,
+            },
+          })),
+        ],
       },
     );
   } else if (meta.canonicalPath === '/planes') {
@@ -1321,8 +1360,8 @@ export function injectRouteSeoMeta(
       : []),
     `    <link rel="canonical" href="${escapedUrlAttr}" />`,
     `    <meta property="og:site_name" content="BotVex API" />`,
-    `    <meta property="og:locale" content="en_US" />`,
-    `    <meta property="og:locale:alternate" content="es_ES" />`,
+    `    <meta property="og:locale" content="es_ES" />`,
+    `    <meta property="og:locale:alternate" content="en_US" />`,
     `    <meta property="og:locale:alternate" content="pt_BR" />`,
     `    <meta property="og:url" content="${escapedUrlAttr}" />`,
     `    <meta property="og:image" content="${escapedImageAttr}" />`,
@@ -1342,6 +1381,22 @@ export function injectRouteSeoMeta(
 
   if (updated.includes('</head>')) {
     updated = updated.replace('</head>', `${injectedTags}\n  </head>`);
+  }
+
+  // Inject unique, white-hat, crawlable semantic HTML for Googlebot & AI crawlers
+  const prerenderHtml = buildPrerenderedBodyHtml(meta.canonicalPath, cleanOrigin);
+  if (prerenderHtml) {
+    const markedPrerender = `<!--botvex-prerender-start-->${prerenderHtml}<!--botvex-prerender-end-->`;
+    const markerPattern =
+      /<!--botvex-prerender-start-->[\s\S]*?<!--botvex-prerender-end-->/i;
+    if (markerPattern.test(updated)) {
+      updated = updated.replace(markerPattern, markedPrerender);
+    } else if (updated.includes('<div id="root">')) {
+      updated = updated.replace(
+        /<div id="root">[\s\S]*?<\/div>(\s*<script\s+type="module")/i,
+        `<div id="root">${markedPrerender}</div>$1`,
+      );
+    }
   }
 
   return updated;

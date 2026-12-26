@@ -373,7 +373,11 @@ export function verifyCloudApiKey(
 
 export async function verifyPersistentCloudApiKey(
   rawKey: string,
-): Promise<{ userId: string; email: string } | null> {
+): Promise<{
+  userId: string;
+  email: string;
+  appMetadata?: Record<string, unknown> | null;
+} | null> {
   const clean = String(rawKey || '').trim();
   if (!clean.startsWith(CLOUD_API_KEY_PREFIX)) return null;
 
@@ -399,7 +403,12 @@ export async function verifyPersistentCloudApiKey(
   if (!email) {
     return null;
   }
-  return { userId: String(data.user_id), email };
+  const rawAppMetadata = userRes.data?.user?.app_metadata;
+  const appMetadata =
+    rawAppMetadata && typeof rawAppMetadata === 'object' && !Array.isArray(rawAppMetadata)
+      ? (rawAppMetadata as Record<string, unknown>)
+      : null;
+  return { userId: String(data.user_id), email, appMetadata };
 }
 
 export async function authorizeCloudApiMediaQuota(input: {
@@ -424,7 +433,12 @@ export async function authorizeCloudApiMediaQuota(input: {
       .eq('is_active', true)
       .maybeSingle();
     if (!keyRow?.key_hash) {
-      return { ok: true, userId: input.userId };
+      return {
+        ok: false,
+        status: 403,
+        code: 'cloud_api_key_required',
+        error: 'Abre Cloud API en tu cuenta para activar tu clave antes de procesar imágenes.',
+      };
     }
     keyHash = String(keyRow.key_hash);
   }

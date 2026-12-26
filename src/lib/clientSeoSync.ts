@@ -53,6 +53,20 @@ function upsertJsonLdScript(jsonLd: Record<string, unknown> | null): void {
   }
 }
 
+function resolveCanonicalClientOrigin(): string {
+  const origin = window.location.origin;
+  try {
+    const parsed = new URL(origin);
+    const host = parsed.hostname.toLowerCase();
+    if (host === 'botvexapi.com' || host === 'www.botvexapi.com') {
+      return 'https://www.botvexapi.com';
+    }
+  } catch {
+    // Fallback to window origin
+  }
+  return origin;
+}
+
 export function syncClientRouteSeo(
   pathname: string,
   options?: { preserveTitle?: boolean },
@@ -61,7 +75,7 @@ export function syncClientRouteSeo(
     return;
   }
 
-  const origin = window.location.origin;
+  const origin = resolveCanonicalClientOrigin();
   const meta = resolveRouteSeoMeta(pathname);
   const fullUrl = `${origin}${meta.canonicalPath}`;
   const fullImageUrl = `${origin}${meta.ogImagePath}`;
@@ -71,10 +85,26 @@ export function syncClientRouteSeo(
   }
 
   upsertMetaByAttr('name', 'description', meta.description);
+  if (meta.keywords && meta.keywords.length > 0) {
+    upsertMetaByAttr('name', 'keywords', meta.keywords.join(', '));
+  }
   upsertMetaByAttr('name', 'robots', meta.robots);
   upsertCanonicalLink(fullUrl);
 
+  const isArticleRoute =
+    meta.canonicalPath !== '/' &&
+    meta.canonicalPath !== '/planes' &&
+    meta.canonicalPath !== '/search-link-core' &&
+    meta.canonicalPath !== '/banco-publico' &&
+    meta.canonicalPath !== '/login' &&
+    !meta.canonicalPath.startsWith('/politicas-') &&
+    meta.canonicalPath !== '/terminos-y-condiciones' &&
+    meta.canonicalPath !== '/propiedad-intelectual-y-responsabilidad' &&
+    meta.canonicalPath !== '/responsabilidad-modo-agencia';
+
   upsertMetaByAttr('property', 'og:site_name', 'BotVex API');
+  upsertMetaByAttr('property', 'og:type', isArticleRoute ? 'article' : 'website');
+  upsertMetaByAttr('property', 'og:locale', 'es_ES');
   upsertMetaByAttr('property', 'og:title', meta.title);
   upsertMetaByAttr('property', 'og:description', meta.description);
   upsertMetaByAttr('property', 'og:url', fullUrl);

@@ -8,13 +8,6 @@ import { defineConfig, type Plugin } from 'vite';
 const rootDir = fileURLToPath(new URL('.', import.meta.url));
 const CANONICAL_ORIGIN = 'https://www.botvexapi.com';
 
-function escapeHtmlText(value: string): string {
-  return value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;');
-}
-
 function prerenderSitemapSeoPlugin(): Plugin {
   return {
     name: 'botvex-prerender-sitemap-seo',
@@ -53,7 +46,7 @@ function prerenderSitemapSeoPlugin(): Plugin {
           continue;
         }
 
-        let html = injectRouteSeoMeta(templateHtml, routePath, CANONICAL_ORIGIN);
+        const html = injectRouteSeoMeta(templateHtml, routePath, CANONICAL_ORIGIN);
 
         if (routePath === '/') {
           fs.writeFileSync(indexPath, html, 'utf-8');
@@ -63,12 +56,6 @@ function prerenderSitemapSeoPlugin(): Plugin {
         const safeSlug = routePath.replace(/^\/+|\/+$/g, '');
         if (!safeSlug || safeSlug.includes('..')) {
           continue;
-        }
-
-        // Clean semantic fallback for crawlers/browsers without JavaScript
-        const noscriptBlock = `    <noscript><main style="max-width:720px;margin:40px auto;padding:0 20px;font-family:system-ui,sans-serif;line-height:1.6;"><h1>${escapeHtmlText(meta.title)}</h1><p>${escapeHtmlText(meta.description)}</p><p><a href="${CANONICAL_ORIGIN}/">BotVex API</a></p></main></noscript>\n`;
-        if (html.includes('</body>')) {
-          html = html.replace('</body>', `${noscriptBlock}  </body>`);
         }
 
         // Write flat <route>.html so both Cloudflare Pages and Vercel (cleanUrls)

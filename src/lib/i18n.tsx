@@ -273,6 +273,7 @@ export interface TranslationDictionary {
     syncSecret: string;
     closeSyncSecretAria: string;
     syncSecretPremiumNotice: string;
+    cloudApiPremiumNotice: string;
     premiumFeatureIconAria: string;
     paidAccountCrownAria: string;
   };
@@ -1466,6 +1467,8 @@ const ES_DICTIONARY: TranslationDictionary = {
     closeSyncSecretAria: 'Cerrar Clave secreta',
     syncSecretPremiumNotice:
       'La clave secreta es una función premium disponible desde el plan Plus.',
+    cloudApiPremiumNotice:
+      'Cloud API es una función premium disponible desde el plan Plus.',
     premiumFeatureIconAria: 'Función premium',
     paidAccountCrownAria: 'Cuenta con plan de pago',
   },
@@ -3037,6 +3040,8 @@ const EN_DICTIONARY: TranslationDictionary = {
     closeSyncSecretAria: 'Close Secret key',
     syncSecretPremiumNotice:
       'Secret key is a premium feature available from the Plus plan.',
+    cloudApiPremiumNotice:
+      'Cloud API is a premium feature available from the Plus plan.',
     premiumFeatureIconAria: 'Premium feature',
     paidAccountCrownAria: 'Paid plan account',
   },
@@ -4608,6 +4613,8 @@ const PT_DICTIONARY: TranslationDictionary = {
     closeSyncSecretAria: 'Fechar Chave secreta',
     syncSecretPremiumNotice:
       'A chave secreta é um recurso premium disponível a partir do plano Plus.',
+    cloudApiPremiumNotice:
+      'Cloud API é um recurso premium disponível a partir do plano Plus.',
     premiumFeatureIconAria: 'Recurso premium',
     paidAccountCrownAria: 'Conta com plano pago',
   },

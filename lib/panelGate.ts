@@ -2074,19 +2074,25 @@ export async function resolvePanelFileBranchDownload(input: {
   }
 }
 
-export async function authorizeAdminCloudApiAccount(input: {
+export async function authorizeCloudApiAccount(input: {
   headers: IncomingHttpHeaders;
 }): Promise<
   | { ok: true; userId: string; email: string; bearerToken: string }
-  | { ok: false; status: number; error: string }
+  | { ok: false; status: number; code?: string; error: string }
 > {
   const authUser = await verifySupabaseBearerUser(input.headers);
   const bearerToken = extractBearerToken(input.headers);
   if (!authUser || !bearerToken) {
     return { ok: false, status: 401, error: 'Inicia sesión para continuar.' };
   }
-  if (!isPanelAdminEmail(authUser.email)) {
-    return { ok: false, status: 403, error: 'Acceso no autorizado.' };
+  const planTier = resolveUserPlanTier(authUser.email, authUser.appMetadata);
+  if (!isPanelAdminEmail(authUser.email) && planTier === 'free') {
+    return {
+      ok: false,
+      status: 403,
+      code: 'plan_required',
+      error: 'Cloud API es una función premium disponible desde el plan Plus.',
+    };
   }
   return {
     ok: true,
@@ -2096,7 +2102,7 @@ export async function authorizeAdminCloudApiAccount(input: {
   };
 }
 
-export async function authorizeAdminMediaApi(input: {
+export async function authorizeCloudApiMediaApi(input: {
   headers: IncomingHttpHeaders;
 }): Promise<
   | { ok: true; userId: string; email: string; cloudApiKey?: string }
@@ -2105,8 +2111,21 @@ export async function authorizeAdminMediaApi(input: {
   const cloudApiKey = extractCloudApiKeyFromHeaders(input.headers);
   if (cloudApiKey) {
     const matched = await verifyPersistentCloudApiKey(cloudApiKey);
-    if (!matched || !isPanelAdminEmail(matched.email)) {
+    if (!matched) {
       return { ok: false, status: 401, error: 'Clave de Cloud API inválida.' };
+    }
+    const planTier = resolveUserPlanTier(matched.email, matched.appMetadata);
+    if (
+      matched.appMetadata !== undefined &&
+      !isPanelAdminEmail(matched.email) &&
+      planTier === 'free'
+    ) {
+      return {
+        ok: false,
+        status: 403,
+        code: 'plan_required',
+        error: 'Cloud API requiere un plan de pago activo (Plus, Plus+, Pro o Pro+).',
+      };
     }
     return {
       ok: true,
@@ -2116,28 +2135,17 @@ export async function authorizeAdminMediaApi(input: {
     };
   }
 
-  const now = Date.now();
-  pruneExpiredMaps(now);
-
   const authUser = await verifySupabaseBearerUser(input.headers);
   if (!authUser) {
     return { ok: false, status: 401, error: 'Inicia sesión para continuar.' };
   }
-  if (!isPanelAdminEmail(authUser.email)) {
-    return { ok: false, status: 403, error: 'Acceso no autorizado.' };
-  }
-
-  const stageCheck = verifyPanelStageTokens({
-    headers: input.headers,
-    userId: authUser.userId,
-    now,
-  });
-  if (!stageCheck.ok) {
+  const planTier = resolveUserPlanTier(authUser.email, authUser.appMetadata);
+  if (!isPanelAdminEmail(authUser.email) && planTier === 'free') {
     return {
       ok: false,
-      status: 401,
-      code: stageCheck.code,
-      error: stageCheck.error,
+      status: 403,
+      code: 'plan_required',
+      error: 'Cloud API es una función premium disponible desde el plan Plus.',
     };
   }
 
