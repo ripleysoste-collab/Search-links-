@@ -102,6 +102,7 @@ import accountRobotBackdropImg from '../assets/images/account_robot_backdrop_179
 import languageFlagsBackdropImg from '../assets/images/language_flags_backdrop_1797533184501.webp';
 import notificationsBellBackdropImg from '../assets/images/notifications_bell_backdrop_1797595262821.webp';
 import organizationStudioBackdropImg from '../assets/images/organization_studio_backdrop_1797597193627.webp';
+import { OrganizationAmbientBackdrop } from './OrganizationAmbientBackdrop';
 
 interface MobileAccountMenuProps {
   menuOpen: boolean;
@@ -1521,32 +1522,11 @@ export function MobileAccountMenu({
             className="fixed inset-0 z-50 lg:hidden bg-white overflow-hidden flex flex-col"
           >
             {panelSubView === 'organization' && (
-              <div
-                aria-hidden="true"
-                className="pointer-events-none select-none absolute inset-0 z-0 overflow-hidden bg-white"
-              >
-                <motion.div
-                  initial={false}
-                  animate={{ opacity: 1, scale: 1, y: 0 }}
-                  className="relative w-full h-[38dvh] min-h-[215px] max-h-[320px] overflow-hidden"
-                >
-                  <img
-                    src={organizationStudioBackdropImg}
-                    alt=""
-                    aria-hidden="true"
-                    decoding="async"
-                    referrerPolicy="no-referrer"
-                    className="w-full h-full object-contain object-center brightness-[1.03] contrast-[1.02]"
-                  />
-                  <div
-                    className="absolute inset-0"
-                    style={{
-                      background:
-                        'radial-gradient(ellipse 80% 72% at 50% 44%, rgba(255,255,255,0) 46%, rgba(255,255,255,0.74) 78%, #ffffff 100%), linear-gradient(180deg, rgba(255,255,255,0.2) 0%, rgba(255,255,255,0) 14%, rgba(255,255,255,0) 64%, rgba(255,255,255,0.88) 88%, #ffffff 100%)',
-                    }}
-                  />
-                </motion.div>
-              </div>
+              <OrganizationAmbientBackdrop
+                variant="mobile"
+                services={services}
+                backdropImageSrc={organizationStudioBackdropImg}
+              />
             )}
 
             <header

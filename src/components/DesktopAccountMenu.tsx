@@ -88,6 +88,7 @@ import accountRobotBackdropImg from '../assets/images/account_robot_backdrop_179
 import languageFlagsBackdropImg from '../assets/images/language_flags_backdrop_1797533184501.webp';
 import notificationsBellBackdropImg from '../assets/images/notifications_bell_backdrop_1797595262821.webp';
 import organizationStudioBackdropImg from '../assets/images/organization_studio_backdrop_1797597193627.webp';
+import { OrganizationAmbientBackdrop } from './OrganizationAmbientBackdrop';
 
 export type DesktopMenuView =
   | 'menu'
@@ -823,63 +824,64 @@ export function DesktopAccountMenu({
         >
           <div className="w-full min-w-[270px] h-full flex flex-col relative bg-white">
             {/* White-studio backdrop when viewing Google Account, Language, Organization, or Notifications list */}
-            {(view === 'google-account' ||
-              view === 'language' ||
-              view === 'organization' ||
-              (view === 'notifications' && !selectedNotificationId)) && (
-              <div
-                aria-hidden="true"
-                className={
-                  view === 'language'
-                    ? 'pointer-events-none select-none absolute inset-x-0 top-0 pt-2 h-[45%] min-h-[245px] max-h-[400px] z-0 overflow-hidden bg-white'
-                    : view === 'organization'
-                      ? 'pointer-events-none select-none absolute inset-x-0 top-0 pt-2 h-[41%] min-h-[215px] max-h-[345px] z-0 overflow-hidden bg-white'
+            {view === 'organization' ? (
+              <OrganizationAmbientBackdrop
+                variant="desktop"
+                services={services}
+                backdropImageSrc={organizationStudioBackdropImg}
+              />
+            ) : (
+              (view === 'google-account' ||
+                view === 'language' ||
+                (view === 'notifications' && !selectedNotificationId)) && (
+                <div
+                  aria-hidden="true"
+                  className={
+                    view === 'language'
+                      ? 'pointer-events-none select-none absolute inset-x-0 top-0 pt-2 h-[45%] min-h-[245px] max-h-[400px] z-0 overflow-hidden bg-white'
                       : view === 'notifications'
                         ? 'pointer-events-none select-none absolute inset-x-0 top-0 pt-2 h-[44%] min-h-[240px] max-h-[385px] z-0 overflow-hidden bg-white'
                         : 'pointer-events-none select-none absolute inset-x-0 top-0 pt-4 h-[49%] min-h-[265px] max-h-[440px] z-0 overflow-hidden bg-white'
-                }
-              >
-                <motion.div
-                  key={view}
-                  initial={false}
-                  animate={{ opacity: 1, scale: 1, y: 0 }}
-                  className="relative w-full h-full"
+                  }
                 >
-                  <img
-                    src={
-                      view === 'language'
-                        ? languageFlagsBackdropImg
-                        : view === 'organization'
-                          ? organizationStudioBackdropImg
+                  <motion.div
+                    key={view}
+                    initial={false}
+                    animate={{ opacity: 1, scale: 1, y: 0 }}
+                    className="relative w-full h-full"
+                  >
+                    <img
+                      src={
+                        view === 'language'
+                          ? languageFlagsBackdropImg
                           : view === 'notifications'
                             ? notificationsBellBackdropImg
                             : accountRobotBackdropImg
-                    }
-                    alt=""
-                    aria-hidden="true"
-                    decoding="async"
-                    referrerPolicy="no-referrer"
-                    className={
-                      view === 'language'
-                        ? 'w-full h-full object-contain object-[center_64%] scale-[1.06]'
-                        : view === 'organization'
-                          ? 'w-full h-full object-contain object-center brightness-[1.03] contrast-[1.02]'
+                      }
+                      alt=""
+                      aria-hidden="true"
+                      decoding="async"
+                      referrerPolicy="no-referrer"
+                      className={
+                        view === 'language'
+                          ? 'w-full h-full object-contain object-[center_64%] scale-[1.06]'
                           : view === 'notifications'
                             ? 'w-full h-full object-contain object-center brightness-[1.04] contrast-[1.02]'
                             : 'w-full h-full object-contain object-top'
-                    }
-                  />
-                  <div
-                    className="absolute inset-0"
-                    style={{
-                      background:
-                        view === 'notifications' || view === 'organization'
-                          ? 'radial-gradient(ellipse 78% 72% at 50% 44%, rgba(255,255,255,0) 46%, rgba(255,255,255,0.72) 78%, #ffffff 100%), linear-gradient(180deg, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0) 14%, rgba(255,255,255,0) 64%, rgba(255,255,255,0.88) 88%, #ffffff 100%)'
-                          : 'linear-gradient(180deg, rgba(255,255,255,0) 64%, rgba(255,255,255,0.86) 88%, #ffffff 100%)',
-                    }}
-                  />
-                </motion.div>
-              </div>
+                      }
+                    />
+                    <div
+                      className="absolute inset-0"
+                      style={{
+                        background:
+                          view === 'notifications'
+                            ? 'radial-gradient(ellipse 78% 72% at 50% 44%, rgba(255,255,255,0) 46%, rgba(255,255,255,0.72) 78%, #ffffff 100%), linear-gradient(180deg, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0) 14%, rgba(255,255,255,0) 64%, rgba(255,255,255,0.88) 88%, #ffffff 100%)'
+                            : 'linear-gradient(180deg, rgba(255,255,255,0) 64%, rgba(255,255,255,0.86) 88%, #ffffff 100%)',
+                      }}
+                    />
+                  </motion.div>
+                </div>
+              )
             )}
 
             {/* Top bar */}

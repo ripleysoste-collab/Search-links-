@@ -681,6 +681,70 @@ export default function App() {
     const mode = new URLSearchParams(window.location.search).get('test_channels');
     return mode === 'chat' || mode === 'pipeline' ? mode : null;
   }, []);
+  const devOrgAmbientPreview = useMemo(() => {
+    if (typeof window === 'undefined') return null;
+    const isLocalHost =
+      window.location.hostname === 'localhost' ||
+      window.location.hostname === '127.0.0.1';
+    if (!isLocalHost) return null;
+    const mode = new URLSearchParams(window.location.search).get('test_org_ambient');
+    if (mode !== '1' && mode !== 'empty') return null;
+    const previewUser = {
+      id: 'local-org-preview-user',
+      email: 'preview@localhost.local',
+      user_metadata: { full_name: 'FastBite Studio' },
+    } as unknown as User;
+    const previewServices: OrganizationServiceItem[] =
+      mode === 'empty'
+        ? []
+        : [
+            {
+              id: 'preview-srv-fastbite',
+              slug: 'fastbite-menu',
+              name: 'FastBite Grill',
+              apiKey: 'sl_core_preview_fastbite',
+              endpointUrl: 'https://botvexapi.com/api/v1/fastbite-menu',
+              isActive: true,
+              itemCount: 8,
+              createdAt: '2026-12-25T10:00:00.000Z',
+              products: CATALOG_SAMPLE_IMAGES.slice(0, 8).map((img) => ({
+                id: img.id,
+                nombre: img.alt,
+                categoria: 'Fast Food',
+                subcategoria: 'Grill',
+                descripcion: img.alt,
+                url: img.url,
+              })),
+            },
+            {
+              id: 'preview-srv-drinks',
+              slug: 'sweet-bar',
+              name: 'Dulce & Café',
+              apiKey: 'sl_core_preview_sweet',
+              endpointUrl: 'https://botvexapi.com/api/v1/sweet-bar',
+              isActive: true,
+              itemCount: 4,
+              createdAt: '2026-12-25T11:00:00.000Z',
+              products: CATALOG_SAMPLE_IMAGES.slice(11, 15).map((img) => ({
+                id: img.id,
+                nombre: img.alt,
+                categoria: 'Postres & Bebidas',
+                subcategoria: 'Café',
+                descripcion: img.alt,
+                url: img.url,
+              })),
+            },
+          ];
+    return {
+      user: previewUser,
+      orgProfile: {
+        name: 'FastBite Studio',
+        logoUrl: null,
+        hasCompletedSetup: true,
+      },
+      services: previewServices,
+    };
+  }, []);
   const devPipelinePreviewProps = useMemo(() => {
     if (devChannelsPreview !== 'pipeline') return null;
     const compStatuses: Record<string, 'done'> = {};
@@ -7543,7 +7607,7 @@ export default function App() {
             onFinishTransition={handleFinishWelcomeSurveyTransition}
           />
         </Suspense>
-      ) : isDashboardRoute ? (
+      ) : isDashboardRoute && !devOrgAmbientPreview ? (
         <Suspense fallback={<div className="min-h-dvh w-full bg-white" />}>
           <LazyDashboardPresentationPage
             isAuthenticated={Boolean(authUser)}
@@ -8635,11 +8699,11 @@ export default function App() {
       </div>
 
       {/* Desktop-only push-docked right menu (expands 25% -> 50% rounded on account / organization views) */}
-      {authUser && isDesktopViewport && (
+      {(authUser || devOrgAmbientPreview) && isDesktopViewport && (
         <Suspense fallback={null}>
           <LazyDesktopAccountMenu
-          open={isDesktopMenuOpen}
-          view={desktopMenuView}
+          open={devOrgAmbientPreview ? true : isDesktopMenuOpen}
+          view={devOrgAmbientPreview ? 'organization' : desktopMenuView}
           selectedStoreServiceId={selectedStoreServiceId}
           selectedSchemaServiceId={selectedSchemaServiceId}
           selectedApiKeyServiceId={selectedApiKeyServiceId}
@@ -8693,7 +8757,7 @@ export default function App() {
 
             const transitionPlacement = resolveNavigationLoaderPlacement(
               nextView,
-              authUser.id,
+              (authUser ?? devOrgAmbientPreview!.user).id,
             );
             triggerBriefInterfaceLoader(
               () => {
@@ -8949,9 +9013,9 @@ export default function App() {
               transitionPlacement,
             );
           }}
-          user={authUser}
-          orgProfile={orgProfile}
-          services={orgServices}
+          user={devOrgAmbientPreview?.user ?? authUser!}
+          orgProfile={devOrgAmbientPreview?.orgProfile ?? orgProfile}
+          services={devOrgAmbientPreview?.services ?? orgServices}
           onSaveOrgProfile={handleSaveOrgProfile}
           onRenameService={handleRenameService}
           onNewProduct={handleStartNewProduct}
@@ -9003,10 +9067,10 @@ export default function App() {
       )}
 
       {/* Mobile-only slim right menu + centered Google account modal + full-screen Organización & Mi tienda */}
-      {authUser && !isDesktopViewport && (
+      {(authUser || devOrgAmbientPreview) && !isDesktopViewport && (
         <Suspense fallback={null}>
           <LazyMobileAccountMenu
-          menuOpen={isMobileMenuOpen}
+          menuOpen={devOrgAmbientPreview ? false : isMobileMenuOpen}
           notificationsModalOpen={isMobileNotificationsOpen}
           quotaModalOpen={isMobileQuotaOpen}
           instructionsModalOpen={isMobileInstructionsOpen}
@@ -9015,8 +9079,8 @@ export default function App() {
           connectServerModalOpen={isMobileConnectServerOpen}
           syncSecretModalOpen={isMobileSyncSecretOpen}
           advancedSettingsModalOpen={isMobileAdvancedSettingsOpen}
-          panelOpen={isMobilePanelOpen}
-          panelSubView={mobilePanelSubView}
+          panelOpen={devOrgAmbientPreview ? true : isMobilePanelOpen}
+          panelSubView={devOrgAmbientPreview ? 'organization' : mobilePanelSubView}
           selectedStoreServiceId={selectedStoreServiceId}
           selectedSchemaServiceId={selectedSchemaServiceId}
           selectedApiKeyServiceId={selectedApiKeyServiceId}
@@ -9029,9 +9093,9 @@ export default function App() {
           selectedTrafficSuspendServiceId={selectedTrafficSuspendServiceId}
           selectedImagesServiceId={selectedImagesServiceId}
           selectedEditServiceId={selectedEditServiceId}
-          user={authUser}
-          orgProfile={orgProfile}
-          services={orgServices}
+          user={devOrgAmbientPreview?.user ?? authUser!}
+          orgProfile={devOrgAmbientPreview?.orgProfile ?? orgProfile}
+          services={devOrgAmbientPreview?.services ?? orgServices}
           onSaveOrgProfile={handleSaveOrgProfile}
           onRenameService={handleRenameService}
           onNewProduct={handleStartNewProduct}
