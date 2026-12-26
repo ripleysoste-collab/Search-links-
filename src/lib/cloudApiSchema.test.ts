@@ -43,6 +43,9 @@ test('Cloud API OpenAPI 3.1.0 schema parses cleanly and resolves every $ref', ()
   assert.ok(parsed.paths['/api/v1/media/upload-ticket']);
   assert.ok(parsed.paths['/api/v1/media/image']);
   assert.ok(parsed.paths['/api/v1/media/status']);
+  assert.equal(parsed.paths['/api/v1/audio/transcribe'], undefined);
+  assert.equal(parsed.paths['/api/v1/audio/upload-ticket'], undefined);
+  assert.equal(parsed.paths['/api/v1/audio/status'], undefined);
 
   assert.ok(parsed.components.securitySchemes.CloudApiKeyAuth);
   assert.ok(parsed.components.securitySchemes.BearerAuth);
@@ -57,6 +60,52 @@ test('Cloud API OpenAPI 3.1.0 schema parses cleanly and resolves every $ref', ()
       `Missing component schema for ${schemaName}`,
     );
   }
+});
+
+test('Cloud API OpenAPI 3.1.0 schema includes audio endpoints and resolves refs when includeAudio is true', () => {
+  const parsed = buildCloudApiOpenApiSchemaObject({
+    serverOrigin: 'https://botvexapi.com',
+    includeAudio: true,
+  }) as {
+    openapi: string;
+    info: { version: string };
+    paths: Record<string, unknown>;
+    components: {
+      schemas: Record<string, unknown>;
+    };
+  };
+
+  assert.equal(parsed.openapi, '3.1.0');
+  assert.equal(parsed.info.version, '1.1.0');
+  assert.ok(parsed.paths['/api/v1/audio/transcribe']);
+  assert.ok(parsed.paths['/api/v1/audio/upload-ticket']);
+  assert.ok(parsed.paths['/api/v1/audio/status']);
+
+  const refs = collectRefs(parsed);
+  for (const ref of refs) {
+    assert.ok(ref.startsWith('#/components/schemas/'), `Unexpected ref ${ref}`);
+    const schemaName = ref.replace('#/components/schemas/', '');
+    assert.ok(
+      parsed.components.schemas[schemaName],
+      `Missing component schema for ${schemaName}`,
+    );
+  }
+
+  const bundleEs = buildCloudApiSchemaBundleFiles({
+    serverOrigin: 'https://botvexapi.com',
+    locale: 'es',
+    includeAudio: true,
+  });
+  const config = JSON.parse(bundleEs[1].content) as {
+    version: string;
+    workflows: Record<string, unknown>;
+  };
+  assert.equal(config.version, '1.1');
+  assert.ok(config.workflows['7_transcribe_audio_multipart']);
+  assert.ok(config.workflows['8_transcribe_audio_base64_json']);
+  assert.ok(config.workflows['9_large_audio_over_4mb_two_steps']);
+  assert.ok(config.workflows['10_audio_health_status']);
+  assert.ok(bundleEs[2].content.includes('/api/v1/audio/transcribe'));
 });
 
 test('Cloud API No-code ZIP bundle exports valid OpenAPI JSON, config JSON, and localized README', () => {
@@ -97,6 +146,7 @@ test('Cloud API No-code ZIP bundle exports valid OpenAPI JSON, config JSON, and 
   assert.ok(config.workflows['1_compress_and_get_public_url']);
   assert.ok(config.workflows['3_large_image_over_4mb_two_steps']);
   assert.ok(config.workflows['5_delete_saved_image']);
+  assert.equal(config.workflows['7_transcribe_audio_multipart'], undefined);
 
   assert.ok(filesEs[2].content.includes('Paquete de Integración'));
   assert.ok(filesEn[2].content.includes('Integration Bundle'));

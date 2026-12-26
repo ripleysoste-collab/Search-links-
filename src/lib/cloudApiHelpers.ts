@@ -31,6 +31,14 @@ export interface CloudApiUsageSummary {
   monthlyCompressionsLimit: number;
   perMinuteLimit: number;
   imagesCount: number;
+  audioEnabled?: boolean;
+  audioSecondsUsed?: number;
+  audioSecondsTotal?: number;
+  monthlyAudioSecondsLimit?: number;
+  maxAudioBytes?: number;
+  maxAudioSecondsPerFile?: number;
+  audioPerMinuteLimit?: number;
+  audioRequestsTotal?: number;
 }
 
 const UUID_REGEX =
@@ -40,7 +48,13 @@ export const CLOUD_API_PLAN_FALLBACKS: Record<
   CloudApiPlanTier,
   Omit<
     CloudApiUsageSummary,
-    'storageUsedBytes' | 'compressionsMonth' | 'compressionsTotal' | 'imagesCount'
+    | 'storageUsedBytes'
+    | 'compressionsMonth'
+    | 'compressionsTotal'
+    | 'imagesCount'
+    | 'audioSecondsUsed'
+    | 'audioSecondsTotal'
+    | 'audioRequestsTotal'
   >
 > = {
   free: {
@@ -51,6 +65,11 @@ export const CLOUD_API_PLAN_FALLBACKS: Record<
     maxFileBytes: 0,
     monthlyCompressionsLimit: 0,
     perMinuteLimit: 0,
+    audioEnabled: false,
+    monthlyAudioSecondsLimit: 0,
+    maxAudioBytes: 0,
+    maxAudioSecondsPerFile: 0,
+    audioPerMinuteLimit: 0,
   },
   plus: {
     planTier: 'plus',
@@ -60,6 +79,11 @@ export const CLOUD_API_PLAN_FALLBACKS: Record<
     maxFileBytes: 8_388_608,
     monthlyCompressionsLimit: 400,
     perMinuteLimit: 15,
+    audioEnabled: true,
+    monthlyAudioSecondsLimit: 3_600,
+    maxAudioBytes: 5_242_880,
+    maxAudioSecondsPerFile: 120,
+    audioPerMinuteLimit: 15,
   },
   plus_max: {
     planTier: 'plus_max',
@@ -69,6 +93,11 @@ export const CLOUD_API_PLAN_FALLBACKS: Record<
     maxFileBytes: 12_582_912,
     monthlyCompressionsLimit: 1200,
     perMinuteLimit: 30,
+    audioEnabled: true,
+    monthlyAudioSecondsLimit: 10_800,
+    maxAudioBytes: 8_388_608,
+    maxAudioSecondsPerFile: 180,
+    audioPerMinuteLimit: 30,
   },
   pro: {
     planTier: 'pro',
@@ -78,6 +107,11 @@ export const CLOUD_API_PLAN_FALLBACKS: Record<
     maxFileBytes: 20_971_520,
     monthlyCompressionsLimit: 4000,
     perMinuteLimit: 60,
+    audioEnabled: true,
+    monthlyAudioSecondsLimit: 27_000,
+    maxAudioBytes: 15_728_640,
+    maxAudioSecondsPerFile: 300,
+    audioPerMinuteLimit: 60,
   },
   pro_max: {
     planTier: 'pro_max',
@@ -87,6 +121,11 @@ export const CLOUD_API_PLAN_FALLBACKS: Record<
     maxFileBytes: 20_971_520,
     monthlyCompressionsLimit: 10000,
     perMinuteLimit: 120,
+    audioEnabled: true,
+    monthlyAudioSecondsLimit: 72_000,
+    maxAudioBytes: 15_728_640,
+    maxAudioSecondsPerFile: 300,
+    audioPerMinuteLimit: 120,
   },
 };
 
@@ -112,6 +151,9 @@ export function getCloudApiFallbackUsage(
     compressionsMonth: 0,
     compressionsTotal: 0,
     imagesCount: 0,
+    audioSecondsUsed: 0,
+    audioSecondsTotal: 0,
+    audioRequestsTotal: 0,
   };
 }
 
@@ -170,4 +212,17 @@ export function formatCloudStorageLimit(rawBytes: number): string {
   if (bytes === 0) return '0 MB';
   return formatCloudImageBytes(bytes);
 }
+
+/**
+ * Formats Cloud API audio seconds cleanly (e.g. "0 s", "4.2 s", "3,600 s", "72,000 s").
+ */
+export function formatCloudAudioSeconds(rawSeconds: number): string {
+  const seconds = Number.isFinite(rawSeconds) && rawSeconds > 0 ? rawSeconds : 0;
+  if (seconds === 0) return '0 s';
+  if (seconds < 100 && !Number.isInteger(seconds)) {
+    return `${Number(seconds.toFixed(1))} s`;
+  }
+  return `${Math.round(seconds).toLocaleString()} s`;
+}
+
 

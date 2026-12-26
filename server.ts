@@ -165,6 +165,7 @@ import {
   addPanelSuspendedService,
   applyPanelModerationAction,
   authorizeCloudApiAccount,
+  authorizeCloudApiAudioApi,
   authorizeCloudApiMediaApi,
   getPanelAiTestModels,
   getPanelCorporatePauses,
@@ -173,6 +174,7 @@ import {
   getPanelSuspendedServices,
   getPanelUserDetail,
   getPanelVaultStatus,
+  isPanelAdminEmail,
   listPanelUsers,
   lockPanelGateSession,
   removePanelSuspendedService,
@@ -185,12 +187,15 @@ import {
   verifyPanelRecoveryAccess,
 } from './lib/panelGate.ts';
 import {
+  authorizeCloudApiAudioQuota,
   authorizeCloudApiMediaQuota,
   deleteCloudApiStoredImage,
   deletePersistentCloudApiImage,
   getOrCreatePersistentCloudApiKey,
+  getPersistentCloudApiAudioUsage,
   getPersistentCloudApiUsage,
   listPersistentCloudApiImages,
+  recordCloudApiAudioUsage,
   recordCloudApiMediaCompression,
   rotatePersistentCloudApiKey,
 } from './lib/cloudApiKeyStore.ts';
@@ -202,7 +207,20 @@ import {
   processMediaViaWorker,
   readCompressWorkerConfig,
 } from './lib/mediaCompressWorker.ts';
-import { isR2Configured } from './lib/r2Storage.ts';
+import {
+  checkAudioWorkerHealth,
+  issueAudioUploadTicket,
+  MAX_DIRECT_AUDIO_BYTES,
+  MAX_MULTIPART_AUDIO_REQUEST_BYTES,
+  normalizeAudioTranscribePayload,
+  parseMultipartAudioFormData,
+  readAudioWorkerConfig,
+  transcribeAudioViaWorker,
+} from './lib/audioTranscribeWorker.ts';
+import {
+  isR2Configured,
+  verifyAudioObjectExistsInR2,
+} from './lib/r2Storage.ts';
 import { getAccountModerationForUser } from './lib/accountModeration.ts';
 import {
   buildSinglePauseError,
@@ -2678,6 +2696,26 @@ async function startServer() {
     if (!result.ok) {
       return res.status(result.status).json(result);
     }
+    if (result.usage && isPanelAdminEmail(auth.email)) {
+      const audioUsage = await getPersistentCloudApiAudioUsage({
+        userId: auth.userId,
+        bearerToken: auth.bearerToken,
+      });
+      if (audioUsage) {
+        return res.status(200).json({
+          ok: true,
+          usage: {
+            ...result.usage,
+            ...audioUsage,
+          },
+          audioWorkerConfigured: Boolean(readAudioWorkerConfig()),
+        });
+      }
+      return res.status(200).json({
+        ...result,
+        audioWorkerConfigured: Boolean(readAudioWorkerConfig()),
+      });
+    }
     return res.status(200).json(result);
   });
 
@@ -3310,6 +3348,176 @@ async function startServer() {
         await deleteImageFromR2(deleted.deletedR2Key).catch(() => false);
       }
       return res.status(200).json(deleted);
+    },
+  );
+
+  // Admin-only preview endpoints for Cloud API Audio Transcription (vercel-audio)
+  app.get('/api/v1/audio/status', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+    const auth = await authorizeCloudApiAudioApi({ headers: req.headers });
+    if (!auth.ok) {
+      return res.status(auth.status).json(auth);
+    }
+    const status = await checkAudioWorkerHealth();
+    return res.status(200).json(status);
+  });
+
+  app.post(
+    '/api/v1/audio/upload-ticket',
+    async (req, res, next) => {
+      res.setHeader('Cache-Control', 'no-store');
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+      const auth = await authorizeCloudApiAudioApi({ headers: req.headers });
+      if (!auth.ok) {
+        return res.status(auth.status).json(auth);
+      }
+      res.locals.adminAudioAuth = auth;
+      return next();
+    },
+    express.json({ type: 'application/json', limit: '16kb' }),
+    async (req, res) => {
+      const auth = res.locals.adminAudioAuth as { ok: true; userId: string; email: string };
+      const body =
+        req.body && typeof req.body === 'object' && !Array.isArray(req.body)
+          ? (req.body as Record<string, unknown>)
+          : {};
+      const ticket = await issueAudioUploadTicket({
+        ownerId: auth.userId,
+        contentType: body.contentType,
+        sizeBytes: body.sizeBytes,
+      });
+      return res.status(ticket.ok ? 200 : ticket.status).json(ticket);
+    },
+  );
+
+  app.post(
+    '/api/v1/audio/transcribe',
+    async (req, res, next) => {
+      res.setHeader('Cache-Control', 'no-store');
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+      const auth = await authorizeCloudApiAudioApi({ headers: req.headers });
+      if (!auth.ok) {
+        return res.status(auth.status).json(auth);
+      }
+      res.locals.adminAudioAuth = auth;
+      return next();
+    },
+    express.json({ type: 'application/json', limit: '6mb' }),
+    express.raw({
+      type: ['audio/*', 'application/octet-stream'],
+      limit: MAX_DIRECT_AUDIO_BYTES,
+    }),
+    express.raw({
+      type: 'multipart/form-data',
+      limit: MAX_MULTIPART_AUDIO_REQUEST_BYTES,
+    }),
+    async (req, res) => {
+      const auth = res.locals.adminAudioAuth as {
+        ok: true;
+        userId: string;
+        email: string;
+        cloudApiKey?: string;
+      };
+
+      const contentTypeHeader = String(req.headers['content-type'] || '');
+      const isMultipart = contentTypeHeader.toLowerCase().includes('multipart/form-data');
+
+      let rawAudioBuffer: Buffer | null = null;
+      let body: Record<string, unknown> = {};
+
+      if (isMultipart && Buffer.isBuffer(req.body)) {
+        const parsedForm = parseMultipartAudioFormData(req.body, contentTypeHeader);
+        rawAudioBuffer = parsedForm.fileBuffer;
+        body = parsedForm.fields;
+      } else if (Buffer.isBuffer(req.body)) {
+        rawAudioBuffer = req.body;
+      } else if (
+        req.body &&
+        typeof req.body === 'object' &&
+        !Array.isArray(req.body)
+      ) {
+        body = req.body as Record<string, unknown>;
+      }
+
+      const normalized = normalizeAudioTranscribePayload({
+        ownerId: auth.userId,
+        body,
+        rawAudioBuffer,
+        queryOptions: {
+          language: req.query?.language ?? req.headers['x-botvex-language'],
+          prompt: req.query?.prompt ?? req.headers['x-botvex-prompt'],
+        },
+      });
+      if (!normalized.ok) {
+        return res.status(normalized.status).json(normalized);
+      }
+
+      let measuredInputBytes = normalized.value.inputByteLength;
+      if (normalized.value.sourceKey) {
+        const tempMeta = await verifyAudioObjectExistsInR2(normalized.value.sourceKey);
+        if (!tempMeta.exists) {
+          return res.status(404).json({
+            ok: false,
+            error: 'El audio temporal no existe en R2.',
+          });
+        }
+        measuredInputBytes = tempMeta.sizeBytes;
+      }
+
+      const quotaDecision = await authorizeCloudApiAudioQuota({
+        rawKey: auth.cloudApiKey,
+        userId: auth.userId,
+        inputBytes: measuredInputBytes,
+      });
+      if (!quotaDecision.ok) {
+        if (quotaDecision.retryAfterSeconds) {
+          res.setHeader('Retry-After', String(quotaDecision.retryAfterSeconds));
+        }
+        return res.status(quotaDecision.status).json(quotaDecision);
+      }
+
+      const result = await transcribeAudioViaWorker({
+        ownerId: auth.userId,
+        input: normalized.value,
+      });
+      if (!result.ok) {
+        return res.status(result.status).json(result);
+      }
+
+      const recorded = await recordCloudApiAudioUsage({
+        userId: auth.userId,
+        seconds: result.seconds,
+      });
+
+      const audioSecondsLimit =
+        typeof recorded.monthlyAudioSecondsLimit === 'number' &&
+        recorded.monthlyAudioSecondsLimit > 0
+          ? recorded.monthlyAudioSecondsLimit
+          : quotaDecision.monthlyAudioSecondsLimit;
+      const audioSecondsUsed =
+        typeof recorded.audioSecondsUsed === 'number'
+          ? recorded.audioSecondsUsed
+          : undefined;
+
+      return res.status(200).json({
+        ...result,
+        ...(typeof audioSecondsUsed === 'number' && typeof audioSecondsLimit === 'number'
+          ? {
+              usage: {
+                audioSecondsMonth: audioSecondsUsed,
+                audioSecondsLimit,
+                audioSecondsRemaining: Math.max(
+                  0,
+                  Math.round((audioSecondsLimit - audioSecondsUsed) * 100) / 100,
+                ),
+              },
+            }
+          : {}),
+      });
     },
   );
 

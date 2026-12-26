@@ -748,5 +748,123 @@ export async function ensureR2BucketCorsForOrigin(
   return task;
 }
 
+export const AUDIO_UPLOAD_MIME_TO_EXTENSION: Record<string, string> = {
+  'audio/ogg': 'ogg',
+  'audio/opus': 'opus',
+  'audio/mpeg': 'mp3',
+  'audio/mp3': 'mp3',
+  'audio/mp4': 'm4a',
+  'audio/m4a': 'm4a',
+  'audio/x-m4a': 'm4a',
+  'audio/wav': 'wav',
+  'audio/x-wav': 'wav',
+  'audio/webm': 'webm',
+  'audio/flac': 'flac',
+  'audio/aac': 'aac',
+  'audio/amr': 'amr',
+};
+
+const ALLOWED_TEMP_AUDIO_KEY_REGEX =
+  /^temp-audio\/[a-z0-9][a-z0-9/_-]{2,180}\.(ogg|oga|opus|mp3|m4a|wav|webm|flac|aac|amr)$/i;
+
+export function isValidTempAudioKey(key: string): boolean {
+  if (!key || typeof key !== 'string') return false;
+  const clean = key.trim();
+  if (!clean || clean.includes('..') || clean.includes('//') || clean.includes('\0')) {
+    return false;
+  }
+  return ALLOWED_TEMP_AUDIO_KEY_REGEX.test(clean);
+}
+
+export async function createPresignedAudioPutUrl(options: {
+  key: string;
+  contentType: string;
+  expiresInSeconds?: number;
+}): Promise<{
+  key: string;
+  putUrl: string;
+  contentType: string;
+  expiresAt: string;
+}> {
+  if (!isValidTempAudioKey(options.key)) {
+    throw new Error('Ruta temporal de audio no válida.');
+  }
+  const normalizedType = options.contentType.trim().toLowerCase();
+  if (!(normalizedType in AUDIO_UPLOAD_MIME_TO_EXTENSION)) {
+    throw new Error('Solo se permite subir archivos de audio válidos.');
+  }
+
+  const client = getR2Client();
+  const bucketName = getR2BucketName();
+  const expiresIn = Math.max(60, Math.min(900, Math.trunc(options.expiresInSeconds ?? 300)));
+
+  const putUrl = await getSignedUrl(
+    client,
+    new PutObjectCommand({
+      Bucket: bucketName,
+      Key: options.key,
+      ContentType: normalizedType,
+    }),
+    { expiresIn },
+  );
+
+  return {
+    key: options.key,
+    putUrl,
+    contentType: normalizedType,
+    expiresAt: new Date(Date.now() + expiresIn * 1000).toISOString(),
+  };
+}
+
+export async function verifyAudioObjectExistsInR2(key: string): Promise<{
+  exists: boolean;
+  sizeBytes: number;
+  contentType: string;
+}> {
+  if (!key || !isValidTempAudioKey(key) || !isR2Configured()) {
+    return { exists: false, sizeBytes: 0, contentType: '' };
+  }
+  try {
+    const client = getR2Client();
+    const bucketName = getR2BucketName();
+    const result = await client.send(
+      new HeadObjectCommand({
+        Bucket: bucketName,
+        Key: key,
+      }),
+    );
+    const sizeBytes =
+      typeof result.ContentLength === 'number' &&
+      Number.isFinite(result.ContentLength)
+        ? Math.max(0, Math.trunc(result.ContentLength))
+        : 0;
+    const contentType =
+      typeof result.ContentType === 'string' ? result.ContentType : '';
+    return { exists: sizeBytes > 0, sizeBytes, contentType };
+  } catch {
+    return { exists: false, sizeBytes: 0, contentType: '' };
+  }
+}
+
+export async function deleteAudioObjectFromR2(key: string): Promise<boolean> {
+  if (!key || !isValidTempAudioKey(key) || !isR2Configured()) {
+    return false;
+  }
+  try {
+    const client = getR2Client();
+    const bucketName = getR2BucketName();
+    await client.send(
+      new DeleteObjectCommand({
+        Bucket: bucketName,
+        Key: key,
+      }),
+    );
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+
 
 

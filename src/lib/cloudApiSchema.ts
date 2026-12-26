@@ -5,6 +5,7 @@ import { createZipBlob } from './schemaExport';
 export interface CloudApiSchemaOptions {
   serverOrigin?: string;
   locale?: SupportedLocale;
+  includeAudio?: boolean;
 }
 
 export function resolveCloudApiServerOrigin(explicitOrigin?: string): string {
@@ -29,14 +30,394 @@ export function buildCloudApiOpenApiSchemaObject(
   options: CloudApiSchemaOptions = {},
 ): Record<string, unknown> {
   const serverOrigin = resolveCloudApiServerOrigin(options.serverOrigin);
+  const includeAudio = Boolean(options.includeAudio);
+
+  const audioPaths: Record<string, unknown> = includeAudio
+    ? {
+        '/api/v1/audio/transcribe': {
+          post: {
+            operationId: 'transcribeCloudAudio',
+            summary: 'Transcribir nota de voz o audio a texto (vista previa admin)',
+            description:
+              'Transcribe audios de WhatsApp, Telegram o cualquier app (OGG/Opus, MP3, M4A, WAV, WebM, FLAC, AAC o AMR) en segundos con cadena de respaldo automática. Acepta multipart/form-data (campo file o audio), binario directo (audio/*) o JSON con audioBase64 (<= 4 MB) o sourceKey (> 4 MB desde /api/v1/audio/upload-ticket).',
+            parameters: [
+              {
+                name: 'language',
+                in: 'query',
+                required: false,
+                description: 'Código ISO-639-1 opcional (ej. "es", "en", "pt").',
+                schema: { type: 'string', example: 'es' },
+              },
+              {
+                name: 'prompt',
+                in: 'query',
+                required: false,
+                description: 'Contexto opcional para mejorar nombres propios o términos (máx. 400 caracteres).',
+                schema: { type: 'string', maxLength: 400 },
+              },
+            ],
+            requestBody: {
+              required: true,
+              description:
+                'Envía multipart/form-data (campo file), binario directo audio/* (<= 4 MB) o application/json con audioBase64 (<= 4 MB) o sourceKey (> 4 MB).',
+              content: {
+                'multipart/form-data': {
+                  schema: {
+                    type: 'object',
+                    properties: {
+                      file: { type: 'string', format: 'binary' },
+                      language: { type: 'string', example: 'es' },
+                      prompt: { type: 'string', maxLength: 400 },
+                    },
+                    required: ['file'],
+                  },
+                },
+                'application/json': {
+                  schema: {
+                    $ref: '#/components/schemas/CloudAudioTranscribeRequest',
+                  },
+                  examples: {
+                    directBase64: {
+                      summary: 'Transcribir audio en Base64 (<= 4 MB)',
+                      value: {
+                        language: 'es',
+                        audioBase64: 'data:audio/ogg;base64,T2dnUwACAAAAAAAAAAA...',
+                      },
+                    },
+                    fromTempAudioTicket: {
+                      summary: 'Transcribir audio > 4 MB subido a temp-audio/',
+                      value: {
+                        language: 'es',
+                        sourceKey: 'temp-audio/ownerhash/abc123.ogg',
+                      },
+                    },
+                  },
+                },
+                'audio/*': {
+                  schema: { type: 'string', format: 'binary' },
+                },
+              },
+            },
+            responses: {
+              '200': {
+                description: 'Audio transcrito correctamente con consumo mensual actualizado.',
+                content: {
+                  'application/json': {
+                    schema: {
+                      $ref: '#/components/schemas/CloudAudioTranscribeResponse',
+                    },
+                  },
+                },
+              },
+              '400': {
+                description: 'Falta el audio o los parámetros son inválidos.',
+                content: {
+                  'application/json': {
+                    schema: { $ref: '#/components/schemas/CloudApiErrorResponse' },
+                  },
+                },
+              },
+              '401': {
+                description: 'Clave de Cloud API faltante o inválida.',
+                content: {
+                  'application/json': {
+                    schema: { $ref: '#/components/schemas/CloudApiErrorResponse' },
+                  },
+                },
+              },
+              '403': {
+                description:
+                  'Plan sin acceso a Cloud API o función aún restringida a vista previa administrativa.',
+                content: {
+                  'application/json': {
+                    schema: { $ref: '#/components/schemas/CloudApiErrorResponse' },
+                  },
+                },
+              },
+              '404': {
+                description: 'sourceKey temporal no encontrado en temp-audio/.',
+                content: {
+                  'application/json': {
+                    schema: { $ref: '#/components/schemas/CloudApiErrorResponse' },
+                  },
+                },
+              },
+              '413': {
+                description:
+                  'El audio supera 4 MB directo (code USE_R2_TEMP_UPLOAD) o excede el máximo de tu plan.',
+                content: {
+                  'application/json': {
+                    schema: { $ref: '#/components/schemas/CloudApiErrorResponse' },
+                  },
+                },
+              },
+              '415': {
+                description:
+                  'Formato de audio no compatible (solo OGG/Opus, MP3, M4A, WAV, WebM, FLAC, AAC o AMR).',
+                content: {
+                  'application/json': {
+                    schema: { $ref: '#/components/schemas/CloudApiErrorResponse' },
+                  },
+                },
+              },
+              '429': {
+                description:
+                  'Cuota mensual de segundos de audio o límite por minuto alcanzado.',
+                content: {
+                  'application/json': {
+                    schema: { $ref: '#/components/schemas/CloudApiErrorResponse' },
+                  },
+                },
+              },
+              '502': {
+                description: 'No se pudo conectar con el motor de audio.',
+                content: {
+                  'application/json': {
+                    schema: { $ref: '#/components/schemas/CloudApiErrorResponse' },
+                  },
+                },
+              },
+              '503': {
+                description: 'Worker de audio o R2 no configurado.',
+                content: {
+                  'application/json': {
+                    schema: { $ref: '#/components/schemas/CloudApiErrorResponse' },
+                  },
+                },
+              },
+              '504': {
+                description: 'Tiempo de espera agotado al transcribir el audio.',
+                content: {
+                  'application/json': {
+                    schema: { $ref: '#/components/schemas/CloudApiErrorResponse' },
+                  },
+                },
+              },
+            },
+          },
+        },
+        '/api/v1/audio/upload-ticket': {
+          post: {
+            operationId: 'createCloudAudioUploadTicket',
+            summary: 'Solicitar enlace temporal para audios grandes (> 4 MB)',
+            description:
+              'Genera una URL prefirmada (PUT) hacia temp-audio/ en R2 para audios mayores a 4 MB y hasta 15 MB. Luego envía el sourceKey a POST /api/v1/audio/transcribe; el archivo temporal se elimina al instante al procesarse.',
+            requestBody: {
+              required: true,
+              content: {
+                'application/json': {
+                  schema: {
+                    $ref: '#/components/schemas/CloudAudioUploadTicketRequest',
+                  },
+                  example: {
+                    contentType: 'audio/ogg',
+                    sizeBytes: 6291456,
+                  },
+                },
+              },
+            },
+            responses: {
+              '200': {
+                description: 'Ticket temporal de audio creado correctamente.',
+                content: {
+                  'application/json': {
+                    schema: {
+                      $ref: '#/components/schemas/CloudUploadTicketResponse',
+                    },
+                  },
+                },
+              },
+              '400': {
+                description: 'sizeBytes inválido.',
+                content: {
+                  'application/json': {
+                    schema: { $ref: '#/components/schemas/CloudApiErrorResponse' },
+                  },
+                },
+              },
+              '401': {
+                description: 'Clave de Cloud API faltante o inválida.',
+                content: {
+                  'application/json': {
+                    schema: { $ref: '#/components/schemas/CloudApiErrorResponse' },
+                  },
+                },
+              },
+              '413': {
+                description: 'El archivo supera el máximo de 15 MB.',
+                content: {
+                  'application/json': {
+                    schema: { $ref: '#/components/schemas/CloudApiErrorResponse' },
+                  },
+                },
+              },
+              '415': {
+                description: 'Tipo MIME de audio no compatible.',
+                content: {
+                  'application/json': {
+                    schema: { $ref: '#/components/schemas/CloudApiErrorResponse' },
+                  },
+                },
+              },
+            },
+          },
+        },
+        '/api/v1/audio/status': {
+          get: {
+            operationId: 'getCloudAudioStatus',
+            summary: 'Consultar estado operativo del motor de audio',
+            description:
+              'Verifica si el worker de transcripción de audio (vercel-audio) y R2 temporal están activos y respondiendo.',
+            responses: {
+              '200': {
+                description: 'Estado del servicio de audio devuelto correctamente.',
+                content: {
+                  'application/json': {
+                    schema: {
+                      $ref: '#/components/schemas/CloudAudioStatusResponse',
+                    },
+                  },
+                },
+              },
+              '401': {
+                description: 'Clave de Cloud API faltante o inválida.',
+                content: {
+                  'application/json': {
+                    schema: { $ref: '#/components/schemas/CloudApiErrorResponse' },
+                  },
+                },
+              },
+            },
+          },
+        },
+      }
+    : {};
+
+  const audioSchemas: Record<string, unknown> = includeAudio
+    ? {
+        CloudAudioTranscribeRequest: {
+          type: 'object',
+          properties: {
+            audioBase64: {
+              type: 'string',
+              description:
+                'Audio codificado en Base64 o Data URI (máx. 4 MB). Requerido si no envías sourceKey.',
+            },
+            sourceKey: {
+              type: 'string',
+              description:
+                'Clave temporal devuelta por /api/v1/audio/upload-ticket para audios mayores a 4 MB.',
+            },
+            language: {
+              type: 'string',
+              description: 'Código ISO-639-1 opcional (ej. "es", "en", "pt").',
+            },
+            prompt: {
+              type: 'string',
+              maxLength: 400,
+              description: 'Contexto opcional para mejorar precisión de nombres o marcas.',
+            },
+          },
+        },
+        CloudAudioTranscribeResponse: {
+          type: 'object',
+          properties: {
+            ok: { type: 'boolean' },
+            text: { type: 'string' },
+            seconds: { type: 'number' },
+            language: { type: ['string', 'null'] },
+            format: { type: 'string', example: 'ogg' },
+            mimeType: { type: 'string', example: 'audio/ogg' },
+            bytes: { type: 'integer' },
+            provider: { type: 'string', example: 'openrouter' },
+            model: { type: 'string' },
+            latencyMs: { type: 'integer' },
+            attempts: { type: 'integer' },
+            tempDeleted: { type: 'boolean' },
+            usage: {
+              type: 'object',
+              properties: {
+                audioSecondsMonth: { type: 'number' },
+                audioSecondsLimit: { type: 'number' },
+                audioSecondsRemaining: { type: 'number' },
+              },
+              required: ['audioSecondsMonth', 'audioSecondsLimit', 'audioSecondsRemaining'],
+            },
+          },
+          required: [
+            'ok',
+            'text',
+            'seconds',
+            'format',
+            'mimeType',
+            'bytes',
+            'provider',
+            'model',
+            'latencyMs',
+            'attempts',
+            'tempDeleted',
+          ],
+        },
+        CloudAudioUploadTicketRequest: {
+          type: 'object',
+          properties: {
+            contentType: {
+              type: 'string',
+              enum: [
+                'audio/ogg',
+                'audio/opus',
+                'audio/mpeg',
+                'audio/mp4',
+                'audio/x-m4a',
+                'audio/wav',
+                'audio/webm',
+                'audio/flac',
+                'audio/aac',
+                'audio/amr',
+              ],
+            },
+            sizeBytes: {
+              type: 'integer',
+              minimum: 1,
+              maximum: 15728640,
+            },
+          },
+          required: ['contentType', 'sizeBytes'],
+        },
+        CloudAudioStatusResponse: {
+          type: 'object',
+          properties: {
+            ok: { type: 'boolean' },
+            workerConfigured: { type: 'boolean' },
+            r2Configured: { type: 'boolean' },
+            workerReachable: { type: 'boolean' },
+            workerStatus: { type: ['integer', 'null'] },
+            service: { type: ['string', 'null'] },
+            runtime: { type: ['string', 'null'] },
+            configured: {
+              type: 'object',
+              properties: {
+                workerSecret: { type: 'boolean' },
+                transcriptionProviders: { type: 'integer' },
+                openRouter: { type: 'boolean' },
+                groq: { type: 'boolean' },
+                r2Temp: { type: 'boolean' },
+              },
+            },
+          },
+          required: ['ok', 'workerConfigured', 'r2Configured', 'workerReachable'],
+        },
+      }
+    : {};
 
   return {
     openapi: '3.1.0',
     info: {
       title: 'Cloud API · BotVex API',
-      version: '1.0.0',
-      description:
-        'No-code oficial de Cloud API en BotVex API (operada por Search Link Core). Una sola API para comprimir imágenes a WebP al instante, guardarlas en la nube (R2) con URL pública, reemplazar archivos existentes y liberar almacenamiento.',
+      version: includeAudio ? '1.1.0' : '1.0.0',
+      description: includeAudio
+        ? 'No-code oficial de Cloud API en BotVex API (operada por Search Link Core). Una sola API para comprimir imágenes a WebP, guardarlas en la nube (R2) con URL pública, reemplazar archivos existentes, liberar almacenamiento y transcribir notas de voz o audio a texto (vista previa admin).'
+        : 'No-code oficial de Cloud API en BotVex API (operada por Search Link Core). Una sola API para comprimir imágenes a WebP al instante, guardarlas en la nube (R2) con URL pública, reemplazar archivos existentes y liberar almacenamiento.',
     },
     servers: [
       {
@@ -397,6 +778,7 @@ export function buildCloudApiOpenApiSchemaObject(
           },
         },
       },
+      ...audioPaths,
     },
     components: {
       securitySchemes: {
@@ -593,6 +975,7 @@ export function buildCloudApiOpenApiSchemaObject(
           },
           required: ['ok', 'error'],
         },
+        ...audioSchemas,
       },
     },
   };
@@ -607,6 +990,7 @@ export function buildCloudApiOpenApiSchemaJson(
 function buildCloudApiReadmeText(
   serverOrigin: string,
   locale: SupportedLocale = 'es',
+  includeAudio = false,
 ): string {
   if (locale === 'en') {
     return [
@@ -615,13 +999,22 @@ function buildCloudApiReadmeText(
       '',
       'Files included in this ZIP:',
       '- openapi-botvex-cloud-api.json   OpenAPI 3.1.0 schema (ChatGPT Actions, n8n, Make, LangChain)',
-      '- cloud-api-nocode-config.json    Ready-to-paste HTTP presets & examples (compress, R2 URL, large upload, delete)',
+      includeAudio
+        ? '- cloud-api-nocode-config.json    Ready-to-paste HTTP presets & examples (compress, R2 URL, large upload, delete, audio transcription)'
+        : '- cloud-api-nocode-config.json    Ready-to-paste HTTP presets & examples (compress, R2 URL, large upload, delete)',
       '',
       'Connection details:',
       `- Server URL     : ${serverOrigin}`,
       `- Process URL    : ${serverOrigin}/api/v1/media/process`,
       `- Ticket URL     : ${serverOrigin}/api/v1/media/upload-ticket`,
       `- Delete URL     : ${serverOrigin}/api/v1/media/image`,
+      ...(includeAudio
+        ? [
+            `- Transcribe URL : ${serverOrigin}/api/v1/audio/transcribe`,
+            `- Audio Ticket   : ${serverOrigin}/api/v1/audio/upload-ticket`,
+            `- Audio Status   : ${serverOrigin}/api/v1/audio/status`,
+          ]
+        : []),
       '- Auth header    : x-cloud-api-key: <YOUR_CLOUD_API_KEY>',
       '- Alt header     : Authorization: Bearer <YOUR_CLOUD_API_KEY>',
       '',
@@ -638,13 +1031,22 @@ function buildCloudApiReadmeText(
       '',
       'Arquivos incluídos neste ZIP:',
       '- openapi-botvex-cloud-api.json   Esquema OpenAPI 3.1.0 (ChatGPT Actions, n8n, Make, LangChain)',
-      '- cloud-api-nocode-config.json    Configuração HTTP rápida (comprimir, URL R2, arquivo > 4 MB, excluir)',
+      includeAudio
+        ? '- cloud-api-nocode-config.json    Configuração HTTP rápida (comprimir, URL R2, arquivo > 4 MB, excluir, transcrição de áudio)'
+        : '- cloud-api-nocode-config.json    Configuração HTTP rápida (comprimir, URL R2, arquivo > 4 MB, excluir)',
       '',
       'Dados de conexão:',
       `- URL do servidor : ${serverOrigin}`,
       `- Processar       : ${serverOrigin}/api/v1/media/process`,
       `- Ticket (> 4 MB) : ${serverOrigin}/api/v1/media/upload-ticket`,
       `- Excluir imagem  : ${serverOrigin}/api/v1/media/image`,
+      ...(includeAudio
+        ? [
+            `- Transcrever     : ${serverOrigin}/api/v1/audio/transcribe`,
+            `- Ticket áudio    : ${serverOrigin}/api/v1/audio/upload-ticket`,
+            `- Status áudio    : ${serverOrigin}/api/v1/audio/status`,
+          ]
+        : []),
       '- Header Auth     : x-cloud-api-key: <SUA_CLOUD_API_KEY>',
       '- Alternativa     : Authorization: Bearer <SUA_CLOUD_API_KEY>',
       '',
@@ -660,13 +1062,22 @@ function buildCloudApiReadmeText(
     '',
     'Archivos incluidos en este ZIP:',
     '- openapi-botvex-cloud-api.json   Esquema OpenAPI 3.1.0 (ChatGPT Actions, n8n, Make, LangChain)',
-    '- cloud-api-nocode-config.json    Configuración HTTP rápida (comprimir, URL R2, archivo > 4 MB, eliminar)',
+    includeAudio
+      ? '- cloud-api-nocode-config.json    Configuración HTTP rápida (comprimir, URL R2, archivo > 4 MB, eliminar, transcripción de audio)'
+      : '- cloud-api-nocode-config.json    Configuración HTTP rápida (comprimir, URL R2, archivo > 4 MB, eliminar)',
     '',
     'Datos de conexión:',
     `- URL del servidor : ${serverOrigin}`,
     `- Procesar imagen  : ${serverOrigin}/api/v1/media/process`,
     `- Ticket (> 4 MB)  : ${serverOrigin}/api/v1/media/upload-ticket`,
     `- Eliminar imagen  : ${serverOrigin}/api/v1/media/image`,
+    ...(includeAudio
+      ? [
+          `- Transcribir      : ${serverOrigin}/api/v1/audio/transcribe`,
+          `- Ticket audio     : ${serverOrigin}/api/v1/audio/upload-ticket`,
+          `- Estado audio     : ${serverOrigin}/api/v1/audio/status`,
+        ]
+      : []),
     '- Cabecera Auth    : x-cloud-api-key: <TU_CLOUD_API_KEY>',
     '- Alternativa      : Authorization: Bearer <TU_CLOUD_API_KEY>',
     '',
@@ -680,17 +1091,21 @@ export function buildCloudApiSchemaBundleFiles(
   options: CloudApiSchemaOptions = {},
 ): Array<{ name: string; content: string }> {
   const serverOrigin = resolveCloudApiServerOrigin(options.serverOrigin);
+  const includeAudio = Boolean(options.includeAudio);
   const processUrl = `${serverOrigin}/api/v1/media/process`;
   const ticketUrl = `${serverOrigin}/api/v1/media/upload-ticket`;
   const deleteUrl = `${serverOrigin}/api/v1/media/image`;
   const statusUrl = `${serverOrigin}/api/v1/media/status`;
+  const audioTranscribeUrl = `${serverOrigin}/api/v1/audio/transcribe`;
+  const audioTicketUrl = `${serverOrigin}/api/v1/audio/upload-ticket`;
+  const audioStatusUrl = `${serverOrigin}/api/v1/audio/status`;
 
   const openApiJson = buildCloudApiOpenApiSchemaJson(options);
   const nocodeConfig = JSON.stringify(
     {
       platform: 'BotVex API',
       product: 'Cloud API',
-      version: '1.0',
+      version: includeAudio ? '1.1' : '1.0',
       server_origin: serverOrigin,
       auth: {
         header: 'x-cloud-api-key',
@@ -786,6 +1201,73 @@ export function buildCloudApiSchemaBundleFiles(
             'x-cloud-api-key': 'TU_CLOUD_API_KEY_SL_CLOUD',
           },
         },
+        ...(includeAudio
+          ? {
+              '7_transcribe_audio_multipart': {
+                method: 'POST',
+                url: audioTranscribeUrl,
+                headers: {
+                  'x-cloud-api-key': 'TU_CLOUD_API_KEY_SL_CLOUD',
+                },
+                form_fields: {
+                  file: '<archivo .ogg/.mp3/.m4a/.wav <= 4 MB>',
+                  language: 'es',
+                },
+                curl_example: `curl -X POST -H "x-cloud-api-key: TU_CLOUD_API_KEY_SL_CLOUD" -F "file=@nota.ogg" -F "language=es" "${audioTranscribeUrl}"`,
+              },
+              '8_transcribe_audio_base64_json': {
+                method: 'POST',
+                url: audioTranscribeUrl,
+                headers: {
+                  'Content-Type': 'application/json',
+                  'x-cloud-api-key': 'TU_CLOUD_API_KEY_SL_CLOUD',
+                },
+                body: {
+                  language: 'es',
+                  audioBase64: 'data:audio/ogg;base64,<BASE64_AUDIO>',
+                },
+              },
+              '9_large_audio_over_4mb_two_steps': {
+                step_1_request_ticket: {
+                  method: 'POST',
+                  url: audioTicketUrl,
+                  headers: {
+                    'Content-Type': 'application/json',
+                    'x-cloud-api-key': 'TU_CLOUD_API_KEY_SL_CLOUD',
+                  },
+                  body: {
+                    contentType: 'audio/ogg',
+                    sizeBytes: 6291456,
+                  },
+                },
+                step_2_upload_file_to_putUrl: {
+                  method: 'PUT',
+                  url: '<putUrl del paso 1>',
+                  headers: { 'Content-Type': 'audio/ogg' },
+                  body_type: 'binary file',
+                },
+                step_3_transcribe_temp_sourceKey: {
+                  method: 'POST',
+                  url: audioTranscribeUrl,
+                  headers: {
+                    'Content-Type': 'application/json',
+                    'x-cloud-api-key': 'TU_CLOUD_API_KEY_SL_CLOUD',
+                  },
+                  body: {
+                    language: 'es',
+                    sourceKey: '<sourceKey del paso 1>',
+                  },
+                },
+              },
+              '10_audio_health_status': {
+                method: 'GET',
+                url: audioStatusUrl,
+                headers: {
+                  'x-cloud-api-key': 'TU_CLOUD_API_KEY_SL_CLOUD',
+                },
+              },
+            }
+          : {}),
       },
     },
     null,
@@ -797,7 +1279,7 @@ export function buildCloudApiSchemaBundleFiles(
     { name: 'cloud-api-nocode-config.json', content: nocodeConfig },
     {
       name: 'README.txt',
-      content: buildCloudApiReadmeText(serverOrigin, options.locale),
+      content: buildCloudApiReadmeText(serverOrigin, options.locale, includeAudio),
     },
   ];
 }

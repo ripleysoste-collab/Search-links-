@@ -540,8 +540,8 @@ export function DesktopAccountMenu({
   };
 
   const cloudApiSchemaJsonText = useMemo(
-    () => buildCloudApiOpenApiSchemaJson({ locale }),
-    [locale],
+    () => buildCloudApiOpenApiSchemaJson({ locale, includeAudio: isPanelAdmin }),
+    [locale, isPanelAdmin],
   );
 
   const tokenizedCloudApiSchemaLines = useMemo(
@@ -2696,7 +2696,12 @@ export function DesktopAccountMenu({
 
                         <button
                           type="button"
-                          onClick={() => downloadCloudApiSchemaZip({ locale })}
+                          onClick={() =>
+                            downloadCloudApiSchemaZip({
+                              locale,
+                              includeAudio: isPanelAdmin,
+                            })
+                          }
                           aria-label={t.cloudApi.downloadNoCodeZipAria}
                           title={t.cloudApi.downloadNoCodeZipTitle}
                           className="w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-900 hover:bg-slate-100/90 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 cursor-pointer"
@@ -2827,6 +2832,7 @@ export function DesktopAccountMenu({
                     userId={user.id}
                     planTier={planTier}
                     variant="desktop"
+                    isPanelAdmin={isPanelAdmin}
                   />
                 ) : desktopCloudApiSubView === 'images' ? (
                   <CloudApiImagesView userId={user.id} variant="desktop" />

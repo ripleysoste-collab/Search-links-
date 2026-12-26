@@ -512,8 +512,8 @@ export function MobileAccountMenu({
   );
 
   const cloudApiSchemaJsonText = useMemo(
-    () => buildCloudApiOpenApiSchemaJson({ locale }),
-    [locale],
+    () => buildCloudApiOpenApiSchemaJson({ locale, includeAudio: isPanelAdmin }),
+    [locale, isPanelAdmin],
   );
 
   const quickServerTemplateOptions = useMemo(
@@ -2873,6 +2873,7 @@ export function MobileAccountMenu({
                 userId={user.id}
                 planTier={planTier}
                 variant="mobile"
+                isPanelAdmin={isPanelAdmin}
               />
             ) : mobileCloudApiSubView === 'images' ? (
               <CloudApiImagesView userId={user.id} variant="mobile" />
@@ -2897,7 +2898,9 @@ export function MobileAccountMenu({
             downloadZipAria={t.cloudApi.downloadNoCodeZipAria}
             downloadZipTitle={t.cloudApi.downloadNoCodeZipTitle}
             closeAria={t.cloudApi.backToCloudApiAria}
-            onDownloadZip={() => downloadCloudApiSchemaZip({ locale })}
+            onDownloadZip={() =>
+              downloadCloudApiSchemaZip({ locale, includeAudio: isPanelAdmin })
+            }
             onClose={() => setMobileCloudApiSubView('key')}
           />
         )}

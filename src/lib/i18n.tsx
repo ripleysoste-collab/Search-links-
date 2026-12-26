@@ -350,6 +350,8 @@ export interface TranslationDictionary {
     storagePlanCompressionsLabel: string;
     storageCompressionsUsedLabel: string;
     storageUsedTotalLabel: string;
+    storagePlanAudioLimitLabel: string;
+    storageAudioUsedLabel: string;
     storageLoadError: string;
     storagePlanDetailsLine: (
       planName: string,
@@ -1562,6 +1564,8 @@ const ES_DICTIONARY: TranslationDictionary = {
     storagePlanCompressionsLabel: 'Compresiones del plan',
     storageCompressionsUsedLabel: 'Compresiones consumidas',
     storageUsedTotalLabel: 'Almacenamiento consumido',
+    storagePlanAudioLimitLabel: 'Audio del plan',
+    storageAudioUsedLabel: 'Audio consumido',
     storageLoadError: 'No se pudo cargar tu almacenamiento de Cloud API.',
     storagePlanDetailsLine: (
       planName,
@@ -3135,6 +3139,8 @@ const EN_DICTIONARY: TranslationDictionary = {
     storagePlanCompressionsLabel: 'Plan compressions',
     storageCompressionsUsedLabel: 'Compressions used',
     storageUsedTotalLabel: 'Storage used',
+    storagePlanAudioLimitLabel: 'Plan audio',
+    storageAudioUsedLabel: 'Audio used',
     storageLoadError: 'Could not load your Cloud API storage.',
     storagePlanDetailsLine: (
       planName,
@@ -4708,6 +4714,8 @@ const PT_DICTIONARY: TranslationDictionary = {
     storagePlanCompressionsLabel: 'Compressões do plano',
     storageCompressionsUsedLabel: 'Compressões usadas',
     storageUsedTotalLabel: 'Armazenamento usado',
+    storagePlanAudioLimitLabel: 'Áudio do plano',
+    storageAudioUsedLabel: 'Áudio usado',
     storageLoadError: 'Não foi possível carregar seu armazenamento da Cloud API.',
     storagePlanDetailsLine: (
       planName,

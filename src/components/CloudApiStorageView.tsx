@@ -3,6 +3,7 @@ import { DataPanelSpinner } from './DataPanelSpinner';
 import type { PlanTier } from '../lib/accountActionsClient';
 import {
   fetchCloudApiUsage,
+  formatCloudAudioSeconds,
   formatCloudImageBytes,
   formatCloudStorageLimit,
   getCloudApiFallbackUsage,
@@ -15,6 +16,7 @@ interface CloudApiStorageViewProps {
   userId: string;
   planTier: PlanTier;
   variant: 'desktop' | 'mobile';
+  isPanelAdmin?: boolean;
 }
 
 interface StorageMetricCardProps {
@@ -73,13 +75,17 @@ type StorageCardKey =
   | 'storageLimit'
   | 'monthlyLimit'
   | 'compressionsUsed'
-  | 'storageUsed';
+  | 'storageUsed'
+  | 'audioLimit'
+  | 'audioUsed';
 
 interface CardSnapshotValues {
   storageLimit: number;
   monthlyLimit: number;
   compressionsUsed: number;
   storageUsed: number;
+  audioLimit: number;
+  audioUsed: number;
 }
 
 function extractSnapshotValues(summary: CloudApiUsageSummary): CardSnapshotValues {
@@ -88,6 +94,8 @@ function extractSnapshotValues(summary: CloudApiUsageSummary): CardSnapshotValue
     monthlyLimit: summary.monthlyCompressionsLimit,
     compressionsUsed: summary.compressionsMonth,
     storageUsed: summary.storageUsedBytes,
+    audioLimit: summary.monthlyAudioSecondsLimit ?? 0,
+    audioUsed: summary.audioSecondsUsed ?? 0,
   };
 }
 
@@ -95,6 +103,7 @@ export function CloudApiStorageView({
   userId,
   planTier,
   variant,
+  isPanelAdmin = false,
 }: CloudApiStorageViewProps) {
   const { t } = useI18n();
   const [usage, setUsage] = useState<CloudApiUsageSummary | null>(null);
@@ -128,6 +137,8 @@ export function CloudApiStorageView({
           monthlyLimit: true,
           compressionsUsed: true,
           storageUsed: true,
+          audioLimit: true,
+          audioUsed: true,
         });
       }
 
@@ -146,8 +157,20 @@ export function CloudApiStorageView({
           }
 
           setLoadError(null);
-          const resolvedUsage =
-            res.usage ?? getCloudApiFallbackUsage(planTierRef.current);
+          const fallback = getCloudApiFallbackUsage(planTierRef.current);
+          const resolvedUsage: CloudApiUsageSummary = res.usage
+            ? {
+                ...res.usage,
+                monthlyAudioSecondsLimit:
+                  typeof res.usage.monthlyAudioSecondsLimit === 'number'
+                    ? res.usage.monthlyAudioSecondsLimit
+                    : fallback.monthlyAudioSecondsLimit,
+                audioSecondsUsed:
+                  typeof res.usage.audioSecondsUsed === 'number'
+                    ? res.usage.audioSecondsUsed
+                    : 0,
+              }
+            : fallback;
           const nextVals = extractSnapshotValues(resolvedUsage);
           const prevVals = lastValuesRef.current;
 
@@ -171,12 +194,20 @@ export function CloudApiStorageView({
           if (nextVals.storageUsed !== prevVals.storageUsed) {
             changed.storageUsed = true;
           }
+          if (nextVals.audioLimit !== prevVals.audioLimit) {
+            changed.audioLimit = true;
+          }
+          if (nextVals.audioUsed !== prevVals.audioUsed) {
+            changed.audioUsed = true;
+          }
 
           const hasAnyChange =
             changed.storageLimit ||
             changed.monthlyLimit ||
             changed.compressionsUsed ||
-            changed.storageUsed;
+            changed.storageUsed ||
+            changed.audioLimit ||
+            changed.audioUsed;
 
           if (mode === 'live_order' || hasAnyChange) {
             if (clearTimerRef.current !== null) {
@@ -189,6 +220,8 @@ export function CloudApiStorageView({
                     monthlyLimit: true,
                     compressionsUsed: true,
                     storageUsed: true,
+                    audioLimit: true,
+                    audioUsed: true,
                   }
                 : changed;
             setUpdatingCards(nextSpinners);
@@ -282,13 +315,22 @@ export function CloudApiStorageView({
     );
   }
 
+  const showAudioCards = isPanelAdmin;
+  const effectiveAudioLimit =
+    typeof effectiveUsage.monthlyAudioSecondsLimit === 'number'
+      ? effectiveUsage.monthlyAudioSecondsLimit
+      : getCloudApiFallbackUsage(planTier).monthlyAudioSecondsLimit ?? 0;
+  const effectiveAudioUsed = effectiveUsage.audioSecondsUsed ?? 0;
+
   return (
     <div className={`flex-1 min-h-0 bg-white overflow-y-auto ${containerPadding}`}>
       <div
         data-testid="cloud-api-storage-cards"
         className={
           variant === 'desktop'
-            ? 'grid grid-cols-4 gap-3.5'
+            ? showAudioCards
+              ? 'grid grid-cols-3 gap-3.5'
+              : 'grid grid-cols-4 gap-3.5'
             : 'grid grid-cols-2 gap-3.5'
         }
       >
@@ -304,14 +346,23 @@ export function CloudApiStorageView({
           value={effectiveUsage.monthlyCompressionsLimit.toLocaleString()}
           isUpdating={isLoading || Boolean(updatingCards.monthlyLimit)}
           variant={variant}
-          glowDelay="-1.6s"
+          glowDelay="-1.2s"
         />
+        {showAudioCards && (
+          <StorageMetricCard
+            label={t.cloudApi.storagePlanAudioLimitLabel}
+            value={formatCloudAudioSeconds(effectiveAudioLimit)}
+            isUpdating={isLoading || Boolean(updatingCards.audioLimit)}
+            variant={variant}
+            glowDelay="-2.4s"
+          />
+        )}
         <StorageMetricCard
           label={t.cloudApi.storageCompressionsUsedLabel}
           value={effectiveUsage.compressionsMonth.toLocaleString()}
           isUpdating={isLoading || Boolean(updatingCards.compressionsUsed)}
           variant={variant}
-          glowDelay="-3.2s"
+          glowDelay="-3.6s"
         />
         <StorageMetricCard
           label={t.cloudApi.storageUsedTotalLabel}
@@ -320,6 +371,15 @@ export function CloudApiStorageView({
           variant={variant}
           glowDelay="-4.8s"
         />
+        {showAudioCards && (
+          <StorageMetricCard
+            label={t.cloudApi.storageAudioUsedLabel}
+            value={formatCloudAudioSeconds(effectiveAudioUsed)}
+            isUpdating={isLoading || Boolean(updatingCards.audioUsed)}
+            variant={variant}
+            glowDelay="-6s"
+          />
+        )}
       </div>
 
       {!isLoading && (

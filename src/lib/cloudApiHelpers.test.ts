@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  formatCloudAudioSeconds,
   formatCloudImageBytes,
   formatCloudStorageLimit,
   getCloudApiFallbackUsage,
@@ -45,4 +46,19 @@ test('isCloudApiImageUuid validates RFC 4122 UUIDs strictly', () => {
   );
   assert.equal(isCloudApiImageUuid('not-a-uuid'), false);
   assert.equal(isCloudApiImageUuid('../etc/passwd'), false);
+});
+
+test('formatCloudAudioSeconds and fallback audio quotas match approved tiers', () => {
+  assert.equal(formatCloudAudioSeconds(0), '0 s');
+  assert.equal(formatCloudAudioSeconds(-5), '0 s');
+  assert.equal(formatCloudAudioSeconds(4.24), '4.2 s');
+  assert.equal(formatCloudAudioSeconds(3600), '3,600 s');
+  assert.equal(formatCloudAudioSeconds(72000), '72,000 s');
+
+  assert.equal(getCloudApiFallbackUsage('free').monthlyAudioSecondsLimit, 0);
+  assert.equal(getCloudApiFallbackUsage('free').audioEnabled, false);
+  assert.equal(getCloudApiFallbackUsage('plus').monthlyAudioSecondsLimit, 3600);
+  assert.equal(getCloudApiFallbackUsage('plus_max').monthlyAudioSecondsLimit, 10800);
+  assert.equal(getCloudApiFallbackUsage('pro').monthlyAudioSecondsLimit, 27000);
+  assert.equal(getCloudApiFallbackUsage('pro_max').monthlyAudioSecondsLimit, 72000);
 });

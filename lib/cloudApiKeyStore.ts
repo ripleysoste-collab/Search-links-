@@ -47,6 +47,14 @@ export interface CloudApiUsageRecord {
   monthlyCompressionsLimit: number;
   perMinuteLimit: number;
   imagesCount: number;
+  audioEnabled?: boolean;
+  audioSecondsUsed?: number;
+  audioSecondsTotal?: number;
+  monthlyAudioSecondsLimit?: number;
+  maxAudioBytes?: number;
+  maxAudioSecondsPerFile?: number;
+  audioPerMinuteLimit?: number;
+  audioRequestsTotal?: number;
 }
 
 export function isValidCloudApiUuid(value: string): boolean {
@@ -857,6 +865,183 @@ export async function getPersistentCloudApiUsage(input: {
       perMinuteLimit: Math.max(0, Number(payload.per_minute_limit) || 0),
       imagesCount: Math.max(0, Number(payload.images_count) || 0),
     },
+  };
+}
+
+export interface CloudApiAudioQuotaDecision {
+  ok: true;
+  userId: string;
+  planTier?: string;
+  audioSecondsMonth?: number;
+  monthlyAudioSecondsLimit?: number;
+  maxAudioBytes?: number;
+  maxAudioSecondsPerFile?: number;
+  audioPerMinuteLimit?: number;
+}
+
+export interface CloudApiAudioUsageSummary {
+  audioEnabled: boolean;
+  audioSecondsUsed: number;
+  audioSecondsTotal: number;
+  monthlyAudioSecondsLimit: number;
+  maxAudioBytes: number;
+  maxAudioSecondsPerFile: number;
+  audioPerMinuteLimit: number;
+  audioRequestsTotal: number;
+}
+
+export async function authorizeCloudApiAudioQuota(input: {
+  rawKey?: string;
+  userId: string;
+  inputBytes: number;
+}): Promise<CloudApiAudioQuotaDecision | CloudApiAuthDenied> {
+  const admin = getSupabaseAdminClient();
+  if (!admin) {
+    return { ok: true, userId: input.userId };
+  }
+
+  let keyHash = input.rawKey ? hashCloudApiKey(input.rawKey) : '';
+  if (!keyHash) {
+    const { data: keyRow } = await admin
+      .from('cloud_api_claves')
+      .select('key_hash')
+      .eq('user_id', input.userId)
+      .eq('is_active', true)
+      .maybeSingle();
+    if (!keyRow?.key_hash) {
+      return {
+        ok: false,
+        status: 403,
+        code: 'cloud_api_key_required',
+        error: 'Abre Cloud API en tu cuenta para activar tu clave antes de procesar audio.',
+      };
+    }
+    keyHash = String(keyRow.key_hash);
+  }
+
+  const { data, error } = await admin.rpc('authorize_cloud_api_audio_by_key_hash', {
+    p_key_hash: keyHash,
+    p_input_bytes: Math.max(0, Math.trunc(input.inputBytes || 0)),
+  });
+
+  if (error) {
+    const lowerMsg = String(error.message || '').toLowerCase();
+    // Allow internal admin preview testing gracefully if SQL migration hasn't been executed yet
+    if (lowerMsg.includes('could not find the function') || lowerMsg.includes('does not exist')) {
+      return { ok: true, userId: input.userId };
+    }
+    return {
+      ok: false,
+      status: 500,
+      error: 'No se pudo validar tu cuota de audio en la base de datos.',
+    };
+  }
+
+  if (!data || typeof data !== 'object') {
+    return { ok: true, userId: input.userId };
+  }
+
+  const payload = data as Record<string, unknown>;
+  if (payload.ok !== true) {
+    return {
+      ok: false,
+      status: Number(payload.status) || 403,
+      ...(typeof payload.code === 'string' ? { code: payload.code } : {}),
+      ...(typeof payload.retry_after_seconds === 'number'
+        ? { retryAfterSeconds: payload.retry_after_seconds }
+        : {}),
+      error:
+        typeof payload.error === 'string'
+          ? payload.error
+          : 'Límite de audio de Cloud API alcanzado.',
+    };
+  }
+
+  return {
+    ok: true,
+    userId: String(payload.user_id || input.userId),
+    planTier: typeof payload.plan_tier === 'string' ? payload.plan_tier : undefined,
+    audioSecondsMonth: Number(payload.audio_seconds_month) || 0,
+    monthlyAudioSecondsLimit: Number(payload.monthly_audio_seconds_limit) || 0,
+    maxAudioBytes: Number(payload.max_audio_bytes) || 0,
+    maxAudioSecondsPerFile: Number(payload.max_audio_seconds_per_file) || 0,
+    audioPerMinuteLimit: Number(payload.audio_per_minute_limit) || 0,
+  };
+}
+
+export async function recordCloudApiAudioUsage(input: {
+  userId: string;
+  seconds: number;
+}): Promise<{
+  ok: boolean;
+  audioSecondsUsed?: number;
+  audioSecondsTotal?: number;
+  monthlyAudioSecondsLimit?: number;
+}> {
+  const admin = getSupabaseAdminClient();
+  if (!admin) {
+    return { ok: true };
+  }
+
+  const { data, error } = await admin.rpc('record_cloud_api_audio_result', {
+    p_user_id: input.userId,
+    p_seconds: Math.max(0, Number(input.seconds) || 0),
+  });
+
+  if (error || !data || typeof data !== 'object') {
+    return { ok: true };
+  }
+
+  const payload = data as Record<string, unknown>;
+  if (payload.ok !== true) {
+    return { ok: true };
+  }
+
+  return {
+    ok: true,
+    audioSecondsUsed: Math.max(0, Number(payload.audio_seconds_month) || 0),
+    audioSecondsTotal: Math.max(0, Number(payload.audio_seconds_total) || 0),
+    monthlyAudioSecondsLimit: Math.max(
+      0,
+      Number(payload.monthly_audio_seconds_limit) || 0,
+    ),
+  };
+}
+
+export async function getPersistentCloudApiAudioUsage(input: {
+  userId: string;
+  bearerToken: string;
+}): Promise<CloudApiAudioUsageSummary | null> {
+  const userClient = createUserSupabaseClient(input.bearerToken);
+  if (!userClient) {
+    return null;
+  }
+
+  const { data, error } = await userClient.rpc('get_my_cloud_api_audio_usage');
+  if (error || !data || typeof data !== 'object') {
+    return null;
+  }
+
+  const payload = data as Record<string, unknown>;
+  if (payload.ok !== true) {
+    return null;
+  }
+
+  return {
+    audioEnabled: Boolean(payload.audio_enabled),
+    audioSecondsUsed: Math.max(0, Number(payload.audio_seconds_month) || 0),
+    audioSecondsTotal: Math.max(0, Number(payload.audio_seconds_total) || 0),
+    monthlyAudioSecondsLimit: Math.max(
+      0,
+      Number(payload.monthly_audio_seconds_limit) || 0,
+    ),
+    maxAudioBytes: Math.max(0, Number(payload.max_audio_bytes) || 0),
+    maxAudioSecondsPerFile: Math.max(
+      0,
+      Number(payload.max_audio_seconds_per_file) || 0,
+    ),
+    audioPerMinuteLimit: Math.max(0, Number(payload.audio_per_minute_limit) || 0),
+    audioRequestsTotal: Math.max(0, Number(payload.audio_requests_total) || 0),
   };
 }
 

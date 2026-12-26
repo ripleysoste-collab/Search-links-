@@ -2156,3 +2156,29 @@ export async function authorizeCloudApiMediaApi(input: {
   };
 }
 
+/**
+ * Preview guard for Cloud API Audio endpoints: restricted strictly to panel admin accounts
+ * until end-to-end validation is complete and the feature is launched globally.
+ */
+export async function authorizeCloudApiAudioApi(input: {
+  headers: IncomingHttpHeaders;
+}): Promise<
+  | { ok: true; userId: string; email: string; cloudApiKey?: string }
+  | { ok: false; status: number; code?: string; error: string }
+> {
+  const baseAuth = await authorizeCloudApiMediaApi(input);
+  if (!baseAuth.ok) {
+    return baseAuth;
+  }
+  if (!isPanelAdminEmail(baseAuth.email)) {
+    return {
+      ok: false,
+      status: 403,
+      code: 'audio_preview_restricted',
+      error: 'La función de audio de Cloud API aún está en pruebas internas.',
+    };
+  }
+  return baseAuth;
+}
+
+

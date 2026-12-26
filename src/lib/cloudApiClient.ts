@@ -1,6 +1,7 @@
 import { getSupabaseAccessToken } from './supabaseClient';
 import { resolveApiUrl } from './apiConfig';
 import {
+  formatCloudAudioSeconds,
   formatCloudImageBytes,
   formatCloudStorageLimit,
   getCloudApiFallbackUsage,
@@ -14,6 +15,7 @@ import {
 } from './cloudApiHelpers';
 
 export {
+  formatCloudAudioSeconds,
   formatCloudImageBytes,
   formatCloudStorageLimit,
   getCloudApiFallbackUsage,
