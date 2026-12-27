@@ -324,7 +324,7 @@ export async function saveCloudApiBotInstructions(
     const response = await fetch(
       resolveApiUrl('/api/account/cloud-api/bot-instructions'),
       {
-        method: 'PUT',
+        method: 'POST',
         headers: {
           Authorization: `Bearer ${token}`,
           'Content-Type': 'application/json',

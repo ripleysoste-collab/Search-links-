@@ -115,7 +115,7 @@ export function CloudApiBotInstructionsView({
             data-testid="bot-instructions-char-limit"
             className="text-[11px] font-medium text-slate-400 tabular-nums select-none"
           >
-            {MAX_BOT_INSTRUCTIONS_CHARS}
+            {value.length} / {MAX_BOT_INSTRUCTIONS_CHARS}
           </span>
 
           {savedNotice && (

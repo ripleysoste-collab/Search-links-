@@ -511,7 +511,7 @@ async function startServer() {
         );
         res.setHeader(
           'Access-Control-Allow-Methods',
-          'GET, POST, DELETE, OPTIONS',
+          'GET, POST, PUT, DELETE, OPTIONS',
         );
       } else if (req.method === 'OPTIONS') {
         return res.status(403).json({ error: 'Origen no permitido.' });
@@ -550,6 +550,7 @@ async function startServer() {
       req.path === '/creem/webhook' ||
       req.path === '/api/webhooks/resend' ||
       req.path === '/api/account/panel-gate/ai-test' ||
+      req.path === '/api/account/cloud-api/bot-instructions' ||
       req.path.startsWith('/api/v1/')
     ) {
       return next();
@@ -2772,43 +2773,53 @@ async function startServer() {
     });
   });
 
+  const handleSaveCloudApiBotInstructions = async (
+    req: express.Request,
+    res: express.Response,
+  ) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+    const auth = await authorizeCloudApiAccount({ headers: req.headers });
+    if (!auth.ok) {
+      return res.status(auth.status).json(auth);
+    }
+    if (!isPanelAdminEmail(auth.email)) {
+      return res.status(403).json({
+        ok: false,
+        code: 'text_preview_restricted',
+        error: 'Las instrucciones del bot aún están en pruebas internas.',
+      });
+    }
+    const body =
+      req.body && typeof req.body === 'object' && !Array.isArray(req.body)
+        ? (req.body as Record<string, unknown>)
+        : {};
+    const instructions =
+      typeof body.instructions === 'string' ? body.instructions : '';
+    const result = await savePersistentCloudApiBotInstructions({
+      userId: auth.userId,
+      bearerToken: auth.bearerToken,
+      instructions,
+    });
+    if (!result.ok) {
+      return res.status(result.status).json(result);
+    }
+    return res.status(200).json({
+      ok: true,
+      ...result.data,
+    });
+  };
+
   app.put(
     '/api/account/cloud-api/bot-instructions',
     express.json({ limit: '16kb' }),
-    async (req, res) => {
-      res.setHeader('Cache-Control', 'no-store');
-      res.setHeader('X-Content-Type-Options', 'nosniff');
-      res.setHeader('X-Robots-Tag', 'noindex, nofollow');
-      const auth = await authorizeCloudApiAccount({ headers: req.headers });
-      if (!auth.ok) {
-        return res.status(auth.status).json(auth);
-      }
-      if (!isPanelAdminEmail(auth.email)) {
-        return res.status(403).json({
-          ok: false,
-          code: 'text_preview_restricted',
-          error: 'Las instrucciones del bot aún están en pruebas internas.',
-        });
-      }
-      const body =
-        req.body && typeof req.body === 'object' && !Array.isArray(req.body)
-          ? (req.body as Record<string, unknown>)
-          : {};
-      const instructions =
-        typeof body.instructions === 'string' ? body.instructions : '';
-      const result = await savePersistentCloudApiBotInstructions({
-        userId: auth.userId,
-        bearerToken: auth.bearerToken,
-        instructions,
-      });
-      if (!result.ok) {
-        return res.status(result.status).json(result);
-      }
-      return res.status(200).json({
-        ok: true,
-        ...result.data,
-      });
-    },
+    handleSaveCloudApiBotInstructions,
+  );
+  app.post(
+    '/api/account/cloud-api/bot-instructions',
+    express.json({ limit: '16kb' }),
+    handleSaveCloudApiBotInstructions,
   );
 
   app.get('/api/account/cloud-api/images', async (req, res) => {
