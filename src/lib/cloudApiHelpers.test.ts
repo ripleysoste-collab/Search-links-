@@ -4,6 +4,7 @@ import {
   formatCloudAudioSeconds,
   formatCloudImageBytes,
   formatCloudStorageLimit,
+  formatCloudTextTokens,
   getCloudApiFallbackUsage,
   getNextCloudApiUpgradePlanId,
   isCloudApiImageUuid,
@@ -72,3 +73,23 @@ test('formatCloudAudioSeconds and fallback audio quotas match approved tiers', (
   assert.equal(getCloudApiFallbackUsage('pro').monthlyAudioSecondsLimit, 72000);
   assert.equal(getCloudApiFallbackUsage('pro_max').monthlyAudioSecondsLimit, 180000);
 });
+
+test('formatCloudTextTokens and fallback text quotas match approved monthly token pools', () => {
+  assert.equal(formatCloudTextTokens(0), '0');
+  assert.equal(formatCloudTextTokens(-10), '0');
+  assert.equal(formatCloudTextTokens(850), '850');
+  assert.equal(formatCloudTextTokens(12_400), '12.4K');
+  assert.equal(formatCloudTextTokens(100_000), '100K');
+  assert.equal(formatCloudTextTokens(1_200_000), '1.2M');
+  assert.equal(formatCloudTextTokens(5_000_000), '5M');
+  assert.equal(formatCloudTextTokens(50_000_000), '50M');
+
+  assert.equal(getCloudApiFallbackUsage('free').monthlyTextTokensLimit, 100_000);
+  assert.equal(getCloudApiFallbackUsage('free').maxTextOutputTokens, 600);
+  assert.equal(getCloudApiFallbackUsage('free').textPerMinuteLimit, 5);
+  assert.equal(getCloudApiFallbackUsage('plus').monthlyTextTokensLimit, 5_000_000);
+  assert.equal(getCloudApiFallbackUsage('plus_max').monthlyTextTokensLimit, 12_000_000);
+  assert.equal(getCloudApiFallbackUsage('pro').monthlyTextTokensLimit, 25_000_000);
+  assert.equal(getCloudApiFallbackUsage('pro_max').monthlyTextTokensLimit, 50_000_000);
+});
+

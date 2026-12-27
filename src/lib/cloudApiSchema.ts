@@ -6,6 +6,7 @@ export interface CloudApiSchemaOptions {
   serverOrigin?: string;
   locale?: SupportedLocale;
   includeAudio?: boolean;
+  includeText?: boolean;
 }
 
 export function resolveCloudApiServerOrigin(explicitOrigin?: string): string {
@@ -31,6 +32,7 @@ export function buildCloudApiOpenApiSchemaObject(
 ): Record<string, unknown> {
   const serverOrigin = resolveCloudApiServerOrigin(options.serverOrigin);
   const includeAudio = options.includeAudio !== false;
+  const includeText = options.includeText === true;
 
   const audioPaths: Record<string, unknown> = includeAudio
     ? {
@@ -410,14 +412,279 @@ export function buildCloudApiOpenApiSchemaObject(
       }
     : {};
 
+  const textPaths: Record<string, unknown> = includeText
+    ? {
+        '/api/v1/text/chat': {
+          post: {
+            operationId: 'generateCloudTextReply',
+            summary: 'Generar respuesta de texto ultrarrápida con IA',
+            description:
+              'Responde mensajes de texto para bots de WhatsApp, Instagram, Telegram o web con una cadena automática de 4 modelos ultrarrápidos (OpenRouter + Groq). Acepta formato simple ({ message, systemPrompt?, history? }) o formato OpenAI ({ messages: [...] }). Consume tokens mensuales de tu plan sin cargos adicionales.',
+            requestBody: {
+              required: true,
+              content: {
+                'application/json': {
+                  schema: {
+                    $ref: '#/components/schemas/CloudTextChatRequest',
+                  },
+                  examples: {
+                    simpleMessage: {
+                      summary: 'Mensaje directo con instrucciones',
+                      value: {
+                        systemPrompt: 'Eres el asistente comercial amable de una pizzería. Responde breve y claro.',
+                        message: 'Hola, ¿qué promociones tienen hoy?',
+                        maxTokens: 300,
+                        temperature: 0.4,
+                      },
+                    },
+                    conversationMessages: {
+                      summary: 'Formato messages compatible con OpenAI',
+                      value: {
+                        messages: [
+                          { role: 'system', content: 'Responde en español y de forma concisa.' },
+                          { role: 'user', content: '¿Cuál es el horario de atención?' },
+                        ],
+                      },
+                    },
+                  },
+                },
+              },
+            },
+            responses: {
+              '200': {
+                description: 'Respuesta generada correctamente con consumo de tokens actualizado.',
+                content: {
+                  'application/json': {
+                    schema: {
+                      $ref: '#/components/schemas/CloudTextChatResponse',
+                    },
+                  },
+                },
+              },
+              '400': {
+                description: 'Falta el texto de entrada o parámetros inválidos.',
+                content: {
+                  'application/json': {
+                    schema: { $ref: '#/components/schemas/CloudApiErrorResponse' },
+                  },
+                },
+              },
+              '401': {
+                description: 'Clave de Cloud API faltante o inválida.',
+                content: {
+                  'application/json': {
+                    schema: { $ref: '#/components/schemas/CloudApiErrorResponse' },
+                  },
+                },
+              },
+              '403': {
+                description: 'Función restringida durante la vista previa o cuenta sin clave activa.',
+                content: {
+                  'application/json': {
+                    schema: { $ref: '#/components/schemas/CloudApiErrorResponse' },
+                  },
+                },
+              },
+              '413': {
+                description: 'El texto de entrada excede el máximo permitido.',
+                content: {
+                  'application/json': {
+                    schema: { $ref: '#/components/schemas/CloudApiErrorResponse' },
+                  },
+                },
+              },
+              '429': {
+                description: 'Cuota mensual de tokens de texto o límite por minuto alcanzado.',
+                content: {
+                  'application/json': {
+                    schema: { $ref: '#/components/schemas/CloudApiErrorResponse' },
+                  },
+                },
+              },
+              '502': {
+                description: 'No se pudo obtener respuesta de los proveedores de texto.',
+                content: {
+                  'application/json': {
+                    schema: { $ref: '#/components/schemas/CloudApiErrorResponse' },
+                  },
+                },
+              },
+              '503': {
+                description: 'Proveedores de texto no configurados.',
+                content: {
+                  'application/json': {
+                    schema: { $ref: '#/components/schemas/CloudApiErrorResponse' },
+                  },
+                },
+              },
+              '504': {
+                description: 'Tiempo de espera agotado al generar la respuesta.',
+                content: {
+                  'application/json': {
+                    schema: { $ref: '#/components/schemas/CloudApiErrorResponse' },
+                  },
+                },
+              },
+            },
+          },
+        },
+        '/api/v1/text/status': {
+          get: {
+            operationId: 'getCloudTextStatus',
+            summary: 'Consultar estado operativo del motor de texto',
+            description:
+              'Verifica qué proveedores (OpenRouter / Groq) y modelos de respaldo están configurados en el motor de texto.',
+            responses: {
+              '200': {
+                description: 'Estado del motor de texto devuelto correctamente.',
+                content: {
+                  'application/json': {
+                    schema: {
+                      $ref: '#/components/schemas/CloudTextStatusResponse',
+                    },
+                  },
+                },
+              },
+              '401': {
+                description: 'Clave de Cloud API faltante o inválida.',
+                content: {
+                  'application/json': {
+                    schema: { $ref: '#/components/schemas/CloudApiErrorResponse' },
+                  },
+                },
+              },
+            },
+          },
+        },
+      }
+    : {};
+
+  const textSchemas: Record<string, unknown> = includeText
+    ? {
+        CloudTextChatRequest: {
+          type: 'object',
+          properties: {
+            message: {
+              type: 'string',
+              description: 'Mensaje actual del usuario (alternativa simple a messages).',
+            },
+            systemPrompt: {
+              type: 'string',
+              description: 'Instrucciones opcionales de personalidad o negocio para el bot.',
+            },
+            history: {
+              type: 'array',
+              description: 'Historial previo opcional (turnos user/assistant).',
+              items: {
+                type: 'object',
+                properties: {
+                  role: { type: 'string', enum: ['user', 'assistant'] },
+                  content: { type: 'string' },
+                },
+                required: ['role', 'content'],
+              },
+            },
+            messages: {
+              type: 'array',
+              description: 'Arreglo completo de mensajes compatible con OpenAI (system/user/assistant).',
+              items: {
+                type: 'object',
+                properties: {
+                  role: { type: 'string', enum: ['system', 'user', 'assistant'] },
+                  content: { type: 'string' },
+                },
+                required: ['role', 'content'],
+              },
+            },
+            maxTokens: {
+              type: 'integer',
+              minimum: 32,
+              maximum: 1500,
+              description: 'Máximo de tokens de salida (topado por tu plan).',
+            },
+            temperature: {
+              type: 'number',
+              minimum: 0,
+              maximum: 1.5,
+              default: 0.4,
+            },
+            jsonMode: {
+              type: 'boolean',
+              default: false,
+              description: 'Si es true, solicita salida JSON estructurada al modelo.',
+            },
+          },
+        },
+        CloudTextChatResponse: {
+          type: 'object',
+          properties: {
+            ok: { type: 'boolean' },
+            text: { type: 'string' },
+            provider: { type: 'string', enum: ['openrouter', 'groq'] },
+            model: { type: 'string' },
+            latencyMs: { type: 'integer' },
+            attempts: { type: 'integer' },
+            usage: {
+              type: 'object',
+              properties: {
+                promptTokens: { type: 'integer' },
+                completionTokens: { type: 'integer' },
+                totalTokens: { type: 'integer' },
+              },
+              required: ['promptTokens', 'completionTokens', 'totalTokens'],
+            },
+            quota: {
+              type: 'object',
+              properties: {
+                textTokensMonth: { type: 'integer' },
+                textTokensLimit: { type: 'integer' },
+                textTokensRemaining: { type: 'integer' },
+              },
+              required: ['textTokensMonth', 'textTokensLimit', 'textTokensRemaining'],
+            },
+          },
+          required: ['ok', 'text', 'provider', 'model', 'latencyMs', 'attempts', 'usage'],
+        },
+        CloudTextStatusResponse: {
+          type: 'object',
+          properties: {
+            ok: { type: 'boolean' },
+            configured: {
+              type: 'object',
+              properties: {
+                openRouter: { type: 'boolean' },
+                groq: { type: 'boolean' },
+                providersCount: { type: 'integer' },
+              },
+              required: ['openRouter', 'groq', 'providersCount'],
+            },
+            models: {
+              type: 'array',
+              items: {
+                type: 'object',
+                properties: {
+                  provider: { type: 'string', enum: ['openrouter', 'groq'] },
+                  model: { type: 'string' },
+                },
+                required: ['provider', 'model'],
+              },
+            },
+          },
+          required: ['ok', 'configured', 'models'],
+        },
+      }
+    : {};
+
   return {
     openapi: '3.1.0',
     info: {
       title: 'Cloud API · BotVex API',
-      version: includeAudio ? '1.1.0' : '1.0.0',
-      description: includeAudio
-        ? 'No-code oficial de Cloud API en BotVex API (operada por Search Link Core). Una sola API para comprimir imágenes a WebP, guardarlas en la nube (R2) con URL pública, reemplazar archivos existentes, liberar almacenamiento y transcribir notas de voz o audio a texto.'
-        : 'No-code oficial de Cloud API en BotVex API (operada por Search Link Core). Una sola API para comprimir imágenes a WebP al instante, guardarlas en la nube (R2) con URL pública, reemplazar archivos existentes y liberar almacenamiento.',
+      version: includeText ? '1.2.0' : includeAudio ? '1.1.0' : '1.0.0',
+      description: includeText
+        ? 'No-code oficial de Cloud API en BotVex API (operada por Search Link Core). Una sola API para comprimir imágenes a WebP, guardarlas en la nube (R2) con URL pública, transcribir notas de voz o audio a texto y generar respuestas de texto ultrarrápidas con respaldo automático.'
+        : includeAudio
+          ? 'No-code oficial de Cloud API en BotVex API (operada por Search Link Core). Una sola API para comprimir imágenes a WebP, guardarlas en la nube (R2) con URL pública, reemplazar archivos existentes, liberar almacenamiento y transcribir notas de voz o audio a texto.'
+          : 'No-code oficial de Cloud API en BotVex API (operada por Search Link Core). Una sola API para comprimir imágenes a WebP al instante, guardarlas en la nube (R2) con URL pública, reemplazar archivos existentes y liberar almacenamiento.',
     },
     servers: [
       {
@@ -779,6 +1046,7 @@ export function buildCloudApiOpenApiSchemaObject(
         },
       },
       ...audioPaths,
+      ...textPaths,
     },
     components: {
       securitySchemes: {
@@ -976,6 +1244,7 @@ export function buildCloudApiOpenApiSchemaObject(
           required: ['ok', 'error'],
         },
         ...audioSchemas,
+        ...textSchemas,
       },
     },
   };
@@ -991,6 +1260,7 @@ function buildCloudApiReadmeText(
   serverOrigin: string,
   locale: SupportedLocale = 'es',
   includeAudio = true,
+  includeText = false,
 ): string {
   if (locale === 'en') {
     return [
@@ -999,9 +1269,11 @@ function buildCloudApiReadmeText(
       '',
       'Files included in this ZIP:',
       '- openapi-botvex-cloud-api.json   OpenAPI 3.1.0 schema (ChatGPT Actions, n8n, Make, LangChain)',
-      includeAudio
-        ? '- cloud-api-nocode-config.json    Ready-to-paste HTTP presets & examples (compress, R2 URL, large upload, delete, audio transcription)'
-        : '- cloud-api-nocode-config.json    Ready-to-paste HTTP presets & examples (compress, R2 URL, large upload, delete)',
+      includeText
+        ? '- cloud-api-nocode-config.json    Ready-to-paste HTTP presets & examples (compress, R2 URL, large upload, delete, audio transcription, text replies)'
+        : includeAudio
+          ? '- cloud-api-nocode-config.json    Ready-to-paste HTTP presets & examples (compress, R2 URL, large upload, delete, audio transcription)'
+          : '- cloud-api-nocode-config.json    Ready-to-paste HTTP presets & examples (compress, R2 URL, large upload, delete)',
       '',
       'Connection details:',
       `- Server URL     : ${serverOrigin}`,
@@ -1013,6 +1285,12 @@ function buildCloudApiReadmeText(
             `- Transcribe URL : ${serverOrigin}/api/v1/audio/transcribe`,
             `- Audio Ticket   : ${serverOrigin}/api/v1/audio/upload-ticket`,
             `- Audio Status   : ${serverOrigin}/api/v1/audio/status`,
+          ]
+        : []),
+      ...(includeText
+        ? [
+            `- Text Chat URL  : ${serverOrigin}/api/v1/text/chat`,
+            `- Text Status    : ${serverOrigin}/api/v1/text/status`,
           ]
         : []),
       '- Auth header    : x-cloud-api-key: <YOUR_CLOUD_API_KEY>',
@@ -1031,9 +1309,11 @@ function buildCloudApiReadmeText(
       '',
       'Arquivos incluídos neste ZIP:',
       '- openapi-botvex-cloud-api.json   Esquema OpenAPI 3.1.0 (ChatGPT Actions, n8n, Make, LangChain)',
-      includeAudio
-        ? '- cloud-api-nocode-config.json    Configuração HTTP rápida (comprimir, URL R2, arquivo > 4 MB, excluir, transcrição de áudio)'
-        : '- cloud-api-nocode-config.json    Configuração HTTP rápida (comprimir, URL R2, arquivo > 4 MB, excluir)',
+      includeText
+        ? '- cloud-api-nocode-config.json    Configuração HTTP rápida (comprimir, URL R2, arquivo > 4 MB, excluir, transcrição de áudio, respostas de texto)'
+        : includeAudio
+          ? '- cloud-api-nocode-config.json    Configuração HTTP rápida (comprimir, URL R2, arquivo > 4 MB, excluir, transcrição de áudio)'
+          : '- cloud-api-nocode-config.json    Configuração HTTP rápida (comprimir, URL R2, arquivo > 4 MB, excluir)',
       '',
       'Dados de conexão:',
       `- URL do servidor : ${serverOrigin}`,
@@ -1045,6 +1325,12 @@ function buildCloudApiReadmeText(
             `- Transcrever     : ${serverOrigin}/api/v1/audio/transcribe`,
             `- Ticket áudio    : ${serverOrigin}/api/v1/audio/upload-ticket`,
             `- Status áudio    : ${serverOrigin}/api/v1/audio/status`,
+          ]
+        : []),
+      ...(includeText
+        ? [
+            `- Texto / Chat    : ${serverOrigin}/api/v1/text/chat`,
+            `- Status texto    : ${serverOrigin}/api/v1/text/status`,
           ]
         : []),
       '- Header Auth     : x-cloud-api-key: <SUA_CLOUD_API_KEY>',
@@ -1062,9 +1348,11 @@ function buildCloudApiReadmeText(
     '',
     'Archivos incluidos en este ZIP:',
     '- openapi-botvex-cloud-api.json   Esquema OpenAPI 3.1.0 (ChatGPT Actions, n8n, Make, LangChain)',
-    includeAudio
-      ? '- cloud-api-nocode-config.json    Configuración HTTP rápida (comprimir, URL R2, archivo > 4 MB, eliminar, transcripción de audio)'
-      : '- cloud-api-nocode-config.json    Configuración HTTP rápida (comprimir, URL R2, archivo > 4 MB, eliminar)',
+    includeText
+      ? '- cloud-api-nocode-config.json    Configuración HTTP rápida (comprimir, URL R2, archivo > 4 MB, eliminar, transcripción de audio, respuestas de texto)'
+      : includeAudio
+        ? '- cloud-api-nocode-config.json    Configuración HTTP rápida (comprimir, URL R2, archivo > 4 MB, eliminar, transcripción de audio)'
+        : '- cloud-api-nocode-config.json    Configuración HTTP rápida (comprimir, URL R2, archivo > 4 MB, eliminar)',
     '',
     'Datos de conexión:',
     `- URL del servidor : ${serverOrigin}`,
@@ -1076,6 +1364,12 @@ function buildCloudApiReadmeText(
           `- Transcribir      : ${serverOrigin}/api/v1/audio/transcribe`,
           `- Ticket audio     : ${serverOrigin}/api/v1/audio/upload-ticket`,
           `- Estado audio     : ${serverOrigin}/api/v1/audio/status`,
+        ]
+      : []),
+    ...(includeText
+      ? [
+          `- Chat de texto    : ${serverOrigin}/api/v1/text/chat`,
+          `- Estado texto     : ${serverOrigin}/api/v1/text/status`,
         ]
       : []),
     '- Cabecera Auth    : x-cloud-api-key: <TU_CLOUD_API_KEY>',
@@ -1092,6 +1386,7 @@ export function buildCloudApiSchemaBundleFiles(
 ): Array<{ name: string; content: string }> {
   const serverOrigin = resolveCloudApiServerOrigin(options.serverOrigin);
   const includeAudio = options.includeAudio !== false;
+  const includeText = options.includeText === true;
   const processUrl = `${serverOrigin}/api/v1/media/process`;
   const ticketUrl = `${serverOrigin}/api/v1/media/upload-ticket`;
   const deleteUrl = `${serverOrigin}/api/v1/media/image`;
@@ -1099,13 +1394,15 @@ export function buildCloudApiSchemaBundleFiles(
   const audioTranscribeUrl = `${serverOrigin}/api/v1/audio/transcribe`;
   const audioTicketUrl = `${serverOrigin}/api/v1/audio/upload-ticket`;
   const audioStatusUrl = `${serverOrigin}/api/v1/audio/status`;
+  const textChatUrl = `${serverOrigin}/api/v1/text/chat`;
+  const textStatusUrl = `${serverOrigin}/api/v1/text/status`;
 
   const openApiJson = buildCloudApiOpenApiSchemaJson(options);
   const nocodeConfig = JSON.stringify(
     {
       platform: 'BotVex API',
       product: 'Cloud API',
-      version: includeAudio ? '1.1' : '1.0',
+      version: includeText ? '1.2' : includeAudio ? '1.1' : '1.0',
       server_origin: serverOrigin,
       auth: {
         header: 'x-cloud-api-key',
@@ -1268,6 +1565,45 @@ export function buildCloudApiSchemaBundleFiles(
               },
             }
           : {}),
+        ...(includeText
+          ? {
+              '11_text_chat_simple': {
+                method: 'POST',
+                url: textChatUrl,
+                headers: {
+                  'Content-Type': 'application/json',
+                  'x-cloud-api-key': 'TU_CLOUD_API_KEY_SL_CLOUD',
+                },
+                body: {
+                  systemPrompt: 'Eres un asistente comercial amable. Responde breve y claro.',
+                  message: 'Hola, ¿tienen envíos a domicilio hoy?',
+                  maxTokens: 300,
+                },
+                curl_example: `curl -X POST -H "Content-Type: application/json" -H "x-cloud-api-key: TU_CLOUD_API_KEY_SL_CLOUD" -d '{"message":"Hola, ¿qué horario tienen?"}' "${textChatUrl}"`,
+              },
+              '12_text_chat_messages': {
+                method: 'POST',
+                url: textChatUrl,
+                headers: {
+                  'Content-Type': 'application/json',
+                  'x-cloud-api-key': 'TU_CLOUD_API_KEY_SL_CLOUD',
+                },
+                body: {
+                  messages: [
+                    { role: 'system', content: 'Responde en español de forma concisa.' },
+                    { role: 'user', content: 'Quiero ver el menú.' },
+                  ],
+                },
+              },
+              '13_text_health_status': {
+                method: 'GET',
+                url: textStatusUrl,
+                headers: {
+                  'x-cloud-api-key': 'TU_CLOUD_API_KEY_SL_CLOUD',
+                },
+              },
+            }
+          : {}),
       },
     },
     null,
@@ -1279,7 +1615,12 @@ export function buildCloudApiSchemaBundleFiles(
     { name: 'cloud-api-nocode-config.json', content: nocodeConfig },
     {
       name: 'README.txt',
-      content: buildCloudApiReadmeText(serverOrigin, options.locale, includeAudio),
+      content: buildCloudApiReadmeText(
+        serverOrigin,
+        options.locale,
+        includeAudio,
+        includeText,
+      ),
     },
   ];
 }

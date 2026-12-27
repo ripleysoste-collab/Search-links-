@@ -352,6 +352,19 @@ export interface TranslationDictionary {
     storageUsedTotalLabel: string;
     storagePlanAudioLimitLabel: string;
     storageAudioUsedLabel: string;
+    storagePlanTextTokensLabel: string;
+    storageTextTokensUsedLabel: string;
+    storageGroupStorageHelp: string;
+    storageGroupCompressionsHelp: string;
+    storageGroupAudioHelp: string;
+    storageGroupTextTokensHelp: string;
+    menuBotInstructions: string;
+    botInstructionsTitle: string;
+    botInstructionsSave: string;
+    botInstructionsSaving: string;
+    botInstructionsSaved: string;
+    botInstructionsLoadError: string;
+    botInstructionsSaveError: string;
     storageLoadError: string;
     storagePlanDetailsLine: (
       planName: string,
@@ -1566,6 +1579,23 @@ const ES_DICTIONARY: TranslationDictionary = {
     storageUsedTotalLabel: 'Almacenamiento consumido',
     storagePlanAudioLimitLabel: 'Audio del plan',
     storageAudioUsedLabel: 'Audio consumido',
+    storagePlanTextTokensLabel: 'Tokens del plan',
+    storageTextTokensUsedLabel: 'Tokens consumidos',
+    storageGroupStorageHelp:
+      'Aquí ves el espacio total incluido en tu plan y cuánto estás ocupando con las imágenes guardadas en la nube. Cada archivo que subes o guardas en R2 descuenta de este límite y puedes liberar espacio eliminando imágenes en cualquier momento.',
+    storageGroupCompressionsHelp:
+      'Muestra cuántas compresiones e imágenes optimizadas a WebP incluye tu plan este mes frente a las que ya procesaste. El contador se reinicia automáticamente cada mes para que mantengas el control de tus flujos activos.',
+    storageGroupAudioHelp:
+      'Indica los segundos totales de transcripción de notas de voz incluidos en tu plan y cuántos has consumido este mes. Sirve para seguir el uso real de los audios que envían tus clientes por WhatsApp u otros canales.',
+    storageGroupTextTokensHelp:
+      'Resume la bolsa mensual de tokens de texto de tu plan y cuántos se han usado en las respuestas del bot. Cada mensaje procesado descuenta tokens de entrada y salida sin cargos adicionales al llegar al límite.',
+    menuBotInstructions: 'Instrucciones del bot',
+    botInstructionsTitle: 'Instrucciones del bot',
+    botInstructionsSave: 'Guardar',
+    botInstructionsSaving: 'Guardando…',
+    botInstructionsSaved: 'Guardado',
+    botInstructionsLoadError: 'No se pudieron cargar las instrucciones del bot.',
+    botInstructionsSaveError: 'No se pudieron guardar las instrucciones del bot.',
     storageLoadError: 'No se pudo cargar tu almacenamiento de Cloud API.',
     storagePlanDetailsLine: (
       planName,
@@ -3141,6 +3171,23 @@ const EN_DICTIONARY: TranslationDictionary = {
     storageUsedTotalLabel: 'Storage used',
     storagePlanAudioLimitLabel: 'Plan audio',
     storageAudioUsedLabel: 'Audio used',
+    storagePlanTextTokensLabel: 'Plan tokens',
+    storageTextTokensUsedLabel: 'Tokens used',
+    storageGroupStorageHelp:
+      'Shows the total cloud storage included in your plan and how much space your saved images are currently using. Every image stored in R2 counts toward this limit, and you can free space anytime by deleting files.',
+    storageGroupCompressionsHelp:
+      'Tracks how many WebP image compressions your plan includes each month compared with what you have already processed. The counter resets automatically every month so you can monitor active automations.',
+    storageGroupAudioHelp:
+      'Displays the total voice-note transcription seconds included in your plan and how many you have used this month. Helps you follow real usage from customer audio messages across WhatsApp and other channels.',
+    storageGroupTextTokensHelp:
+      'Summarizes your monthly text token pool and how many tokens your bot replies have consumed so far. Every message uses input and output tokens with no extra overage charges when the limit is reached.',
+    menuBotInstructions: 'Bot instructions',
+    botInstructionsTitle: 'Bot instructions',
+    botInstructionsSave: 'Save',
+    botInstructionsSaving: 'Saving…',
+    botInstructionsSaved: 'Saved',
+    botInstructionsLoadError: 'Could not load bot instructions.',
+    botInstructionsSaveError: 'Could not save bot instructions.',
     storageLoadError: 'Could not load your Cloud API storage.',
     storagePlanDetailsLine: (
       planName,
@@ -4716,6 +4763,23 @@ const PT_DICTIONARY: TranslationDictionary = {
     storageUsedTotalLabel: 'Armazenamento usado',
     storagePlanAudioLimitLabel: 'Áudio do plano',
     storageAudioUsedLabel: 'Áudio usado',
+    storagePlanTextTokensLabel: 'Tokens do plano',
+    storageTextTokensUsedLabel: 'Tokens usados',
+    storageGroupStorageHelp:
+      'Mostra o espaço total incluído no seu plano e quanto está sendo ocupado pelas imagens salvas na nuvem. Cada arquivo guardado no R2 desconta deste limite e você pode liberar espaço excluindo imagens a qualquer momento.',
+    storageGroupCompressionsHelp:
+      'Exibe quantas compressões de imagem em WebP o seu plano inclui neste mês em comparação com o que já foi processado. O contador é reiniciado automaticamente todo mês para acompanhar seus fluxos ativos.',
+    storageGroupAudioHelp:
+      'Indica os segundos totais de transcrição de áudios incluídos no plano e quantos você já utilizou neste mês. Facilita acompanhar o consumo real das mensagens de voz enviadas pelos seus clientes.',
+    storageGroupTextTokensHelp:
+      'Resume a cota mensal de tokens de texto do plano e quantos tokens já foram consumidos nas respostas do bot. Cada mensagem desconta entrada e saída sem cobranças extras ao atingir o limite.',
+    menuBotInstructions: 'Instruções do bot',
+    botInstructionsTitle: 'Instruções do bot',
+    botInstructionsSave: 'Salvar',
+    botInstructionsSaving: 'Salvando…',
+    botInstructionsSaved: 'Salvo',
+    botInstructionsLoadError: 'Não foi possível carregar as instruções do bot.',
+    botInstructionsSaveError: 'Não foi possível salvar as instruções do bot.',
     storageLoadError: 'Não foi possível carregar seu armazenamento da Cloud API.',
     storagePlanDetailsLine: (
       planName,

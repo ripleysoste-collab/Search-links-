@@ -167,6 +167,7 @@ import {
   authorizeCloudApiAccount,
   authorizeCloudApiAudioApi,
   authorizeCloudApiMediaApi,
+  authorizeCloudApiTextApi,
   getPanelAiTestModels,
   getPanelCorporatePauses,
   getPanelFileBranchItems,
@@ -189,15 +190,21 @@ import {
 import {
   authorizeCloudApiAudioQuota,
   authorizeCloudApiMediaQuota,
+  authorizeCloudApiTextQuota,
   deleteCloudApiStoredImage,
   deletePersistentCloudApiImage,
+  getCloudApiBotInstructionsByUserId,
   getOrCreatePersistentCloudApiKey,
   getPersistentCloudApiAudioUsage,
+  getPersistentCloudApiBotInstructions,
+  getPersistentCloudApiTextUsage,
   getPersistentCloudApiUsage,
   listPersistentCloudApiImages,
   recordCloudApiAudioUsage,
   recordCloudApiMediaCompression,
+  recordCloudApiTextUsage,
   rotatePersistentCloudApiKey,
+  savePersistentCloudApiBotInstructions,
 } from './lib/cloudApiKeyStore.ts';
 import {
   checkCompressWorkerHealth,
@@ -217,6 +224,13 @@ import {
   readAudioWorkerConfig,
   transcribeAudioViaWorker,
 } from './lib/audioTranscribeWorker.ts';
+import {
+  estimateTextTokens,
+  generateCloudTextWithFailover,
+  getCloudTextStatus,
+  mergeBotInstructionsIntoMessages,
+  normalizeCloudTextRequest,
+} from './lib/cloudTextWorker.ts';
 import {
   isR2Configured,
   verifyAudioObjectExistsInR2,
@@ -2697,27 +2711,105 @@ async function startServer() {
       return res.status(result.status).json(result);
     }
     if (result.usage) {
-      const audioUsage = await getPersistentCloudApiAudioUsage({
-        userId: auth.userId,
-        bearerToken: auth.bearerToken,
-      });
-      if (audioUsage) {
-        return res.status(200).json({
-          ok: true,
-          usage: {
-            ...result.usage,
-            ...audioUsage,
-          },
-          audioWorkerConfigured: Boolean(readAudioWorkerConfig()),
-        });
-      }
+      const isAdminAccount = isPanelAdminEmail(auth.email);
+      const [audioUsage, textUsage] = await Promise.all([
+        getPersistentCloudApiAudioUsage({
+          userId: auth.userId,
+          bearerToken: auth.bearerToken,
+        }),
+        isAdminAccount
+          ? getPersistentCloudApiTextUsage({
+              userId: auth.userId,
+              bearerToken: auth.bearerToken,
+            })
+          : Promise.resolve(null),
+      ]);
+      const mergedUsage = {
+        ...result.usage,
+        ...(audioUsage ? audioUsage : {}),
+        ...(isAdminAccount && textUsage ? textUsage : {}),
+      };
       return res.status(200).json({
-        ...result,
+        ok: true,
+        usage: mergedUsage,
         audioWorkerConfigured: Boolean(readAudioWorkerConfig()),
+        ...(isAdminAccount
+          ? {
+              textWorkerConfigured:
+                getCloudTextStatus().configured.providersCount > 0,
+            }
+          : {}),
       });
     }
     return res.status(200).json(result);
   });
+
+  app.get('/api/account/cloud-api/bot-instructions', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+    const auth = await authorizeCloudApiAccount({ headers: req.headers });
+    if (!auth.ok) {
+      return res.status(auth.status).json(auth);
+    }
+    if (!isPanelAdminEmail(auth.email)) {
+      return res.status(403).json({
+        ok: false,
+        code: 'text_preview_restricted',
+        error: 'Las instrucciones del bot aún están en pruebas internas.',
+      });
+    }
+    const result = await getPersistentCloudApiBotInstructions({
+      userId: auth.userId,
+      bearerToken: auth.bearerToken,
+    });
+    if (!result.ok) {
+      return res.status(result.status).json(result);
+    }
+    return res.status(200).json({
+      ok: true,
+      ...result.data,
+    });
+  });
+
+  app.put(
+    '/api/account/cloud-api/bot-instructions',
+    express.json({ limit: '16kb' }),
+    async (req, res) => {
+      res.setHeader('Cache-Control', 'no-store');
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+      const auth = await authorizeCloudApiAccount({ headers: req.headers });
+      if (!auth.ok) {
+        return res.status(auth.status).json(auth);
+      }
+      if (!isPanelAdminEmail(auth.email)) {
+        return res.status(403).json({
+          ok: false,
+          code: 'text_preview_restricted',
+          error: 'Las instrucciones del bot aún están en pruebas internas.',
+        });
+      }
+      const body =
+        req.body && typeof req.body === 'object' && !Array.isArray(req.body)
+          ? (req.body as Record<string, unknown>)
+          : {};
+      const instructions =
+        typeof body.instructions === 'string' ? body.instructions : '';
+      const result = await savePersistentCloudApiBotInstructions({
+        userId: auth.userId,
+        bearerToken: auth.bearerToken,
+        instructions,
+      });
+      if (!result.ok) {
+        return res.status(result.status).json(result);
+      }
+      return res.status(200).json({
+        ok: true,
+        ...result.data,
+      });
+    },
+  );
 
   app.get('/api/account/cloud-api/images', async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
@@ -3520,6 +3612,123 @@ async function startServer() {
       });
     },
   );
+
+  // Admin-only Cloud API Text endpoints (preview until global launch)
+  app.get('/api/v1/text/status', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+    const auth = await authorizeCloudApiTextApi({ headers: req.headers });
+    if (!auth.ok) {
+      return res.status(auth.status).json(auth);
+    }
+    return res.status(200).json(getCloudTextStatus());
+  });
+
+  const handleCloudTextChat = async (
+    req: express.Request,
+    res: express.Response,
+  ) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+    const auth = await authorizeCloudApiTextApi({ headers: req.headers });
+    if (!auth.ok) {
+      return res.status(auth.status).json(auth);
+    }
+
+    const body =
+      req.body && typeof req.body === 'object' && !Array.isArray(req.body)
+        ? (req.body as Record<string, unknown>)
+        : {};
+
+    const preCheck = normalizeCloudTextRequest(body);
+    if (!preCheck.ok) {
+      return res.status(preCheck.status).json(preCheck);
+    }
+
+    const quotaDecision = await authorizeCloudApiTextQuota({
+      rawKey: auth.cloudApiKey,
+      userId: auth.userId,
+      estimatedInputTokens: preCheck.value.estimatedInputTokens,
+    });
+    if (!quotaDecision.ok) {
+      if (quotaDecision.retryAfterSeconds) {
+        res.setHeader('Retry-After', String(quotaDecision.retryAfterSeconds));
+      }
+      return res.status(quotaDecision.status).json(quotaDecision);
+    }
+
+    const normalized =
+      typeof quotaDecision.maxTextOutputTokens === 'number' &&
+      quotaDecision.maxTextOutputTokens > 0
+        ? normalizeCloudTextRequest(body, {
+            planMaxOutputTokens: quotaDecision.maxTextOutputTokens,
+          })
+        : preCheck;
+    if (!normalized.ok) {
+      return res.status(normalized.status).json(normalized);
+    }
+
+    const savedInstructions = await getCloudApiBotInstructionsByUserId(
+      auth.userId,
+    );
+    const mergedMessages = mergeBotInstructionsIntoMessages(
+      normalized.value.messages,
+      savedInstructions,
+    );
+    const finalInput =
+      mergedMessages === normalized.value.messages
+        ? normalized.value
+        : {
+            ...normalized.value,
+            messages: mergedMessages,
+            estimatedInputTokens: mergedMessages.reduce(
+              (acc, msg) => acc + estimateTextTokens(msg.content) + 4,
+              0,
+            ),
+          };
+
+    const result = await generateCloudTextWithFailover({
+      input: finalInput,
+    });
+    if (!result.ok) {
+      return res.status(result.status).json(result);
+    }
+
+    const recorded = await recordCloudApiTextUsage({
+      userId: auth.userId,
+      promptTokens: result.usage.promptTokens,
+      completionTokens: result.usage.completionTokens,
+    });
+
+    const textTokensLimit =
+      typeof recorded.monthlyTextTokensLimit === 'number' &&
+      recorded.monthlyTextTokensLimit > 0
+        ? recorded.monthlyTextTokensLimit
+        : quotaDecision.monthlyTextTokensLimit;
+    const textTokensUsed =
+      typeof recorded.textTokensUsed === 'number'
+        ? recorded.textTokensUsed
+        : undefined;
+
+    return res.status(200).json({
+      ...result,
+      ...(typeof textTokensUsed === 'number' &&
+      typeof textTokensLimit === 'number'
+        ? {
+            quota: {
+              textTokensMonth: textTokensUsed,
+              textTokensLimit,
+              textTokensRemaining: Math.max(0, textTokensLimit - textTokensUsed),
+            },
+          }
+        : {}),
+    });
+  };
+
+  app.post('/api/v1/text/chat', express.json({ limit: '256kb' }), handleCloudTextChat);
+  app.post('/api/v1/text/generate', express.json({ limit: '256kb' }), handleCloudTextChat);
 
   app.post('/api/v1/sync/pull', express.json({ limit: '16kb' }), async (req, res) => {
     res.setHeader('Access-Control-Allow-Origin', '*');

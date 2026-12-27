@@ -1045,6 +1045,357 @@ export async function getPersistentCloudApiAudioUsage(input: {
   };
 }
 
+export interface CloudApiTextQuotaDecision {
+  ok: true;
+  userId: string;
+  planTier?: string;
+  textTokensMonth?: number;
+  monthlyTextTokensLimit?: number;
+  maxTextOutputTokens?: number;
+  textPerMinuteLimit?: number;
+}
+
+export interface CloudApiTextUsageSummary {
+  textEnabled: boolean;
+  textTokensUsed: number;
+  textTokensTotal: number;
+  monthlyTextTokensLimit: number;
+  maxTextOutputTokens: number;
+  textPerMinuteLimit: number;
+  textRequestsTotal: number;
+}
+
+export async function authorizeCloudApiTextQuota(input: {
+  rawKey?: string;
+  userId: string;
+  estimatedInputTokens: number;
+}): Promise<CloudApiTextQuotaDecision | CloudApiAuthDenied> {
+  const admin = getSupabaseAdminClient();
+  if (!admin) {
+    return { ok: true, userId: input.userId };
+  }
+
+  let keyHash = input.rawKey ? hashCloudApiKey(input.rawKey) : '';
+  if (!keyHash) {
+    const { data: keyRow } = await admin
+      .from('cloud_api_claves')
+      .select('key_hash')
+      .eq('user_id', input.userId)
+      .eq('is_active', true)
+      .maybeSingle();
+    if (!keyRow?.key_hash) {
+      return {
+        ok: false,
+        status: 403,
+        code: 'cloud_api_key_required',
+        error: 'Abre Cloud API en tu cuenta para activar tu clave antes de generar texto.',
+      };
+    }
+    keyHash = String(keyRow.key_hash);
+  }
+
+  const { data, error } = await admin.rpc('authorize_cloud_api_text_by_key_hash', {
+    p_key_hash: keyHash,
+    p_estimated_input_tokens: Math.max(0, Math.trunc(input.estimatedInputTokens || 0)),
+  });
+
+  if (error) {
+    const lowerMsg = String(error.message || '').toLowerCase();
+    // Allow internal admin preview testing gracefully if SQL migration hasn't been executed yet
+    if (lowerMsg.includes('could not find the function') || lowerMsg.includes('does not exist')) {
+      return { ok: true, userId: input.userId };
+    }
+    return {
+      ok: false,
+      status: 500,
+      error: 'No se pudo validar tu cuota de texto en la base de datos.',
+    };
+  }
+
+  if (!data || typeof data !== 'object') {
+    return { ok: true, userId: input.userId };
+  }
+
+  const payload = data as Record<string, unknown>;
+  if (payload.ok !== true) {
+    return {
+      ok: false,
+      status: Number(payload.status) || 403,
+      ...(typeof payload.code === 'string' ? { code: payload.code } : {}),
+      ...(typeof payload.retry_after_seconds === 'number'
+        ? { retryAfterSeconds: payload.retry_after_seconds }
+        : {}),
+      error:
+        typeof payload.error === 'string'
+          ? payload.error
+          : 'Límite de tokens de texto de Cloud API alcanzado.',
+    };
+  }
+
+  return {
+    ok: true,
+    userId: String(payload.user_id || input.userId),
+    planTier: typeof payload.plan_tier === 'string' ? payload.plan_tier : undefined,
+    textTokensMonth: Number(payload.text_tokens_month) || 0,
+    monthlyTextTokensLimit: Number(payload.monthly_text_tokens_limit) || 0,
+    maxTextOutputTokens: Number(payload.max_text_output_tokens) || 1000,
+    textPerMinuteLimit: Number(payload.text_per_minute_limit) || 0,
+  };
+}
+
+export async function recordCloudApiTextUsage(input: {
+  userId: string;
+  promptTokens: number;
+  completionTokens: number;
+}): Promise<{
+  ok: boolean;
+  textTokensUsed?: number;
+  textTokensTotal?: number;
+  monthlyTextTokensLimit?: number;
+}> {
+  const admin = getSupabaseAdminClient();
+  if (!admin) {
+    return { ok: true };
+  }
+
+  const { data, error } = await admin.rpc('record_cloud_api_text_result', {
+    p_user_id: input.userId,
+    p_prompt_tokens: Math.max(0, Math.trunc(input.promptTokens || 0)),
+    p_completion_tokens: Math.max(0, Math.trunc(input.completionTokens || 0)),
+  });
+
+  if (error || !data || typeof data !== 'object') {
+    return { ok: true };
+  }
+
+  const payload = data as Record<string, unknown>;
+  if (payload.ok !== true) {
+    return { ok: true };
+  }
+
+  return {
+    ok: true,
+    textTokensUsed: Math.max(0, Number(payload.text_tokens_month) || 0),
+    textTokensTotal: Math.max(0, Number(payload.text_tokens_total) || 0),
+    monthlyTextTokensLimit: Math.max(
+      0,
+      Number(payload.monthly_text_tokens_limit) || 0,
+    ),
+  };
+}
+
+export async function getPersistentCloudApiTextUsage(input: {
+  userId: string;
+  bearerToken: string;
+}): Promise<CloudApiTextUsageSummary | null> {
+  const userClient = createUserSupabaseClient(input.bearerToken);
+  if (!userClient) {
+    return null;
+  }
+
+  const { data, error } = await userClient.rpc('get_my_cloud_api_text_usage');
+  if (error || !data || typeof data !== 'object') {
+    return null;
+  }
+
+  const payload = data as Record<string, unknown>;
+  if (payload.ok !== true) {
+    return null;
+  }
+
+  return {
+    textEnabled: Boolean(payload.text_enabled),
+    textTokensUsed: Math.max(0, Number(payload.text_tokens_month) || 0),
+    textTokensTotal: Math.max(0, Number(payload.text_tokens_total) || 0),
+    monthlyTextTokensLimit: Math.max(
+      0,
+      Number(payload.monthly_text_tokens_limit) || 0,
+    ),
+    maxTextOutputTokens: Math.max(
+      0,
+      Number(payload.max_text_output_tokens) || 1000,
+    ),
+    textPerMinuteLimit: Math.max(0, Number(payload.text_per_minute_limit) || 0),
+    textRequestsTotal: Math.max(0, Number(payload.text_requests_total) || 0),
+  };
+}
+
+export interface CloudApiBotInstructionsRecord {
+  instructions: string;
+  updatedAt: string | null;
+}
+
+export async function getPersistentCloudApiBotInstructions(input: {
+  userId: string;
+  bearerToken: string;
+}): Promise<
+  | { ok: true; data: CloudApiBotInstructionsRecord }
+  | { ok: false; status: number; code?: string; error: string }
+> {
+  const userClient = createUserSupabaseClient(input.bearerToken);
+  if (!userClient) {
+    return {
+      ok: true,
+      data: { instructions: '', updatedAt: null },
+    };
+  }
+
+  const { data, error } = await userClient.rpc(
+    'get_my_cloud_api_bot_instructions',
+  );
+  if (error) {
+    const lowerMsg = String(error.message || '').toLowerCase();
+    if (
+      lowerMsg.includes('could not find the function') ||
+      lowerMsg.includes('does not exist')
+    ) {
+      return {
+        ok: true,
+        data: { instructions: '', updatedAt: null },
+      };
+    }
+    return {
+      ok: false,
+      status: 500,
+      error:
+        error.message ||
+        'No se pudieron cargar las instrucciones del bot.',
+    };
+  }
+
+  const payload =
+    data && typeof data === 'object'
+      ? (data as Record<string, unknown>)
+      : null;
+  if (!payload || payload.ok !== true) {
+    return {
+      ok: false,
+      status: Number(payload?.status) || 500,
+      error:
+        typeof payload?.error === 'string'
+          ? payload.error
+          : 'No se pudieron cargar las instrucciones del bot.',
+    };
+  }
+
+  return {
+    ok: true,
+    data: {
+      instructions:
+        typeof payload.instructions === 'string' ? payload.instructions : '',
+      updatedAt:
+        typeof payload.updated_at === 'string' ? payload.updated_at : null,
+    },
+  };
+}
+
+export async function savePersistentCloudApiBotInstructions(input: {
+  userId: string;
+  bearerToken: string;
+  instructions: string;
+}): Promise<
+  | { ok: true; data: CloudApiBotInstructionsRecord }
+  | { ok: false; status: number; code?: string; error: string }
+> {
+  const clean = String(input.instructions || '')
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
+    .replace(/\r\n/g, '\n')
+    .replace(/\r/g, '\n')
+    .trim();
+
+  if (clean.length > 1000) {
+    return {
+      ok: false,
+      status: 400,
+      code: 'instructions_too_long',
+      error: 'Las instrucciones del bot no pueden superar los 1000 caracteres.',
+    };
+  }
+
+  const userClient = createUserSupabaseClient(input.bearerToken);
+  if (!userClient) {
+    return {
+      ok: false,
+      status: 503,
+      error: 'Base de datos no configurada para guardar instrucciones.',
+    };
+  }
+
+  const { data, error } = await userClient.rpc(
+    'save_my_cloud_api_bot_instructions',
+    { p_instructions: clean },
+  );
+  if (error) {
+    const lowerMsg = String(error.message || '').toLowerCase();
+    if (
+      lowerMsg.includes('could not find the function') ||
+      lowerMsg.includes('does not exist')
+    ) {
+      return {
+        ok: false,
+        status: 503,
+        code: 'migration_required',
+        error:
+          'Ejecuta el archivo SQL de instrucciones del bot en Supabase antes de guardar.',
+      };
+    }
+    return {
+      ok: false,
+      status: 500,
+      error:
+        error.message ||
+        'No se pudieron guardar las instrucciones del bot.',
+    };
+  }
+
+  const payload =
+    data && typeof data === 'object'
+      ? (data as Record<string, unknown>)
+      : null;
+  if (!payload || payload.ok !== true) {
+    return {
+      ok: false,
+      status: Number(payload?.status) || 500,
+      code: typeof payload?.code === 'string' ? payload.code : undefined,
+      error:
+        typeof payload?.error === 'string'
+          ? payload.error
+          : 'No se pudieron guardar las instrucciones del bot.',
+    };
+  }
+
+  return {
+    ok: true,
+    data: {
+      instructions:
+        typeof payload.instructions === 'string' ? payload.instructions : clean,
+      updatedAt:
+        typeof payload.updated_at === 'string' ? payload.updated_at : null,
+    },
+  };
+}
+
+export async function getCloudApiBotInstructionsByUserId(
+  userId: string,
+): Promise<string> {
+  const admin = getSupabaseAdminClient();
+  if (!admin || !userId) return '';
+
+  const { data, error } = await admin.rpc(
+    'get_cloud_api_bot_instructions_by_user_id',
+    { p_user_id: userId },
+  );
+  if (error || !data || typeof data !== 'object') {
+    return '';
+  }
+
+  const payload = data as Record<string, unknown>;
+  if (payload.ok !== true || typeof payload.instructions !== 'string') {
+    return '';
+  }
+  return payload.instructions.trim().slice(0, 1000);
+}
+
 export function clearCloudApiKeyStoreForTests(): void {
   keysByUserId.clear();
 }

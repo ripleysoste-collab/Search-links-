@@ -39,6 +39,13 @@ export interface CloudApiUsageSummary {
   maxAudioSecondsPerFile?: number;
   audioPerMinuteLimit?: number;
   audioRequestsTotal?: number;
+  textEnabled?: boolean;
+  textTokensUsed?: number;
+  textTokensTotal?: number;
+  monthlyTextTokensLimit?: number;
+  maxTextOutputTokens?: number;
+  textPerMinuteLimit?: number;
+  textRequestsTotal?: number;
 }
 
 const UUID_REGEX =
@@ -55,6 +62,9 @@ export const CLOUD_API_PLAN_FALLBACKS: Record<
     | 'audioSecondsUsed'
     | 'audioSecondsTotal'
     | 'audioRequestsTotal'
+    | 'textTokensUsed'
+    | 'textTokensTotal'
+    | 'textRequestsTotal'
   >
 > = {
   free: {
@@ -70,6 +80,10 @@ export const CLOUD_API_PLAN_FALLBACKS: Record<
     maxAudioBytes: 4_194_304,
     maxAudioSecondsPerFile: 60,
     audioPerMinuteLimit: 5,
+    textEnabled: true,
+    monthlyTextTokensLimit: 100_000,
+    maxTextOutputTokens: 600,
+    textPerMinuteLimit: 5,
   },
   plus: {
     planTier: 'plus',
@@ -84,6 +98,10 @@ export const CLOUD_API_PLAN_FALLBACKS: Record<
     maxAudioBytes: 5_242_880,
     maxAudioSecondsPerFile: 120,
     audioPerMinuteLimit: 15,
+    textEnabled: true,
+    monthlyTextTokensLimit: 5_000_000,
+    maxTextOutputTokens: 1000,
+    textPerMinuteLimit: 20,
   },
   plus_max: {
     planTier: 'plus_max',
@@ -98,6 +116,10 @@ export const CLOUD_API_PLAN_FALLBACKS: Record<
     maxAudioBytes: 8_388_608,
     maxAudioSecondsPerFile: 180,
     audioPerMinuteLimit: 30,
+    textEnabled: true,
+    monthlyTextTokensLimit: 12_000_000,
+    maxTextOutputTokens: 1000,
+    textPerMinuteLimit: 40,
   },
   pro: {
     planTier: 'pro',
@@ -112,6 +134,10 @@ export const CLOUD_API_PLAN_FALLBACKS: Record<
     maxAudioBytes: 15_728_640,
     maxAudioSecondsPerFile: 300,
     audioPerMinuteLimit: 60,
+    textEnabled: true,
+    monthlyTextTokensLimit: 25_000_000,
+    maxTextOutputTokens: 1200,
+    textPerMinuteLimit: 80,
   },
   pro_max: {
     planTier: 'pro_max',
@@ -126,6 +152,10 @@ export const CLOUD_API_PLAN_FALLBACKS: Record<
     maxAudioBytes: 15_728_640,
     maxAudioSecondsPerFile: 300,
     audioPerMinuteLimit: 120,
+    textEnabled: true,
+    monthlyTextTokensLimit: 50_000_000,
+    maxTextOutputTokens: 1500,
+    textPerMinuteLimit: 150,
   },
 };
 
@@ -154,6 +184,9 @@ export function getCloudApiFallbackUsage(
     audioSecondsUsed: 0,
     audioSecondsTotal: 0,
     audioRequestsTotal: 0,
+    textTokensUsed: 0,
+    textTokensTotal: 0,
+    textRequestsTotal: 0,
   };
 }
 
@@ -225,4 +258,16 @@ export function formatCloudAudioSeconds(rawSeconds: number): string {
   return `${Math.round(seconds).toLocaleString()} s`;
 }
 
-
+/**
+ * Formats Cloud API monthly text tokens cleanly (e.g. "0", "850", "100K", "1.2M", "5M", "50M").
+ */
+export function formatCloudTextTokens(rawTokens: number): string {
+  const tokens = Number.isFinite(rawTokens) && rawTokens > 0 ? Math.round(rawTokens) : 0;
+  if (tokens < 1000) return tokens.toLocaleString();
+  if (tokens < 1_000_000) {
+    const k = tokens / 1000;
+    return `${Number(k.toFixed(k >= 100 || Number.isInteger(k) ? 0 : 1))}K`;
+  }
+  const m = tokens / 1_000_000;
+  return `${Number(m.toFixed(m >= 10 || Number.isInteger(m) ? 0 : 1))}M`;
+}

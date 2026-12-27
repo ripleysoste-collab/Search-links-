@@ -6,6 +6,7 @@ import {
   formatCloudAudioSeconds,
   formatCloudImageBytes,
   formatCloudStorageLimit,
+  formatCloudTextTokens,
   getCloudApiFallbackUsage,
   type CloudApiUsageSummary,
 } from '../lib/cloudApiClient';
@@ -77,7 +78,9 @@ type StorageCardKey =
   | 'compressionsUsed'
   | 'storageUsed'
   | 'audioLimit'
-  | 'audioUsed';
+  | 'audioUsed'
+  | 'textLimit'
+  | 'textUsed';
 
 interface CardSnapshotValues {
   storageLimit: number;
@@ -86,6 +89,8 @@ interface CardSnapshotValues {
   storageUsed: number;
   audioLimit: number;
   audioUsed: number;
+  textLimit: number;
+  textUsed: number;
 }
 
 function extractSnapshotValues(summary: CloudApiUsageSummary): CardSnapshotValues {
@@ -96,6 +101,8 @@ function extractSnapshotValues(summary: CloudApiUsageSummary): CardSnapshotValue
     storageUsed: summary.storageUsedBytes,
     audioLimit: summary.monthlyAudioSecondsLimit ?? 0,
     audioUsed: summary.audioSecondsUsed ?? 0,
+    textLimit: summary.monthlyTextTokensLimit ?? 0,
+    textUsed: summary.textTokensUsed ?? 0,
   };
 }
 
@@ -103,6 +110,7 @@ export function CloudApiStorageView({
   userId,
   planTier,
   variant,
+  isPanelAdmin = false,
 }: CloudApiStorageViewProps) {
   const { t } = useI18n();
   const [usage, setUsage] = useState<CloudApiUsageSummary | null>(null);
@@ -138,6 +146,8 @@ export function CloudApiStorageView({
           storageUsed: true,
           audioLimit: true,
           audioUsed: true,
+          textLimit: true,
+          textUsed: true,
         });
       }
 
@@ -167,6 +177,14 @@ export function CloudApiStorageView({
                 audioSecondsUsed:
                   typeof res.usage.audioSecondsUsed === 'number'
                     ? res.usage.audioSecondsUsed
+                    : 0,
+                monthlyTextTokensLimit:
+                  typeof res.usage.monthlyTextTokensLimit === 'number'
+                    ? res.usage.monthlyTextTokensLimit
+                    : fallback.monthlyTextTokensLimit,
+                textTokensUsed:
+                  typeof res.usage.textTokensUsed === 'number'
+                    ? res.usage.textTokensUsed
                     : 0,
               }
             : fallback;
@@ -199,6 +217,12 @@ export function CloudApiStorageView({
           if (nextVals.audioUsed !== prevVals.audioUsed) {
             changed.audioUsed = true;
           }
+          if (nextVals.textLimit !== prevVals.textLimit) {
+            changed.textLimit = true;
+          }
+          if (nextVals.textUsed !== prevVals.textUsed) {
+            changed.textUsed = true;
+          }
 
           const hasAnyChange =
             changed.storageLimit ||
@@ -206,7 +230,9 @@ export function CloudApiStorageView({
             changed.compressionsUsed ||
             changed.storageUsed ||
             changed.audioLimit ||
-            changed.audioUsed;
+            changed.audioUsed ||
+            changed.textLimit ||
+            changed.textUsed;
 
           if (mode === 'live_order' || hasAnyChange) {
             if (clearTimerRef.current !== null) {
@@ -221,6 +247,8 @@ export function CloudApiStorageView({
                     storageUsed: true,
                     audioLimit: true,
                     audioUsed: true,
+                    textLimit: true,
+                    textUsed: true,
                   }
                 : changed;
             setUpdatingCards(nextSpinners);
@@ -315,11 +343,18 @@ export function CloudApiStorageView({
   }
 
   const showAudioCards = true;
+  const showTextCards = isPanelAdmin;
+  const fallbackForPlan = getCloudApiFallbackUsage(planTier);
   const effectiveAudioLimit =
     typeof effectiveUsage.monthlyAudioSecondsLimit === 'number'
       ? effectiveUsage.monthlyAudioSecondsLimit
-      : getCloudApiFallbackUsage(planTier).monthlyAudioSecondsLimit ?? 0;
+      : fallbackForPlan.monthlyAudioSecondsLimit ?? 0;
   const effectiveAudioUsed = effectiveUsage.audioSecondsUsed ?? 0;
+  const effectiveTextLimit =
+    typeof effectiveUsage.monthlyTextTokensLimit === 'number'
+      ? effectiveUsage.monthlyTextTokensLimit
+      : fallbackForPlan.monthlyTextTokensLimit ?? 0;
+  const effectiveTextUsed = effectiveUsage.textTokensUsed ?? 0;
 
   return (
     <div className={`flex-1 min-h-0 bg-white overflow-y-auto ${containerPadding}`}>
@@ -327,62 +362,117 @@ export function CloudApiStorageView({
         data-testid="cloud-api-storage-cards"
         className={
           variant === 'desktop'
-            ? showAudioCards
-              ? 'grid grid-cols-3 gap-3.5'
-              : 'grid grid-cols-4 gap-3.5'
-            : 'grid grid-cols-2 gap-3.5'
+            ? 'grid grid-cols-2 gap-x-6 gap-y-7'
+            : 'grid grid-cols-1 gap-6'
         }
       >
-        <StorageMetricCard
-          label={t.cloudApi.storagePlanLimitLabel}
-          value={formatCloudStorageLimit(effectiveUsage.storageLimitBytes)}
-          isUpdating={isLoading || Boolean(updatingCards.storageLimit)}
-          variant={variant}
-          glowDelay="0s"
-        />
-        <StorageMetricCard
-          label={t.cloudApi.storagePlanCompressionsLabel}
-          value={effectiveUsage.monthlyCompressionsLimit.toLocaleString()}
-          isUpdating={isLoading || Boolean(updatingCards.monthlyLimit)}
-          variant={variant}
-          glowDelay="-1.2s"
-        />
+        <section
+          data-testid="cloud-api-storage-pair-storage"
+          className="flex flex-col"
+        >
+          <div className="grid grid-cols-2 gap-3.5">
+            <StorageMetricCard
+              label={t.cloudApi.storagePlanLimitLabel}
+              value={formatCloudStorageLimit(effectiveUsage.storageLimitBytes)}
+              isUpdating={isLoading || Boolean(updatingCards.storageLimit)}
+              variant={variant}
+              glowDelay="0s"
+            />
+            <StorageMetricCard
+              label={t.cloudApi.storageUsedTotalLabel}
+              value={formatCloudImageBytes(effectiveUsage.storageUsedBytes)}
+              isUpdating={isLoading || Boolean(updatingCards.storageUsed)}
+              variant={variant}
+              glowDelay="-0.9s"
+            />
+          </div>
+          <p className="mt-2.5 text-[11.5px] leading-relaxed text-slate-500">
+            {t.cloudApi.storageGroupStorageHelp}
+          </p>
+        </section>
+
+        <section
+          data-testid="cloud-api-storage-pair-compressions"
+          className="flex flex-col"
+        >
+          <div className="grid grid-cols-2 gap-3.5">
+            <StorageMetricCard
+              label={t.cloudApi.storagePlanCompressionsLabel}
+              value={effectiveUsage.monthlyCompressionsLimit.toLocaleString()}
+              isUpdating={isLoading || Boolean(updatingCards.monthlyLimit)}
+              variant={variant}
+              glowDelay="-1.8s"
+            />
+            <StorageMetricCard
+              label={t.cloudApi.storageCompressionsUsedLabel}
+              value={effectiveUsage.compressionsMonth.toLocaleString()}
+              isUpdating={isLoading || Boolean(updatingCards.compressionsUsed)}
+              variant={variant}
+              glowDelay="-2.7s"
+            />
+          </div>
+          <p className="mt-2.5 text-[11.5px] leading-relaxed text-slate-500">
+            {t.cloudApi.storageGroupCompressionsHelp}
+          </p>
+        </section>
+
         {showAudioCards && (
-          <StorageMetricCard
-            label={t.cloudApi.storagePlanAudioLimitLabel}
-            value={formatCloudAudioSeconds(effectiveAudioLimit)}
-            isUpdating={isLoading || Boolean(updatingCards.audioLimit)}
-            variant={variant}
-            glowDelay="-2.4s"
-          />
+          <section
+            data-testid="cloud-api-storage-pair-audio"
+            className="flex flex-col"
+          >
+            <div className="grid grid-cols-2 gap-3.5">
+              <StorageMetricCard
+                label={t.cloudApi.storagePlanAudioLimitLabel}
+                value={formatCloudAudioSeconds(effectiveAudioLimit)}
+                isUpdating={isLoading || Boolean(updatingCards.audioLimit)}
+                variant={variant}
+                glowDelay="-3.6s"
+              />
+              <StorageMetricCard
+                label={t.cloudApi.storageAudioUsedLabel}
+                value={formatCloudAudioSeconds(effectiveAudioUsed)}
+                isUpdating={isLoading || Boolean(updatingCards.audioUsed)}
+                variant={variant}
+                glowDelay="-4.5s"
+              />
+            </div>
+            <p className="mt-2.5 text-[11.5px] leading-relaxed text-slate-500">
+              {t.cloudApi.storageGroupAudioHelp}
+            </p>
+          </section>
         )}
-        <StorageMetricCard
-          label={t.cloudApi.storageCompressionsUsedLabel}
-          value={effectiveUsage.compressionsMonth.toLocaleString()}
-          isUpdating={isLoading || Boolean(updatingCards.compressionsUsed)}
-          variant={variant}
-          glowDelay="-3.6s"
-        />
-        <StorageMetricCard
-          label={t.cloudApi.storageUsedTotalLabel}
-          value={formatCloudImageBytes(effectiveUsage.storageUsedBytes)}
-          isUpdating={isLoading || Boolean(updatingCards.storageUsed)}
-          variant={variant}
-          glowDelay="-4.8s"
-        />
-        {showAudioCards && (
-          <StorageMetricCard
-            label={t.cloudApi.storageAudioUsedLabel}
-            value={formatCloudAudioSeconds(effectiveAudioUsed)}
-            isUpdating={isLoading || Boolean(updatingCards.audioUsed)}
-            variant={variant}
-            glowDelay="-6s"
-          />
+
+        {showTextCards && (
+          <section
+            data-testid="cloud-api-storage-pair-text"
+            className="flex flex-col"
+          >
+            <div className="grid grid-cols-2 gap-3.5">
+              <StorageMetricCard
+                label={t.cloudApi.storagePlanTextTokensLabel}
+                value={formatCloudTextTokens(effectiveTextLimit)}
+                isUpdating={isLoading || Boolean(updatingCards.textLimit)}
+                variant={variant}
+                glowDelay="-5.4s"
+              />
+              <StorageMetricCard
+                label={t.cloudApi.storageTextTokensUsedLabel}
+                value={formatCloudTextTokens(effectiveTextUsed)}
+                isUpdating={isLoading || Boolean(updatingCards.textUsed)}
+                variant={variant}
+                glowDelay="-6.3s"
+              />
+            </div>
+            <p className="mt-2.5 text-[11.5px] leading-relaxed text-slate-500">
+              {t.cloudApi.storageGroupTextTokensHelp}
+            </p>
+          </section>
         )}
       </div>
 
       {!isLoading && (
-        <p className="mt-4 text-[12px] text-slate-500 leading-relaxed">
+        <p className="mt-6 text-[11.5px] text-slate-400 leading-relaxed">
           {t.cloudApi.storagePlanDetailsLine(
             effectiveUsage.displayName,
             formatCloudStorageLimit(effectiveUsage.maxFileBytes),

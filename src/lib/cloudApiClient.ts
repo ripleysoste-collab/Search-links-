@@ -4,6 +4,7 @@ import {
   formatCloudAudioSeconds,
   formatCloudImageBytes,
   formatCloudStorageLimit,
+  formatCloudTextTokens,
   getCloudApiFallbackUsage,
   getNextCloudApiUpgradePlanId,
   isCloudApiImageUuid,
@@ -18,6 +19,7 @@ export {
   formatCloudAudioSeconds,
   formatCloudImageBytes,
   formatCloudStorageLimit,
+  formatCloudTextTokens,
   getCloudApiFallbackUsage,
   getNextCloudApiUpgradePlanId,
   isCloudApiImageUuid,
@@ -250,6 +252,111 @@ export async function deleteCloudApiImageRequest(
       freedBytes: Number(payload.freedBytes) || 0,
       storageUsedBytes: Number(payload.storageUsedBytes) || 0,
       storageLimitBytes: Number(payload.storageLimitBytes) || 0,
+    };
+  } catch {
+    return { ok: false, error: '' };
+  }
+}
+
+export const MAX_BOT_INSTRUCTIONS_CHARS = 1000;
+
+export interface CloudApiBotInstructionsResult {
+  ok: boolean;
+  instructions?: string;
+  updatedAt?: string | null;
+  error?: string;
+}
+
+export async function fetchCloudApiBotInstructions(): Promise<CloudApiBotInstructionsResult> {
+  const token = await getSupabaseAccessToken();
+  if (!token) {
+    return { ok: false, error: '' };
+  }
+
+  try {
+    const response = await fetch(
+      resolveApiUrl('/api/account/cloud-api/bot-instructions'),
+      {
+        method: 'GET',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          Accept: 'application/json',
+        },
+        cache: 'no-store',
+      },
+    );
+
+    const payload = (await response.json().catch(() => null)) as {
+      ok?: boolean;
+      instructions?: string;
+      updatedAt?: string | null;
+      error?: string;
+    } | null;
+
+    if (!response.ok || !payload?.ok) {
+      return {
+        ok: false,
+        error: payload?.error || '',
+      };
+    }
+
+    return {
+      ok: true,
+      instructions:
+        typeof payload.instructions === 'string' ? payload.instructions : '',
+      updatedAt:
+        typeof payload.updatedAt === 'string' ? payload.updatedAt : null,
+    };
+  } catch {
+    return { ok: false, error: '' };
+  }
+}
+
+export async function saveCloudApiBotInstructions(
+  instructions: string,
+): Promise<CloudApiBotInstructionsResult> {
+  const token = await getSupabaseAccessToken();
+  if (!token) {
+    return { ok: false, error: '' };
+  }
+
+  try {
+    const response = await fetch(
+      resolveApiUrl('/api/account/cloud-api/bot-instructions'),
+      {
+        method: 'PUT',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
+        body: JSON.stringify({ instructions }),
+        cache: 'no-store',
+      },
+    );
+
+    const payload = (await response.json().catch(() => null)) as {
+      ok?: boolean;
+      instructions?: string;
+      updatedAt?: string | null;
+      error?: string;
+    } | null;
+
+    if (!response.ok || !payload?.ok) {
+      return {
+        ok: false,
+        error: payload?.error || '',
+      };
+    }
+
+    return {
+      ok: true,
+      instructions:
+        typeof payload.instructions === 'string'
+          ? payload.instructions
+          : instructions,
+      updatedAt:
+        typeof payload.updatedAt === 'string' ? payload.updatedAt : null,
     };
   } catch {
     return { ok: false, error: '' };

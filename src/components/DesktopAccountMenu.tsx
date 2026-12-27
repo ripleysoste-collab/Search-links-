@@ -56,6 +56,7 @@ import { CloudApiKeyView } from './CloudApiKeyView';
 import { CloudApiInfoButton } from './CloudApiInfoButton';
 import { CloudApiImagesView } from './CloudApiImagesView';
 import { CloudApiStorageView } from './CloudApiStorageView';
+import { CloudApiBotInstructionsView } from './CloudApiBotInstructionsView';
 import { getNextCloudApiUpgradePlanId } from '../lib/cloudApiClient';
 import {
   buildCloudApiOpenApiSchemaJson,
@@ -282,7 +283,7 @@ export function DesktopAccountMenu({
   const [isHelpingSyncSecret, setIsHelpingSyncSecret] = useState(false);
   const [desktopCloudApiOpen, setDesktopCloudApiOpen] = useState(false);
   const [desktopCloudApiSubView, setDesktopCloudApiSubView] = useState<
-    'key' | 'storage' | 'images' | 'no-code'
+    'key' | 'storage' | 'images' | 'no-code' | 'instructions'
   >('key');
   const [desktopCloudApiMenuOpen, setDesktopCloudApiMenuOpen] = useState(false);
   const [cloudSchemaCopied, setCloudSchemaCopied] = useState(false);
@@ -534,8 +535,13 @@ export function DesktopAccountMenu({
   };
 
   const cloudApiSchemaJsonText = useMemo(
-    () => buildCloudApiOpenApiSchemaJson({ locale, includeAudio: true }),
-    [locale],
+    () =>
+      buildCloudApiOpenApiSchemaJson({
+        locale,
+        includeAudio: true,
+        includeText: isPanelAdmin,
+      }),
+    [locale, isPanelAdmin],
   );
 
   const tokenizedCloudApiSchemaLines = useMemo(
@@ -2582,9 +2588,11 @@ export function DesktopAccountMenu({
                     ? t.cloudApi.storageTitle
                     : desktopCloudApiSubView === 'images'
                       ? t.cloudApi.imagesTitle
-                      : desktopCloudApiSubView === 'no-code'
-                        ? t.cloudApi.noCodeTitle
-                        : t.cloudApi.title
+                      : desktopCloudApiSubView === 'instructions'
+                        ? t.cloudApi.botInstructionsTitle
+                        : desktopCloudApiSubView === 'no-code'
+                          ? t.cloudApi.noCodeTitle
+                          : t.cloudApi.title
                 }
                 initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, x: 14 }}
                 animate={{ opacity: 1, x: 0 }}
@@ -2626,6 +2634,13 @@ export function DesktopAccountMenu({
                         <SearchLinkLogo size="sm" showWordmark={false} />
                         <span className="text-[15px] font-semibold tracking-tight text-slate-950 truncate">
                           {t.cloudApi.imagesTitle}
+                        </span>
+                      </div>
+                    ) : desktopCloudApiSubView === 'instructions' ? (
+                      <div className="flex items-center gap-2 min-w-0">
+                        <SearchLinkLogo size="sm" showWordmark={false} />
+                        <span className="text-[15px] font-semibold tracking-tight text-slate-950 truncate">
+                          {t.cloudApi.botInstructionsTitle}
                         </span>
                       </div>
                     ) : desktopCloudApiSubView === 'no-code' ? (
@@ -2675,6 +2690,7 @@ export function DesktopAccountMenu({
                             downloadCloudApiSchemaZip({
                               locale,
                               includeAudio: true,
+                              includeText: isPanelAdmin,
                             })
                           }
                           aria-label={t.cloudApi.downloadNoCodeZipAria}
@@ -2720,7 +2736,7 @@ export function DesktopAccountMenu({
                                   : { opacity: 0, scale: 0.96, y: -4 }
                               }
                               transition={{ duration: 0.14, ease: [0.22, 1, 0.36, 1] }}
-                              className="absolute right-0 top-full mt-2 w-44 rounded-2xl border border-slate-200/95 bg-white shadow-[0_18px_44px_-12px_rgba(15,23,42,0.24)] p-1 z-30"
+                              className="absolute right-0 top-full mt-2 w-48 rounded-2xl border border-slate-200/95 bg-white shadow-[0_18px_44px_-12px_rgba(15,23,42,0.24)] p-1 z-30"
                             >
                               <ul className="divide-y divide-slate-100">
                                 <li>
@@ -2763,6 +2779,21 @@ export function DesktopAccountMenu({
                                     {t.cloudApi.menuNoCode}
                                   </button>
                                 </li>
+                                {isPanelAdmin && (
+                                  <li>
+                                    <button
+                                      type="button"
+                                      role="menuitem"
+                                      onClick={() => {
+                                        setDesktopCloudApiMenuOpen(false);
+                                        setDesktopCloudApiSubView('instructions');
+                                      }}
+                                      className="w-full px-3 py-2 rounded-xl text-left text-xs font-medium text-slate-800 hover:bg-slate-50 hover:text-slate-950 transition-colors cursor-pointer whitespace-nowrap"
+                                    >
+                                      {t.cloudApi.menuBotInstructions}
+                                    </button>
+                                  </li>
+                                )}
                                 {nextCloudApiUpgradePlanId && onOpenPlanDetail && (
                                   <li>
                                     <button
@@ -2811,6 +2842,8 @@ export function DesktopAccountMenu({
                   />
                 ) : desktopCloudApiSubView === 'images' ? (
                   <CloudApiImagesView userId={user.id} variant="desktop" />
+                ) : desktopCloudApiSubView === 'instructions' ? (
+                  <CloudApiBotInstructionsView variant="desktop" />
                 ) : desktopCloudApiSubView === 'no-code' ? (
                   <div
                     aria-readonly="true"

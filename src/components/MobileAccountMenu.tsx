@@ -65,6 +65,7 @@ import { CloudApiKeyView } from './CloudApiKeyView';
 import { CloudApiInfoButton } from './CloudApiInfoButton';
 import { CloudApiImagesView } from './CloudApiImagesView';
 import { CloudApiStorageView } from './CloudApiStorageView';
+import { CloudApiBotInstructionsView } from './CloudApiBotInstructionsView';
 import { getNextCloudApiUpgradePlanId } from '../lib/cloudApiClient';
 import {
   buildCloudApiOpenApiSchemaJson,
@@ -362,7 +363,7 @@ export function MobileAccountMenu({
   const [mobileSyncSecretHelpOpen, setMobileSyncSecretHelpOpen] = useState(false);
   const [mobileCloudApiOpen, setMobileCloudApiOpen] = useState(false);
   const [mobileCloudApiSubView, setMobileCloudApiSubView] = useState<
-    'key' | 'storage' | 'images' | 'no-code'
+    'key' | 'storage' | 'images' | 'no-code' | 'instructions'
   >('key');
   const [mobileCloudApiMenuOpen, setMobileCloudApiMenuOpen] = useState(false);
   const [selectedMobileNotificationId, setSelectedMobileNotificationId] =
@@ -499,8 +500,13 @@ export function MobileAccountMenu({
   );
 
   const cloudApiSchemaJsonText = useMemo(
-    () => buildCloudApiOpenApiSchemaJson({ locale, includeAudio: true }),
-    [locale],
+    () =>
+      buildCloudApiOpenApiSchemaJson({
+        locale,
+        includeAudio: true,
+        includeText: isPanelAdmin,
+      }),
+    [locale, isPanelAdmin],
   );
 
   const quickServerTemplateOptions = useMemo(
@@ -2681,7 +2687,9 @@ export function MobileAccountMenu({
                 ? t.cloudApi.storageTitle
                 : mobileCloudApiSubView === 'images'
                   ? t.cloudApi.imagesTitle
-                  : t.cloudApi.title
+                  : mobileCloudApiSubView === 'instructions'
+                    ? t.cloudApi.botInstructionsTitle
+                    : t.cloudApi.title
             }
             initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 12 }}
             animate={shouldReduceMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
@@ -2723,6 +2731,13 @@ export function MobileAccountMenu({
                     <SearchLinkLogo size="sm" showWordmark={false} />
                     <span className="text-[15px] font-semibold tracking-tight text-slate-950 truncate">
                       {t.cloudApi.imagesTitle}
+                    </span>
+                  </div>
+                ) : mobileCloudApiSubView === 'instructions' ? (
+                  <div className="flex items-center gap-2 min-w-0">
+                    <SearchLinkLogo size="sm" showWordmark={false} />
+                    <span className="text-[15px] font-semibold tracking-tight text-slate-950 truncate">
+                      {t.cloudApi.botInstructionsTitle}
                     </span>
                   </div>
                 ) : (
@@ -2770,7 +2785,7 @@ export function MobileAccountMenu({
                             : { opacity: 0, scale: 0.96, y: -4 }
                         }
                         transition={{ duration: 0.14 }}
-                        className="absolute right-0 top-full mt-2 w-44 rounded-2xl border border-slate-200/95 bg-white shadow-[0_16px_40px_-12px_rgba(15,23,42,0.24)] p-1 z-30"
+                        className="absolute right-0 top-full mt-2 w-48 rounded-2xl border border-slate-200/95 bg-white shadow-[0_16px_40px_-12px_rgba(15,23,42,0.24)] p-1 z-30"
                       >
                         <ul className="divide-y divide-slate-100">
                           <li>
@@ -2812,6 +2827,21 @@ export function MobileAccountMenu({
                               {t.cloudApi.menuNoCode}
                             </button>
                           </li>
+                          {isPanelAdmin && (
+                            <li>
+                              <button
+                                type="button"
+                                role="menuitem"
+                                onClick={() => {
+                                  setMobileCloudApiMenuOpen(false);
+                                  setMobileCloudApiSubView('instructions');
+                                }}
+                                className="w-full px-3 py-2.5 rounded-xl text-left text-xs font-medium text-slate-800 active:bg-slate-50 cursor-pointer whitespace-nowrap"
+                              >
+                                {t.cloudApi.menuBotInstructions}
+                              </button>
+                            </li>
+                          )}
                           {nextCloudApiUpgradePlanId && onOpenPlanDetail && (
                             <li>
                               <button
@@ -2845,6 +2875,8 @@ export function MobileAccountMenu({
               />
             ) : mobileCloudApiSubView === 'images' ? (
               <CloudApiImagesView userId={user.id} variant="mobile" />
+            ) : mobileCloudApiSubView === 'instructions' ? (
+              <CloudApiBotInstructionsView variant="mobile" />
             ) : (
               <CloudApiKeyView
                 userId={user.id}
@@ -2867,7 +2899,11 @@ export function MobileAccountMenu({
             downloadZipTitle={t.cloudApi.downloadNoCodeZipTitle}
             closeAria={t.cloudApi.backToCloudApiAria}
             onDownloadZip={() =>
-              downloadCloudApiSchemaZip({ locale, includeAudio: true })
+              downloadCloudApiSchemaZip({
+                locale,
+                includeAudio: true,
+                includeText: isPanelAdmin,
+              })
             }
             onClose={() => setMobileCloudApiSubView('key')}
           />

@@ -163,3 +163,55 @@ test('Cloud API No-code ZIP bundle exports valid OpenAPI JSON, config JSON, and 
   assert.ok(filesEn[2].content.includes('Integration Bundle'));
   assert.ok(filesPt[2].content.includes('Pacote de Integração'));
 });
+
+test('Cloud API OpenAPI 3.1.0 schema hides text routes by default and emits valid v1.2.0 bundle when includeText is true', () => {
+  const defaultSchema = buildCloudApiOpenApiSchemaObject({
+    serverOrigin: 'https://botvexapi.com',
+  }) as {
+    info: { version: string };
+    paths: Record<string, unknown>;
+  };
+  assert.equal(defaultSchema.info.version, '1.1.0');
+  assert.equal(defaultSchema.paths['/api/v1/text/chat'], undefined);
+  assert.equal(defaultSchema.paths['/api/v1/text/status'], undefined);
+
+  const adminSchema = buildCloudApiOpenApiSchemaObject({
+    serverOrigin: 'https://botvexapi.com',
+    includeText: true,
+  }) as {
+    openapi: string;
+    info: { version: string };
+    paths: Record<string, unknown>;
+    components: { schemas: Record<string, unknown> };
+  };
+  assert.equal(adminSchema.openapi, '3.1.0');
+  assert.equal(adminSchema.info.version, '1.2.0');
+  assert.ok(adminSchema.paths['/api/v1/text/chat']);
+  assert.ok(adminSchema.paths['/api/v1/text/status']);
+
+  const refs = collectRefs(adminSchema);
+  for (const ref of refs) {
+    assert.ok(ref.startsWith('#/components/schemas/'), `Unexpected ref ${ref}`);
+    const schemaName = ref.replace('#/components/schemas/', '');
+    assert.ok(
+      adminSchema.components.schemas[schemaName],
+      `Missing component schema for ${schemaName}`,
+    );
+  }
+
+  const bundleEs = buildCloudApiSchemaBundleFiles({
+    serverOrigin: 'https://botvexapi.com',
+    locale: 'es',
+    includeText: true,
+  });
+  const config = JSON.parse(bundleEs[1].content) as {
+    version: string;
+    workflows: Record<string, unknown>;
+  };
+  assert.equal(config.version, '1.2');
+  assert.ok(config.workflows['11_text_chat_simple']);
+  assert.ok(config.workflows['12_text_chat_messages']);
+  assert.ok(config.workflows['13_text_health_status']);
+  assert.ok(bundleEs[2].content.includes('/api/v1/text/chat'));
+});
+
