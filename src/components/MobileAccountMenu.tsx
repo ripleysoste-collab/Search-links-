@@ -373,9 +373,6 @@ export function MobileAccountMenu({
   const [syncSecretPremiumNotice, setSyncSecretPremiumNotice] = useState<
     string | null
   >(null);
-  const [cloudApiPremiumNotice, setCloudApiPremiumNotice] = useState<
-    string | null
-  >(null);
   const [trafficDownloadPremiumNotice, setTrafficDownloadPremiumNotice] =
     useState<string | null>(null);
   const { unreadCount: unreadNotificationsCount } = useNotifications(user.id);
@@ -400,16 +397,6 @@ export function MobileAccountMenu({
       setMobileSyncSecretHelpOpen(false);
     }
   }, [syncSecretModalOpen]);
-
-  useEffect(() => {
-    if (isFreePlan) {
-      setMobileCloudApiOpen(false);
-      setMobileCloudApiSubView('key');
-      setMobileCloudApiMenuOpen(false);
-    } else {
-      setCloudApiPremiumNotice(null);
-    }
-  }, [isFreePlan]);
 
   useEffect(() => {
     if (!mobileCloudApiMenuOpen) return;
@@ -512,8 +499,8 @@ export function MobileAccountMenu({
   );
 
   const cloudApiSchemaJsonText = useMemo(
-    () => buildCloudApiOpenApiSchemaJson({ locale, includeAudio: isPanelAdmin }),
-    [locale, isPanelAdmin],
+    () => buildCloudApiOpenApiSchemaJson({ locale, includeAudio: true }),
+    [locale],
   );
 
   const quickServerTemplateOptions = useMemo(
@@ -971,11 +958,6 @@ export function MobileAccountMenu({
                     <button
                       type="button"
                       onClick={() => {
-                        if (isFreePlan) {
-                          setCloudApiPremiumNotice(t.menu.cloudApiPremiumNotice);
-                          return;
-                        }
-                        setCloudApiPremiumNotice(null);
                         onCloseMenu();
                         setMobileCloudApiSubView('key');
                         setMobileCloudApiMenuOpen(false);
@@ -984,21 +966,7 @@ export function MobileAccountMenu({
                       className="w-full py-3 flex items-center justify-between gap-2 text-left text-[14px] font-medium text-slate-900 hover:text-slate-950 transition-colors cursor-pointer"
                     >
                       <span>{t.cloudApi.title}</span>
-                      {isFreePlan && (
-                        <Crown
-                          className="w-3.5 h-3.5 text-amber-500 shrink-0"
-                          aria-label={t.menu.premiumFeatureIconAria}
-                        />
-                      )}
                     </button>
-                    {isFreePlan && cloudApiPremiumNotice && (
-                      <p
-                        role="status"
-                        className="pb-2.5 text-xs font-medium text-amber-700 leading-snug"
-                      >
-                        {cloudApiPremiumNotice}
-                      </p>
-                    )}
                   </li>
                   {isPanelAdmin && onOpenAdminPanel && (
                     <li>
@@ -2702,9 +2670,9 @@ export function MobileAccountMenu({
         )}
       </AnimatePresence>
 
-      {/* 3c-quinquies. Mobile full-screen white Cloud API view (Plus and above) */}
+      {/* 3c-quinquies. Mobile full-screen white Cloud API view (available from Free trial and up) */}
       <AnimatePresence initial={false}>
-        {!isFreePlan && mobileCloudApiOpen && (
+        {mobileCloudApiOpen && (
           <motion.section
             role="dialog"
             aria-modal="true"
@@ -2889,7 +2857,7 @@ export function MobileAccountMenu({
 
       {/* Mobile full-screen white Cloud API No-code OpenAPI 3.1 modal */}
       <AnimatePresence initial={false}>
-        {!isFreePlan && mobileCloudApiOpen && mobileCloudApiSubView === 'no-code' && (
+        {mobileCloudApiOpen && mobileCloudApiSubView === 'no-code' && (
           <MobileJsonEditorModal
             jsonText={cloudApiSchemaJsonText}
             ariaLabel={t.cloudApi.noCodeTitle}
@@ -2899,7 +2867,7 @@ export function MobileAccountMenu({
             downloadZipTitle={t.cloudApi.downloadNoCodeZipTitle}
             closeAria={t.cloudApi.backToCloudApiAria}
             onDownloadZip={() =>
-              downloadCloudApiSchemaZip({ locale, includeAudio: isPanelAdmin })
+              downloadCloudApiSchemaZip({ locale, includeAudio: true })
             }
             onClose={() => setMobileCloudApiSubView('key')}
           />

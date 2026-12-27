@@ -55,10 +55,20 @@ test('formatCloudAudioSeconds and fallback audio quotas match approved tiers', (
   assert.equal(formatCloudAudioSeconds(3600), '3,600 s');
   assert.equal(formatCloudAudioSeconds(72000), '72,000 s');
 
-  assert.equal(getCloudApiFallbackUsage('free').monthlyAudioSecondsLimit, 0);
-  assert.equal(getCloudApiFallbackUsage('free').audioEnabled, false);
-  assert.equal(getCloudApiFallbackUsage('plus').monthlyAudioSecondsLimit, 3600);
-  assert.equal(getCloudApiFallbackUsage('plus_max').monthlyAudioSecondsLimit, 10800);
-  assert.equal(getCloudApiFallbackUsage('pro').monthlyAudioSecondsLimit, 27000);
-  assert.equal(getCloudApiFallbackUsage('pro_max').monthlyAudioSecondsLimit, 72000);
+  const free = getCloudApiFallbackUsage('free');
+  assert.equal(free.cloudApiEnabled, true);
+  assert.equal(formatCloudStorageLimit(free.storageLimitBytes), '5 MB');
+  assert.equal(free.maxFileBytes, 4_194_304);
+  assert.equal(free.monthlyCompressionsLimit, 20);
+  assert.equal(free.perMinuteLimit, 5);
+  assert.equal(free.audioEnabled, true);
+  assert.equal(free.monthlyAudioSecondsLimit, 300);
+  assert.equal(free.maxAudioBytes, 4_194_304);
+  assert.equal(free.maxAudioSecondsPerFile, 60);
+  assert.equal(free.audioPerMinuteLimit, 5);
+
+  assert.equal(getCloudApiFallbackUsage('plus').monthlyAudioSecondsLimit, 10800);
+  assert.equal(getCloudApiFallbackUsage('plus_max').monthlyAudioSecondsLimit, 28800);
+  assert.equal(getCloudApiFallbackUsage('pro').monthlyAudioSecondsLimit, 72000);
+  assert.equal(getCloudApiFallbackUsage('pro_max').monthlyAudioSecondsLimit, 180000);
 });

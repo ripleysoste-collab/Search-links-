@@ -292,9 +292,6 @@ export function DesktopAccountMenu({
   const [syncSecretPremiumNotice, setSyncSecretPremiumNotice] = useState<string | null>(
     null,
   );
-  const [cloudApiPremiumNotice, setCloudApiPremiumNotice] = useState<string | null>(
-    null,
-  );
   const [trafficDownloadPremiumNotice, setTrafficDownloadPremiumNotice] = useState<string | null>(
     null,
   );
@@ -315,15 +312,12 @@ export function DesktopAccountMenu({
   }, [info.photoUrl]);
 
   useEffect(() => {
-    if (!open || isFreePlan) {
+    if (!open) {
       setDesktopCloudApiOpen(false);
       setDesktopCloudApiSubView('key');
       setDesktopCloudApiMenuOpen(false);
     }
-    if (!open) {
-      setCloudApiPremiumNotice(null);
-    }
-  }, [open, isFreePlan]);
+  }, [open]);
 
   useEffect(() => {
     if (!desktopCloudApiMenuOpen) return;
@@ -540,8 +534,8 @@ export function DesktopAccountMenu({
   };
 
   const cloudApiSchemaJsonText = useMemo(
-    () => buildCloudApiOpenApiSchemaJson({ locale, includeAudio: isPanelAdmin }),
-    [locale, isPanelAdmin],
+    () => buildCloudApiOpenApiSchemaJson({ locale, includeAudio: true }),
+    [locale],
   );
 
   const tokenizedCloudApiSchemaLines = useMemo(
@@ -669,7 +663,7 @@ export function DesktopAccountMenu({
     !isServerConnected &&
     !isDesktopServerUpdatesActive &&
     !isDesktopSecretKeyActive;
-  const isDesktopCloudApiActive = !isFreePlan && desktopCloudApiOpen;
+  const isDesktopCloudApiActive = desktopCloudApiOpen;
   const isDesktopCloudApiImagesActive =
     isDesktopCloudApiActive && desktopCloudApiSubView === 'images';
   const isFullWorkspaceView =
@@ -1545,11 +1539,6 @@ export function DesktopAccountMenu({
                       <button
                         type="button"
                         onClick={() => {
-                          if (isFreePlan) {
-                            setCloudApiPremiumNotice(t.menu.cloudApiPremiumNotice);
-                            return;
-                          }
-                          setCloudApiPremiumNotice(null);
                           setDesktopCloudApiSubView('key');
                           setDesktopCloudApiMenuOpen(false);
                           setDesktopCloudApiOpen(true);
@@ -1557,21 +1546,7 @@ export function DesktopAccountMenu({
                         className="w-full py-3 flex items-center justify-between gap-2 text-left text-[14px] font-medium text-slate-800 hover:text-slate-950 transition-colors duration-150 focus-visible:outline-none focus-visible:text-slate-950 cursor-pointer"
                       >
                         <span>{t.cloudApi.title}</span>
-                        {isFreePlan && (
-                          <Crown
-                            className="w-3.5 h-3.5 text-amber-500 shrink-0"
-                            aria-label={t.menu.premiumFeatureIconAria}
-                          />
-                        )}
                       </button>
-                      {isFreePlan && cloudApiPremiumNotice && (
-                        <p
-                          role="status"
-                          className="pb-2.5 text-xs font-medium text-amber-700 leading-snug"
-                        >
-                          {cloudApiPremiumNotice}
-                        </p>
-                      )}
                     </li>
                     {isPanelAdmin && onOpenAdminPanel && (
                       <li>
@@ -2598,7 +2573,7 @@ export function DesktopAccountMenu({
             </AnimatePresence>
           </div>
           <AnimatePresence>
-            {!isFreePlan && desktopCloudApiOpen && (
+            {desktopCloudApiOpen && (
               <motion.div
                 role="dialog"
                 aria-modal="true"
@@ -2699,7 +2674,7 @@ export function DesktopAccountMenu({
                           onClick={() =>
                             downloadCloudApiSchemaZip({
                               locale,
-                              includeAudio: isPanelAdmin,
+                              includeAudio: true,
                             })
                           }
                           aria-label={t.cloudApi.downloadNoCodeZipAria}

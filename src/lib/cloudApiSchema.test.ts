@@ -43,9 +43,9 @@ test('Cloud API OpenAPI 3.1.0 schema parses cleanly and resolves every $ref', ()
   assert.ok(parsed.paths['/api/v1/media/upload-ticket']);
   assert.ok(parsed.paths['/api/v1/media/image']);
   assert.ok(parsed.paths['/api/v1/media/status']);
-  assert.equal(parsed.paths['/api/v1/audio/transcribe'], undefined);
-  assert.equal(parsed.paths['/api/v1/audio/upload-ticket'], undefined);
-  assert.equal(parsed.paths['/api/v1/audio/status'], undefined);
+  assert.ok(parsed.paths['/api/v1/audio/transcribe']);
+  assert.ok(parsed.paths['/api/v1/audio/upload-ticket']);
+  assert.ok(parsed.paths['/api/v1/audio/status']);
 
   assert.ok(parsed.components.securitySchemes.CloudApiKeyAuth);
   assert.ok(parsed.components.securitySchemes.BearerAuth);
@@ -62,13 +62,24 @@ test('Cloud API OpenAPI 3.1.0 schema parses cleanly and resolves every $ref', ()
   }
 });
 
-test('Cloud API OpenAPI 3.1.0 schema includes audio endpoints and resolves refs when includeAudio is true', () => {
+test('Cloud API OpenAPI 3.1.0 schema includes audio endpoints globally and omits them when includeAudio is false', () => {
+  const withoutAudio = buildCloudApiOpenApiSchemaObject({
+    serverOrigin: 'https://botvexapi.com',
+    includeAudio: false,
+  }) as {
+    info: { version: string };
+    paths: Record<string, unknown>;
+  };
+  assert.equal(withoutAudio.info.version, '1.0.0');
+  assert.equal(withoutAudio.paths['/api/v1/audio/transcribe'], undefined);
+  assert.equal(withoutAudio.paths['/api/v1/audio/upload-ticket'], undefined);
+  assert.equal(withoutAudio.paths['/api/v1/audio/status'], undefined);
+
   const parsed = buildCloudApiOpenApiSchemaObject({
     serverOrigin: 'https://botvexapi.com',
-    includeAudio: true,
   }) as {
     openapi: string;
-    info: { version: string };
+    info: { version: string; description: string };
     paths: Record<string, unknown>;
     components: {
       schemas: Record<string, unknown>;
@@ -77,6 +88,7 @@ test('Cloud API OpenAPI 3.1.0 schema includes audio endpoints and resolves refs 
 
   assert.equal(parsed.openapi, '3.1.0');
   assert.equal(parsed.info.version, '1.1.0');
+  assert.ok(!parsed.info.description.toLowerCase().includes('vista previa admin'));
   assert.ok(parsed.paths['/api/v1/audio/transcribe']);
   assert.ok(parsed.paths['/api/v1/audio/upload-ticket']);
   assert.ok(parsed.paths['/api/v1/audio/status']);
@@ -94,7 +106,6 @@ test('Cloud API OpenAPI 3.1.0 schema includes audio endpoints and resolves refs 
   const bundleEs = buildCloudApiSchemaBundleFiles({
     serverOrigin: 'https://botvexapi.com',
     locale: 'es',
-    includeAudio: true,
   });
   const config = JSON.parse(bundleEs[1].content) as {
     version: string;
@@ -146,7 +157,7 @@ test('Cloud API No-code ZIP bundle exports valid OpenAPI JSON, config JSON, and 
   assert.ok(config.workflows['1_compress_and_get_public_url']);
   assert.ok(config.workflows['3_large_image_over_4mb_two_steps']);
   assert.ok(config.workflows['5_delete_saved_image']);
-  assert.equal(config.workflows['7_transcribe_audio_multipart'], undefined);
+  assert.ok(config.workflows['7_transcribe_audio_multipart']);
 
   assert.ok(filesEs[2].content.includes('Paquete de Integración'));
   assert.ok(filesEn[2].content.includes('Integration Bundle'));

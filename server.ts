@@ -2696,7 +2696,7 @@ async function startServer() {
     if (!result.ok) {
       return res.status(result.status).json(result);
     }
-    if (result.usage && isPanelAdminEmail(auth.email)) {
+    if (result.usage) {
       const audioUsage = await getPersistentCloudApiAudioUsage({
         userId: auth.userId,
         bearerToken: auth.bearerToken,
@@ -3351,7 +3351,7 @@ async function startServer() {
     },
   );
 
-  // Admin-only preview endpoints for Cloud API Audio Transcription (vercel-audio)
+  // Cloud API Audio Transcription endpoints (vercel-audio) — available across all plans with quotas
   app.get('/api/v1/audio/status', async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('X-Content-Type-Options', 'nosniff');

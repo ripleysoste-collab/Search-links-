@@ -28,7 +28,7 @@ INSERT INTO public.cloud_api_planes (
   per_minute_limit
 )
 VALUES
-  ('free', 'Gratuito', false, 0, 0, 0, 0),
+  ('free', 'Gratuito', true, 5242880, 4194304, 20, 5),            -- 5 MB / 4 MB por foto / 20 mes / 5 min
   ('plus', 'Plus', true, 52428800, 8388608, 400, 15),           -- 50 MB / 8 MB por foto / 400 mes / 15 min
   ('plus_max', 'Plus+', true, 157286400, 12582912, 1200, 30),   -- 150 MB / 12 MB por foto / 1,200 mes / 30 min
   ('pro', 'Pro', true, 524288000, 20971520, 4000, 60),          -- 500 MB / 20 MB por foto / 4,000 mes / 60 min

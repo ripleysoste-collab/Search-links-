@@ -12,17 +12,17 @@ ALTER TABLE public.cloud_api_planes
   ADD COLUMN IF NOT EXISTS audio_per_minute_limit integer NOT NULL DEFAULT 0;
 
 UPDATE public.cloud_api_planes
-SET audio_enabled = CASE plan_tier WHEN 'free' THEN false ELSE true END,
+SET audio_enabled = true,
     monthly_audio_seconds_limit = CASE plan_tier
-      WHEN 'free' THEN 0
-      WHEN 'plus' THEN 3600       -- 1 hora / mes
-      WHEN 'plus_max' THEN 10800  -- 3 horas / mes
-      WHEN 'pro' THEN 27000       -- 7.5 horas / mes
-      WHEN 'pro_max' THEN 72000   -- 20 horas / mes
+      WHEN 'free' THEN 300        -- 5 min / mes (prueba gratuita)
+      WHEN 'plus' THEN 10800      -- 3 horas / mes
+      WHEN 'plus_max' THEN 28800  -- 8 horas / mes
+      WHEN 'pro' THEN 72000       -- 20 horas / mes
+      WHEN 'pro_max' THEN 180000  -- 50 horas / mes
       ELSE 0
     END,
     max_audio_bytes = CASE plan_tier
-      WHEN 'free' THEN 0
+      WHEN 'free' THEN 4194304        -- 4 MB máx. por archivo (directo)
       WHEN 'plus' THEN 5242880        -- 5 MB máx. por archivo
       WHEN 'plus_max' THEN 8388608    -- 8 MB máx. por archivo
       WHEN 'pro' THEN 15728640        -- 15 MB máx. por archivo
@@ -30,7 +30,7 @@ SET audio_enabled = CASE plan_tier WHEN 'free' THEN false ELSE true END,
       ELSE 0
     END,
     max_audio_seconds_per_file = CASE plan_tier
-      WHEN 'free' THEN 0
+      WHEN 'free' THEN 60
       WHEN 'plus' THEN 120
       WHEN 'plus_max' THEN 180
       WHEN 'pro' THEN 300
@@ -38,7 +38,7 @@ SET audio_enabled = CASE plan_tier WHEN 'free' THEN false ELSE true END,
       ELSE 0
     END,
     audio_per_minute_limit = CASE plan_tier
-      WHEN 'free' THEN 0
+      WHEN 'free' THEN 5
       WHEN 'plus' THEN 15
       WHEN 'plus_max' THEN 30
       WHEN 'pro' THEN 60

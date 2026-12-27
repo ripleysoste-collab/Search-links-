@@ -130,7 +130,7 @@ test('injectRouteSeoMeta is idempotent and preserves google-site-verification', 
   );
   assert.equal(secondPass, firstPass, 'repeated injection must be strictly idempotent');
   assert.equal(
-    (secondPass.match(/data-seo-prerender="true"/g) ?? []).length,
+    (secondPass.match(/<main\s+data-seo-prerender="true"/g) ?? []).length,
     1,
     'must contain exactly one prerendered <main> block',
   );
@@ -156,4 +156,16 @@ test('target Spanish and English SEO keywords appear on home and core docs', () 
   assert.match(catalogBody, /API de catálogo/i);
   assert.match(catalogBody, /Shopify/i);
   assert.match(catalogBody, /WooCommerce/i);
+});
+
+test('JS boot splash prevents raw prerender flash without removing crawler HTML', () => {
+  const rendered = injectRouteSeoMeta(
+    indexHtmlTemplate,
+    '/documentacion-extraccion-de-catalogo',
+    CANONICAL_SITE_ORIGIN,
+  );
+  assert.match(rendered, /document\.documentElement\.classList\.add\('botvex-js'\)/);
+  assert.match(rendered, /html\.botvex-js \[data-seo-prerender="true"\]\s*\{\s*display:\s*none;\s*\}/);
+  assert.match(rendered, /id="botvex-boot-splash"/);
+  assert.match(rendered, /data-seo-prerender="true"/);
 });

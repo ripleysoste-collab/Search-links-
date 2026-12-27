@@ -2085,15 +2085,6 @@ export async function authorizeCloudApiAccount(input: {
   if (!authUser || !bearerToken) {
     return { ok: false, status: 401, error: 'Inicia sesión para continuar.' };
   }
-  const planTier = resolveUserPlanTier(authUser.email, authUser.appMetadata);
-  if (!isPanelAdminEmail(authUser.email) && planTier === 'free') {
-    return {
-      ok: false,
-      status: 403,
-      code: 'plan_required',
-      error: 'Cloud API es una función premium disponible desde el plan Plus.',
-    };
-  }
   return {
     ok: true,
     userId: authUser.userId,
@@ -2114,19 +2105,6 @@ export async function authorizeCloudApiMediaApi(input: {
     if (!matched) {
       return { ok: false, status: 401, error: 'Clave de Cloud API inválida.' };
     }
-    const planTier = resolveUserPlanTier(matched.email, matched.appMetadata);
-    if (
-      matched.appMetadata !== undefined &&
-      !isPanelAdminEmail(matched.email) &&
-      planTier === 'free'
-    ) {
-      return {
-        ok: false,
-        status: 403,
-        code: 'plan_required',
-        error: 'Cloud API requiere un plan de pago activo (Plus, Plus+, Pro o Pro+).',
-      };
-    }
     return {
       ok: true,
       userId: matched.userId,
@@ -2139,15 +2117,6 @@ export async function authorizeCloudApiMediaApi(input: {
   if (!authUser) {
     return { ok: false, status: 401, error: 'Inicia sesión para continuar.' };
   }
-  const planTier = resolveUserPlanTier(authUser.email, authUser.appMetadata);
-  if (!isPanelAdminEmail(authUser.email) && planTier === 'free') {
-    return {
-      ok: false,
-      status: 403,
-      code: 'plan_required',
-      error: 'Cloud API es una función premium disponible desde el plan Plus.',
-    };
-  }
 
   return {
     ok: true,
@@ -2157,8 +2126,8 @@ export async function authorizeCloudApiMediaApi(input: {
 }
 
 /**
- * Preview guard for Cloud API Audio endpoints: restricted strictly to panel admin accounts
- * until end-to-end validation is complete and the feature is launched globally.
+ * Authorizes Cloud API Audio endpoints for all plans (Free trial through Pro+),
+ * enforced by atomic quota limits in Supabase (public.cloud_api_planes).
  */
 export async function authorizeCloudApiAudioApi(input: {
   headers: IncomingHttpHeaders;
@@ -2166,19 +2135,7 @@ export async function authorizeCloudApiAudioApi(input: {
   | { ok: true; userId: string; email: string; cloudApiKey?: string }
   | { ok: false; status: number; code?: string; error: string }
 > {
-  const baseAuth = await authorizeCloudApiMediaApi(input);
-  if (!baseAuth.ok) {
-    return baseAuth;
-  }
-  if (!isPanelAdminEmail(baseAuth.email)) {
-    return {
-      ok: false,
-      status: 403,
-      code: 'audio_preview_restricted',
-      error: 'La función de audio de Cloud API aún está en pruebas internas.',
-    };
-  }
-  return baseAuth;
+  return authorizeCloudApiMediaApi(input);
 }
 
 

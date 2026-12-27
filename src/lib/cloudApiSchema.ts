@@ -30,14 +30,14 @@ export function buildCloudApiOpenApiSchemaObject(
   options: CloudApiSchemaOptions = {},
 ): Record<string, unknown> {
   const serverOrigin = resolveCloudApiServerOrigin(options.serverOrigin);
-  const includeAudio = Boolean(options.includeAudio);
+  const includeAudio = options.includeAudio !== false;
 
   const audioPaths: Record<string, unknown> = includeAudio
     ? {
         '/api/v1/audio/transcribe': {
           post: {
             operationId: 'transcribeCloudAudio',
-            summary: 'Transcribir nota de voz o audio a texto (vista previa admin)',
+            summary: 'Transcribir nota de voz o audio a texto',
             description:
               'Transcribe audios de WhatsApp, Telegram o cualquier app (OGG/Opus, MP3, M4A, WAV, WebM, FLAC, AAC o AMR) en segundos con cadena de respaldo automática. Acepta multipart/form-data (campo file o audio), binario directo (audio/*) o JSON con audioBase64 (<= 4 MB) o sourceKey (> 4 MB desde /api/v1/audio/upload-ticket).',
             parameters: [
@@ -127,7 +127,7 @@ export function buildCloudApiOpenApiSchemaObject(
               },
               '403': {
                 description:
-                  'Plan sin acceso a Cloud API o función aún restringida a vista previa administrativa.',
+                  'Acceso denegado o función restringida para el plan actual.',
                 content: {
                   'application/json': {
                     schema: { $ref: '#/components/schemas/CloudApiErrorResponse' },
@@ -416,7 +416,7 @@ export function buildCloudApiOpenApiSchemaObject(
       title: 'Cloud API · BotVex API',
       version: includeAudio ? '1.1.0' : '1.0.0',
       description: includeAudio
-        ? 'No-code oficial de Cloud API en BotVex API (operada por Search Link Core). Una sola API para comprimir imágenes a WebP, guardarlas en la nube (R2) con URL pública, reemplazar archivos existentes, liberar almacenamiento y transcribir notas de voz o audio a texto (vista previa admin).'
+        ? 'No-code oficial de Cloud API en BotVex API (operada por Search Link Core). Una sola API para comprimir imágenes a WebP, guardarlas en la nube (R2) con URL pública, reemplazar archivos existentes, liberar almacenamiento y transcribir notas de voz o audio a texto.'
         : 'No-code oficial de Cloud API en BotVex API (operada por Search Link Core). Una sola API para comprimir imágenes a WebP al instante, guardarlas en la nube (R2) con URL pública, reemplazar archivos existentes y liberar almacenamiento.',
     },
     servers: [
@@ -585,7 +585,7 @@ export function buildCloudApiOpenApiSchemaObject(
             },
             '403': {
               description:
-                'El plan actual (Gratuito) no incluye Cloud API o requiere actualización.',
+                'Acceso denegado o función restringida para el plan actual.',
               content: {
                 'application/json': {
                   schema: { $ref: '#/components/schemas/CloudApiErrorResponse' },
@@ -990,7 +990,7 @@ export function buildCloudApiOpenApiSchemaJson(
 function buildCloudApiReadmeText(
   serverOrigin: string,
   locale: SupportedLocale = 'es',
-  includeAudio = false,
+  includeAudio = true,
 ): string {
   if (locale === 'en') {
     return [
@@ -1091,7 +1091,7 @@ export function buildCloudApiSchemaBundleFiles(
   options: CloudApiSchemaOptions = {},
 ): Array<{ name: string; content: string }> {
   const serverOrigin = resolveCloudApiServerOrigin(options.serverOrigin);
-  const includeAudio = Boolean(options.includeAudio);
+  const includeAudio = options.includeAudio !== false;
   const processUrl = `${serverOrigin}/api/v1/media/process`;
   const ticketUrl = `${serverOrigin}/api/v1/media/upload-ticket`;
   const deleteUrl = `${serverOrigin}/api/v1/media/image`;
