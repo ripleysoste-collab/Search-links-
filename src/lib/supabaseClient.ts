@@ -42,6 +42,120 @@ export const isSupabaseClientConfigured = Boolean(
   supabaseUrl && supabasePublishableKey,
 );
 
+const inProcessAuthLocks = new Map<string, Promise<unknown>>();
+
+async function runWithInProcessLock<R>(
+  name: string,
+  fn: () => Promise<R>,
+): Promise<R> {
+  const prev = inProcessAuthLocks.get(name) ?? Promise.resolve();
+  let release!: () => void;
+  const current = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const chained = prev.catch(() => undefined).then(() => current);
+  inProcessAuthLocks.set(name, chained);
+  await prev.catch(() => undefined);
+  try {
+    return await fn();
+  } finally {
+    release();
+    if (inProcessAuthLocks.get(name) === chained) {
+      inProcessAuthLocks.delete(name);
+    }
+  }
+}
+
+async function boundedSupabaseAuthLock<R>(
+  name: string,
+  acquireTimeout: number,
+  fn: () => Promise<R>,
+): Promise<R> {
+  if (
+    typeof navigator === 'undefined' ||
+    !navigator.locks ||
+    typeof navigator.locks.request !== 'function'
+  ) {
+    return runWithInProcessLock(name, fn);
+  }
+
+  const effectiveTimeoutMs =
+    Number.isFinite(acquireTimeout) && acquireTimeout > 0
+      ? Math.min(acquireTimeout, 1500)
+      : 1500;
+
+  let handedOffToFallback = false;
+  let acquiredWebLock = false;
+  let timerId: ReturnType<typeof setTimeout> | null = null;
+  const controller =
+    typeof AbortController !== 'undefined' ? new AbortController() : null;
+
+  try {
+    return await new Promise<R>((resolve, reject) => {
+      const triggerFallback = () => {
+        if (handedOffToFallback || acquiredWebLock) return;
+        handedOffToFallback = true;
+        if (timerId !== null) {
+          clearTimeout(timerId);
+          timerId = null;
+        }
+        try {
+          controller?.abort();
+        } catch {
+          // Ignore abort errors
+        }
+        runWithInProcessLock(name, fn).then(resolve, reject);
+      };
+
+      timerId = setTimeout(triggerFallback, effectiveTimeoutMs);
+
+      const lockOptions: LockOptions = controller
+        ? { mode: 'exclusive', signal: controller.signal }
+        : { mode: 'exclusive', ifAvailable: true };
+
+      navigator.locks
+        .request(name, lockOptions, async (lock) => {
+          if (handedOffToFallback) return undefined as unknown as R;
+          acquiredWebLock = true;
+          if (timerId !== null) {
+            clearTimeout(timerId);
+            timerId = null;
+          }
+          if (!lock) {
+            return runWithInProcessLock(name, fn);
+          }
+          return await fn();
+        })
+        .then(
+          (value) => {
+            if (handedOffToFallback) return;
+            if (timerId !== null) {
+              clearTimeout(timerId);
+              timerId = null;
+            }
+            resolve(value);
+          },
+          (err) => {
+            if (handedOffToFallback) return;
+            if (acquiredWebLock) {
+              if (timerId !== null) {
+                clearTimeout(timerId);
+                timerId = null;
+              }
+              reject(err);
+              return;
+            }
+            triggerFallback();
+          },
+        );
+    });
+  } finally {
+    if (timerId !== null) {
+      clearTimeout(timerId);
+    }
+  }
+}
+
 export const supabase: SupabaseClient | null = isSupabaseClientConfigured
   ? createClient(supabaseUrl, supabasePublishableKey, {
       auth: {
@@ -52,6 +166,7 @@ export const supabase: SupabaseClient | null = isSupabaseClientConfigured
             ? true
             : !hasPendingDirectGoogleCallbackInUrl(),
         flowType: 'pkce',
+        lock: boundedSupabaseAuthLock,
       },
     })
   : null;

@@ -1402,7 +1402,10 @@ export default function App() {
 
     const bootFetchPromise = (async () => {
       try {
-        const bootToken = await getSupabaseAccessToken().catch(() => null);
+        const bootToken = await Promise.race([
+          getSupabaseAccessToken().catch(() => null),
+          new Promise<null>((resolve) => window.setTimeout(() => resolve(null), 2000)),
+        ]);
         const res = await fetch(resolveApiUrl('/api/extract'), {
           method: 'GET',
           credentials: 'include',
@@ -1998,6 +2001,9 @@ export default function App() {
   useEffect(() => {
     if (!isRouteBootLoading && !(authUser && !isPlanTierResolved)) return;
     const safetyTimer = window.setTimeout(() => {
+      authResolvedRef.current = true;
+      setIsAuthResolved(true);
+      setIsCheckingWelcomeSurvey(false);
       if (authUserRef.current && !isPlanTierResolvedRef.current) {
         setBootSyncError(tRef.current.common.bootSyncError);
         return;
@@ -5436,80 +5442,101 @@ export default function App() {
           })()
         : null;
 
-    void supabaseClient.auth.getSession().then(async ({ data }) => {
-      if (!active) return;
-      if (!data.session?.user && directGooglePromise) {
-        const directRes = await directGooglePromise;
-        if (!active) return;
-        if (directRes.handled && directRes.ok) {
-          const refreshed = await supabaseClient.auth.getSession();
-          if (!active) return;
-          if (refreshed.data.session?.user) {
-            authResolvedRef.current = true;
-            setIsAuthResolved(true);
-            const refreshedUser = refreshed.data.session.user;
-            authUserRef.current = refreshedUser;
-            setAuthUser(refreshedUser);
-            markAccountCreatedInBrowser();
-            setIsDashboardRoute(false);
-            setIsAuthOpen(false);
-            setExternalAuthError(null);
-            return;
-          }
-        } else if (directRes.handled && !directRes.ok) {
-          authResolvedRef.current = true;
-          setIsAuthResolved(true);
-          setExternalAuthError(directRes.error);
-          setIsAuthOpen(true);
-          finishRouteBootLoading();
-          return;
-        }
-      }
-
+    let initialAuthHandled = false;
+    const resolveInitialSessionFallbackTimer = window.setTimeout(() => {
+      if (!active || initialAuthHandled) return;
+      initialAuthHandled = true;
       authResolvedRef.current = true;
       setIsAuthResolved(true);
-      const sessionUser = data.session?.user ?? null;
-      authUserRef.current = sessionUser;
-      setAuthUser(sessionUser);
-      if (sessionUser) {
-        markAccountCreatedInBrowser();
-        setIsDashboardRoute(false);
-        setIsAuthOpen(false);
-        setExternalAuthError(null);
-        const pendingRoute = pendingProtectedRouteRef.current;
-        if (pendingRoute) {
-          if (!pendingInitialHydrationRef.current) {
-            pendingProtectedRouteRef.current = null;
-            applyRouteToState(pendingRoute);
-          }
-        } else if (
-          normalizePathname(window.location.pathname) === '/login' ||
-          normalizePathname(window.location.pathname) === DASHBOARD_PATH ||
-          isAuthCallbackPathname(window.location.pathname)
-        ) {
-          if (!pendingInitialHydrationRef.current) {
-            window.history.replaceState(null, '', '/');
+      void handleUnauthenticatedBoot();
+    }, 4500);
+
+    void supabaseClient.auth
+      .getSession()
+      .then(async ({ data }) => {
+        if (!active || initialAuthHandled) return;
+        initialAuthHandled = true;
+        window.clearTimeout(resolveInitialSessionFallbackTimer);
+        if (!data.session?.user && directGooglePromise) {
+          const directRes = await directGooglePromise;
+          if (!active) return;
+          if (directRes.handled && directRes.ok) {
+            const refreshed = await supabaseClient.auth.getSession();
+            if (!active) return;
+            if (refreshed.data.session?.user) {
+              authResolvedRef.current = true;
+              setIsAuthResolved(true);
+              const refreshedUser = refreshed.data.session.user;
+              authUserRef.current = refreshedUser;
+              setAuthUser(refreshedUser);
+              markAccountCreatedInBrowser();
+              setIsDashboardRoute(false);
+              setIsAuthOpen(false);
+              setExternalAuthError(null);
+              return;
+            }
+          } else if (directRes.handled && !directRes.ok) {
+            authResolvedRef.current = true;
+            setIsAuthResolved(true);
+            setExternalAuthError(directRes.error);
+            setIsAuthOpen(true);
+            finishRouteBootLoading();
+            return;
           }
         }
-      } else {
-        const currentRoute =
-          typeof window !== 'undefined'
-            ? parseAppRoute(window.location.pathname)
-            : { kind: 'home' as const };
-        setIsDashboardRoute(
-          shouldShowLandingDashboard({
-            routeKind: currentRoute.kind,
-            isAuthenticated: false,
-            hasBrowserAccountFlag: hasCreatedAccountInBrowser(),
-            fromDashboard:
-              currentRoute.kind === 'login' &&
-              typeof window !== 'undefined' &&
-              Boolean((window.history.state as { fromDashboard?: boolean } | null)?.fromDashboard),
-          }),
-        );
+
+        authResolvedRef.current = true;
+        setIsAuthResolved(true);
+        const sessionUser = data.session?.user ?? null;
+        authUserRef.current = sessionUser;
+        setAuthUser(sessionUser);
+        if (sessionUser) {
+          markAccountCreatedInBrowser();
+          setIsDashboardRoute(false);
+          setIsAuthOpen(false);
+          setExternalAuthError(null);
+          const pendingRoute = pendingProtectedRouteRef.current;
+          if (pendingRoute) {
+            if (!pendingInitialHydrationRef.current) {
+              pendingProtectedRouteRef.current = null;
+              applyRouteToState(pendingRoute);
+            }
+          } else if (
+            normalizePathname(window.location.pathname) === '/login' ||
+            normalizePathname(window.location.pathname) === DASHBOARD_PATH ||
+            isAuthCallbackPathname(window.location.pathname)
+          ) {
+            if (!pendingInitialHydrationRef.current) {
+              window.history.replaceState(null, '', '/');
+            }
+          }
+        } else {
+          const currentRoute =
+            typeof window !== 'undefined'
+              ? parseAppRoute(window.location.pathname)
+              : { kind: 'home' as const };
+          setIsDashboardRoute(
+            shouldShowLandingDashboard({
+              routeKind: currentRoute.kind,
+              isAuthenticated: false,
+              hasBrowserAccountFlag: hasCreatedAccountInBrowser(),
+              fromDashboard:
+                currentRoute.kind === 'login' &&
+                typeof window !== 'undefined' &&
+                Boolean((window.history.state as { fromDashboard?: boolean } | null)?.fromDashboard),
+            }),
+          );
+          void handleUnauthenticatedBoot();
+        }
+      })
+      .catch(() => {
+        if (!active || initialAuthHandled) return;
+        initialAuthHandled = true;
+        window.clearTimeout(resolveInitialSessionFallbackTimer);
+        authResolvedRef.current = true;
+        setIsAuthResolved(true);
         void handleUnauthenticatedBoot();
-      }
-    });
+      });
 
     const {
       data: { subscription },
@@ -5594,6 +5621,7 @@ export default function App() {
 
     return () => {
       active = false;
+      window.clearTimeout(resolveInitialSessionFallbackTimer);
       subscription.unsubscribe();
     };
   }, []);

@@ -29,6 +29,31 @@ const hasOAuthPayload =
     window.location.search.includes('code=') ||
     window.location.search.includes('error='));
 
+declare global {
+  interface Window {
+    __botvexBootMounted?: boolean;
+    __markBotvexBootMounted?: () => void;
+  }
+}
+
+function mountApp() {
+  const rootEl = document.getElementById('root');
+  if (!rootEl) return;
+  try {
+    createRoot(rootEl).render(
+      <AppErrorBoundary>
+        <I18nProvider>
+          <App />
+        </I18nProvider>
+      </AppErrorBoundary>,
+    );
+    window.__markBotvexBootMounted?.();
+  } catch (err) {
+    console.error('[BotVex] Fatal mount error:', err);
+    window.__markBotvexBootMounted?.();
+  }
+}
+
 if (hasOAuthPayload) {
   const payload = {
     type: 'SEARCHLINK_OAUTH_RESULT',
@@ -49,13 +74,14 @@ if (hasOAuthPayload) {
   } catch {
     // Ignore origin-scoped errors
   }
-  window.close();
+  try {
+    window.close();
+  } catch {
+    // Ignore close errors in restricted browsers
+  }
+  window.setTimeout(() => {
+    mountApp();
+  }, 450);
 } else {
-  createRoot(document.getElementById('root')!).render(
-    <AppErrorBoundary>
-      <I18nProvider>
-        <App />
-      </I18nProvider>
-    </AppErrorBoundary>,
-  );
+  mountApp();
 }

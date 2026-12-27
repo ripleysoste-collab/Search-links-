@@ -102,13 +102,6 @@ export default defineConfig(() => {
             if (id.includes('node_modules/three/')) {
               return 'three-vendor';
             }
-            if (
-              id.includes('node_modules/jspdf/') ||
-              id.includes('node_modules/html2canvas/') ||
-              id.includes('node_modules/canvg/')
-            ) {
-              return 'pdf-vendor';
-            }
             return undefined;
           },
         },
