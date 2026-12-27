@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import type { User } from '@supabase/supabase-js';
-import { ArrowLeft, Calendar, Check, ChevronDown, Copy, Crown, FileArchive, Loader2, Mail, MoreHorizontal, MoreVertical, User as UserIcon, X } from 'lucide-react';
+import { ArrowLeft, Calendar, Check, ChevronDown, ChevronRight, Copy, Crown, FileArchive, Loader2, Mail, MoreHorizontal, MoreVertical, User as UserIcon, X } from 'lucide-react';
 import { PlanCrownBadge } from './PlanCrownBadge';
 import type { PlanCardId } from './PlanCard';
 
@@ -43,6 +43,9 @@ import {
 import { QuickSecuritySchemaView } from './QuickSecuritySchemaView';
 import type { PlanTier } from '../lib/accountActionsClient';
 import {
+  cloudApiRouteKindFromSubView,
+  cloudApiSubViewFromRouteKind,
+  isCloudApiRouteKind,
   PLANS_PATH,
   resolveLegalDocRouteFromPathname,
   type TrafficFilterPeriod,
@@ -61,6 +64,7 @@ import { getNextCloudApiUpgradePlanId } from '../lib/cloudApiClient';
 import {
   buildCloudApiOpenApiSchemaJson,
   downloadCloudApiSchemaZip,
+  type CloudApiSchemaScope,
 } from '../lib/cloudApiSchema';
 import { useNotifications } from '../lib/notificationsStore';
 import { LIGHT_TOKEN_CLASSES, tokenizeJsonLine } from './MobileJsonEditorModal';
@@ -112,7 +116,12 @@ export type DesktopMenuView =
   | 'traffic-suspend'
   | 'service-images'
   | 'service-edit'
-  | 'language';
+  | 'language'
+  | 'cloud-api'
+  | 'cloud-api-storage'
+  | 'cloud-api-images'
+  | 'cloud-api-no-code'
+  | 'cloud-api-instructions';
 
 interface DesktopAccountMenuProps {
   open: boolean;
@@ -130,6 +139,8 @@ interface DesktopAccountMenuProps {
   selectedImagesServiceId: string | null;
   selectedEditServiceId: string | null;
   onViewChange: (nextView: DesktopMenuView, service?: OrganizationServiceItem) => void;
+  cloudApiNoCodeScope?: CloudApiSchemaScope;
+  onSelectCloudApiNoCodeScope?: (scope: CloudApiSchemaScope) => void;
   onSelectTrafficFilter: (
     service: OrganizationServiceItem,
     period: TrafficFilterPeriod,
@@ -212,6 +223,8 @@ export function DesktopAccountMenu({
   selectedImagesServiceId,
   selectedEditServiceId,
   onViewChange,
+  cloudApiNoCodeScope = 'all',
+  onSelectCloudApiNoCodeScope,
   onSelectTrafficFilter,
   user,
   orgProfile,
@@ -281,11 +294,13 @@ export function DesktopAccountMenu({
     null,
   );
   const [isHelpingSyncSecret, setIsHelpingSyncSecret] = useState(false);
-  const [desktopCloudApiOpen, setDesktopCloudApiOpen] = useState(false);
-  const [desktopCloudApiSubView, setDesktopCloudApiSubView] = useState<
-    'key' | 'storage' | 'images' | 'no-code' | 'instructions'
-  >('key');
+  const desktopCloudApiOpen = isCloudApiRouteKind(view);
+  const desktopCloudApiSubView = desktopCloudApiOpen
+    ? cloudApiSubViewFromRouteKind(view)
+    : 'key';
   const [desktopCloudApiMenuOpen, setDesktopCloudApiMenuOpen] = useState(false);
+  const [desktopCloudApiNoCodeSubmenuOpen, setDesktopCloudApiNoCodeSubmenuOpen] =
+    useState(false);
   const [cloudSchemaCopied, setCloudSchemaCopied] = useState(false);
   const [connectServerPremiumNotice, setConnectServerPremiumNotice] = useState<string | null>(
     null,
@@ -313,15 +328,17 @@ export function DesktopAccountMenu({
   }, [info.photoUrl]);
 
   useEffect(() => {
-    if (!open) {
-      setDesktopCloudApiOpen(false);
-      setDesktopCloudApiSubView('key');
+    if (!open || !desktopCloudApiOpen) {
       setDesktopCloudApiMenuOpen(false);
+      setDesktopCloudApiNoCodeSubmenuOpen(false);
     }
-  }, [open]);
+  }, [open, desktopCloudApiOpen]);
 
   useEffect(() => {
-    if (!desktopCloudApiMenuOpen) return;
+    if (!desktopCloudApiMenuOpen) {
+      setDesktopCloudApiNoCodeSubmenuOpen(false);
+      return;
+    }
     const handleOutside = (event: MouseEvent) => {
       const target = event.target as HTMLElement | null;
       if (!target?.closest('[data-desktop-cloud-api-menu]')) {
@@ -534,14 +551,30 @@ export function DesktopAccountMenu({
     }
   };
 
+  const activeCloudApiNoCodeScope: CloudApiSchemaScope = isPanelAdmin
+    ? cloudApiNoCodeScope
+    : 'all';
+
+  const activeCloudApiNoCodeLabel =
+    activeCloudApiNoCodeScope === 'compress'
+      ? t.cloudApi.noCodeScopeCompress
+      : activeCloudApiNoCodeScope === 'cloud'
+        ? t.cloudApi.noCodeScopeCloud
+        : activeCloudApiNoCodeScope === 'audio'
+          ? t.cloudApi.noCodeScopeAudio
+          : activeCloudApiNoCodeScope === 'text'
+            ? t.cloudApi.noCodeScopeText
+            : t.cloudApi.noCodeTitle;
+
   const cloudApiSchemaJsonText = useMemo(
     () =>
       buildCloudApiOpenApiSchemaJson({
         locale,
+        scope: activeCloudApiNoCodeScope,
         includeAudio: true,
         includeText: isPanelAdmin,
       }),
-    [locale, isPanelAdmin],
+    [locale, activeCloudApiNoCodeScope, isPanelAdmin],
   );
 
   const tokenizedCloudApiSchemaLines = useMemo(
@@ -1545,9 +1578,8 @@ export function DesktopAccountMenu({
                       <button
                         type="button"
                         onClick={() => {
-                          setDesktopCloudApiSubView('key');
                           setDesktopCloudApiMenuOpen(false);
-                          setDesktopCloudApiOpen(true);
+                          onViewChange('cloud-api');
                         }}
                         className="w-full py-3 flex items-center justify-between gap-2 text-left text-[14px] font-medium text-slate-800 hover:text-slate-950 transition-colors duration-150 focus-visible:outline-none focus-visible:text-slate-950 cursor-pointer"
                       >
@@ -2607,10 +2639,10 @@ export function DesktopAccountMenu({
                       onClick={() => {
                         setDesktopCloudApiMenuOpen(false);
                         if (desktopCloudApiSubView !== 'key') {
-                          setDesktopCloudApiSubView('key');
+                          onViewChange('cloud-api');
                           return;
                         }
-                        setDesktopCloudApiOpen(false);
+                        onViewChange('menu');
                       }}
                       aria-label={
                         desktopCloudApiSubView !== 'key'
@@ -2647,10 +2679,10 @@ export function DesktopAccountMenu({
                       <div className="flex items-center gap-2 min-w-0">
                         <SearchLinkLogo size="sm" showWordmark={false} />
                         <span className="text-[15px] font-semibold tracking-tight text-slate-950 shrink-0">
-                          {t.cloudApi.noCodeTitle}
+                          {activeCloudApiNoCodeLabel}
                         </span>
                         <span className="text-xs text-slate-400 truncate">
-                          · {t.cloudApi.title}
+                          · {activeCloudApiNoCodeScope === 'all' ? t.cloudApi.title : t.cloudApi.noCodeTitle}
                         </span>
                       </div>
                     ) : (
@@ -2689,6 +2721,7 @@ export function DesktopAccountMenu({
                           onClick={() =>
                             downloadCloudApiSchemaZip({
                               locale,
+                              scope: activeCloudApiNoCodeScope,
                               includeAudio: true,
                               includeText: isPanelAdmin,
                             })
@@ -2738,79 +2771,139 @@ export function DesktopAccountMenu({
                               transition={{ duration: 0.14, ease: [0.22, 1, 0.36, 1] }}
                               className="absolute right-0 top-full mt-2 w-48 rounded-2xl border border-slate-200/95 bg-white shadow-[0_18px_44px_-12px_rgba(15,23,42,0.24)] p-1 z-30"
                             >
-                              <ul className="divide-y divide-slate-100">
-                                <li>
-                                  <button
-                                    type="button"
-                                    role="menuitem"
-                                    onClick={() => {
-                                      setDesktopCloudApiMenuOpen(false);
-                                      setDesktopCloudApiSubView('storage');
-                                    }}
-                                    className="w-full px-3 py-2 rounded-xl text-left text-xs font-medium text-slate-800 hover:bg-slate-50 hover:text-slate-950 transition-colors cursor-pointer whitespace-nowrap"
-                                  >
-                                    {t.cloudApi.menuStorage}
-                                  </button>
-                                </li>
-                                <li>
-                                  <button
-                                    type="button"
-                                    role="menuitem"
-                                    onClick={() => {
-                                      setDesktopCloudApiMenuOpen(false);
-                                      setDesktopCloudApiSubView('images');
-                                    }}
-                                    className="w-full px-3 py-2 rounded-xl text-left text-xs font-medium text-slate-800 hover:bg-slate-50 hover:text-slate-950 transition-colors cursor-pointer whitespace-nowrap"
-                                  >
-                                    {t.cloudApi.menuViewImages}
-                                  </button>
-                                </li>
-                                <li>
-                                  <button
-                                    type="button"
-                                    role="menuitem"
-                                    onClick={() => {
-                                      setDesktopCloudApiMenuOpen(false);
-                                      setCloudSchemaCopied(false);
-                                      setDesktopCloudApiSubView('no-code');
-                                    }}
-                                    className="w-full px-3 py-2 rounded-xl text-left text-xs font-medium text-slate-800 hover:bg-slate-50 hover:text-slate-950 transition-colors cursor-pointer whitespace-nowrap"
-                                  >
-                                    {t.cloudApi.menuNoCode}
-                                  </button>
-                                </li>
-                                {isPanelAdmin && (
+                              {isPanelAdmin && desktopCloudApiNoCodeSubmenuOpen ? (
+                                <ul className="divide-y divide-slate-100">
+                                  <li>
+                                    <button
+                                      type="button"
+                                      onClick={() => setDesktopCloudApiNoCodeSubmenuOpen(false)}
+                                      aria-label={t.cloudApi.noCodeBackToMenuAria}
+                                      className="w-full px-3 py-2 rounded-xl text-left text-xs font-semibold text-slate-500 hover:bg-slate-50 hover:text-slate-900 transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
+                                    >
+                                      <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+                                      <span>{t.cloudApi.menuNoCode}</span>
+                                    </button>
+                                  </li>
+                                  {(
+                                    [
+                                      { scope: 'compress', label: t.cloudApi.noCodeScopeCompress },
+                                      { scope: 'cloud', label: t.cloudApi.noCodeScopeCloud },
+                                      { scope: 'audio', label: t.cloudApi.noCodeScopeAudio },
+                                      { scope: 'text', label: t.cloudApi.noCodeScopeText },
+                                      { scope: 'all', label: t.cloudApi.noCodeScopeAll },
+                                    ] as const
+                                  ).map((item) => (
+                                    <li key={item.scope}>
+                                      <button
+                                        type="button"
+                                        role="menuitem"
+                                        onClick={() => {
+                                          setDesktopCloudApiMenuOpen(false);
+                                          setDesktopCloudApiNoCodeSubmenuOpen(false);
+                                          setCloudSchemaCopied(false);
+                                          if (onSelectCloudApiNoCodeScope) {
+                                            onSelectCloudApiNoCodeScope(item.scope);
+                                          } else {
+                                            onViewChange(cloudApiRouteKindFromSubView('no-code'));
+                                          }
+                                        }}
+                                        className={`w-full px-3 py-2 rounded-xl text-left text-xs transition-colors cursor-pointer whitespace-nowrap ${
+                                          item.scope === 'all'
+                                            ? 'font-semibold text-slate-900 hover:bg-slate-50'
+                                            : 'font-medium text-slate-800 hover:bg-slate-50 hover:text-slate-950'
+                                        }`}
+                                      >
+                                        {item.label}
+                                      </button>
+                                    </li>
+                                  ))}
+                                </ul>
+                              ) : (
+                                <ul className="divide-y divide-slate-100">
                                   <li>
                                     <button
                                       type="button"
                                       role="menuitem"
                                       onClick={() => {
                                         setDesktopCloudApiMenuOpen(false);
-                                        setDesktopCloudApiSubView('instructions');
+                                        onViewChange(cloudApiRouteKindFromSubView('storage'));
                                       }}
                                       className="w-full px-3 py-2 rounded-xl text-left text-xs font-medium text-slate-800 hover:bg-slate-50 hover:text-slate-950 transition-colors cursor-pointer whitespace-nowrap"
                                     >
-                                      {t.cloudApi.menuBotInstructions}
+                                      {t.cloudApi.menuStorage}
                                     </button>
                                   </li>
-                                )}
-                                {nextCloudApiUpgradePlanId && onOpenPlanDetail && (
                                   <li>
                                     <button
                                       type="button"
                                       role="menuitem"
                                       onClick={() => {
                                         setDesktopCloudApiMenuOpen(false);
-                                        setDesktopCloudApiOpen(false);
-                                        onOpenPlanDetail(nextCloudApiUpgradePlanId);
+                                        onViewChange(cloudApiRouteKindFromSubView('images'));
                                       }}
-                                      className="w-full px-3 py-2 rounded-xl text-left text-xs font-semibold text-blue-600 hover:bg-blue-50/80 hover:text-blue-700 transition-colors cursor-pointer whitespace-nowrap"
+                                      className="w-full px-3 py-2 rounded-xl text-left text-xs font-medium text-slate-800 hover:bg-slate-50 hover:text-slate-950 transition-colors cursor-pointer whitespace-nowrap"
                                     >
-                                      {t.cloudApi.menuUpgrade}
+                                      {t.cloudApi.menuViewImages}
                                     </button>
                                   </li>
-                                )}
-                              </ul>
+                                  <li>
+                                    <button
+                                      type="button"
+                                      role="menuitem"
+                                      onClick={() => {
+                                        if (isPanelAdmin) {
+                                          setDesktopCloudApiNoCodeSubmenuOpen(true);
+                                          return;
+                                        }
+                                        setDesktopCloudApiMenuOpen(false);
+                                        setCloudSchemaCopied(false);
+                                        onViewChange(cloudApiRouteKindFromSubView('no-code'));
+                                      }}
+                                      className="w-full px-3 py-2 rounded-xl text-left text-xs font-medium text-slate-800 hover:bg-slate-50 hover:text-slate-950 transition-colors cursor-pointer flex items-center justify-between gap-2 whitespace-nowrap"
+                                    >
+                                      <span>{t.cloudApi.menuNoCode}</span>
+                                      {isPanelAdmin && (
+                                        <ChevronRight
+                                          className="w-3.5 h-3.5 text-slate-400 shrink-0"
+                                          aria-hidden="true"
+                                        />
+                                      )}
+                                    </button>
+                                  </li>
+                                  {isPanelAdmin && (
+                                    <li>
+                                      <button
+                                        type="button"
+                                        role="menuitem"
+                                        onClick={() => {
+                                          setDesktopCloudApiMenuOpen(false);
+                                          onViewChange(
+                                            cloudApiRouteKindFromSubView('instructions'),
+                                          );
+                                        }}
+                                        className="w-full px-3 py-2 rounded-xl text-left text-xs font-medium text-slate-800 hover:bg-slate-50 hover:text-slate-950 transition-colors cursor-pointer whitespace-nowrap"
+                                      >
+                                        {t.cloudApi.menuBotInstructions}
+                                      </button>
+                                    </li>
+                                  )}
+                                  {nextCloudApiUpgradePlanId && onOpenPlanDetail && (
+                                    <li>
+                                      <button
+                                        type="button"
+                                        role="menuitem"
+                                        onClick={() => {
+                                          setDesktopCloudApiMenuOpen(false);
+                                          onOpenPlanDetail(nextCloudApiUpgradePlanId);
+                                        }}
+                                        className="w-full px-3 py-2 rounded-xl text-left text-xs font-semibold text-blue-600 hover:bg-blue-50/80 hover:text-blue-700 transition-colors cursor-pointer whitespace-nowrap"
+                                      >
+                                        {t.cloudApi.menuUpgrade}
+                                      </button>
+                                    </li>
+                                  )}
+                                </ul>
+                              )}
                             </motion.div>
                           )}
                         </AnimatePresence>
@@ -2821,8 +2914,6 @@ export function DesktopAccountMenu({
                       type="button"
                       onClick={() => {
                         setDesktopCloudApiMenuOpen(false);
-                        setDesktopCloudApiSubView('key');
-                        setDesktopCloudApiOpen(false);
                         onClose();
                       }}
                       aria-label={t.menu.closeMenuAria}
@@ -2883,6 +2974,7 @@ export function DesktopAccountMenu({
                   <CloudApiKeyView
                     userId={user.id}
                     variant="desktop"
+                    isPanelAdmin={isPanelAdmin}
                   />
                 )}
               </motion.div>

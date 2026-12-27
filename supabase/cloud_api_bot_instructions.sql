@@ -59,7 +59,7 @@ SET search_path = public
 AS $$
 DECLARE
   v_uid uuid := auth.uid();
-  v_clean text := trim(replace(COALESCE(p_instructions, ''), chr(0), ''));
+  v_clean text := trim(COALESCE(p_instructions, ''));
   v_now timestamptz := now();
 BEGIN
   IF v_uid IS NULL THEN

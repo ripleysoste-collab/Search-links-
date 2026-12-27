@@ -94,7 +94,7 @@ export function CloudApiBotInstructionsView({
     <div
       className={`flex-1 min-h-0 bg-white flex flex-col justify-between overflow-y-auto ${containerPadding}`}
     >
-      <div className="flex-1 flex flex-col min-h-0">
+      <div className="flex flex-col min-h-0">
         <textarea
           aria-label={t.cloudApi.botInstructionsTitle}
           value={value}
@@ -105,8 +105,8 @@ export function CloudApiBotInstructionsView({
           }}
           maxLength={MAX_BOT_INSTRUCTIONS_CHARS}
           spellCheck
-          className={`w-full flex-1 rounded-2xl border border-slate-200/95 bg-white px-4 py-3.5 text-[14px] leading-relaxed text-slate-900 resize-none transition-colors focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/15 ${
-            variant === 'desktop' ? 'min-h-[240px]' : 'min-h-[260px]'
+          className={`w-full rounded-2xl border border-slate-200/95 bg-white px-4 py-3 text-[14px] leading-relaxed text-slate-900 resize-none overflow-y-auto transition-colors focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/15 ${
+            variant === 'desktop' ? 'h-[120px]' : 'h-[130px]'
           }`}
         />
 

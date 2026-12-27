@@ -1,5 +1,6 @@
 import type { LegalDocId } from '../components/LegalDocumentPage';
 import type { PlanCardId } from '../components/PlanCard';
+import type { CloudApiSchemaScope } from './cloudApiSchema';
 
 export const PRIVACY_POLICY_PATH = '/politicas-de-privacidad';
 export const TERMS_AND_CONDITIONS_PATH = '/terminos-y-condiciones';
@@ -62,6 +63,110 @@ export const SERVICE_IMAGES_PATH = '/imagenes';
 export const SERVICE_EDIT_PATH = '/edicion';
 export const SEARCH_IA_PATH = '/search-ia';
 
+export const CLOUD_API_PATH = '/cloud-api';
+export const CLOUD_API_STORAGE_PATH = '/cloud-api/almacenamiento';
+export const CLOUD_API_IMAGES_PATH = '/cloud-api/imagenes';
+export const CLOUD_API_NO_CODE_PATH = '/cloud-api/no-code';
+export const CLOUD_API_INSTRUCTIONS_PATH = '/cloud-api/instrucciones';
+
+export type CloudApiSubView =
+  | 'key'
+  | 'storage'
+  | 'images'
+  | 'no-code'
+  | 'instructions';
+
+export type CloudApiRouteKind =
+  | 'cloud-api'
+  | 'cloud-api-storage'
+  | 'cloud-api-images'
+  | 'cloud-api-no-code'
+  | 'cloud-api-instructions';
+
+const CLOUD_API_ALIASES = new Set([CLOUD_API_PATH, '/api-cloud']);
+const CLOUD_API_STORAGE_ALIASES = new Set([
+  CLOUD_API_STORAGE_PATH,
+  '/cloud-api/storage',
+  '/cloud-api/armazenamento',
+]);
+const CLOUD_API_IMAGES_ALIASES = new Set([
+  CLOUD_API_IMAGES_PATH,
+  '/cloud-api/images',
+  '/cloud-api/imagens',
+]);
+const CLOUD_API_NO_CODE_ALIASES = new Set([
+  CLOUD_API_NO_CODE_PATH,
+  '/cloud-api/esquema',
+  '/cloud-api/schema',
+]);
+const CLOUD_API_NO_CODE_SCOPE_SEGMENT_MAP: Record<string, CloudApiSchemaScope> = {
+  compresion: 'compress',
+  compress: 'compress',
+  compressao: 'compress',
+  nube: 'cloud',
+  cloud: 'cloud',
+  nuvem: 'cloud',
+  r2: 'cloud',
+  subida: 'cloud',
+  voz: 'audio',
+  audio: 'audio',
+  voice: 'audio',
+  texto: 'text',
+  text: 'text',
+  todos: 'all',
+  all: 'all',
+};
+const CLOUD_API_NO_CODE_SCOPE_CANONICAL_SEGMENT: Record<
+  Exclude<CloudApiSchemaScope, 'all'>,
+  string
+> = {
+  compress: 'compresion',
+  cloud: 'nube',
+  audio: 'voz',
+  text: 'texto',
+};
+export function buildCloudApiNoCodePath(scope?: CloudApiSchemaScope): string {
+  if (!scope || scope === 'all') {
+    return CLOUD_API_NO_CODE_PATH;
+  }
+  return `${CLOUD_API_NO_CODE_PATH}/${CLOUD_API_NO_CODE_SCOPE_CANONICAL_SEGMENT[scope]}`;
+}
+const CLOUD_API_INSTRUCTIONS_ALIASES = new Set([
+  CLOUD_API_INSTRUCTIONS_PATH,
+  '/cloud-api/instructions',
+  '/cloud-api/instrucoes',
+]);
+
+export function isCloudApiRouteKind(kind: string): kind is CloudApiRouteKind {
+  return (
+    kind === 'cloud-api' ||
+    kind === 'cloud-api-storage' ||
+    kind === 'cloud-api-images' ||
+    kind === 'cloud-api-no-code' ||
+    kind === 'cloud-api-instructions'
+  );
+}
+
+export function cloudApiSubViewFromRouteKind(
+  kind: CloudApiRouteKind,
+): CloudApiSubView {
+  if (kind === 'cloud-api-storage') return 'storage';
+  if (kind === 'cloud-api-images') return 'images';
+  if (kind === 'cloud-api-no-code') return 'no-code';
+  if (kind === 'cloud-api-instructions') return 'instructions';
+  return 'key';
+}
+
+export function cloudApiRouteKindFromSubView(
+  subView: CloudApiSubView,
+): CloudApiRouteKind {
+  if (subView === 'storage') return 'cloud-api-storage';
+  if (subView === 'images') return 'cloud-api-images';
+  if (subView === 'no-code') return 'cloud-api-no-code';
+  if (subView === 'instructions') return 'cloud-api-instructions';
+  return 'cloud-api';
+}
+
 export type TrafficFilterPeriod = 'minute' | 'hour' | 'day' | 'total';
 
 export type AppRoute =
@@ -94,7 +199,12 @@ export type AppRoute =
   | { kind: 'traffic-suspend'; slug?: string }
   | { kind: 'service-images'; slug?: string }
   | { kind: 'service-edit'; slug?: string }
-  | { kind: 'search-ia'; slug?: string };
+  | { kind: 'search-ia'; slug?: string }
+  | { kind: 'cloud-api' }
+  | { kind: 'cloud-api-storage' }
+  | { kind: 'cloud-api-images' }
+  | { kind: 'cloud-api-no-code'; scope?: CloudApiSchemaScope }
+  | { kind: 'cloud-api-instructions' };
 
 const PRIVACY_POLICY_ALIASES = new Set([
   '/politicas-de-privacidad',
@@ -558,6 +668,29 @@ export function parseAppRoute(pathname: string): AppRoute {
   if (normalized === CONNECT_SERVER_PATH) return { kind: 'connect-server' };
   if (normalized === SYNC_SECRET_PATH) return { kind: 'sync-secret' };
   if (normalized === LANGUAGE_PATH) return { kind: 'language' };
+  if (CLOUD_API_ALIASES.has(normalized)) return { kind: 'cloud-api' };
+  if (CLOUD_API_STORAGE_ALIASES.has(normalized)) return { kind: 'cloud-api-storage' };
+  if (CLOUD_API_IMAGES_ALIASES.has(normalized)) return { kind: 'cloud-api-images' };
+  if (CLOUD_API_NO_CODE_ALIASES.has(normalized)) return { kind: 'cloud-api-no-code' };
+  for (const base of CLOUD_API_NO_CODE_ALIASES) {
+    if (normalized.startsWith(`${base}/`)) {
+      const rest = normalized.slice(base.length).replace(/^\/+/, '');
+      const segments = rest ? rest.split('/').filter(Boolean) : [];
+      if (segments.length === 1) {
+        const mappedScope =
+          CLOUD_API_NO_CODE_SCOPE_SEGMENT_MAP[segments[0].toLowerCase()];
+        if (mappedScope) {
+          return mappedScope === 'all'
+            ? { kind: 'cloud-api-no-code' }
+            : { kind: 'cloud-api-no-code', scope: mappedScope };
+        }
+      }
+      return { kind: 'not-found' };
+    }
+  }
+  if (CLOUD_API_INSTRUCTIONS_ALIASES.has(normalized)) {
+    return { kind: 'cloud-api-instructions' };
+  }
 
   const storeMatch = parseSingleSlug(normalized, STORE_PATH);
   if (storeMatch.matched) return { kind: 'store', slug: storeMatch.slug };
@@ -734,6 +867,16 @@ export function buildAppRoutePath(route: AppRoute): string {
       return route.slug
         ? `${SEARCH_IA_PATH}/${encodeURIComponent(route.slug)}`
         : SEARCH_IA_PATH;
+    case 'cloud-api':
+      return CLOUD_API_PATH;
+    case 'cloud-api-storage':
+      return CLOUD_API_STORAGE_PATH;
+    case 'cloud-api-images':
+      return CLOUD_API_IMAGES_PATH;
+    case 'cloud-api-no-code':
+      return buildCloudApiNoCodePath(route.scope);
+    case 'cloud-api-instructions':
+      return CLOUD_API_INSTRUCTIONS_PATH;
   }
 }
 
@@ -759,6 +902,7 @@ export function isProtectedAppRoute(route: AppRoute): boolean {
     route.kind === 'traffic-suspend' ||
     route.kind === 'service-images' ||
     route.kind === 'service-edit' ||
-    route.kind === 'search-ia'
+    route.kind === 'search-ia' ||
+    isCloudApiRouteKind(route.kind)
   );
 }

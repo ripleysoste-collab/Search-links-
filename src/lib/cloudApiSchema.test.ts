@@ -215,3 +215,131 @@ test('Cloud API OpenAPI 3.1.0 schema hides text routes by default and emits vali
   assert.ok(bundleEs[2].content.includes('/api/v1/text/chat'));
 });
 
+test('Cloud API mini-schemas filter paths, prune $refs, and emit scoped bundles and filenames', () => {
+  const cases = [
+    {
+      scope: 'compress' as const,
+      expectedPaths: [
+        '/api/v1/media/process',
+        '/api/v1/media/upload-ticket',
+        '/api/v1/media/status',
+      ],
+      unexpectedPaths: [
+        '/api/v1/media/image',
+        '/api/v1/audio/transcribe',
+        '/api/v1/text/chat',
+      ],
+      openApiFile: 'openapi-botvex-cloud-compresion.json',
+      expectedWorkflow: '2_compress_only_return_webp_binary',
+      unexpectedWorkflow: '5_delete_saved_image',
+    },
+    {
+      scope: 'cloud' as const,
+      expectedPaths: [
+        '/api/v1/media/process',
+        '/api/v1/media/upload-ticket',
+        '/api/v1/media/image',
+        '/api/v1/media/status',
+      ],
+      unexpectedPaths: [
+        '/api/v1/audio/transcribe',
+        '/api/v1/text/chat',
+      ],
+      openApiFile: 'openapi-botvex-cloud-nube.json',
+      expectedWorkflow: '5_delete_saved_image',
+      unexpectedWorkflow: '7_transcribe_audio_multipart',
+    },
+    {
+      scope: 'audio' as const,
+      expectedPaths: [
+        '/api/v1/audio/transcribe',
+        '/api/v1/audio/upload-ticket',
+        '/api/v1/audio/status',
+      ],
+      unexpectedPaths: [
+        '/api/v1/media/process',
+        '/api/v1/text/chat',
+      ],
+      openApiFile: 'openapi-botvex-cloud-voz.json',
+      expectedWorkflow: '7_transcribe_audio_multipart',
+      unexpectedWorkflow: '1_compress_and_get_public_url',
+    },
+    {
+      scope: 'text' as const,
+      expectedPaths: ['/api/v1/text/chat', '/api/v1/text/status'],
+      unexpectedPaths: [
+        '/api/v1/media/process',
+        '/api/v1/audio/transcribe',
+      ],
+      openApiFile: 'openapi-botvex-cloud-texto.json',
+      expectedWorkflow: '11_text_chat_simple',
+      unexpectedWorkflow: '7_transcribe_audio_multipart',
+    },
+  ];
+
+  const fullSchema = buildCloudApiOpenApiSchemaObject({
+    serverOrigin: 'https://botvexapi.com',
+    includeAudio: true,
+    includeText: true,
+    scope: 'all',
+  }) as {
+    paths: Record<string, unknown>;
+    components: { schemas: Record<string, unknown> };
+  };
+  const fullSchemaCount = Object.keys(fullSchema.components.schemas).length;
+
+  for (const item of cases) {
+    const schema = buildCloudApiOpenApiSchemaObject({
+      serverOrigin: 'https://botvexapi.com',
+      includeAudio: true,
+      includeText: true,
+      scope: item.scope,
+    }) as {
+      openapi: string;
+      paths: Record<string, unknown>;
+      components: { schemas: Record<string, unknown> };
+    };
+
+    assert.equal(schema.openapi, '3.1.0');
+    for (const p of item.expectedPaths) {
+      assert.ok(schema.paths[p], `Expected path ${p} in scope ${item.scope}`);
+    }
+    for (const p of item.unexpectedPaths) {
+      assert.equal(schema.paths[p], undefined, `Unexpected path ${p} in scope ${item.scope}`);
+    }
+    assert.ok(
+      Object.keys(schema.components.schemas).length < fullSchemaCount,
+      `Expected pruned schemas in scope ${item.scope}`,
+    );
+
+    const refs = collectRefs(schema);
+    assert.ok(refs.length > 0);
+    for (const ref of refs) {
+      assert.ok(ref.startsWith('#/components/schemas/'));
+      const schemaName = ref.replace('#/components/schemas/', '');
+      assert.ok(
+        schema.components.schemas[schemaName],
+        `Missing schema ${schemaName} in scope ${item.scope}`,
+      );
+    }
+
+    const bundle = buildCloudApiSchemaBundleFiles({
+      serverOrigin: 'https://botvexapi.com',
+      locale: 'es',
+      includeAudio: true,
+      includeText: true,
+      scope: item.scope,
+    });
+    assert.equal(bundle[0].name, item.openApiFile);
+    const config = JSON.parse(bundle[1].content) as {
+      scope: string;
+      workflows: Record<string, unknown>;
+    };
+    assert.equal(config.scope, item.scope);
+    assert.ok(config.workflows[item.expectedWorkflow]);
+    assert.equal(config.workflows[item.unexpectedWorkflow], undefined);
+    assert.ok(bundle[2].content.includes(item.openApiFile));
+  }
+});
+
+

@@ -2,11 +2,116 @@ import { getApiBaseUrl } from './apiConfig';
 import type { SupportedLocale } from './i18n';
 import { createZipBlob } from './schemaExport';
 
+export type CloudApiSchemaScope =
+  | 'all'
+  | 'compress'
+  | 'cloud'
+  | 'audio'
+  | 'text';
+
 export interface CloudApiSchemaOptions {
   serverOrigin?: string;
   locale?: SupportedLocale;
   includeAudio?: boolean;
   includeText?: boolean;
+  scope?: CloudApiSchemaScope;
+}
+
+function collectSchemaRefs(node: unknown, refs: Set<string>): void {
+  if (!node || typeof node !== 'object') return;
+  if (Array.isArray(node)) {
+    for (const item of node) collectSchemaRefs(item, refs);
+    return;
+  }
+  for (const [key, value] of Object.entries(node as Record<string, unknown>)) {
+    if (key === '$ref' && typeof value === 'string') {
+      const prefix = '#/components/schemas/';
+      if (value.startsWith(prefix)) {
+        refs.add(value.slice(prefix.length));
+      }
+    } else {
+      collectSchemaRefs(value, refs);
+    }
+  }
+}
+
+function pruneComponentSchemas(
+  paths: Record<string, unknown>,
+  allSchemas: Record<string, unknown>,
+): Record<string, unknown> {
+  const needed = new Set<string>();
+  collectSchemaRefs(paths, needed);
+  const queue = Array.from(needed);
+  while (queue.length > 0) {
+    const schemaName = queue.pop()!;
+    const schemaDef = allSchemas[schemaName];
+    if (!schemaDef) continue;
+    const nested = new Set<string>();
+    collectSchemaRefs(schemaDef, nested);
+    for (const refName of nested) {
+      if (!needed.has(refName)) {
+        needed.add(refName);
+        queue.push(refName);
+      }
+    }
+  }
+  const result: Record<string, unknown> = {};
+  for (const [name, def] of Object.entries(allSchemas)) {
+    if (needed.has(name)) {
+      result[name] = def;
+    }
+  }
+  return result;
+}
+
+function getScopeMeta(scope: CloudApiSchemaScope): {
+  titleSuffix: string;
+  description: string;
+  zipSuffix: string;
+  openApiFilename: string;
+} {
+  if (scope === 'compress') {
+    return {
+      titleSuffix: ' · Compresión',
+      description:
+        'Mini esquema de Cloud API solo para compresión de imágenes a WebP (modo binary) y carga temporal de archivos > 4 MB.',
+      zipSuffix: 'compresion',
+      openApiFilename: 'openapi-botvex-cloud-compresion.json',
+    };
+  }
+  if (scope === 'cloud') {
+    return {
+      titleSuffix: ' · Subida a la nube',
+      description:
+        'Mini esquema de Cloud API solo para guardar, reemplazar y eliminar imágenes en la nube (R2) con URL pública.',
+      zipSuffix: 'nube',
+      openApiFilename: 'openapi-botvex-cloud-nube.json',
+    };
+  }
+  if (scope === 'audio') {
+    return {
+      titleSuffix: ' · Análisis de voz',
+      description:
+        'Mini esquema de Cloud API solo para transcripción de notas de voz y audios (incluyendo archivos > 4 MB).',
+      zipSuffix: 'voz',
+      openApiFilename: 'openapi-botvex-cloud-voz.json',
+    };
+  }
+  if (scope === 'text') {
+    return {
+      titleSuffix: ' · Análisis de texto',
+      description:
+        'Mini esquema de Cloud API solo para respuestas de texto ultrarrápidas con IA y estado del motor.',
+      zipSuffix: 'texto',
+      openApiFilename: 'openapi-botvex-cloud-texto.json',
+    };
+  }
+  return {
+    titleSuffix: '',
+    description: '',
+    zipSuffix: 'no-code',
+    openApiFilename: 'openapi-botvex-cloud-api.json',
+  };
 }
 
 export function resolveCloudApiServerOrigin(explicitOrigin?: string): string {
@@ -31,8 +136,11 @@ export function buildCloudApiOpenApiSchemaObject(
   options: CloudApiSchemaOptions = {},
 ): Record<string, unknown> {
   const serverOrigin = resolveCloudApiServerOrigin(options.serverOrigin);
-  const includeAudio = options.includeAudio !== false;
-  const includeText = options.includeText === true;
+  const scope: CloudApiSchemaScope = options.scope ?? 'all';
+  const includeAudio =
+    scope === 'audio' ? true : scope === 'all' ? options.includeAudio !== false : false;
+  const includeText =
+    scope === 'text' ? true : scope === 'all' ? options.includeText === true : false;
 
   const audioPaths: Record<string, unknown> = includeAudio
     ? {
@@ -675,7 +783,17 @@ export function buildCloudApiOpenApiSchemaObject(
       }
     : {};
 
-  return {
+  const fullSpec: {
+    openapi: string;
+    info: { title: string; version: string; description: string };
+    servers: Array<{ url: string; description: string }>;
+    security: Array<Record<string, unknown[]>>;
+    paths: Record<string, unknown>;
+    components: {
+      securitySchemes: Record<string, unknown>;
+      schemas: Record<string, unknown>;
+    };
+  } = {
     openapi: '3.1.0',
     info: {
       title: 'Cloud API · BotVex API',
@@ -1248,6 +1366,96 @@ export function buildCloudApiOpenApiSchemaObject(
       },
     },
   };
+
+  if (scope === 'all') {
+    return fullSpec;
+  }
+
+  const scopeMeta = getScopeMeta(scope);
+  const scopedPaths: Record<string, unknown> = {};
+
+  if (scope === 'compress') {
+    const processOp = structuredClone(
+      (fullSpec.paths['/api/v1/media/process'] as { post: Record<string, unknown> }).post,
+    );
+    processOp.summary = 'Comprimir imagen a WebP';
+    processOp.description =
+      'Comprime cualquier imagen (JPEG, PNG, WebP, GIF o AVIF) a WebP usando mode="binary". Devuelve el archivo en JSON base64 o binario directo image/webp. Para imágenes > 4 MB usa primero POST /api/v1/media/upload-ticket.';
+    processOp.parameters = (
+      processOp.parameters as Array<{ name: string }>
+    ).filter((param) => param.name !== 'replaceImageId');
+    const reqContent = (
+      processOp.requestBody as {
+        content: { 'application/json': { examples: Record<string, unknown> } };
+      }
+    ).content['application/json'];
+    reqContent.examples = {
+      compressBinary: reqContent.examples.compressBinary,
+      fromTempTicket: {
+        summary: 'Comprimir imagen > 4 MB subida con upload-ticket',
+        value: {
+          mode: 'binary',
+          responseFormat: 'json',
+          maxWidth: 1024,
+          quality: 80,
+          sourceKey: 'temp/media-api/ownerhash/abc123.png',
+        },
+      },
+    };
+    scopedPaths['/api/v1/media/process'] = { post: processOp };
+    scopedPaths['/api/v1/media/upload-ticket'] =
+      fullSpec.paths['/api/v1/media/upload-ticket'];
+    scopedPaths['/api/v1/media/status'] = fullSpec.paths['/api/v1/media/status'];
+  } else if (scope === 'cloud') {
+    const processOp = structuredClone(
+      (fullSpec.paths['/api/v1/media/process'] as { post: Record<string, unknown> }).post,
+    );
+    processOp.summary = 'Subir imagen a la nube (R2) y obtener URL pública';
+    processOp.description =
+      'Comprime cualquier imagen a WebP y la guarda en tu espacio en la nube (R2) usando mode="r2", devolviendo su URL pública. También permite reemplazar una imagen existente con replaceImageId.';
+    processOp.parameters = (
+      processOp.parameters as Array<{ name: string }>
+    ).filter((param) => param.name !== 'responseFormat');
+    const reqContent = (
+      processOp.requestBody as {
+        content: { 'application/json': { examples: Record<string, unknown> } };
+      }
+    ).content['application/json'];
+    reqContent.examples = {
+      uploadToR2: reqContent.examples.uploadToR2,
+      fromTempTicket: reqContent.examples.fromTempTicket,
+      replaceExisting: reqContent.examples.replaceExisting,
+    };
+    scopedPaths['/api/v1/media/process'] = { post: processOp };
+    scopedPaths['/api/v1/media/upload-ticket'] =
+      fullSpec.paths['/api/v1/media/upload-ticket'];
+    scopedPaths['/api/v1/media/image'] = fullSpec.paths['/api/v1/media/image'];
+    scopedPaths['/api/v1/media/status'] = fullSpec.paths['/api/v1/media/status'];
+  } else if (scope === 'audio') {
+    scopedPaths['/api/v1/audio/transcribe'] = fullSpec.paths['/api/v1/audio/transcribe'];
+    scopedPaths['/api/v1/audio/upload-ticket'] =
+      fullSpec.paths['/api/v1/audio/upload-ticket'];
+    scopedPaths['/api/v1/audio/status'] = fullSpec.paths['/api/v1/audio/status'];
+  } else if (scope === 'text') {
+    scopedPaths['/api/v1/text/chat'] = fullSpec.paths['/api/v1/text/chat'];
+    scopedPaths['/api/v1/text/status'] = fullSpec.paths['/api/v1/text/status'];
+  }
+
+  return {
+    openapi: fullSpec.openapi,
+    info: {
+      title: `Cloud API${scopeMeta.titleSuffix} · BotVex API`,
+      version: scope === 'text' ? '1.2.0' : '1.1.0',
+      description: scopeMeta.description,
+    },
+    servers: fullSpec.servers,
+    security: fullSpec.security,
+    paths: scopedPaths,
+    components: {
+      securitySchemes: fullSpec.components.securitySchemes,
+      schemas: pruneComponentSchemas(scopedPaths, fullSpec.components.schemas),
+    },
+  };
 }
 
 export function buildCloudApiOpenApiSchemaJson(
@@ -1261,25 +1469,31 @@ function buildCloudApiReadmeText(
   locale: SupportedLocale = 'es',
   includeAudio = true,
   includeText = false,
+  scope: CloudApiSchemaScope = 'all',
 ): string {
+  const scopeMeta = getScopeMeta(scope);
+  const includeMedia = scope === 'all' || scope === 'compress' || scope === 'cloud';
+  const includeDelete = scope === 'all' || scope === 'cloud';
   if (locale === 'en') {
     return [
-      'BotVex API — Cloud API No-Code Integration Bundle',
+      `BotVex API — Cloud API${scopeMeta.titleSuffix} No-Code Integration Bundle`,
       '====================================================================',
       '',
       'Files included in this ZIP:',
-      '- openapi-botvex-cloud-api.json   OpenAPI 3.1.0 schema (ChatGPT Actions, n8n, Make, LangChain)',
-      includeText
-        ? '- cloud-api-nocode-config.json    Ready-to-paste HTTP presets & examples (compress, R2 URL, large upload, delete, audio transcription, text replies)'
-        : includeAudio
-          ? '- cloud-api-nocode-config.json    Ready-to-paste HTTP presets & examples (compress, R2 URL, large upload, delete, audio transcription)'
-          : '- cloud-api-nocode-config.json    Ready-to-paste HTTP presets & examples (compress, R2 URL, large upload, delete)',
+      `- ${scopeMeta.openApiFilename}   OpenAPI 3.1.0 schema (ChatGPT Actions, n8n, Make, LangChain)`,
+      '- cloud-api-nocode-config.json    Ready-to-paste HTTP presets & examples',
       '',
       'Connection details:',
       `- Server URL     : ${serverOrigin}`,
-      `- Process URL    : ${serverOrigin}/api/v1/media/process`,
-      `- Ticket URL     : ${serverOrigin}/api/v1/media/upload-ticket`,
-      `- Delete URL     : ${serverOrigin}/api/v1/media/image`,
+      ...(includeMedia
+        ? [
+            `- Process URL    : ${serverOrigin}/api/v1/media/process`,
+            `- Ticket URL     : ${serverOrigin}/api/v1/media/upload-ticket`,
+          ]
+        : []),
+      ...(includeDelete
+        ? [`- Delete URL     : ${serverOrigin}/api/v1/media/image`]
+        : []),
       ...(includeAudio
         ? [
             `- Transcribe URL : ${serverOrigin}/api/v1/audio/transcribe`,
@@ -1304,22 +1518,24 @@ function buildCloudApiReadmeText(
 
   if (locale === 'pt') {
     return [
-      'BotVex API — Pacote de Integração No-Code Cloud API',
+      `BotVex API — Pacote de Integração No-Code Cloud API${scopeMeta.titleSuffix}`,
       '====================================================================',
       '',
       'Arquivos incluídos neste ZIP:',
-      '- openapi-botvex-cloud-api.json   Esquema OpenAPI 3.1.0 (ChatGPT Actions, n8n, Make, LangChain)',
-      includeText
-        ? '- cloud-api-nocode-config.json    Configuração HTTP rápida (comprimir, URL R2, arquivo > 4 MB, excluir, transcrição de áudio, respostas de texto)'
-        : includeAudio
-          ? '- cloud-api-nocode-config.json    Configuração HTTP rápida (comprimir, URL R2, arquivo > 4 MB, excluir, transcrição de áudio)'
-          : '- cloud-api-nocode-config.json    Configuração HTTP rápida (comprimir, URL R2, arquivo > 4 MB, excluir)',
+      `- ${scopeMeta.openApiFilename}   Esquema OpenAPI 3.1.0 (ChatGPT Actions, n8n, Make, LangChain)`,
+      '- cloud-api-nocode-config.json    Configuração HTTP rápida',
       '',
       'Dados de conexão:',
       `- URL do servidor : ${serverOrigin}`,
-      `- Processar       : ${serverOrigin}/api/v1/media/process`,
-      `- Ticket (> 4 MB) : ${serverOrigin}/api/v1/media/upload-ticket`,
-      `- Excluir imagem  : ${serverOrigin}/api/v1/media/image`,
+      ...(includeMedia
+        ? [
+            `- Processar       : ${serverOrigin}/api/v1/media/process`,
+            `- Ticket (> 4 MB) : ${serverOrigin}/api/v1/media/upload-ticket`,
+          ]
+        : []),
+      ...(includeDelete
+        ? [`- Excluir imagem  : ${serverOrigin}/api/v1/media/image`]
+        : []),
       ...(includeAudio
         ? [
             `- Transcrever     : ${serverOrigin}/api/v1/audio/transcribe`,
@@ -1343,22 +1559,24 @@ function buildCloudApiReadmeText(
   }
 
   return [
-    'BotVex API — Paquete de Integración No-Code Cloud API',
+    `BotVex API — Paquete de Integración No-Code Cloud API${scopeMeta.titleSuffix}`,
     '====================================================================',
     '',
     'Archivos incluidos en este ZIP:',
-    '- openapi-botvex-cloud-api.json   Esquema OpenAPI 3.1.0 (ChatGPT Actions, n8n, Make, LangChain)',
-    includeText
-      ? '- cloud-api-nocode-config.json    Configuración HTTP rápida (comprimir, URL R2, archivo > 4 MB, eliminar, transcripción de audio, respuestas de texto)'
-      : includeAudio
-        ? '- cloud-api-nocode-config.json    Configuración HTTP rápida (comprimir, URL R2, archivo > 4 MB, eliminar, transcripción de audio)'
-        : '- cloud-api-nocode-config.json    Configuración HTTP rápida (comprimir, URL R2, archivo > 4 MB, eliminar)',
+    `- ${scopeMeta.openApiFilename}   Esquema OpenAPI 3.1.0 (ChatGPT Actions, n8n, Make, LangChain)`,
+    '- cloud-api-nocode-config.json    Configuración HTTP rápida',
     '',
     'Datos de conexión:',
     `- URL del servidor : ${serverOrigin}`,
-    `- Procesar imagen  : ${serverOrigin}/api/v1/media/process`,
-    `- Ticket (> 4 MB)  : ${serverOrigin}/api/v1/media/upload-ticket`,
-    `- Eliminar imagen  : ${serverOrigin}/api/v1/media/image`,
+    ...(includeMedia
+      ? [
+          `- Procesar imagen  : ${serverOrigin}/api/v1/media/process`,
+          `- Ticket (> 4 MB)  : ${serverOrigin}/api/v1/media/upload-ticket`,
+        ]
+      : []),
+    ...(includeDelete
+      ? [`- Eliminar imagen  : ${serverOrigin}/api/v1/media/image`]
+      : []),
     ...(includeAudio
       ? [
           `- Transcribir      : ${serverOrigin}/api/v1/audio/transcribe`,
@@ -1385,8 +1603,12 @@ export function buildCloudApiSchemaBundleFiles(
   options: CloudApiSchemaOptions = {},
 ): Array<{ name: string; content: string }> {
   const serverOrigin = resolveCloudApiServerOrigin(options.serverOrigin);
-  const includeAudio = options.includeAudio !== false;
-  const includeText = options.includeText === true;
+  const scope: CloudApiSchemaScope = options.scope ?? 'all';
+  const includeAudio =
+    scope === 'audio' ? true : scope === 'all' ? options.includeAudio !== false : false;
+  const includeText =
+    scope === 'text' ? true : scope === 'all' ? options.includeText === true : false;
+  const scopeMeta = getScopeMeta(scope);
   const processUrl = `${serverOrigin}/api/v1/media/process`;
   const ticketUrl = `${serverOrigin}/api/v1/media/upload-ticket`;
   const deleteUrl = `${serverOrigin}/api/v1/media/image`;
@@ -1397,11 +1619,251 @@ export function buildCloudApiSchemaBundleFiles(
   const textChatUrl = `${serverOrigin}/api/v1/text/chat`;
   const textStatusUrl = `${serverOrigin}/api/v1/text/status`;
 
-  const openApiJson = buildCloudApiOpenApiSchemaJson(options);
+  const openApiJson = buildCloudApiOpenApiSchemaJson({
+    ...options,
+    scope,
+    includeAudio,
+    includeText,
+  });
+
+  const allWorkflows: Record<string, unknown> = {
+    '1_compress_and_get_public_url': {
+      method: 'POST',
+      url: processUrl,
+      headers: {
+        'Content-Type': 'application/json',
+        'x-cloud-api-key': 'TU_CLOUD_API_KEY_SL_CLOUD',
+      },
+      body: {
+        mode: 'r2',
+        maxWidth: 1024,
+        quality: 82,
+        imageBase64: 'data:image/jpeg;base64,<BASE64_IMAGEN>',
+      },
+      curl_example: `curl -X POST -H "Content-Type: application/json" -H "x-cloud-api-key: TU_CLOUD_API_KEY_SL_CLOUD" -d '{"mode":"r2","imageBase64":"<BASE64_IMAGEN>"}' "${processUrl}"`,
+    },
+    '2_compress_only_return_webp_binary': {
+      method: 'POST',
+      url: `${processUrl}?mode=binary&responseFormat=binary&maxWidth=1024&quality=82`,
+      headers: {
+        'Content-Type': 'image/jpeg',
+        'x-cloud-api-key': 'TU_CLOUD_API_KEY_SL_CLOUD',
+      },
+      body_type: 'binary file (<= 4 MB)',
+      response_content_type: 'image/webp',
+    },
+    '3_large_image_over_4mb_two_steps': {
+      step_1_request_ticket: {
+        method: 'POST',
+        url: ticketUrl,
+        headers: {
+          'Content-Type': 'application/json',
+          'x-cloud-api-key': 'TU_CLOUD_API_KEY_SL_CLOUD',
+        },
+        body: {
+          contentType: 'image/png',
+          sizeBytes: 6291456,
+        },
+      },
+      step_2_upload_file_to_putUrl: {
+        method: 'PUT',
+        url: '<putUrl del paso 1>',
+        headers: { 'Content-Type': 'image/png' },
+        body_type: 'binary file',
+      },
+      step_3_process_temp_sourceKey: {
+        method: 'POST',
+        url: processUrl,
+        headers: {
+          'Content-Type': 'application/json',
+          'x-cloud-api-key': 'TU_CLOUD_API_KEY_SL_CLOUD',
+        },
+        body: {
+          mode: scope === 'compress' ? 'binary' : 'r2',
+          sourceKey: '<sourceKey del paso 1>',
+        },
+      },
+    },
+    '4_replace_existing_image': {
+      method: 'POST',
+      url: processUrl,
+      headers: {
+        'Content-Type': 'application/json',
+        'x-cloud-api-key': 'TU_CLOUD_API_KEY_SL_CLOUD',
+      },
+      body: {
+        mode: 'r2',
+        replaceImageId: '<UUID_IMAGEN_ANTERIOR>',
+        imageBase64: '<BASE64_IMAGEN_NUEVA>',
+      },
+    },
+    '5_delete_saved_image': {
+      method: 'DELETE',
+      url: deleteUrl,
+      headers: {
+        'Content-Type': 'application/json',
+        'x-cloud-api-key': 'TU_CLOUD_API_KEY_SL_CLOUD',
+      },
+      body: {
+        imageId: '<UUID_IMAGEN>',
+      },
+    },
+    '6_health_status': {
+      method: 'GET',
+      url: statusUrl,
+      headers: {
+        'x-cloud-api-key': 'TU_CLOUD_API_KEY_SL_CLOUD',
+      },
+    },
+    ...(includeAudio
+      ? {
+          '7_transcribe_audio_multipart': {
+            method: 'POST',
+            url: audioTranscribeUrl,
+            headers: {
+              'x-cloud-api-key': 'TU_CLOUD_API_KEY_SL_CLOUD',
+            },
+            form_fields: {
+              file: '<archivo .ogg/.mp3/.m4a/.wav <= 4 MB>',
+              language: 'es',
+            },
+            curl_example: `curl -X POST -H "x-cloud-api-key: TU_CLOUD_API_KEY_SL_CLOUD" -F "file=@nota.ogg" -F "language=es" "${audioTranscribeUrl}"`,
+          },
+          '8_transcribe_audio_base64_json': {
+            method: 'POST',
+            url: audioTranscribeUrl,
+            headers: {
+              'Content-Type': 'application/json',
+              'x-cloud-api-key': 'TU_CLOUD_API_KEY_SL_CLOUD',
+            },
+            body: {
+              language: 'es',
+              audioBase64: 'data:audio/ogg;base64,<BASE64_AUDIO>',
+            },
+          },
+          '9_large_audio_over_4mb_two_steps': {
+            step_1_request_ticket: {
+              method: 'POST',
+              url: audioTicketUrl,
+              headers: {
+                'Content-Type': 'application/json',
+                'x-cloud-api-key': 'TU_CLOUD_API_KEY_SL_CLOUD',
+              },
+              body: {
+                contentType: 'audio/ogg',
+                sizeBytes: 6291456,
+              },
+            },
+            step_2_upload_file_to_putUrl: {
+              method: 'PUT',
+              url: '<putUrl del paso 1>',
+              headers: { 'Content-Type': 'audio/ogg' },
+              body_type: 'binary file',
+            },
+            step_3_transcribe_temp_sourceKey: {
+              method: 'POST',
+              url: audioTranscribeUrl,
+              headers: {
+                'Content-Type': 'application/json',
+                'x-cloud-api-key': 'TU_CLOUD_API_KEY_SL_CLOUD',
+              },
+              body: {
+                language: 'es',
+                sourceKey: '<sourceKey del paso 1>',
+              },
+            },
+          },
+          '10_audio_health_status': {
+            method: 'GET',
+            url: audioStatusUrl,
+            headers: {
+              'x-cloud-api-key': 'TU_CLOUD_API_KEY_SL_CLOUD',
+            },
+          },
+        }
+      : {}),
+    ...(includeText
+      ? {
+          '11_text_chat_simple': {
+            method: 'POST',
+            url: textChatUrl,
+            headers: {
+              'Content-Type': 'application/json',
+              'x-cloud-api-key': 'TU_CLOUD_API_KEY_SL_CLOUD',
+            },
+            body: {
+              systemPrompt: 'Eres un asistente comercial amable. Responde breve y claro.',
+              message: 'Hola, ¿tienen envíos a domicilio hoy?',
+              maxTokens: 300,
+            },
+            curl_example: `curl -X POST -H "Content-Type: application/json" -H "x-cloud-api-key: TU_CLOUD_API_KEY_SL_CLOUD" -d '{"message":"Hola, ¿qué horario tienen?"}' "${textChatUrl}"`,
+          },
+          '12_text_chat_messages': {
+            method: 'POST',
+            url: textChatUrl,
+            headers: {
+              'Content-Type': 'application/json',
+              'x-cloud-api-key': 'TU_CLOUD_API_KEY_SL_CLOUD',
+            },
+            body: {
+              messages: [
+                { role: 'system', content: 'Responde en español de forma concisa.' },
+                { role: 'user', content: 'Quiero ver el menú.' },
+              ],
+            },
+          },
+          '13_text_health_status': {
+            method: 'GET',
+            url: textStatusUrl,
+            headers: {
+              'x-cloud-api-key': 'TU_CLOUD_API_KEY_SL_CLOUD',
+            },
+          },
+        }
+      : {}),
+  };
+
+  let scopedWorkflows: Record<string, unknown> = allWorkflows;
+  if (scope === 'compress') {
+    scopedWorkflows = {
+      '2_compress_only_return_webp_binary':
+        allWorkflows['2_compress_only_return_webp_binary'],
+      '3_large_image_over_4mb_two_steps':
+        allWorkflows['3_large_image_over_4mb_two_steps'],
+      '6_health_status': allWorkflows['6_health_status'],
+    };
+  } else if (scope === 'cloud') {
+    scopedWorkflows = {
+      '1_compress_and_get_public_url':
+        allWorkflows['1_compress_and_get_public_url'],
+      '3_large_image_over_4mb_two_steps':
+        allWorkflows['3_large_image_over_4mb_two_steps'],
+      '4_replace_existing_image': allWorkflows['4_replace_existing_image'],
+      '5_delete_saved_image': allWorkflows['5_delete_saved_image'],
+      '6_health_status': allWorkflows['6_health_status'],
+    };
+  } else if (scope === 'audio') {
+    scopedWorkflows = {
+      '7_transcribe_audio_multipart': allWorkflows['7_transcribe_audio_multipart'],
+      '8_transcribe_audio_base64_json':
+        allWorkflows['8_transcribe_audio_base64_json'],
+      '9_large_audio_over_4mb_two_steps':
+        allWorkflows['9_large_audio_over_4mb_two_steps'],
+      '10_audio_health_status': allWorkflows['10_audio_health_status'],
+    };
+  } else if (scope === 'text') {
+    scopedWorkflows = {
+      '11_text_chat_simple': allWorkflows['11_text_chat_simple'],
+      '12_text_chat_messages': allWorkflows['12_text_chat_messages'],
+      '13_text_health_status': allWorkflows['13_text_health_status'],
+    };
+  }
+
   const nocodeConfig = JSON.stringify(
     {
       platform: 'BotVex API',
       product: 'Cloud API',
+      scope,
       version: includeText ? '1.2' : includeAudio ? '1.1' : '1.0',
       server_origin: serverOrigin,
       auth: {
@@ -1409,209 +1871,14 @@ export function buildCloudApiSchemaBundleFiles(
         value_placeholder: 'TU_CLOUD_API_KEY_SL_CLOUD',
         alternative_header: 'Authorization: Bearer TU_CLOUD_API_KEY_SL_CLOUD',
       },
-      workflows: {
-        '1_compress_and_get_public_url': {
-          method: 'POST',
-          url: processUrl,
-          headers: {
-            'Content-Type': 'application/json',
-            'x-cloud-api-key': 'TU_CLOUD_API_KEY_SL_CLOUD',
-          },
-          body: {
-            mode: 'r2',
-            maxWidth: 1024,
-            quality: 82,
-            imageBase64: 'data:image/jpeg;base64,<BASE64_IMAGEN>',
-          },
-          curl_example: `curl -X POST -H "Content-Type: application/json" -H "x-cloud-api-key: TU_CLOUD_API_KEY_SL_CLOUD" -d '{"mode":"r2","imageBase64":"<BASE64_IMAGEN>"}' "${processUrl}"`,
-        },
-        '2_compress_only_return_webp_binary': {
-          method: 'POST',
-          url: `${processUrl}?mode=binary&responseFormat=binary&maxWidth=1024&quality=82`,
-          headers: {
-            'Content-Type': 'image/jpeg',
-            'x-cloud-api-key': 'TU_CLOUD_API_KEY_SL_CLOUD',
-          },
-          body_type: 'binary file (<= 4 MB)',
-          response_content_type: 'image/webp',
-        },
-        '3_large_image_over_4mb_two_steps': {
-          step_1_request_ticket: {
-            method: 'POST',
-            url: ticketUrl,
-            headers: {
-              'Content-Type': 'application/json',
-              'x-cloud-api-key': 'TU_CLOUD_API_KEY_SL_CLOUD',
-            },
-            body: {
-              contentType: 'image/png',
-              sizeBytes: 6291456,
-            },
-          },
-          step_2_upload_file_to_putUrl: {
-            method: 'PUT',
-            url: '<putUrl del paso 1>',
-            headers: { 'Content-Type': 'image/png' },
-            body_type: 'binary file',
-          },
-          step_3_process_temp_sourceKey: {
-            method: 'POST',
-            url: processUrl,
-            headers: {
-              'Content-Type': 'application/json',
-              'x-cloud-api-key': 'TU_CLOUD_API_KEY_SL_CLOUD',
-            },
-            body: {
-              mode: 'r2',
-              sourceKey: '<sourceKey del paso 1>',
-            },
-          },
-        },
-        '4_replace_existing_image': {
-          method: 'POST',
-          url: processUrl,
-          headers: {
-            'Content-Type': 'application/json',
-            'x-cloud-api-key': 'TU_CLOUD_API_KEY_SL_CLOUD',
-          },
-          body: {
-            mode: 'r2',
-            replaceImageId: '<UUID_IMAGEN_ANTERIOR>',
-            imageBase64: '<BASE64_IMAGEN_NUEVA>',
-          },
-        },
-        '5_delete_saved_image': {
-          method: 'DELETE',
-          url: deleteUrl,
-          headers: {
-            'Content-Type': 'application/json',
-            'x-cloud-api-key': 'TU_CLOUD_API_KEY_SL_CLOUD',
-          },
-          body: {
-            imageId: '<UUID_IMAGEN>',
-          },
-        },
-        '6_health_status': {
-          method: 'GET',
-          url: statusUrl,
-          headers: {
-            'x-cloud-api-key': 'TU_CLOUD_API_KEY_SL_CLOUD',
-          },
-        },
-        ...(includeAudio
-          ? {
-              '7_transcribe_audio_multipart': {
-                method: 'POST',
-                url: audioTranscribeUrl,
-                headers: {
-                  'x-cloud-api-key': 'TU_CLOUD_API_KEY_SL_CLOUD',
-                },
-                form_fields: {
-                  file: '<archivo .ogg/.mp3/.m4a/.wav <= 4 MB>',
-                  language: 'es',
-                },
-                curl_example: `curl -X POST -H "x-cloud-api-key: TU_CLOUD_API_KEY_SL_CLOUD" -F "file=@nota.ogg" -F "language=es" "${audioTranscribeUrl}"`,
-              },
-              '8_transcribe_audio_base64_json': {
-                method: 'POST',
-                url: audioTranscribeUrl,
-                headers: {
-                  'Content-Type': 'application/json',
-                  'x-cloud-api-key': 'TU_CLOUD_API_KEY_SL_CLOUD',
-                },
-                body: {
-                  language: 'es',
-                  audioBase64: 'data:audio/ogg;base64,<BASE64_AUDIO>',
-                },
-              },
-              '9_large_audio_over_4mb_two_steps': {
-                step_1_request_ticket: {
-                  method: 'POST',
-                  url: audioTicketUrl,
-                  headers: {
-                    'Content-Type': 'application/json',
-                    'x-cloud-api-key': 'TU_CLOUD_API_KEY_SL_CLOUD',
-                  },
-                  body: {
-                    contentType: 'audio/ogg',
-                    sizeBytes: 6291456,
-                  },
-                },
-                step_2_upload_file_to_putUrl: {
-                  method: 'PUT',
-                  url: '<putUrl del paso 1>',
-                  headers: { 'Content-Type': 'audio/ogg' },
-                  body_type: 'binary file',
-                },
-                step_3_transcribe_temp_sourceKey: {
-                  method: 'POST',
-                  url: audioTranscribeUrl,
-                  headers: {
-                    'Content-Type': 'application/json',
-                    'x-cloud-api-key': 'TU_CLOUD_API_KEY_SL_CLOUD',
-                  },
-                  body: {
-                    language: 'es',
-                    sourceKey: '<sourceKey del paso 1>',
-                  },
-                },
-              },
-              '10_audio_health_status': {
-                method: 'GET',
-                url: audioStatusUrl,
-                headers: {
-                  'x-cloud-api-key': 'TU_CLOUD_API_KEY_SL_CLOUD',
-                },
-              },
-            }
-          : {}),
-        ...(includeText
-          ? {
-              '11_text_chat_simple': {
-                method: 'POST',
-                url: textChatUrl,
-                headers: {
-                  'Content-Type': 'application/json',
-                  'x-cloud-api-key': 'TU_CLOUD_API_KEY_SL_CLOUD',
-                },
-                body: {
-                  systemPrompt: 'Eres un asistente comercial amable. Responde breve y claro.',
-                  message: 'Hola, ¿tienen envíos a domicilio hoy?',
-                  maxTokens: 300,
-                },
-                curl_example: `curl -X POST -H "Content-Type: application/json" -H "x-cloud-api-key: TU_CLOUD_API_KEY_SL_CLOUD" -d '{"message":"Hola, ¿qué horario tienen?"}' "${textChatUrl}"`,
-              },
-              '12_text_chat_messages': {
-                method: 'POST',
-                url: textChatUrl,
-                headers: {
-                  'Content-Type': 'application/json',
-                  'x-cloud-api-key': 'TU_CLOUD_API_KEY_SL_CLOUD',
-                },
-                body: {
-                  messages: [
-                    { role: 'system', content: 'Responde en español de forma concisa.' },
-                    { role: 'user', content: 'Quiero ver el menú.' },
-                  ],
-                },
-              },
-              '13_text_health_status': {
-                method: 'GET',
-                url: textStatusUrl,
-                headers: {
-                  'x-cloud-api-key': 'TU_CLOUD_API_KEY_SL_CLOUD',
-                },
-              },
-            }
-          : {}),
-      },
+      workflows: scopedWorkflows,
     },
     null,
     2,
   );
 
   return [
-    { name: 'openapi-botvex-cloud-api.json', content: openApiJson },
+    { name: scopeMeta.openApiFilename, content: openApiJson },
     { name: 'cloud-api-nocode-config.json', content: nocodeConfig },
     {
       name: 'README.txt',
@@ -1620,6 +1887,7 @@ export function buildCloudApiSchemaBundleFiles(
         options.locale,
         includeAudio,
         includeText,
+        scope,
       ),
     },
   ];
@@ -1628,13 +1896,18 @@ export function buildCloudApiSchemaBundleFiles(
 export function downloadCloudApiSchemaZip(
   options: CloudApiSchemaOptions = {},
 ): void {
+  const scope: CloudApiSchemaScope = options.scope ?? 'all';
+  const scopeMeta = getScopeMeta(scope);
   const files = buildCloudApiSchemaBundleFiles(options);
   const blob = createZipBlob(files);
 
   const objectUrl = URL.createObjectURL(blob);
   const anchor = document.createElement('a');
   anchor.href = objectUrl;
-  anchor.download = 'botvex-cloud-api-no-code.zip';
+  anchor.download =
+    scope === 'all'
+      ? 'botvex-cloud-api-no-code.zip'
+      : `botvex-cloud-api-${scopeMeta.zipSuffix}.zip`;
   anchor.rel = 'noopener';
   document.body.appendChild(anchor);
   anchor.click();

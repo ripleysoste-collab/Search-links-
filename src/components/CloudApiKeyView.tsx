@@ -12,11 +12,13 @@ import { useI18n } from '../lib/i18n';
 interface CloudApiKeyViewProps {
   userId: string;
   variant: 'desktop' | 'mobile';
+  isPanelAdmin?: boolean;
 }
 
 export function CloudApiKeyView({
   userId,
   variant,
+  isPanelAdmin = false,
 }: CloudApiKeyViewProps) {
   const { t } = useI18n();
   const shouldReduceMotion = useReducedMotion();
@@ -227,6 +229,28 @@ export function CloudApiKeyView({
             <Check className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
             <span>{rotateSuccessMessage}</span>
           </p>
+        )}
+
+        {isPanelAdmin && (
+          <div className={variant === 'desktop' ? 'pt-3' : 'pt-2.5'}>
+            <p className="text-xs font-medium text-slate-900 mb-2.5">
+              {t.cloudApi.capabilitiesTitle}
+            </p>
+            <ul className="space-y-1.5">
+              {t.cloudApi.capabilitiesItems.map((item) => (
+                <li
+                  key={item}
+                  className="flex items-center gap-2.5 text-[13px] leading-snug text-slate-600"
+                >
+                  <span
+                    aria-hidden="true"
+                    className="w-1.5 h-1.5 rounded-full bg-blue-600/75 shrink-0"
+                  />
+                  <span>{item}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
         )}
       </div>
 

@@ -122,10 +122,14 @@ import {
   SEARCH_IA_PATH,
   SYNC_SECRET_PATH,
   type AppRoute,
+  type CloudApiSubView,
   type TrafficFilterPeriod,
   buildAppRoutePath,
+  cloudApiRouteKindFromSubView,
+  cloudApiSubViewFromRouteKind,
   getCanonicalPlanDetailPath,
   isAuthCallbackPathname,
+  isCloudApiRouteKind,
   isImageBankPathname,
   isProtectedAppRoute,
   normalizePathname,
@@ -175,6 +179,7 @@ import {
   type ImageBankImageItem,
 } from './lib/imageBankClient';
 import { useI18n } from './lib/i18n';
+import type { CloudApiSchemaScope } from './lib/cloudApiSchema';
 import { preloadTurnstileScript } from './lib/turnstileClient';
 import {
   cleanupOrphanedR2Uploads,
@@ -518,6 +523,11 @@ export default function App() {
   const [isMobileNotificationsOpen, setIsMobileNotificationsOpen] = useState(false);
   const [isMobileQuotaOpen, setIsMobileQuotaOpen] = useState(false);
   const [isMobileInstructionsOpen, setIsMobileInstructionsOpen] = useState(false);
+  const [isMobileCloudApiOpen, setIsMobileCloudApiOpen] = useState(false);
+  const [mobileCloudApiSubView, setMobileCloudApiSubView] =
+    useState<CloudApiSubView>('key');
+  const [cloudApiNoCodeScope, setCloudApiNoCodeScope] =
+    useState<CloudApiSchemaScope>('all');
   const [isMobileAccountModalOpen, setIsMobileAccountModalOpen] = useState(false);
   const [isMobileLanguageModalOpen, setIsMobileLanguageModalOpen] = useState(false);
   const [isMobileConnectServerOpen, setIsMobileConnectServerOpen] = useState(false);
@@ -834,6 +844,7 @@ export default function App() {
   const checkedSurveyEmailRef = useRef<string | null>(null);
   const accountPlanTierRef = useRef<PlanTier>('free');
   const isPlanTierResolvedRef = useRef<boolean>(false);
+  const isPanelAdminRef = useRef<boolean>(false);
   const authResolvedRef = useRef<boolean>(!supabase);
   const [isAuthResolved, setIsAuthResolved] = useState<boolean>(!supabase);
   const pendingInitialHydrationRef = useRef<boolean>(isRouteBootLoading);
@@ -1840,7 +1851,11 @@ export default function App() {
       routeKind === 'traffic-limit' ||
       routeKind === 'traffic-security' ||
       routeKind === 'traffic-filter' ||
-      routeKind === 'language'
+      routeKind === 'language' ||
+      routeKind === 'cloud-api' ||
+      routeKind === 'cloud-api-storage' ||
+      routeKind === 'cloud-api-no-code' ||
+      routeKind === 'cloud-api-instructions'
     ) {
       return 'right-half';
     }
@@ -2045,7 +2060,9 @@ export default function App() {
       isPlanTierResolvedRef.current = true;
       setIsPlanTierResolved(true);
       setBootSyncError(null);
-      setIsPanelAdmin(quotaSummary.isPanelAdmin === true);
+      const nextIsPanelAdmin = quotaSummary.isPanelAdmin === true;
+      isPanelAdminRef.current = nextIsPanelAdmin;
+      setIsPanelAdmin(nextIsPanelAdmin);
       if (quotaSummary.moderation) {
         setAccountModeration(quotaSummary.moderation);
       }
@@ -2186,6 +2203,7 @@ export default function App() {
       isPlanTierResolvedRef.current = false;
       setIsPlanTierResolved(false);
       setBootSyncError(null);
+      isPanelAdminRef.current = false;
       setIsPanelAdmin(false);
       setIsAdminPanelOpen(false);
       setAccountModeration(null);
@@ -2377,6 +2395,54 @@ export default function App() {
           );
         }
 
+        if (
+          planConfirmed &&
+          (pendingProtectedRouteRef.current?.kind === 'cloud-api-instructions' ||
+            currentPathnameRoute?.kind === 'cloud-api-instructions')
+        ) {
+          if (isPanelAdminRef.current) {
+            if (pendingProtectedRouteRef.current?.kind === 'cloud-api-instructions') {
+              pendingProtectedRouteRef.current = null;
+              applyRouteToState(
+                { kind: 'cloud-api-instructions' },
+                { services: latestServices },
+              );
+            }
+          } else {
+            pendingProtectedRouteRef.current = null;
+            applyRouteToState({ kind: 'cloud-api' }, { services: latestServices });
+            pushRouteUrl({ kind: 'cloud-api' }, 'replace');
+          }
+        }
+
+        if (
+          planConfirmed &&
+          ((pendingProtectedRouteRef.current?.kind === 'cloud-api-no-code' &&
+            pendingProtectedRouteRef.current.scope === 'text') ||
+            (currentPathnameRoute?.kind === 'cloud-api-no-code' &&
+              currentPathnameRoute.scope === 'text'))
+        ) {
+          if (isPanelAdminRef.current) {
+            if (
+              pendingProtectedRouteRef.current?.kind === 'cloud-api-no-code' &&
+              pendingProtectedRouteRef.current.scope === 'text'
+            ) {
+              pendingProtectedRouteRef.current = null;
+              applyRouteToState(
+                { kind: 'cloud-api-no-code', scope: 'text' },
+                { services: latestServices },
+              );
+            }
+          } else {
+            pendingProtectedRouteRef.current = null;
+            applyRouteToState(
+              { kind: 'cloud-api-no-code' },
+              { services: latestServices },
+            );
+            pushRouteUrl({ kind: 'cloud-api-no-code' }, 'replace');
+          }
+        }
+
         // Restore or resume any background mapping job BEFORE dismissing the boot loader
         if (activeJob && !activeJobIdRef.current) {
           try {
@@ -2458,8 +2524,27 @@ export default function App() {
                 routeToApply.kind !== 'sync-secret') ||
                 resolvedTier !== 'free')
             ) {
-              applyRouteToState(routeToApply, { services: latestServices });
-              bootTargetRoute = routeToApply;
+              if (
+                routeToApply.kind === 'cloud-api-instructions' &&
+                !isPanelAdminRef.current
+              ) {
+                const fallbackCloudApiRoute: AppRoute = { kind: 'cloud-api' };
+                applyRouteToState(fallbackCloudApiRoute, { services: latestServices });
+                pushRouteUrl(fallbackCloudApiRoute, 'replace');
+                bootTargetRoute = fallbackCloudApiRoute;
+              } else if (
+                routeToApply.kind === 'cloud-api-no-code' &&
+                routeToApply.scope === 'text' &&
+                !isPanelAdminRef.current
+              ) {
+                const fallbackNoCodeRoute: AppRoute = { kind: 'cloud-api-no-code' };
+                applyRouteToState(fallbackNoCodeRoute, { services: latestServices });
+                pushRouteUrl(fallbackNoCodeRoute, 'replace');
+                bootTargetRoute = fallbackNoCodeRoute;
+              } else {
+                applyRouteToState(routeToApply, { services: latestServices });
+                bootTargetRoute = routeToApply;
+              }
             } else if (routeToApply && !isProtectedAppRoute(routeToApply)) {
               applyRouteToState(routeToApply, { services: latestServices });
               bootTargetRoute = routeToApply;
@@ -3363,6 +3448,7 @@ export default function App() {
     setIsMobileNotificationsOpen(false);
     setIsMobileQuotaOpen(false);
     setIsMobileInstructionsOpen(false);
+    setIsMobileCloudApiOpen(false);
     setIsMobileAccountModalOpen(false);
     setIsMobileLanguageModalOpen(false);
     setIsMobileConnectServerOpen(false);
@@ -3478,6 +3564,7 @@ export default function App() {
     setDesktopMenuView('menu');
     setIsMobileMenuOpen(false);
     setIsMobileNotificationsOpen(false);
+    setIsMobileCloudApiOpen(false);
     setIsMobileAccountModalOpen(false);
     setIsMobileLanguageModalOpen(false);
     setIsMobileConnectServerOpen(false);
@@ -3583,6 +3670,7 @@ export default function App() {
     if (route.kind === 'doc') {
       setIsDesktopMenuOpen(false);
       setIsMobileMenuOpen(false);
+      setIsMobileCloudApiOpen(false);
       setIsImageBankOpen(false);
       setIsImageBankSavedView(false);
       setActiveChatServiceId(null);
@@ -3603,6 +3691,7 @@ export default function App() {
       setIsMobileNotificationsOpen(false);
       setIsMobileQuotaOpen(false);
       setIsMobileInstructionsOpen(false);
+      setIsMobileCloudApiOpen(false);
       setIsMobileAccountModalOpen(false);
       setIsMobileLanguageModalOpen(false);
       setIsMobileConnectServerOpen(false);
@@ -3626,6 +3715,7 @@ export default function App() {
       setIsMobileNotificationsOpen(false);
       setIsMobileQuotaOpen(false);
       setIsMobileInstructionsOpen(false);
+      setIsMobileCloudApiOpen(false);
       setIsMobileAccountModalOpen(false);
       setIsMobileLanguageModalOpen(false);
       setIsMobileConnectServerOpen(false);
@@ -3660,6 +3750,7 @@ export default function App() {
         setIsMobileNotificationsOpen(false);
         setIsMobileQuotaOpen(false);
         setIsMobileInstructionsOpen(false);
+        setIsMobileCloudApiOpen(false);
         setIsMobileAccountModalOpen(false);
         setIsMobileLanguageModalOpen(false);
         setIsMobileConnectServerOpen(false);
@@ -3679,6 +3770,7 @@ export default function App() {
       setIsMobileNotificationsOpen(false);
       setIsMobileQuotaOpen(false);
       setIsMobileInstructionsOpen(false);
+      setIsMobileCloudApiOpen(false);
       setIsMobileAccountModalOpen(false);
       setIsMobileLanguageModalOpen(false);
       setIsMobileConnectServerOpen(false);
@@ -3700,6 +3792,7 @@ export default function App() {
       setIsMobileNotificationsOpen(false);
       setIsMobileQuotaOpen(false);
       setIsMobileInstructionsOpen(false);
+      setIsMobileCloudApiOpen(false);
       setIsMobileAccountModalOpen(false);
       setIsMobileLanguageModalOpen(false);
       setIsMobileConnectServerOpen(false);
@@ -3746,6 +3839,7 @@ export default function App() {
       setIsMobileNotificationsOpen(false);
       setIsMobileQuotaOpen(false);
       setIsMobileInstructionsOpen(false);
+      setIsMobileCloudApiOpen(false);
       setIsMobileAccountModalOpen(false);
       setIsMobileLanguageModalOpen(false);
       setIsMobileConnectServerOpen(false);
@@ -3787,6 +3881,9 @@ export default function App() {
     }
 
     setActiveChatServiceId(null);
+    if (!isCloudApiRouteKind(route.kind)) {
+      setIsMobileCloudApiOpen(false);
+    }
 
     if (route.kind === 'store') {
       const matched = resolveServiceBySlug(route.slug, servicesList);
@@ -4196,6 +4293,96 @@ export default function App() {
       }
     }
 
+    if (isCloudApiRouteKind(route.kind)) {
+      if (route.kind === 'cloud-api-instructions') {
+        if (!isPlanTierResolvedRef.current) {
+          pendingProtectedRouteRef.current = route;
+          return;
+        }
+        if (!isPanelAdminRef.current) {
+          pendingProtectedRouteRef.current = null;
+          if (typeof window !== 'undefined') {
+            window.history.replaceState(
+              null,
+              '',
+              buildAppRoutePath({ kind: 'cloud-api' }),
+            );
+          }
+          if (isDesktop) {
+            setIsDesktopMenuOpen(true);
+            setDesktopMenuView('cloud-api');
+          } else {
+            setIsMobileNotificationsOpen(false);
+            setIsMobileQuotaOpen(false);
+            setIsMobileInstructionsOpen(false);
+            setIsMobileAccountModalOpen(false);
+            setIsMobileAdvancedSettingsOpen(false);
+            setIsMobilePanelOpen(false);
+            setIsMobileConnectServerOpen(false);
+            setIsMobileSyncSecretOpen(false);
+            setIsMobileLanguageModalOpen(false);
+            setMobileCloudApiSubView('key');
+            setIsMobileCloudApiOpen(true);
+          }
+          return;
+        }
+      }
+
+      if (route.kind === 'cloud-api-no-code') {
+        let requestedScope: CloudApiSchemaScope = route.scope ?? 'all';
+        if (requestedScope === 'text') {
+          if (!isPlanTierResolvedRef.current) {
+            pendingProtectedRouteRef.current = route;
+            return;
+          }
+          if (!isPanelAdminRef.current) {
+            pendingProtectedRouteRef.current = null;
+            requestedScope = 'all';
+            if (typeof window !== 'undefined') {
+              window.history.replaceState(
+                null,
+                '',
+                buildAppRoutePath({ kind: 'cloud-api-no-code' }),
+              );
+            }
+          }
+        }
+        setCloudApiNoCodeScope(requestedScope);
+      }
+
+      setSelectedStoreServiceId(null);
+      setSelectedSchemaServiceId(null);
+      setSelectedApiKeyServiceId(null);
+      setSelectedEndpointTestServiceId(null);
+      setSelectedTrafficServiceId(null);
+      setSelectedTrafficLimitServiceId(null);
+      setSelectedTrafficSecurityServiceId(null);
+      setSelectedTrafficFilterServiceId(null);
+      setSelectedTrafficSuspendServiceId(null);
+      setSelectedImagesServiceId(null);
+      setSelectedEditServiceId(null);
+      setMobilePanelSubView('organization');
+
+      if (isDesktop) {
+        setIsDesktopMenuOpen(true);
+        setDesktopMenuView(route.kind);
+        return;
+      }
+
+      setIsMobileNotificationsOpen(false);
+      setIsMobileQuotaOpen(false);
+      setIsMobileInstructionsOpen(false);
+      setIsMobileAccountModalOpen(false);
+      setIsMobileAdvancedSettingsOpen(false);
+      setIsMobilePanelOpen(false);
+      setIsMobileConnectServerOpen(false);
+      setIsMobileSyncSecretOpen(false);
+      setIsMobileLanguageModalOpen(false);
+      setMobileCloudApiSubView(cloudApiSubViewFromRouteKind(route.kind));
+      setIsMobileCloudApiOpen(true);
+      return;
+    }
+
     // notifications | google-account | advanced-settings | organization | quota | connect-server | language
     setSelectedStoreServiceId(null);
     setSelectedSchemaServiceId(null);
@@ -4219,6 +4406,7 @@ export default function App() {
     setIsMobileNotificationsOpen(route.kind === 'notifications');
     setIsMobileQuotaOpen(route.kind === 'quota');
     setIsMobileInstructionsOpen(route.kind === 'instructions');
+    setIsMobileCloudApiOpen(false);
     setIsMobileAccountModalOpen(route.kind === 'google-account');
     setIsMobileAdvancedSettingsOpen(route.kind === 'advanced-settings');
     setIsMobilePanelOpen(route.kind === 'organization');
@@ -4234,6 +4422,7 @@ export default function App() {
         isMobileNotificationsOpen ||
         isMobileQuotaOpen ||
         isMobileInstructionsOpen ||
+        isMobileCloudApiOpen ||
         isMobileAccountModalOpen ||
         isMobileLanguageModalOpen ||
         isMobileConnectServerOpen ||
@@ -4442,6 +4631,11 @@ export default function App() {
         );
         return { kind: 'service-edit', slug: srv?.slug };
       }
+      if (desktopMenuView === 'cloud-api-no-code') {
+        return cloudApiNoCodeScope === 'all'
+          ? { kind: 'cloud-api-no-code' }
+          : { kind: 'cloud-api-no-code', scope: cloudApiNoCodeScope };
+      }
       return { kind: desktopMenuView };
     }
     if (isMobilePanelOpen) {
@@ -4510,6 +4704,15 @@ export default function App() {
     if (isMobileNotificationsOpen) return { kind: 'notifications' };
     if (isMobileQuotaOpen) return { kind: 'quota' };
     if (isMobileInstructionsOpen) return { kind: 'instructions' };
+    if (isMobileCloudApiOpen) {
+      const cloudKind = cloudApiRouteKindFromSubView(mobileCloudApiSubView);
+      if (cloudKind === 'cloud-api-no-code') {
+        return cloudApiNoCodeScope === 'all'
+          ? { kind: 'cloud-api-no-code' }
+          : { kind: 'cloud-api-no-code', scope: cloudApiNoCodeScope };
+      }
+      return { kind: cloudKind };
+    }
     if (isMobileConnectServerOpen) return { kind: 'connect-server' };
     if (isMobileSyncSecretOpen) return { kind: 'sync-secret' };
     if (isMobileAdvancedSettingsOpen) return { kind: 'advanced-settings' };
@@ -4819,6 +5022,7 @@ export default function App() {
         setIsMobileNotificationsOpen(false);
         setIsMobileQuotaOpen(false);
         setIsMobileInstructionsOpen(false);
+        setIsMobileCloudApiOpen(false);
         setIsMobileAccountModalOpen(false);
         setIsMobileLanguageModalOpen(false);
         setIsMobileConnectServerOpen(false);
@@ -4946,6 +5150,7 @@ export default function App() {
         setIsMobileNotificationsOpen(false);
         setIsMobileQuotaOpen(false);
         setIsMobileInstructionsOpen(false);
+        setIsMobileCloudApiOpen(false);
         setIsMobileAccountModalOpen(false);
         setIsMobileLanguageModalOpen(false);
         setIsMobileConnectServerOpen(false);
@@ -5026,6 +5231,7 @@ export default function App() {
         setIsMobileNotificationsOpen(false);
         setIsMobileQuotaOpen(false);
         setIsMobileInstructionsOpen(false);
+        setIsMobileCloudApiOpen(false);
         setIsMobileAccountModalOpen(false);
         setIsMobileLanguageModalOpen(false);
         setIsMobileConnectServerOpen(false);
@@ -5362,6 +5568,7 @@ export default function App() {
         setDesktopMenuView('menu');
         setIsMobileMenuOpen(false);
         setIsMobileNotificationsOpen(false);
+        setIsMobileCloudApiOpen(false);
         setIsMobileAccountModalOpen(false);
         setIsMobileLanguageModalOpen(false);
         setIsMobileConnectServerOpen(false);
@@ -5728,6 +5935,7 @@ export default function App() {
     setIsMobileNotificationsOpen(false);
     setIsMobileQuotaOpen(false);
     setIsMobileInstructionsOpen(false);
+    setIsMobileCloudApiOpen(false);
     setIsMobileAccountModalOpen(false);
     setIsMobileLanguageModalOpen(false);
     setIsMobileConnectServerOpen(false);
@@ -5899,6 +6107,7 @@ export default function App() {
       !isMobileNotificationsOpen &&
       !isMobileQuotaOpen &&
       !isMobileInstructionsOpen &&
+      !isMobileCloudApiOpen &&
       !isMobileAccountModalOpen &&
       !isMobileLanguageModalOpen &&
       !isMobileConnectServerOpen &&
@@ -5983,10 +6192,23 @@ export default function App() {
         }
         if (isAuthOpen) closeAuthFlow();
         if (
+          isDesktopMenuOpen &&
+          isCloudApiRouteKind(desktopMenuView) &&
+          desktopMenuView !== 'cloud-api'
+        ) {
+          navigateToAppRoute({ kind: 'cloud-api' });
+          return;
+        }
+        if (isMobileCloudApiOpen && mobileCloudApiSubView !== 'key') {
+          navigateToAppRoute({ kind: 'cloud-api' });
+          return;
+        }
+        if (
           isDesktopMenuOpen ||
           isMobileNotificationsOpen ||
           isMobileQuotaOpen ||
           isMobileInstructionsOpen ||
+          isMobileCloudApiOpen ||
           isMobileAccountModalOpen ||
           isMobileLanguageModalOpen ||
           isMobileConnectServerOpen ||
@@ -6023,6 +6245,8 @@ export default function App() {
     isMobileNotificationsOpen,
     isMobileQuotaOpen,
     isMobileInstructionsOpen,
+    isMobileCloudApiOpen,
+    mobileCloudApiSubView,
     isMobileAccountModalOpen,
     isMobileLanguageModalOpen,
     isMobileConnectServerOpen,
@@ -7402,11 +7626,29 @@ export default function App() {
           period: trafficFilterPeriod,
         });
       }
+      if (desktopMenuView === 'cloud-api-no-code') {
+        return buildAppRoutePath(
+          cloudApiNoCodeScope === 'all'
+            ? { kind: 'cloud-api-no-code' }
+            : { kind: 'cloud-api-no-code', scope: cloudApiNoCodeScope },
+        );
+      }
       return buildAppRoutePath({ kind: desktopMenuView });
     }
     if (isMobileNotificationsOpen) return NOTIFICATIONS_PATH;
     if (isMobileQuotaOpen) return QUOTA_PATH;
     if (isMobileInstructionsOpen) return INSTRUCTIONS_PATH;
+    if (isMobileCloudApiOpen) {
+      const cloudKind = cloudApiRouteKindFromSubView(mobileCloudApiSubView);
+      if (cloudKind === 'cloud-api-no-code') {
+        return buildAppRoutePath(
+          cloudApiNoCodeScope === 'all'
+            ? { kind: 'cloud-api-no-code' }
+            : { kind: 'cloud-api-no-code', scope: cloudApiNoCodeScope },
+        );
+      }
+      return buildAppRoutePath({ kind: cloudKind });
+    }
     if (isMobileAccountModalOpen) return GOOGLE_ACCOUNT_PATH;
     if (isMobileLanguageModalOpen) return LANGUAGE_PATH;
     if (isMobileConnectServerOpen) return CONNECT_SERVER_PATH;
@@ -8716,6 +8958,14 @@ export default function App() {
           selectedTrafficSuspendServiceId={selectedTrafficSuspendServiceId}
           selectedImagesServiceId={selectedImagesServiceId}
           selectedEditServiceId={selectedEditServiceId}
+          cloudApiNoCodeScope={cloudApiNoCodeScope}
+          onSelectCloudApiNoCodeScope={(scope) =>
+            navigateToAppRoute(
+              scope === 'all'
+                ? { kind: 'cloud-api-no-code' }
+                : { kind: 'cloud-api-no-code', scope },
+            )
+          }
           onSelectTrafficFilter={(service, period) =>
             navigateToAppRoute({
               kind: 'traffic-filter',
@@ -8738,6 +8988,10 @@ export default function App() {
               setSelectedImagesServiceId(null);
               setSelectedEditServiceId(null);
               pushRouteUrl({ kind: 'home' });
+              return;
+            }
+            if (isCloudApiRouteKind(nextView)) {
+              navigateToAppRoute({ kind: nextView });
               return;
             }
             if (
@@ -9074,6 +9328,9 @@ export default function App() {
           notificationsModalOpen={isMobileNotificationsOpen}
           quotaModalOpen={isMobileQuotaOpen}
           instructionsModalOpen={isMobileInstructionsOpen}
+          cloudApiModalOpen={isMobileCloudApiOpen}
+          cloudApiSubView={mobileCloudApiSubView}
+          cloudApiNoCodeScope={cloudApiNoCodeScope}
           accountModalOpen={isMobileAccountModalOpen}
           languageModalOpen={isMobileLanguageModalOpen}
           connectServerModalOpen={isMobileConnectServerOpen}
@@ -9115,6 +9372,17 @@ export default function App() {
           onCloseQuotaModal={() => navigateToAppRoute({ kind: 'home' })}
           onOpenInstructionsModal={() => navigateToAppRoute({ kind: 'instructions' })}
           onCloseInstructionsModal={() => navigateToAppRoute({ kind: 'home' })}
+          onOpenCloudApiSubView={(subView) =>
+            navigateToAppRoute({ kind: cloudApiRouteKindFromSubView(subView) })
+          }
+          onSelectCloudApiNoCodeScope={(scope) =>
+            navigateToAppRoute(
+              scope === 'all'
+                ? { kind: 'cloud-api-no-code' }
+                : { kind: 'cloud-api-no-code', scope },
+            )
+          }
+          onCloseCloudApiModal={() => navigateToAppRoute({ kind: 'home' })}
           onOpenAccountModal={() => navigateToAppRoute({ kind: 'google-account' })}
           onCloseAccountModal={() => navigateToAppRoute({ kind: 'home' })}
           onOpenLanguageModal={() => navigateToAppRoute({ kind: 'language' })}

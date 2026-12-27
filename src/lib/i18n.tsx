@@ -342,6 +342,14 @@ export interface TranslationDictionary {
     menuNoCode: string;
     menuUpgrade: string;
     noCodeTitle: string;
+    noCodeBackToMenuAria: string;
+    noCodeScopeCompress: string;
+    noCodeScopeCloud: string;
+    noCodeScopeAudio: string;
+    noCodeScopeText: string;
+    noCodeScopeAll: string;
+    capabilitiesTitle: string;
+    capabilitiesItems: string[];
     copyNoCodeAria: string;
     downloadNoCodeZipAria: string;
     downloadNoCodeZipTitle: string;
@@ -1569,6 +1577,20 @@ const ES_DICTIONARY: TranslationDictionary = {
     menuNoCode: 'No-code',
     menuUpgrade: 'Actualizar',
     noCodeTitle: 'No-code',
+    noCodeBackToMenuAria: 'Volver al menú de Cloud API',
+    noCodeScopeCompress: 'Compresión',
+    noCodeScopeCloud: 'Subida a la nube',
+    noCodeScopeAudio: 'Análisis de voz',
+    noCodeScopeText: 'Análisis de texto',
+    noCodeScopeAll: 'Todos los servicios',
+    capabilitiesTitle: '¿Qué hace esta API?',
+    capabilitiesItems: [
+      'Le responde a tus clientes',
+      'Entiende sus notas de voz',
+      'Entiende sus imágenes',
+      'Comprime imágenes',
+      'Sube imágenes a la nube',
+    ],
     copyNoCodeAria: 'Copiar no-code',
     downloadNoCodeZipAria: 'Descargar no-code en ZIP',
     downloadNoCodeZipTitle: 'Descargar ZIP',
@@ -3161,6 +3183,20 @@ const EN_DICTIONARY: TranslationDictionary = {
     menuNoCode: 'No-code',
     menuUpgrade: 'Upgrade',
     noCodeTitle: 'No-code',
+    noCodeBackToMenuAria: 'Back to Cloud API menu',
+    noCodeScopeCompress: 'Compression',
+    noCodeScopeCloud: 'Cloud upload',
+    noCodeScopeAudio: 'Voice analysis',
+    noCodeScopeText: 'Text analysis',
+    noCodeScopeAll: 'All services',
+    capabilitiesTitle: 'What does this API do?',
+    capabilitiesItems: [
+      'Replies to your customers',
+      'Understands their voice notes',
+      'Understands their images',
+      'Compresses images',
+      'Uploads images to the cloud',
+    ],
     copyNoCodeAria: 'Copy no-code',
     downloadNoCodeZipAria: 'Download no-code ZIP',
     downloadNoCodeZipTitle: 'Download ZIP',
@@ -4753,6 +4789,20 @@ const PT_DICTIONARY: TranslationDictionary = {
     menuNoCode: 'No-code',
     menuUpgrade: 'Atualizar',
     noCodeTitle: 'No-code',
+    noCodeBackToMenuAria: 'Voltar ao menu da Cloud API',
+    noCodeScopeCompress: 'Compressão',
+    noCodeScopeCloud: 'Envio à nuvem',
+    noCodeScopeAudio: 'Análise de voz',
+    noCodeScopeText: 'Análise de texto',
+    noCodeScopeAll: 'Todos os serviços',
+    capabilitiesTitle: 'O que esta API faz?',
+    capabilitiesItems: [
+      'Responde aos seus clientes',
+      'Entende seus áudios',
+      'Entende suas imagens',
+      'Comprime imagens',
+      'Envia imagens para a nuvem',
+    ],
     copyNoCodeAria: 'Copiar no-code',
     downloadNoCodeZipAria: 'Baixar no-code em ZIP',
     downloadNoCodeZipTitle: 'Baixar ZIP',

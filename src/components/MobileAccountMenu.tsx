@@ -6,6 +6,7 @@ import {
   Calendar,
   Check,
   ChevronDown,
+  ChevronRight,
   Copy,
   Crown,
   FileArchive,
@@ -54,6 +55,7 @@ import type { PlanTier } from '../lib/accountActionsClient';
 import {
   PLANS_PATH,
   resolveLegalDocRouteFromPathname,
+  type CloudApiSubView,
   type TrafficFilterPeriod,
 } from '../lib/appRoutes';
 import { AdvancedSettingsView } from './AdvancedSettingsView';
@@ -70,6 +72,7 @@ import { getNextCloudApiUpgradePlanId } from '../lib/cloudApiClient';
 import {
   buildCloudApiOpenApiSchemaJson,
   downloadCloudApiSchemaZip,
+  type CloudApiSchemaScope,
 } from '../lib/cloudApiSchema';
 import { useNotifications } from '../lib/notificationsStore';
 import { MobileJsonEditorModal } from './MobileJsonEditorModal';
@@ -110,6 +113,9 @@ interface MobileAccountMenuProps {
   notificationsModalOpen: boolean;
   quotaModalOpen: boolean;
   instructionsModalOpen: boolean;
+  cloudApiModalOpen: boolean;
+  cloudApiSubView: CloudApiSubView;
+  cloudApiNoCodeScope?: CloudApiSchemaScope;
   accountModalOpen: boolean;
   languageModalOpen: boolean;
   connectServerModalOpen: boolean;
@@ -160,6 +166,9 @@ interface MobileAccountMenuProps {
   onCloseQuotaModal: () => void;
   onOpenInstructionsModal: () => void;
   onCloseInstructionsModal: () => void;
+  onOpenCloudApiSubView: (subView: CloudApiSubView) => void;
+  onSelectCloudApiNoCodeScope?: (scope: CloudApiSchemaScope) => void;
+  onCloseCloudApiModal: () => void;
   onOpenAccountModal: () => void;
   onCloseAccountModal: () => void;
   onOpenLanguageModal: () => void;
@@ -242,6 +251,9 @@ export function MobileAccountMenu({
   notificationsModalOpen,
   quotaModalOpen,
   instructionsModalOpen,
+  cloudApiModalOpen,
+  cloudApiSubView,
+  cloudApiNoCodeScope = 'all',
   accountModalOpen,
   languageModalOpen,
   connectServerModalOpen,
@@ -281,6 +293,9 @@ export function MobileAccountMenu({
   onCloseQuotaModal,
   onOpenInstructionsModal,
   onCloseInstructionsModal,
+  onOpenCloudApiSubView,
+  onSelectCloudApiNoCodeScope,
+  onCloseCloudApiModal,
   onOpenAccountModal,
   onCloseAccountModal,
   onOpenLanguageModal,
@@ -361,11 +376,24 @@ export function MobileAccountMenu({
   const [mobileUpdatesOpen, setMobileUpdatesOpen] = useState(false);
   const [mobileSecretKeyOpen, setMobileSecretKeyOpen] = useState(false);
   const [mobileSyncSecretHelpOpen, setMobileSyncSecretHelpOpen] = useState(false);
-  const [mobileCloudApiOpen, setMobileCloudApiOpen] = useState(false);
-  const [mobileCloudApiSubView, setMobileCloudApiSubView] = useState<
-    'key' | 'storage' | 'images' | 'no-code' | 'instructions'
-  >('key');
+  const mobileCloudApiOpen = cloudApiModalOpen;
+  const mobileCloudApiSubView = cloudApiSubView;
   const [mobileCloudApiMenuOpen, setMobileCloudApiMenuOpen] = useState(false);
+  const [mobileCloudApiNoCodeSubmenuOpen, setMobileCloudApiNoCodeSubmenuOpen] =
+    useState(false);
+
+  useEffect(() => {
+    if (!mobileCloudApiOpen || mobileCloudApiSubView !== 'key') {
+      setMobileCloudApiMenuOpen(false);
+      setMobileCloudApiNoCodeSubmenuOpen(false);
+    }
+  }, [mobileCloudApiOpen, mobileCloudApiSubView]);
+
+  useEffect(() => {
+    if (!mobileCloudApiMenuOpen) {
+      setMobileCloudApiNoCodeSubmenuOpen(false);
+    }
+  }, [mobileCloudApiMenuOpen]);
   const [selectedMobileNotificationId, setSelectedMobileNotificationId] =
     useState<string | null>(null);
   const [connectServerPremiumNotice, setConnectServerPremiumNotice] = useState<
@@ -499,14 +527,30 @@ export function MobileAccountMenu({
     [activeSchemaInput],
   );
 
+  const activeCloudApiNoCodeScope: CloudApiSchemaScope = isPanelAdmin
+    ? cloudApiNoCodeScope
+    : 'all';
+
+  const activeCloudApiNoCodeLabel =
+    activeCloudApiNoCodeScope === 'compress'
+      ? t.cloudApi.noCodeScopeCompress
+      : activeCloudApiNoCodeScope === 'cloud'
+        ? t.cloudApi.noCodeScopeCloud
+        : activeCloudApiNoCodeScope === 'audio'
+          ? t.cloudApi.noCodeScopeAudio
+          : activeCloudApiNoCodeScope === 'text'
+            ? t.cloudApi.noCodeScopeText
+            : t.cloudApi.noCodeTitle;
+
   const cloudApiSchemaJsonText = useMemo(
     () =>
       buildCloudApiOpenApiSchemaJson({
         locale,
+        scope: activeCloudApiNoCodeScope,
         includeAudio: true,
         includeText: isPanelAdmin,
       }),
-    [locale, isPanelAdmin],
+    [locale, activeCloudApiNoCodeScope, isPanelAdmin],
   );
 
   const quickServerTemplateOptions = useMemo(
@@ -965,9 +1009,8 @@ export function MobileAccountMenu({
                       type="button"
                       onClick={() => {
                         onCloseMenu();
-                        setMobileCloudApiSubView('key');
                         setMobileCloudApiMenuOpen(false);
-                        setMobileCloudApiOpen(true);
+                        onOpenCloudApiSubView('key');
                       }}
                       className="w-full py-3 flex items-center justify-between gap-2 text-left text-[14px] font-medium text-slate-900 hover:text-slate-950 transition-colors cursor-pointer"
                     >
@@ -2704,10 +2747,10 @@ export function MobileAccountMenu({
                   onClick={() => {
                     setMobileCloudApiMenuOpen(false);
                     if (mobileCloudApiSubView !== 'key') {
-                      setMobileCloudApiSubView('key');
+                      onOpenCloudApiSubView('key');
                       return;
                     }
-                    setMobileCloudApiOpen(false);
+                    onCloseCloudApiModal();
                   }}
                   aria-label={
                     mobileCloudApiSubView !== 'key'
@@ -2787,78 +2830,135 @@ export function MobileAccountMenu({
                         transition={{ duration: 0.14 }}
                         className="absolute right-0 top-full mt-2 w-48 rounded-2xl border border-slate-200/95 bg-white shadow-[0_16px_40px_-12px_rgba(15,23,42,0.24)] p-1 z-30"
                       >
-                        <ul className="divide-y divide-slate-100">
-                          <li>
-                            <button
-                              type="button"
-                              role="menuitem"
-                              onClick={() => {
-                                setMobileCloudApiMenuOpen(false);
-                                setMobileCloudApiSubView('storage');
-                              }}
-                              className="w-full px-3 py-2.5 rounded-xl text-left text-xs font-medium text-slate-800 active:bg-slate-50 cursor-pointer whitespace-nowrap"
-                            >
-                              {t.cloudApi.menuStorage}
-                            </button>
-                          </li>
-                          <li>
-                            <button
-                              type="button"
-                              role="menuitem"
-                              onClick={() => {
-                                setMobileCloudApiMenuOpen(false);
-                                setMobileCloudApiSubView('images');
-                              }}
-                              className="w-full px-3 py-2.5 rounded-xl text-left text-xs font-medium text-slate-800 active:bg-slate-50 cursor-pointer whitespace-nowrap"
-                            >
-                              {t.cloudApi.menuViewImages}
-                            </button>
-                          </li>
-                          <li>
-                            <button
-                              type="button"
-                              role="menuitem"
-                              onClick={() => {
-                                setMobileCloudApiMenuOpen(false);
-                                setMobileCloudApiSubView('no-code');
-                              }}
-                              className="w-full px-3 py-2.5 rounded-xl text-left text-xs font-medium text-slate-800 active:bg-slate-50 cursor-pointer whitespace-nowrap"
-                            >
-                              {t.cloudApi.menuNoCode}
-                            </button>
-                          </li>
-                          {isPanelAdmin && (
+                        {isPanelAdmin && mobileCloudApiNoCodeSubmenuOpen ? (
+                          <ul className="divide-y divide-slate-100">
+                            <li>
+                              <button
+                                type="button"
+                                onClick={() => setMobileCloudApiNoCodeSubmenuOpen(false)}
+                                aria-label={t.cloudApi.noCodeBackToMenuAria}
+                                className="w-full px-3 py-2.5 rounded-xl text-left text-xs font-semibold text-slate-500 active:bg-slate-50 cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
+                              >
+                                <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+                                <span>{t.cloudApi.menuNoCode}</span>
+                              </button>
+                            </li>
+                            {(
+                              [
+                                { scope: 'compress', label: t.cloudApi.noCodeScopeCompress },
+                                { scope: 'cloud', label: t.cloudApi.noCodeScopeCloud },
+                                { scope: 'audio', label: t.cloudApi.noCodeScopeAudio },
+                                { scope: 'text', label: t.cloudApi.noCodeScopeText },
+                                { scope: 'all', label: t.cloudApi.noCodeScopeAll },
+                              ] as const
+                            ).map((item) => (
+                              <li key={item.scope}>
+                                <button
+                                  type="button"
+                                  role="menuitem"
+                                  onClick={() => {
+                                    setMobileCloudApiMenuOpen(false);
+                                    setMobileCloudApiNoCodeSubmenuOpen(false);
+                                    if (onSelectCloudApiNoCodeScope) {
+                                      onSelectCloudApiNoCodeScope(item.scope);
+                                    } else {
+                                      onOpenCloudApiSubView('no-code');
+                                    }
+                                  }}
+                                  className={`w-full px-3 py-2.5 rounded-xl text-left text-xs active:bg-slate-50 cursor-pointer whitespace-nowrap ${
+                                    item.scope === 'all'
+                                      ? 'font-semibold text-slate-900'
+                                      : 'font-medium text-slate-800'
+                                  }`}
+                                >
+                                  {item.label}
+                                </button>
+                              </li>
+                            ))}
+                          </ul>
+                        ) : (
+                          <ul className="divide-y divide-slate-100">
                             <li>
                               <button
                                 type="button"
                                 role="menuitem"
                                 onClick={() => {
                                   setMobileCloudApiMenuOpen(false);
-                                  setMobileCloudApiSubView('instructions');
+                                  onOpenCloudApiSubView('storage');
                                 }}
                                 className="w-full px-3 py-2.5 rounded-xl text-left text-xs font-medium text-slate-800 active:bg-slate-50 cursor-pointer whitespace-nowrap"
                               >
-                                {t.cloudApi.menuBotInstructions}
+                                {t.cloudApi.menuStorage}
                               </button>
                             </li>
-                          )}
-                          {nextCloudApiUpgradePlanId && onOpenPlanDetail && (
                             <li>
                               <button
                                 type="button"
                                 role="menuitem"
                                 onClick={() => {
                                   setMobileCloudApiMenuOpen(false);
-                                  setMobileCloudApiOpen(false);
-                                  onOpenPlanDetail(nextCloudApiUpgradePlanId);
+                                  onOpenCloudApiSubView('images');
                                 }}
-                                className="w-full px-3 py-2.5 rounded-xl text-left text-xs font-semibold text-blue-600 active:bg-blue-50/80 cursor-pointer whitespace-nowrap"
+                                className="w-full px-3 py-2.5 rounded-xl text-left text-xs font-medium text-slate-800 active:bg-slate-50 cursor-pointer whitespace-nowrap"
                               >
-                                {t.cloudApi.menuUpgrade}
+                                {t.cloudApi.menuViewImages}
                               </button>
                             </li>
-                          )}
-                        </ul>
+                            <li>
+                              <button
+                                type="button"
+                                role="menuitem"
+                                onClick={() => {
+                                  if (isPanelAdmin) {
+                                    setMobileCloudApiNoCodeSubmenuOpen(true);
+                                    return;
+                                  }
+                                  setMobileCloudApiMenuOpen(false);
+                                  onOpenCloudApiSubView('no-code');
+                                }}
+                                className="w-full px-3 py-2.5 rounded-xl text-left text-xs font-medium text-slate-800 active:bg-slate-50 cursor-pointer flex items-center justify-between gap-2 whitespace-nowrap"
+                              >
+                                <span>{t.cloudApi.menuNoCode}</span>
+                                {isPanelAdmin && (
+                                  <ChevronRight
+                                    className="w-3.5 h-3.5 text-slate-400 shrink-0"
+                                    aria-hidden="true"
+                                  />
+                                )}
+                              </button>
+                            </li>
+                            {isPanelAdmin && (
+                              <li>
+                                <button
+                                  type="button"
+                                  role="menuitem"
+                                  onClick={() => {
+                                    setMobileCloudApiMenuOpen(false);
+                                    onOpenCloudApiSubView('instructions');
+                                  }}
+                                  className="w-full px-3 py-2.5 rounded-xl text-left text-xs font-medium text-slate-800 active:bg-slate-50 cursor-pointer whitespace-nowrap"
+                                >
+                                  {t.cloudApi.menuBotInstructions}
+                                </button>
+                              </li>
+                            )}
+                            {nextCloudApiUpgradePlanId && onOpenPlanDetail && (
+                              <li>
+                                <button
+                                  type="button"
+                                  role="menuitem"
+                                  onClick={() => {
+                                    setMobileCloudApiMenuOpen(false);
+                                    onOpenPlanDetail(nextCloudApiUpgradePlanId);
+                                  }}
+                                  className="w-full px-3 py-2.5 rounded-xl text-left text-xs font-semibold text-blue-600 active:bg-blue-50/80 cursor-pointer whitespace-nowrap"
+                                >
+                                  {t.cloudApi.menuUpgrade}
+                                </button>
+                              </li>
+                            )}
+                          </ul>
+                        )}
                       </motion.div>
                     )}
                   </AnimatePresence>
@@ -2881,6 +2981,7 @@ export function MobileAccountMenu({
               <CloudApiKeyView
                 userId={user.id}
                 variant="mobile"
+                isPanelAdmin={isPanelAdmin}
               />
             )}
           </motion.section>
@@ -2892,7 +2993,7 @@ export function MobileAccountMenu({
         {mobileCloudApiOpen && mobileCloudApiSubView === 'no-code' && (
           <MobileJsonEditorModal
             jsonText={cloudApiSchemaJsonText}
-            ariaLabel={t.cloudApi.noCodeTitle}
+            ariaLabel={activeCloudApiNoCodeLabel}
             copyAria={t.cloudApi.copyNoCodeAria}
             copyTitle={t.common.copy}
             downloadZipAria={t.cloudApi.downloadNoCodeZipAria}
@@ -2901,11 +3002,12 @@ export function MobileAccountMenu({
             onDownloadZip={() =>
               downloadCloudApiSchemaZip({
                 locale,
+                scope: activeCloudApiNoCodeScope,
                 includeAudio: true,
                 includeText: isPanelAdmin,
               })
             }
-            onClose={() => setMobileCloudApiSubView('key')}
+            onClose={() => onOpenCloudApiSubView('key')}
           />
         )}
       </AnimatePresence>
