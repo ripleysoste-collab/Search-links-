@@ -540,7 +540,9 @@ export function MobileAccountMenu({
           ? t.cloudApi.noCodeScopeAudio
           : activeCloudApiNoCodeScope === 'text'
             ? t.cloudApi.noCodeScopeText
-            : t.cloudApi.noCodeTitle;
+            : activeCloudApiNoCodeScope === 'vision'
+              ? t.cloudApi.noCodeScopeVision
+              : t.cloudApi.noCodeTitle;
 
   const cloudApiSchemaJsonText = useMemo(
     () =>
@@ -549,6 +551,7 @@ export function MobileAccountMenu({
         scope: activeCloudApiNoCodeScope,
         includeAudio: true,
         includeText: isPanelAdmin,
+        includeVision: isPanelAdmin,
       }),
     [locale, activeCloudApiNoCodeScope, isPanelAdmin],
   );
@@ -2849,6 +2852,7 @@ export function MobileAccountMenu({
                                 { scope: 'cloud', label: t.cloudApi.noCodeScopeCloud },
                                 { scope: 'audio', label: t.cloudApi.noCodeScopeAudio },
                                 { scope: 'text', label: t.cloudApi.noCodeScopeText },
+                                { scope: 'vision', label: t.cloudApi.noCodeScopeVision },
                                 { scope: 'all', label: t.cloudApi.noCodeScopeAll },
                               ] as const
                             ).map((item) => (
@@ -3005,6 +3009,7 @@ export function MobileAccountMenu({
                 scope: activeCloudApiNoCodeScope,
                 includeAudio: true,
                 includeText: isPanelAdmin,
+                includeVision: isPanelAdmin,
               })
             }
             onClose={() => onOpenCloudApiSubView('key')}

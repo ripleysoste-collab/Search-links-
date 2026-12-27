@@ -347,6 +347,7 @@ export interface TranslationDictionary {
     noCodeScopeCloud: string;
     noCodeScopeAudio: string;
     noCodeScopeText: string;
+    noCodeScopeVision: string;
     noCodeScopeAll: string;
     capabilitiesTitle: string;
     capabilitiesItems: string[];
@@ -362,12 +363,17 @@ export interface TranslationDictionary {
     storageAudioUsedLabel: string;
     storagePlanTextTokensLabel: string;
     storageTextTokensUsedLabel: string;
+    storagePlanVisionLimitLabel: string;
+    storageVisionUsedLabel: string;
     storageGroupStorageHelp: string;
     storageGroupCompressionsHelp: string;
     storageGroupAudioHelp: string;
     storageGroupTextTokensHelp: string;
+    storageGroupVisionHelp: string;
     menuBotInstructions: string;
     botInstructionsTitle: string;
+    botInstructionsTextRowLabel: string;
+    botInstructionsVisionRowLabel: string;
     botInstructionsSave: string;
     botInstructionsSaving: string;
     botInstructionsSaved: string;
@@ -1582,6 +1588,7 @@ const ES_DICTIONARY: TranslationDictionary = {
     noCodeScopeCloud: 'Subida a la nube',
     noCodeScopeAudio: 'Análisis de voz',
     noCodeScopeText: 'Análisis de texto',
+    noCodeScopeVision: 'Análisis de visión',
     noCodeScopeAll: 'Todos los servicios',
     capabilitiesTitle: '¿Qué hace esta API?',
     capabilitiesItems: [
@@ -1603,6 +1610,8 @@ const ES_DICTIONARY: TranslationDictionary = {
     storageAudioUsedLabel: 'Audio consumido',
     storagePlanTextTokensLabel: 'Tokens del plan',
     storageTextTokensUsedLabel: 'Tokens consumidos',
+    storagePlanVisionLimitLabel: 'Visión del plan',
+    storageVisionUsedLabel: 'Visión consumida',
     storageGroupStorageHelp:
       'Aquí ves el espacio total incluido en tu plan y cuánto estás ocupando con las imágenes guardadas en la nube. Cada archivo que subes o guardas en R2 descuenta de este límite y puedes liberar espacio eliminando imágenes en cualquier momento.',
     storageGroupCompressionsHelp:
@@ -1611,8 +1620,12 @@ const ES_DICTIONARY: TranslationDictionary = {
       'Indica los segundos totales de transcripción de notas de voz incluidos en tu plan y cuántos has consumido este mes. Sirve para seguir el uso real de los audios que envían tus clientes por WhatsApp u otros canales.',
     storageGroupTextTokensHelp:
       'Resume la bolsa mensual de tokens de texto de tu plan y cuántos se han usado en las respuestas del bot. Cada mensaje procesado descuenta tokens de entrada y salida sin cargos adicionales al llegar al límite.',
+    storageGroupVisionHelp:
+      'Muestra cuántas imágenes puede analizar la IA en tu plan este mes frente a las que ya procesaste. Cada foto enviada (comprobante, producto o captura) descuenta una unidad y se reinicia automáticamente cada mes.',
     menuBotInstructions: 'Instrucciones del bot',
     botInstructionsTitle: 'Instrucciones del bot',
+    botInstructionsTextRowLabel: 'Instrucciones de texto',
+    botInstructionsVisionRowLabel: 'Instrucciones de visión',
     botInstructionsSave: 'Guardar',
     botInstructionsSaving: 'Guardando…',
     botInstructionsSaved: 'Guardado',
@@ -3188,6 +3201,7 @@ const EN_DICTIONARY: TranslationDictionary = {
     noCodeScopeCloud: 'Cloud upload',
     noCodeScopeAudio: 'Voice analysis',
     noCodeScopeText: 'Text analysis',
+    noCodeScopeVision: 'Vision analysis',
     noCodeScopeAll: 'All services',
     capabilitiesTitle: 'What does this API do?',
     capabilitiesItems: [
@@ -3209,6 +3223,8 @@ const EN_DICTIONARY: TranslationDictionary = {
     storageAudioUsedLabel: 'Audio used',
     storagePlanTextTokensLabel: 'Plan tokens',
     storageTextTokensUsedLabel: 'Tokens used',
+    storagePlanVisionLimitLabel: 'Plan vision',
+    storageVisionUsedLabel: 'Vision used',
     storageGroupStorageHelp:
       'Shows the total cloud storage included in your plan and how much space your saved images are currently using. Every image stored in R2 counts toward this limit, and you can free space anytime by deleting files.',
     storageGroupCompressionsHelp:
@@ -3217,8 +3233,12 @@ const EN_DICTIONARY: TranslationDictionary = {
       'Displays the total voice-note transcription seconds included in your plan and how many you have used this month. Helps you follow real usage from customer audio messages across WhatsApp and other channels.',
     storageGroupTextTokensHelp:
       'Summarizes your monthly text token pool and how many tokens your bot replies have consumed so far. Every message uses input and output tokens with no extra overage charges when the limit is reached.',
+    storageGroupVisionHelp:
+      'Shows how many images AI can analyze under your plan this month compared with what you have already processed. Each submitted photo counts as one analysis and resets automatically every month.',
     menuBotInstructions: 'Bot instructions',
     botInstructionsTitle: 'Bot instructions',
+    botInstructionsTextRowLabel: 'Text instructions',
+    botInstructionsVisionRowLabel: 'Vision instructions',
     botInstructionsSave: 'Save',
     botInstructionsSaving: 'Saving…',
     botInstructionsSaved: 'Saved',
@@ -4794,6 +4814,7 @@ const PT_DICTIONARY: TranslationDictionary = {
     noCodeScopeCloud: 'Envio à nuvem',
     noCodeScopeAudio: 'Análise de voz',
     noCodeScopeText: 'Análise de texto',
+    noCodeScopeVision: 'Análise de visão',
     noCodeScopeAll: 'Todos os serviços',
     capabilitiesTitle: 'O que esta API faz?',
     capabilitiesItems: [
@@ -4815,6 +4836,8 @@ const PT_DICTIONARY: TranslationDictionary = {
     storageAudioUsedLabel: 'Áudio usado',
     storagePlanTextTokensLabel: 'Tokens do plano',
     storageTextTokensUsedLabel: 'Tokens usados',
+    storagePlanVisionLimitLabel: 'Visão do plano',
+    storageVisionUsedLabel: 'Visão usada',
     storageGroupStorageHelp:
       'Mostra o espaço total incluído no seu plano e quanto está sendo ocupado pelas imagens salvas na nuvem. Cada arquivo guardado no R2 desconta deste limite e você pode liberar espaço excluindo imagens a qualquer momento.',
     storageGroupCompressionsHelp:
@@ -4823,8 +4846,12 @@ const PT_DICTIONARY: TranslationDictionary = {
       'Indica os segundos totais de transcrição de áudios incluídos no plano e quantos você já utilizou neste mês. Facilita acompanhar o consumo real das mensagens de voz enviadas pelos seus clientes.',
     storageGroupTextTokensHelp:
       'Resume a cota mensal de tokens de texto do plano e quantos tokens já foram consumidos nas respostas do bot. Cada mensagem desconta entrada e saída sem cobranças extras ao atingir o limite.',
+    storageGroupVisionHelp:
+      'Mostra quantas imagens a IA pode analisar no seu plano neste mês em comparação com o que já foi processado. Cada foto enviada desconta uma análise e o contador reinicia automaticamente todo mês.',
     menuBotInstructions: 'Instruções do bot',
     botInstructionsTitle: 'Instruções do bot',
+    botInstructionsTextRowLabel: 'Instruções de texto',
+    botInstructionsVisionRowLabel: 'Instruções de visão',
     botInstructionsSave: 'Salvar',
     botInstructionsSaving: 'Salvando…',
     botInstructionsSaved: 'Salvo',

@@ -2163,4 +2163,30 @@ export async function authorizeCloudApiTextApi(input: {
   return baseAuth;
 }
 
+/**
+ * Preview guard for Cloud API Vision endpoints: restricted strictly to panel admin accounts
+ * until testing and audit are complete.
+ */
+export async function authorizeCloudApiVisionApi(input: {
+  headers: IncomingHttpHeaders;
+}): Promise<
+  | { ok: true; userId: string; email: string; cloudApiKey?: string }
+  | { ok: false; status: number; code?: string; error: string }
+> {
+  const baseAuth = await authorizeCloudApiMediaApi(input);
+  if (!baseAuth.ok) {
+    return baseAuth;
+  }
+  if (!isPanelAdminEmail(baseAuth.email)) {
+    return {
+      ok: false,
+      status: 403,
+      code: 'vision_preview_restricted',
+      error: 'La función de visión de Cloud API aún está en pruebas internas.',
+    };
+  }
+  return baseAuth;
+}
+
+
 

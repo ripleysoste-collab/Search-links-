@@ -46,6 +46,15 @@ export interface CloudApiUsageSummary {
   maxTextOutputTokens?: number;
   textPerMinuteLimit?: number;
   textRequestsTotal?: number;
+  visionEnabled?: boolean;
+  visionImagesUsed?: number;
+  visionImagesTotal?: number;
+  monthlyVisionImagesLimit?: number;
+  maxVisionFileBytes?: number;
+  maxVisionOutputTokens?: number;
+  visionPerMinuteLimit?: number;
+  visionTokensUsed?: number;
+  visionTokensTotal?: number;
 }
 
 const UUID_REGEX =
@@ -65,6 +74,10 @@ export const CLOUD_API_PLAN_FALLBACKS: Record<
     | 'textTokensUsed'
     | 'textTokensTotal'
     | 'textRequestsTotal'
+    | 'visionImagesUsed'
+    | 'visionImagesTotal'
+    | 'visionTokensUsed'
+    | 'visionTokensTotal'
   >
 > = {
   free: {
@@ -84,6 +97,11 @@ export const CLOUD_API_PLAN_FALLBACKS: Record<
     monthlyTextTokensLimit: 100_000,
     maxTextOutputTokens: 600,
     textPerMinuteLimit: 5,
+    visionEnabled: true,
+    monthlyVisionImagesLimit: 20,
+    maxVisionFileBytes: 4_194_304,
+    maxVisionOutputTokens: 500,
+    visionPerMinuteLimit: 5,
   },
   plus: {
     planTier: 'plus',
@@ -102,6 +120,11 @@ export const CLOUD_API_PLAN_FALLBACKS: Record<
     monthlyTextTokensLimit: 5_000_000,
     maxTextOutputTokens: 1000,
     textPerMinuteLimit: 20,
+    visionEnabled: true,
+    monthlyVisionImagesLimit: 300,
+    maxVisionFileBytes: 5_242_880,
+    maxVisionOutputTokens: 800,
+    visionPerMinuteLimit: 15,
   },
   plus_max: {
     planTier: 'plus_max',
@@ -120,6 +143,11 @@ export const CLOUD_API_PLAN_FALLBACKS: Record<
     monthlyTextTokensLimit: 12_000_000,
     maxTextOutputTokens: 1000,
     textPerMinuteLimit: 40,
+    visionEnabled: true,
+    monthlyVisionImagesLimit: 900,
+    maxVisionFileBytes: 8_388_608,
+    maxVisionOutputTokens: 1000,
+    visionPerMinuteLimit: 30,
   },
   pro: {
     planTier: 'pro',
@@ -138,6 +166,11 @@ export const CLOUD_API_PLAN_FALLBACKS: Record<
     monthlyTextTokensLimit: 25_000_000,
     maxTextOutputTokens: 1200,
     textPerMinuteLimit: 80,
+    visionEnabled: true,
+    monthlyVisionImagesLimit: 3000,
+    maxVisionFileBytes: 10_485_760,
+    maxVisionOutputTokens: 1200,
+    visionPerMinuteLimit: 60,
   },
   pro_max: {
     planTier: 'pro_max',
@@ -156,6 +189,11 @@ export const CLOUD_API_PLAN_FALLBACKS: Record<
     monthlyTextTokensLimit: 50_000_000,
     maxTextOutputTokens: 1500,
     textPerMinuteLimit: 150,
+    visionEnabled: true,
+    monthlyVisionImagesLimit: 7500,
+    maxVisionFileBytes: 10_485_760,
+    maxVisionOutputTokens: 1500,
+    visionPerMinuteLimit: 120,
   },
 };
 
@@ -187,6 +225,10 @@ export function getCloudApiFallbackUsage(
     textTokensUsed: 0,
     textTokensTotal: 0,
     textRequestsTotal: 0,
+    visionImagesUsed: 0,
+    visionImagesTotal: 0,
+    visionTokensUsed: 0,
+    visionTokensTotal: 0,
   };
 }
 

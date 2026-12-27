@@ -2418,18 +2418,22 @@ export default function App() {
         if (
           planConfirmed &&
           ((pendingProtectedRouteRef.current?.kind === 'cloud-api-no-code' &&
-            pendingProtectedRouteRef.current.scope === 'text') ||
+            (pendingProtectedRouteRef.current.scope === 'text' ||
+              pendingProtectedRouteRef.current.scope === 'vision')) ||
             (currentPathnameRoute?.kind === 'cloud-api-no-code' &&
-              currentPathnameRoute.scope === 'text'))
+              (currentPathnameRoute.scope === 'text' ||
+                currentPathnameRoute.scope === 'vision')))
         ) {
           if (isPanelAdminRef.current) {
             if (
               pendingProtectedRouteRef.current?.kind === 'cloud-api-no-code' &&
-              pendingProtectedRouteRef.current.scope === 'text'
+              (pendingProtectedRouteRef.current.scope === 'text' ||
+                pendingProtectedRouteRef.current.scope === 'vision')
             ) {
+              const targetScope = pendingProtectedRouteRef.current.scope;
               pendingProtectedRouteRef.current = null;
               applyRouteToState(
-                { kind: 'cloud-api-no-code', scope: 'text' },
+                { kind: 'cloud-api-no-code', scope: targetScope },
                 { services: latestServices },
               );
             }
@@ -2534,7 +2538,8 @@ export default function App() {
                 bootTargetRoute = fallbackCloudApiRoute;
               } else if (
                 routeToApply.kind === 'cloud-api-no-code' &&
-                routeToApply.scope === 'text' &&
+                (routeToApply.scope === 'text' ||
+                  routeToApply.scope === 'vision') &&
                 !isPanelAdminRef.current
               ) {
                 const fallbackNoCodeRoute: AppRoute = { kind: 'cloud-api-no-code' };
@@ -4330,7 +4335,7 @@ export default function App() {
 
       if (route.kind === 'cloud-api-no-code') {
         let requestedScope: CloudApiSchemaScope = route.scope ?? 'all';
-        if (requestedScope === 'text') {
+        if (requestedScope === 'text' || requestedScope === 'vision') {
           if (!isPlanTierResolvedRef.current) {
             pendingProtectedRouteRef.current = route;
             return;

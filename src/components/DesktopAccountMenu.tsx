@@ -564,7 +564,9 @@ export function DesktopAccountMenu({
           ? t.cloudApi.noCodeScopeAudio
           : activeCloudApiNoCodeScope === 'text'
             ? t.cloudApi.noCodeScopeText
-            : t.cloudApi.noCodeTitle;
+            : activeCloudApiNoCodeScope === 'vision'
+              ? t.cloudApi.noCodeScopeVision
+              : t.cloudApi.noCodeTitle;
 
   const cloudApiSchemaJsonText = useMemo(
     () =>
@@ -573,6 +575,7 @@ export function DesktopAccountMenu({
         scope: activeCloudApiNoCodeScope,
         includeAudio: true,
         includeText: isPanelAdmin,
+        includeVision: isPanelAdmin,
       }),
     [locale, activeCloudApiNoCodeScope, isPanelAdmin],
   );
@@ -2724,6 +2727,7 @@ export function DesktopAccountMenu({
                               scope: activeCloudApiNoCodeScope,
                               includeAudio: true,
                               includeText: isPanelAdmin,
+                              includeVision: isPanelAdmin,
                             })
                           }
                           aria-label={t.cloudApi.downloadNoCodeZipAria}
@@ -2790,6 +2794,7 @@ export function DesktopAccountMenu({
                                       { scope: 'cloud', label: t.cloudApi.noCodeScopeCloud },
                                       { scope: 'audio', label: t.cloudApi.noCodeScopeAudio },
                                       { scope: 'text', label: t.cloudApi.noCodeScopeText },
+                                      { scope: 'vision', label: t.cloudApi.noCodeScopeVision },
                                       { scope: 'all', label: t.cloudApi.noCodeScopeAll },
                                     ] as const
                                   ).map((item) => (

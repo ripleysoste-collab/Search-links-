@@ -75,6 +75,7 @@ test('parses and builds scoped Cloud API No-code mini-schema routes', () => {
   assert.equal(buildCloudApiNoCodePath('cloud'), '/cloud-api/no-code/nube');
   assert.equal(buildCloudApiNoCodePath('audio'), '/cloud-api/no-code/voz');
   assert.equal(buildCloudApiNoCodePath('text'), '/cloud-api/no-code/texto');
+  assert.equal(buildCloudApiNoCodePath('vision'), '/cloud-api/no-code/vision');
 
   assert.deepEqual(parseAppRoute('/cloud-api/no-code/compresion'), {
     kind: 'cloud-api-no-code',
@@ -107,6 +108,18 @@ test('parses and builds scoped Cloud API No-code mini-schema routes', () => {
   assert.deepEqual(parseAppRoute('/cloud-api/no-code/text'), {
     kind: 'cloud-api-no-code',
     scope: 'text',
+  });
+  assert.deepEqual(parseAppRoute('/cloud-api/no-code/vision'), {
+    kind: 'cloud-api-no-code',
+    scope: 'vision',
+  });
+  assert.deepEqual(parseAppRoute('/cloud-api/no-code/visao'), {
+    kind: 'cloud-api-no-code',
+    scope: 'vision',
+  });
+  assert.deepEqual(parseAppRoute('/cloud-api/no-code/analisis-vision'), {
+    kind: 'cloud-api-no-code',
+    scope: 'vision',
   });
   assert.deepEqual(parseAppRoute('/cloud-api/no-code/todos'), {
     kind: 'cloud-api-no-code',

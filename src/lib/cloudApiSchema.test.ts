@@ -270,10 +270,27 @@ test('Cloud API mini-schemas filter paths, prune $refs, and emit scoped bundles 
       unexpectedPaths: [
         '/api/v1/media/process',
         '/api/v1/audio/transcribe',
+        '/api/v1/vision/analyze',
       ],
       openApiFile: 'openapi-botvex-cloud-texto.json',
       expectedWorkflow: '11_text_chat_simple',
       unexpectedWorkflow: '7_transcribe_audio_multipart',
+    },
+    {
+      scope: 'vision' as const,
+      expectedPaths: [
+        '/api/v1/vision/analyze',
+        '/api/v1/vision/upload-ticket',
+        '/api/v1/vision/status',
+      ],
+      unexpectedPaths: [
+        '/api/v1/media/process',
+        '/api/v1/audio/transcribe',
+        '/api/v1/text/chat',
+      ],
+      openApiFile: 'openapi-botvex-cloud-vision.json',
+      expectedWorkflow: '14_vision_analyze_url',
+      unexpectedWorkflow: '11_text_chat_simple',
     },
   ];
 
@@ -281,11 +298,15 @@ test('Cloud API mini-schemas filter paths, prune $refs, and emit scoped bundles 
     serverOrigin: 'https://botvexapi.com',
     includeAudio: true,
     includeText: true,
+    includeVision: true,
     scope: 'all',
   }) as {
+    info: { version: string };
     paths: Record<string, unknown>;
     components: { schemas: Record<string, unknown> };
   };
+  assert.equal(fullSchema.info.version, '1.3.0');
+  assert.ok(fullSchema.paths['/api/v1/vision/analyze']);
   const fullSchemaCount = Object.keys(fullSchema.components.schemas).length;
 
   for (const item of cases) {
@@ -293,6 +314,7 @@ test('Cloud API mini-schemas filter paths, prune $refs, and emit scoped bundles 
       serverOrigin: 'https://botvexapi.com',
       includeAudio: true,
       includeText: true,
+      includeVision: true,
       scope: item.scope,
     }) as {
       openapi: string;
@@ -328,6 +350,7 @@ test('Cloud API mini-schemas filter paths, prune $refs, and emit scoped bundles 
       locale: 'es',
       includeAudio: true,
       includeText: true,
+      includeVision: true,
       scope: item.scope,
     });
     assert.equal(bundle[0].name, item.openApiFile);
@@ -340,6 +363,17 @@ test('Cloud API mini-schemas filter paths, prune $refs, and emit scoped bundles 
     assert.equal(config.workflows[item.unexpectedWorkflow], undefined);
     assert.ok(bundle[2].content.includes(item.openApiFile));
   }
+});
+
+test('Cloud API hides vision routes by default until global launch', () => {
+  const defaultSchema = buildCloudApiOpenApiSchemaObject({
+    serverOrigin: 'https://botvexapi.com',
+  }) as {
+    paths: Record<string, unknown>;
+  };
+  assert.equal(defaultSchema.paths['/api/v1/vision/analyze'], undefined);
+  assert.equal(defaultSchema.paths['/api/v1/vision/upload-ticket'], undefined);
+  assert.equal(defaultSchema.paths['/api/v1/vision/status'], undefined);
 });
 
 

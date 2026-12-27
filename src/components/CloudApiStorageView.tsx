@@ -80,7 +80,9 @@ type StorageCardKey =
   | 'audioLimit'
   | 'audioUsed'
   | 'textLimit'
-  | 'textUsed';
+  | 'textUsed'
+  | 'visionLimit'
+  | 'visionUsed';
 
 interface CardSnapshotValues {
   storageLimit: number;
@@ -91,6 +93,8 @@ interface CardSnapshotValues {
   audioUsed: number;
   textLimit: number;
   textUsed: number;
+  visionLimit: number;
+  visionUsed: number;
 }
 
 function extractSnapshotValues(summary: CloudApiUsageSummary): CardSnapshotValues {
@@ -103,6 +107,8 @@ function extractSnapshotValues(summary: CloudApiUsageSummary): CardSnapshotValue
     audioUsed: summary.audioSecondsUsed ?? 0,
     textLimit: summary.monthlyTextTokensLimit ?? 0,
     textUsed: summary.textTokensUsed ?? 0,
+    visionLimit: summary.monthlyVisionImagesLimit ?? 0,
+    visionUsed: summary.visionImagesUsed ?? 0,
   };
 }
 
@@ -148,6 +154,8 @@ export function CloudApiStorageView({
           audioUsed: true,
           textLimit: true,
           textUsed: true,
+          visionLimit: true,
+          visionUsed: true,
         });
       }
 
@@ -186,6 +194,14 @@ export function CloudApiStorageView({
                   typeof res.usage.textTokensUsed === 'number'
                     ? res.usage.textTokensUsed
                     : 0,
+                monthlyVisionImagesLimit:
+                  typeof res.usage.monthlyVisionImagesLimit === 'number'
+                    ? res.usage.monthlyVisionImagesLimit
+                    : fallback.monthlyVisionImagesLimit,
+                visionImagesUsed:
+                  typeof res.usage.visionImagesUsed === 'number'
+                    ? res.usage.visionImagesUsed
+                    : 0,
               }
             : fallback;
           const nextVals = extractSnapshotValues(resolvedUsage);
@@ -223,6 +239,12 @@ export function CloudApiStorageView({
           if (nextVals.textUsed !== prevVals.textUsed) {
             changed.textUsed = true;
           }
+          if (nextVals.visionLimit !== prevVals.visionLimit) {
+            changed.visionLimit = true;
+          }
+          if (nextVals.visionUsed !== prevVals.visionUsed) {
+            changed.visionUsed = true;
+          }
 
           const hasAnyChange =
             changed.storageLimit ||
@@ -232,7 +254,9 @@ export function CloudApiStorageView({
             changed.audioLimit ||
             changed.audioUsed ||
             changed.textLimit ||
-            changed.textUsed;
+            changed.textUsed ||
+            changed.visionLimit ||
+            changed.visionUsed;
 
           if (mode === 'live_order' || hasAnyChange) {
             if (clearTimerRef.current !== null) {
@@ -249,6 +273,8 @@ export function CloudApiStorageView({
                     audioUsed: true,
                     textLimit: true,
                     textUsed: true,
+                    visionLimit: true,
+                    visionUsed: true,
                   }
                 : changed;
             setUpdatingCards(nextSpinners);
@@ -344,6 +370,7 @@ export function CloudApiStorageView({
 
   const showAudioCards = true;
   const showTextCards = isPanelAdmin;
+  const showVisionCards = isPanelAdmin;
   const fallbackForPlan = getCloudApiFallbackUsage(planTier);
   const effectiveAudioLimit =
     typeof effectiveUsage.monthlyAudioSecondsLimit === 'number'
@@ -355,6 +382,11 @@ export function CloudApiStorageView({
       ? effectiveUsage.monthlyTextTokensLimit
       : fallbackForPlan.monthlyTextTokensLimit ?? 0;
   const effectiveTextUsed = effectiveUsage.textTokensUsed ?? 0;
+  const effectiveVisionLimit =
+    typeof effectiveUsage.monthlyVisionImagesLimit === 'number'
+      ? effectiveUsage.monthlyVisionImagesLimit
+      : fallbackForPlan.monthlyVisionImagesLimit ?? 0;
+  const effectiveVisionUsed = effectiveUsage.visionImagesUsed ?? 0;
 
   return (
     <div className={`flex-1 min-h-0 bg-white overflow-y-auto ${containerPadding}`}>
@@ -466,6 +498,33 @@ export function CloudApiStorageView({
             </div>
             <p className="mt-2.5 text-[11.5px] leading-relaxed text-slate-500">
               {t.cloudApi.storageGroupTextTokensHelp}
+            </p>
+          </section>
+        )}
+
+        {showVisionCards && (
+          <section
+            data-testid="cloud-api-storage-pair-vision"
+            className="flex flex-col"
+          >
+            <div className="grid grid-cols-2 gap-3.5">
+              <StorageMetricCard
+                label={t.cloudApi.storagePlanVisionLimitLabel}
+                value={effectiveVisionLimit.toLocaleString()}
+                isUpdating={isLoading || Boolean(updatingCards.visionLimit)}
+                variant={variant}
+                glowDelay="-7.2s"
+              />
+              <StorageMetricCard
+                label={t.cloudApi.storageVisionUsedLabel}
+                value={effectiveVisionUsed.toLocaleString()}
+                isUpdating={isLoading || Boolean(updatingCards.visionUsed)}
+                variant={variant}
+                glowDelay="-8.1s"
+              />
+            </div>
+            <p className="mt-2.5 text-[11.5px] leading-relaxed text-slate-500">
+              {t.cloudApi.storageGroupVisionHelp}
             </p>
           </section>
         )}

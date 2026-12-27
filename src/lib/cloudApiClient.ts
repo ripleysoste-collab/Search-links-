@@ -263,7 +263,9 @@ export const MAX_BOT_INSTRUCTIONS_CHARS = 1000;
 export interface CloudApiBotInstructionsResult {
   ok: boolean;
   instructions?: string;
+  visionInstructions?: string;
   updatedAt?: string | null;
+  visionUpdatedAt?: string | null;
   error?: string;
 }
 
@@ -289,7 +291,9 @@ export async function fetchCloudApiBotInstructions(): Promise<CloudApiBotInstruc
     const payload = (await response.json().catch(() => null)) as {
       ok?: boolean;
       instructions?: string;
+      visionInstructions?: string;
       updatedAt?: string | null;
+      visionUpdatedAt?: string | null;
       error?: string;
     } | null;
 
@@ -304,8 +308,16 @@ export async function fetchCloudApiBotInstructions(): Promise<CloudApiBotInstruc
       ok: true,
       instructions:
         typeof payload.instructions === 'string' ? payload.instructions : '',
+      visionInstructions:
+        typeof payload.visionInstructions === 'string'
+          ? payload.visionInstructions
+          : '',
       updatedAt:
         typeof payload.updatedAt === 'string' ? payload.updatedAt : null,
+      visionUpdatedAt:
+        typeof payload.visionUpdatedAt === 'string'
+          ? payload.visionUpdatedAt
+          : null,
     };
   } catch {
     return { ok: false, error: '' };
@@ -314,6 +326,7 @@ export async function fetchCloudApiBotInstructions(): Promise<CloudApiBotInstruc
 
 export async function saveCloudApiBotInstructions(
   instructions: string,
+  visionInstructions?: string,
 ): Promise<CloudApiBotInstructionsResult> {
   const token = await getSupabaseAccessToken();
   if (!token) {
@@ -330,7 +343,12 @@ export async function saveCloudApiBotInstructions(
           'Content-Type': 'application/json',
           Accept: 'application/json',
         },
-        body: JSON.stringify({ instructions }),
+        body: JSON.stringify({
+          instructions,
+          ...(typeof visionInstructions === 'string'
+            ? { visionInstructions }
+            : {}),
+        }),
         cache: 'no-store',
       },
     );
@@ -338,7 +356,9 @@ export async function saveCloudApiBotInstructions(
     const payload = (await response.json().catch(() => null)) as {
       ok?: boolean;
       instructions?: string;
+      visionInstructions?: string;
       updatedAt?: string | null;
+      visionUpdatedAt?: string | null;
       error?: string;
     } | null;
 
@@ -355,8 +375,16 @@ export async function saveCloudApiBotInstructions(
         typeof payload.instructions === 'string'
           ? payload.instructions
           : instructions,
+      visionInstructions:
+        typeof payload.visionInstructions === 'string'
+          ? payload.visionInstructions
+          : visionInstructions ?? '',
       updatedAt:
         typeof payload.updatedAt === 'string' ? payload.updatedAt : null,
+      visionUpdatedAt:
+        typeof payload.visionUpdatedAt === 'string'
+          ? payload.visionUpdatedAt
+          : null,
     };
   } catch {
     return { ok: false, error: '' };

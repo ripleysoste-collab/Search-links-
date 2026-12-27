@@ -7,13 +7,15 @@ export type CloudApiSchemaScope =
   | 'compress'
   | 'cloud'
   | 'audio'
-  | 'text';
+  | 'text'
+  | 'vision';
 
 export interface CloudApiSchemaOptions {
   serverOrigin?: string;
   locale?: SupportedLocale;
   includeAudio?: boolean;
   includeText?: boolean;
+  includeVision?: boolean;
   scope?: CloudApiSchemaScope;
 }
 
@@ -106,6 +108,15 @@ function getScopeMeta(scope: CloudApiSchemaScope): {
       openApiFilename: 'openapi-botvex-cloud-texto.json',
     };
   }
+  if (scope === 'vision') {
+    return {
+      titleSuffix: ' · Análisis de visión',
+      description:
+        'Mini esquema de Cloud API solo para análisis de imágenes con IA (binario, multipart, base64, URL pública o ticket temporal R2 > 4 MB).',
+      zipSuffix: 'vision',
+      openApiFilename: 'openapi-botvex-cloud-vision.json',
+    };
+  }
   return {
     titleSuffix: '',
     description: '',
@@ -141,6 +152,261 @@ export function buildCloudApiOpenApiSchemaObject(
     scope === 'audio' ? true : scope === 'all' ? options.includeAudio !== false : false;
   const includeText =
     scope === 'text' ? true : scope === 'all' ? options.includeText === true : false;
+  const includeVision =
+    scope === 'vision' ? true : scope === 'all' ? options.includeVision === true : false;
+
+  const visionPaths: Record<string, unknown> = includeVision
+    ? {
+        '/api/v1/vision/analyze': {
+          post: {
+            operationId: 'analyzeCloudVision',
+            summary: 'Analizar imagen con IA (Visión)',
+            description:
+              'Analiza imágenes JPG, PNG, WebP o GIF (productos, comprobantes, capturas o fotos de clientes) con respaldo automático entre proveedores. Acepta multipart/form-data, binario directo (image/*), JSON con imageBase64, imageUrl o sourceKey (> 4 MB desde /api/v1/vision/upload-ticket). Inyecta automáticamente las instrucciones de visión guardadas en tu cuenta.',
+            requestBody: {
+              required: true,
+              content: {
+                'application/json': {
+                  schema: { $ref: '#/components/schemas/CloudVisionAnalyzeRequest' },
+                },
+                'multipart/form-data': {
+                  schema: {
+                    type: 'object',
+                    properties: {
+                      image: { type: 'string', format: 'binary' },
+                      prompt: { type: 'string' },
+                      systemPrompt: { type: 'string' },
+                      maxTokens: { type: 'integer' },
+                      temperature: { type: 'number' },
+                      jsonMode: { type: 'boolean' },
+                    },
+                    required: ['image'],
+                  },
+                },
+              },
+            },
+            responses: {
+              '200': {
+                description: 'Análisis completado',
+                content: {
+                  'application/json': {
+                    schema: { $ref: '#/components/schemas/CloudVisionAnalyzeResponse' },
+                  },
+                },
+              },
+              '400': {
+                description: 'Solicitud inválida',
+                content: {
+                  'application/json': {
+                    schema: { $ref: '#/components/schemas/CloudApiErrorResponse' },
+                  },
+                },
+              },
+              '401': {
+                description: 'Clave inválida o faltante',
+                content: {
+                  'application/json': {
+                    schema: { $ref: '#/components/schemas/CloudApiErrorResponse' },
+                  },
+                },
+              },
+              '413': {
+                description: 'Imagen supera el límite de tamaño de tu plan',
+                content: {
+                  'application/json': {
+                    schema: { $ref: '#/components/schemas/CloudApiErrorResponse' },
+                  },
+                },
+              },
+              '415': {
+                description: 'Formato de imagen no soportado',
+                content: {
+                  'application/json': {
+                    schema: { $ref: '#/components/schemas/CloudApiErrorResponse' },
+                  },
+                },
+              },
+              '429': {
+                description: 'Cuota mensual o límite por minuto alcanzado',
+                content: {
+                  'application/json': {
+                    schema: { $ref: '#/components/schemas/CloudApiErrorResponse' },
+                  },
+                },
+              },
+            },
+          },
+        },
+        '/api/v1/vision/upload-ticket': {
+          post: {
+            operationId: 'createCloudVisionUploadTicket',
+            summary: 'Solicitar ticket temporal R2 para imagen > 4 MB',
+            description:
+              'Genera una URL prefirmada PUT para subir imágenes grandes a almacenamiento temporal en R2 antes de llamar a POST /api/v1/vision/analyze con sourceKey. El archivo temporal se elimina automáticamente al terminar.',
+            requestBody: {
+              required: true,
+              content: {
+                'application/json': {
+                  schema: { $ref: '#/components/schemas/CloudVisionUploadTicketRequest' },
+                },
+              },
+            },
+            responses: {
+              '200': {
+                description: 'Ticket generado',
+                content: {
+                  'application/json': {
+                    schema: { $ref: '#/components/schemas/CloudVisionUploadTicketResponse' },
+                  },
+                },
+              },
+              '401': {
+                description: 'Clave inválida o faltante',
+                content: {
+                  'application/json': {
+                    schema: { $ref: '#/components/schemas/CloudApiErrorResponse' },
+                  },
+                },
+              },
+            },
+          },
+        },
+        '/api/v1/vision/status': {
+          get: {
+            operationId: 'getCloudVisionStatus',
+            summary: 'Estado del motor de visión',
+            description:
+              'Consulta si los proveedores de visión y el almacenamiento temporal R2 están configurados.',
+            responses: {
+              '200': {
+                description: 'Estado actual',
+                content: {
+                  'application/json': {
+                    schema: { $ref: '#/components/schemas/CloudVisionStatusResponse' },
+                  },
+                },
+              },
+            },
+          },
+        },
+      }
+    : {};
+
+  const visionSchemas: Record<string, unknown> = includeVision
+    ? {
+        CloudVisionAnalyzeRequest: {
+          type: 'object',
+          properties: {
+            imageUrl: {
+              type: 'string',
+              format: 'uri',
+              description: 'URL pública http/https de una imagen JPG, PNG, WebP o GIF.',
+            },
+            imageBase64: {
+              type: 'string',
+              description: 'Imagen codificada en base64 (<= 4 MB).',
+            },
+            sourceKey: {
+              type: 'string',
+              description: 'Clave temporal devuelta por /api/v1/vision/upload-ticket.',
+            },
+            prompt: {
+              type: 'string',
+              description: 'Pregunta o instrucción específica sobre la imagen.',
+            },
+            systemPrompt: {
+              type: 'string',
+              description: 'Instrucción adicional de sistema para esta solicitud.',
+            },
+            maxTokens: {
+              type: 'integer',
+              minimum: 32,
+              maximum: 1500,
+              description: 'Tope de tokens de salida (acotado al máximo de tu plan).',
+            },
+            temperature: {
+              type: 'number',
+              minimum: 0,
+              maximum: 1.5,
+            },
+            jsonMode: {
+              type: 'boolean',
+              description: 'Si es true, solicita respuesta en JSON.',
+            },
+          },
+        },
+        CloudVisionAnalyzeResponse: {
+          type: 'object',
+          properties: {
+            ok: { type: 'boolean', example: true },
+            text: { type: 'string' },
+            provider: { type: 'string', enum: ['openrouter', 'groq'] },
+            model: { type: 'string', readOnly: true },
+            latencyMs: { type: 'integer' },
+            attempts: { type: 'integer' },
+            image: {
+              type: 'object',
+              properties: {
+                mimeType: { type: 'string' },
+                bytes: { type: 'integer' },
+                source: {
+                  type: 'string',
+                  enum: ['binary', 'multipart', 'base64', 'url', 'r2_temp'],
+                },
+              },
+            },
+            quota: {
+              type: 'object',
+              properties: {
+                visionImagesMonth: { type: 'integer' },
+                visionImagesLimit: { type: 'integer' },
+                visionImagesRemaining: { type: 'integer' },
+              },
+            },
+          },
+          required: ['ok', 'text'],
+        },
+        CloudVisionUploadTicketRequest: {
+          type: 'object',
+          properties: {
+            contentType: {
+              type: 'string',
+              enum: ['image/jpeg', 'image/png', 'image/webp', 'image/gif'],
+            },
+            sizeBytes: { type: 'integer', minimum: 1 },
+          },
+          required: ['contentType', 'sizeBytes'],
+        },
+        CloudVisionUploadTicketResponse: {
+          type: 'object',
+          properties: {
+            ok: { type: 'boolean', example: true },
+            sourceKey: { type: 'string' },
+            putUrl: { type: 'string', format: 'uri' },
+            contentType: { type: 'string' },
+            expiresAt: { type: 'string', format: 'date-time' },
+            maxBytes: { type: 'integer' },
+          },
+          required: ['ok', 'sourceKey', 'putUrl'],
+        },
+        CloudVisionStatusResponse: {
+          type: 'object',
+          properties: {
+            ok: { type: 'boolean', example: true },
+            configured: {
+              type: 'object',
+              properties: {
+                openRouter: { type: 'boolean' },
+                groq: { type: 'boolean' },
+                providersCount: { type: 'integer' },
+                r2TempConfigured: { type: 'boolean' },
+              },
+            },
+          },
+          required: ['ok', 'configured'],
+        },
+      }
+    : {};
 
   const audioPaths: Record<string, unknown> = includeAudio
     ? {
@@ -797,12 +1063,20 @@ export function buildCloudApiOpenApiSchemaObject(
     openapi: '3.1.0',
     info: {
       title: 'Cloud API · BotVex API',
-      version: includeText ? '1.2.0' : includeAudio ? '1.1.0' : '1.0.0',
-      description: includeText
-        ? 'No-code oficial de Cloud API en BotVex API (operada por Search Link Core). Una sola API para comprimir imágenes a WebP, guardarlas en la nube (R2) con URL pública, transcribir notas de voz o audio a texto y generar respuestas de texto ultrarrápidas con respaldo automático.'
-        : includeAudio
-          ? 'No-code oficial de Cloud API en BotVex API (operada por Search Link Core). Una sola API para comprimir imágenes a WebP, guardarlas en la nube (R2) con URL pública, reemplazar archivos existentes, liberar almacenamiento y transcribir notas de voz o audio a texto.'
-          : 'No-code oficial de Cloud API en BotVex API (operada por Search Link Core). Una sola API para comprimir imágenes a WebP al instante, guardarlas en la nube (R2) con URL pública, reemplazar archivos existentes y liberar almacenamiento.',
+      version: includeVision
+        ? '1.3.0'
+        : includeText
+          ? '1.2.0'
+          : includeAudio
+            ? '1.1.0'
+            : '1.0.0',
+      description: includeVision
+        ? 'No-code oficial de Cloud API en BotVex API (operada por Search Link Core). Una sola API para comprimir imágenes a WebP, guardarlas en la nube (R2) con URL pública, transcribir notas de voz o audio a texto, generar respuestas de texto y analizar imágenes con IA.'
+        : includeText
+          ? 'No-code oficial de Cloud API en BotVex API (operada por Search Link Core). Una sola API para comprimir imágenes a WebP, guardarlas en la nube (R2) con URL pública, transcribir notas de voz o audio a texto y generar respuestas de texto ultrarrápidas con respaldo automático.'
+          : includeAudio
+            ? 'No-code oficial de Cloud API en BotVex API (operada por Search Link Core). Una sola API para comprimir imágenes a WebP, guardarlas en la nube (R2) con URL pública, reemplazar archivos existentes, liberar almacenamiento y transcribir notas de voz o audio a texto.'
+            : 'No-code oficial de Cloud API en BotVex API (operada por Search Link Core). Una sola API para comprimir imágenes a WebP al instante, guardarlas en la nube (R2) con URL pública, reemplazar archivos existentes y liberar almacenamiento.',
     },
     servers: [
       {
@@ -1165,6 +1439,7 @@ export function buildCloudApiOpenApiSchemaObject(
       },
       ...audioPaths,
       ...textPaths,
+      ...visionPaths,
     },
     components: {
       securitySchemes: {
@@ -1363,6 +1638,7 @@ export function buildCloudApiOpenApiSchemaObject(
         },
         ...audioSchemas,
         ...textSchemas,
+        ...visionSchemas,
       },
     },
   };
@@ -1439,13 +1715,18 @@ export function buildCloudApiOpenApiSchemaObject(
   } else if (scope === 'text') {
     scopedPaths['/api/v1/text/chat'] = fullSpec.paths['/api/v1/text/chat'];
     scopedPaths['/api/v1/text/status'] = fullSpec.paths['/api/v1/text/status'];
+  } else if (scope === 'vision') {
+    scopedPaths['/api/v1/vision/analyze'] = fullSpec.paths['/api/v1/vision/analyze'];
+    scopedPaths['/api/v1/vision/upload-ticket'] =
+      fullSpec.paths['/api/v1/vision/upload-ticket'];
+    scopedPaths['/api/v1/vision/status'] = fullSpec.paths['/api/v1/vision/status'];
   }
 
   return {
     openapi: fullSpec.openapi,
     info: {
       title: `Cloud API${scopeMeta.titleSuffix} · BotVex API`,
-      version: scope === 'text' ? '1.2.0' : '1.1.0',
+      version: scope === 'vision' ? '1.3.0' : scope === 'text' ? '1.2.0' : '1.1.0',
       description: scopeMeta.description,
     },
     servers: fullSpec.servers,
@@ -1470,6 +1751,7 @@ function buildCloudApiReadmeText(
   includeAudio = true,
   includeText = false,
   scope: CloudApiSchemaScope = 'all',
+  includeVision = false,
 ): string {
   const scopeMeta = getScopeMeta(scope);
   const includeMedia = scope === 'all' || scope === 'compress' || scope === 'cloud';
@@ -1505,6 +1787,13 @@ function buildCloudApiReadmeText(
         ? [
             `- Text Chat URL  : ${serverOrigin}/api/v1/text/chat`,
             `- Text Status    : ${serverOrigin}/api/v1/text/status`,
+          ]
+        : []),
+      ...(includeVision
+        ? [
+            `- Vision Analyze : ${serverOrigin}/api/v1/vision/analyze`,
+            `- Vision Ticket  : ${serverOrigin}/api/v1/vision/upload-ticket`,
+            `- Vision Status  : ${serverOrigin}/api/v1/vision/status`,
           ]
         : []),
       '- Auth header    : x-cloud-api-key: <YOUR_CLOUD_API_KEY>',
@@ -1549,6 +1838,13 @@ function buildCloudApiReadmeText(
             `- Status texto    : ${serverOrigin}/api/v1/text/status`,
           ]
         : []),
+      ...(includeVision
+        ? [
+            `- Visão / Analisar: ${serverOrigin}/api/v1/vision/analyze`,
+            `- Ticket visão    : ${serverOrigin}/api/v1/vision/upload-ticket`,
+            `- Status visão    : ${serverOrigin}/api/v1/vision/status`,
+          ]
+        : []),
       '- Header Auth     : x-cloud-api-key: <SUA_CLOUD_API_KEY>',
       '- Alternativa     : Authorization: Bearer <SUA_CLOUD_API_KEY>',
       '',
@@ -1590,6 +1886,13 @@ function buildCloudApiReadmeText(
           `- Estado texto     : ${serverOrigin}/api/v1/text/status`,
         ]
       : []),
+    ...(includeVision
+      ? [
+          `- Analizar imagen  : ${serverOrigin}/api/v1/vision/analyze`,
+          `- Ticket visión    : ${serverOrigin}/api/v1/vision/upload-ticket`,
+          `- Estado visión    : ${serverOrigin}/api/v1/vision/status`,
+        ]
+      : []),
     '- Cabecera Auth    : x-cloud-api-key: <TU_CLOUD_API_KEY>',
     '- Alternativa      : Authorization: Bearer <TU_CLOUD_API_KEY>',
     '',
@@ -1608,6 +1911,8 @@ export function buildCloudApiSchemaBundleFiles(
     scope === 'audio' ? true : scope === 'all' ? options.includeAudio !== false : false;
   const includeText =
     scope === 'text' ? true : scope === 'all' ? options.includeText === true : false;
+  const includeVision =
+    scope === 'vision' ? true : scope === 'all' ? options.includeVision === true : false;
   const scopeMeta = getScopeMeta(scope);
   const processUrl = `${serverOrigin}/api/v1/media/process`;
   const ticketUrl = `${serverOrigin}/api/v1/media/upload-ticket`;
@@ -1618,12 +1923,16 @@ export function buildCloudApiSchemaBundleFiles(
   const audioStatusUrl = `${serverOrigin}/api/v1/audio/status`;
   const textChatUrl = `${serverOrigin}/api/v1/text/chat`;
   const textStatusUrl = `${serverOrigin}/api/v1/text/status`;
+  const visionAnalyzeUrl = `${serverOrigin}/api/v1/vision/analyze`;
+  const visionTicketUrl = `${serverOrigin}/api/v1/vision/upload-ticket`;
+  const visionStatusUrl = `${serverOrigin}/api/v1/vision/status`;
 
   const openApiJson = buildCloudApiOpenApiSchemaJson({
     ...options,
     scope,
     includeAudio,
     includeText,
+    includeVision,
   });
 
   const allWorkflows: Record<string, unknown> = {
@@ -1821,6 +2130,73 @@ export function buildCloudApiSchemaBundleFiles(
           },
         }
       : {}),
+    ...(includeVision
+      ? {
+          '14_vision_analyze_url': {
+            method: 'POST',
+            url: visionAnalyzeUrl,
+            headers: {
+              'Content-Type': 'application/json',
+              'x-cloud-api-key': 'TU_CLOUD_API_KEY_SL_CLOUD',
+            },
+            body: {
+              imageUrl: 'https://tu-dominio.com/producto.webp',
+              prompt: '¿Qué producto aparece y cuál es su precio?',
+            },
+          },
+          '15_vision_analyze_base64': {
+            method: 'POST',
+            url: visionAnalyzeUrl,
+            headers: {
+              'Content-Type': 'application/json',
+              'x-cloud-api-key': 'TU_CLOUD_API_KEY_SL_CLOUD',
+            },
+            body: {
+              imageBase64: '<BASE64_DE_LA_IMAGEN>',
+              prompt: 'Resume el contenido de este comprobante.',
+            },
+          },
+          '16_vision_large_image_two_steps': {
+            step_1_request_ticket: {
+              method: 'POST',
+              url: visionTicketUrl,
+              headers: {
+                'Content-Type': 'application/json',
+                'x-cloud-api-key': 'TU_CLOUD_API_KEY_SL_CLOUD',
+              },
+              body: {
+                contentType: 'image/jpeg',
+                sizeBytes: 6200000,
+              },
+            },
+            step_2_put_binary_to_putUrl: {
+              method: 'PUT',
+              url: '<putUrl del paso 1>',
+              headers: { 'Content-Type': 'image/jpeg' },
+              body_type: 'binary file',
+            },
+            step_3_analyze_temp_sourceKey: {
+              method: 'POST',
+              url: visionAnalyzeUrl,
+              headers: {
+                'Content-Type': 'application/json',
+                'x-cloud-api-key': 'TU_CLOUD_API_KEY_SL_CLOUD',
+              },
+              body: {
+                sourceKey: '<sourceKey del paso 1>',
+                prompt: 'Describe esta imagen con claridad.',
+              },
+            },
+          },
+          '17_vision_health_status': {
+            method: 'GET',
+            url: visionStatusUrl,
+            headers: {
+              'x-cloud-api-key': 'TU_CLOUD_API_KEY_SL_CLOUD',
+            },
+          },
+        }
+      : {}),
   };
 
   let scopedWorkflows: Record<string, unknown> = allWorkflows;
@@ -1857,6 +2233,14 @@ export function buildCloudApiSchemaBundleFiles(
       '12_text_chat_messages': allWorkflows['12_text_chat_messages'],
       '13_text_health_status': allWorkflows['13_text_health_status'],
     };
+  } else if (scope === 'vision') {
+    scopedWorkflows = {
+      '14_vision_analyze_url': allWorkflows['14_vision_analyze_url'],
+      '15_vision_analyze_base64': allWorkflows['15_vision_analyze_base64'],
+      '16_vision_large_image_two_steps':
+        allWorkflows['16_vision_large_image_two_steps'],
+      '17_vision_health_status': allWorkflows['17_vision_health_status'],
+    };
   }
 
   const nocodeConfig = JSON.stringify(
@@ -1864,7 +2248,13 @@ export function buildCloudApiSchemaBundleFiles(
       platform: 'BotVex API',
       product: 'Cloud API',
       scope,
-      version: includeText ? '1.2' : includeAudio ? '1.1' : '1.0',
+      version: includeVision
+        ? '1.3'
+        : includeText
+          ? '1.2'
+          : includeAudio
+            ? '1.1'
+            : '1.0',
       server_origin: serverOrigin,
       auth: {
         header: 'x-cloud-api-key',
@@ -1888,6 +2278,7 @@ export function buildCloudApiSchemaBundleFiles(
         includeAudio,
         includeText,
         scope,
+        includeVision,
       ),
     },
   ];

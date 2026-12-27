@@ -865,6 +865,140 @@ export async function deleteAudioObjectFromR2(key: string): Promise<boolean> {
   }
 }
 
+const VISION_UPLOAD_MIME_TO_EXTENSION: Record<string, string> = {
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+  'image/webp': 'webp',
+  'image/gif': 'gif',
+};
+
+const ALLOWED_TEMP_VISION_KEY_REGEX =
+  /^temp-vision\/[a-z0-9][a-z0-9/_-]{2,180}\.(jpg|jpeg|png|webp|gif)$/i;
+
+export function isValidTempVisionKey(key: string): boolean {
+  if (!key || typeof key !== 'string') return false;
+  const clean = key.trim();
+  if (!clean || clean.includes('..') || clean.includes('//') || clean.includes('\0')) {
+    return false;
+  }
+  return ALLOWED_TEMP_VISION_KEY_REGEX.test(clean);
+}
+
+export async function createPresignedVisionPutUrl(options: {
+  key: string;
+  contentType: string;
+  expiresInSeconds?: number;
+}): Promise<{
+  key: string;
+  putUrl: string;
+  contentType: string;
+  expiresAt: string;
+}> {
+  if (!isValidTempVisionKey(options.key)) {
+    throw new Error('Ruta temporal de visión no válida.');
+  }
+  const normalizedType = options.contentType.trim().toLowerCase();
+  if (!(normalizedType in VISION_UPLOAD_MIME_TO_EXTENSION)) {
+    throw new Error('Solo se permite subir imágenes JPG, PNG, WebP o GIF.');
+  }
+
+  const client = getR2Client();
+  const bucketName = getR2BucketName();
+  const expiresIn = Math.max(60, Math.min(900, Math.trunc(options.expiresInSeconds ?? 300)));
+
+  const putUrl = await getSignedUrl(
+    client,
+    new PutObjectCommand({
+      Bucket: bucketName,
+      Key: options.key,
+      ContentType: normalizedType,
+    }),
+    { expiresIn },
+  );
+
+  return {
+    key: options.key,
+    putUrl,
+    contentType: normalizedType,
+    expiresAt: new Date(Date.now() + expiresIn * 1000).toISOString(),
+  };
+}
+
+export async function verifyVisionObjectExistsInR2(key: string): Promise<{
+  exists: boolean;
+  sizeBytes: number;
+  contentType: string;
+}> {
+  if (!key || !isValidTempVisionKey(key) || !isR2Configured()) {
+    return { exists: false, sizeBytes: 0, contentType: '' };
+  }
+  try {
+    const client = getR2Client();
+    const bucketName = getR2BucketName();
+    const result = await client.send(
+      new HeadObjectCommand({
+        Bucket: bucketName,
+        Key: key,
+      }),
+    );
+    const sizeBytes =
+      typeof result.ContentLength === 'number' &&
+      Number.isFinite(result.ContentLength)
+        ? Math.max(0, Math.trunc(result.ContentLength))
+        : 0;
+    const contentType =
+      typeof result.ContentType === 'string' ? result.ContentType : '';
+    return { exists: sizeBytes > 0, sizeBytes, contentType };
+  } catch {
+    return { exists: false, sizeBytes: 0, contentType: '' };
+  }
+}
+
+export async function readTempVisionObjectFromR2(key: string): Promise<{
+  buffer: Buffer;
+  contentType: string;
+}> {
+  if (!isValidTempVisionKey(key)) {
+    throw new Error('Ruta temporal de visión no válida.');
+  }
+  const client = getR2Client();
+  const bucketName = getR2BucketName();
+  const result = await client.send(
+    new GetObjectCommand({
+      Bucket: bucketName,
+      Key: key,
+    }),
+  );
+  if (!result.Body) {
+    throw new Error('Archivo temporal no encontrado.');
+  }
+  const bytes = await result.Body.transformToByteArray();
+  return {
+    buffer: Buffer.from(bytes),
+    contentType: typeof result.ContentType === 'string' ? result.ContentType : '',
+  };
+}
+
+export async function deleteVisionObjectFromR2(key: string): Promise<boolean> {
+  if (!key || !isValidTempVisionKey(key) || !isR2Configured()) {
+    return false;
+  }
+  try {
+    const client = getR2Client();
+    const bucketName = getR2BucketName();
+    await client.send(
+      new DeleteObjectCommand({
+        Bucket: bucketName,
+        Key: key,
+      }),
+    );
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+
 
 
 

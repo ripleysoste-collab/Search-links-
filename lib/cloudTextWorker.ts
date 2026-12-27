@@ -445,11 +445,17 @@ export async function generateCloudTextWithFailover(options: {
 
       if (!response.ok || !parsed) {
         lastStatus = response.status >= 400 && response.status < 600 ? response.status : 502;
-        const upstreamErr =
+        const rawUpstreamErr =
           parsed && parsed.error && typeof parsed.error === 'object'
             ? String((parsed.error as Record<string, unknown>).message || '')
             : '';
-        lastError = upstreamErr || `Proveedor ${target.provider}/${target.model} respondió HTTP ${response.status}.`;
+        const sanitizedErr = rawUpstreamErr
+          .replace(/(?:sk-or-v1-|sk-|gsk_|sl_cloud_)[A-Za-z0-9_-]+/g, '[redacted]')
+          .trim()
+          .slice(0, 240);
+        lastError =
+          sanitizedErr ||
+          `Proveedor ${target.provider}/${target.model} respondió HTTP ${response.status}.`;
         continue;
       }
 

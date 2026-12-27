@@ -113,6 +113,9 @@ const CLOUD_API_NO_CODE_SCOPE_SEGMENT_MAP: Record<string, CloudApiSchemaScope> =
   voice: 'audio',
   texto: 'text',
   text: 'text',
+  vision: 'vision',
+  visao: 'vision',
+  'analisis-vision': 'vision',
   todos: 'all',
   all: 'all',
 };
@@ -124,6 +127,7 @@ const CLOUD_API_NO_CODE_SCOPE_CANONICAL_SEGMENT: Record<
   cloud: 'nube',
   audio: 'voz',
   text: 'texto',
+  vision: 'vision',
 };
 export function buildCloudApiNoCodePath(scope?: CloudApiSchemaScope): string {
   if (!scope || scope === 'all') {

@@ -168,6 +168,7 @@ import {
   authorizeCloudApiAudioApi,
   authorizeCloudApiMediaApi,
   authorizeCloudApiTextApi,
+  authorizeCloudApiVisionApi,
   getPanelAiTestModels,
   getPanelCorporatePauses,
   getPanelFileBranchItems,
@@ -191,18 +192,22 @@ import {
   authorizeCloudApiAudioQuota,
   authorizeCloudApiMediaQuota,
   authorizeCloudApiTextQuota,
+  authorizeCloudApiVisionQuota,
   deleteCloudApiStoredImage,
   deletePersistentCloudApiImage,
   getCloudApiBotInstructionsByUserId,
+  getCloudApiVisionInstructionsByUserId,
   getOrCreatePersistentCloudApiKey,
   getPersistentCloudApiAudioUsage,
   getPersistentCloudApiBotInstructions,
   getPersistentCloudApiTextUsage,
+  getPersistentCloudApiVisionUsage,
   getPersistentCloudApiUsage,
   listPersistentCloudApiImages,
   recordCloudApiAudioUsage,
   recordCloudApiMediaCompression,
   recordCloudApiTextUsage,
+  recordCloudApiVisionUsage,
   rotatePersistentCloudApiKey,
   savePersistentCloudApiBotInstructions,
 } from './lib/cloudApiKeyStore.ts';
@@ -232,6 +237,22 @@ import {
   normalizeCloudTextRequest,
 } from './lib/cloudTextWorker.ts';
 import {
+  ALLOWED_VISION_MIME_TYPES,
+  analyzeCloudVisionWithFailover,
+  decodeBase64VisionImage,
+  doesTempVisionKeyBelongToOwner,
+  downloadSafeRemoteVisionImage,
+  getCloudVisionStatus,
+  issueVisionUploadTicket,
+  loadAndCleanupTempVisionImage,
+  MAX_DIRECT_VISION_BYTES,
+  MAX_MULTIPART_VISION_REQUEST_BYTES,
+  MAX_VISION_TICKET_BYTES,
+  normalizeVisionMimeType,
+  parseMultipartVisionFormData,
+} from './lib/cloudVisionWorker.ts';
+import {
+  detectImageMagicFormat,
   isR2Configured,
   verifyAudioObjectExistsInR2,
 } from './lib/r2Storage.ts';
@@ -2713,7 +2734,7 @@ async function startServer() {
     }
     if (result.usage) {
       const isAdminAccount = isPanelAdminEmail(auth.email);
-      const [audioUsage, textUsage] = await Promise.all([
+      const [audioUsage, textUsage, visionUsage] = await Promise.all([
         getPersistentCloudApiAudioUsage({
           userId: auth.userId,
           bearerToken: auth.bearerToken,
@@ -2724,11 +2745,18 @@ async function startServer() {
               bearerToken: auth.bearerToken,
             })
           : Promise.resolve(null),
+        isAdminAccount
+          ? getPersistentCloudApiVisionUsage({
+              userId: auth.userId,
+              bearerToken: auth.bearerToken,
+            })
+          : Promise.resolve(null),
       ]);
       const mergedUsage = {
         ...result.usage,
         ...(audioUsage ? audioUsage : {}),
         ...(isAdminAccount && textUsage ? textUsage : {}),
+        ...(isAdminAccount && visionUsage ? visionUsage : {}),
       };
       return res.status(200).json({
         ok: true,
@@ -2738,6 +2766,8 @@ async function startServer() {
           ? {
               textWorkerConfigured:
                 getCloudTextStatus().configured.providersCount > 0,
+              visionWorkerConfigured:
+                getCloudVisionStatus().configured.providersCount > 0,
             }
           : {}),
       });
@@ -2795,12 +2825,39 @@ async function startServer() {
       req.body && typeof req.body === 'object' && !Array.isArray(req.body)
         ? (req.body as Record<string, unknown>)
         : {};
-    const instructions =
-      typeof body.instructions === 'string' ? body.instructions : '';
+    const hasTextField = typeof body.instructions === 'string';
+    const hasVisionField = typeof body.visionInstructions === 'string';
+    if (!hasTextField && !hasVisionField) {
+      return res.status(400).json({
+        ok: false,
+        code: 'invalid_instructions_payload',
+        error: 'Envía instructions y/o visionInstructions como texto.',
+      });
+    }
+    let instructions = hasTextField ? (body.instructions as string) : '';
+    let visionInstructions = hasVisionField
+      ? (body.visionInstructions as string)
+      : undefined;
+    if (!hasTextField || !hasVisionField) {
+      const existing = await getPersistentCloudApiBotInstructions({
+        userId: auth.userId,
+        bearerToken: auth.bearerToken,
+      });
+      if (!existing.ok) {
+        return res.status(existing.status).json(existing);
+      }
+      if (!hasTextField) {
+        instructions = existing.data.instructions;
+      }
+      if (!hasVisionField) {
+        visionInstructions = existing.data.visionInstructions;
+      }
+    }
     const result = await savePersistentCloudApiBotInstructions({
       userId: auth.userId,
       bearerToken: auth.bearerToken,
       instructions,
+      visionInstructions,
     });
     if (!result.ok) {
       return res.status(result.status).json(result);
@@ -3741,6 +3798,375 @@ async function startServer() {
   app.post('/api/v1/text/chat', express.json({ limit: '256kb' }), handleCloudTextChat);
   app.post('/api/v1/text/generate', express.json({ limit: '256kb' }), handleCloudTextChat);
 
+  // Admin-only Cloud API Vision endpoints (preview until audit & global launch)
+  app.get('/api/v1/vision/status', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+    const auth = await authorizeCloudApiVisionApi({ headers: req.headers });
+    if (!auth.ok) {
+      return res.status(auth.status).json(auth);
+    }
+    return res.status(200).json(getCloudVisionStatus());
+  });
+
+  app.post(
+    '/api/v1/vision/upload-ticket',
+    async (req, res, next) => {
+      res.setHeader('Cache-Control', 'no-store');
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+      const auth = await authorizeCloudApiVisionApi({ headers: req.headers });
+      if (!auth.ok) {
+        return res.status(auth.status).json(auth);
+      }
+      res.locals.adminVisionAuth = auth;
+      return next();
+    },
+    express.json({ type: 'application/json', limit: '16kb' }),
+    async (req, res) => {
+      const auth = res.locals.adminVisionAuth as {
+        ok: true;
+        userId: string;
+        email: string;
+        cloudApiKey?: string;
+      };
+      const body =
+        req.body && typeof req.body === 'object' && !Array.isArray(req.body)
+          ? (req.body as Record<string, unknown>)
+          : {};
+      const normalizedMime = normalizeVisionMimeType(body.contentType);
+      if (!ALLOWED_VISION_MIME_TYPES.has(normalizedMime)) {
+        return res.status(415).json({
+          ok: false,
+          code: 'UNSUPPORTED_IMAGE_TYPE',
+          error: 'Solo se admiten imágenes JPG, PNG, WebP o GIF.',
+        });
+      }
+      const requestedSize = Number(body.sizeBytes);
+      if (!Number.isFinite(requestedSize) || requestedSize <= 0) {
+        return res.status(400).json({
+          ok: false,
+          code: 'INVALID_FILE_SIZE',
+          error: 'Indica sizeBytes mayor que cero.',
+        });
+      }
+      if (requestedSize > MAX_VISION_TICKET_BYTES) {
+        return res.status(413).json({
+          ok: false,
+          code: 'VISION_FILE_TOO_LARGE',
+          error: 'La imagen supera el máximo permitido (10 MB).',
+        });
+      }
+      const quotaDecision = await authorizeCloudApiVisionQuota({
+        rawKey: auth.cloudApiKey,
+        userId: auth.userId,
+        fileBytes: requestedSize,
+      });
+      if (!quotaDecision.ok) {
+        if (quotaDecision.retryAfterSeconds) {
+          res.setHeader('Retry-After', String(quotaDecision.retryAfterSeconds));
+        }
+        return res.status(quotaDecision.status).json(quotaDecision);
+      }
+      const ticket = await issueVisionUploadTicket({
+        ownerId: auth.userId,
+        contentType: body.contentType,
+        sizeBytes: body.sizeBytes,
+        maxAllowedBytes: quotaDecision.maxVisionFileBytes ?? MAX_VISION_TICKET_BYTES,
+      });
+      return res.status(ticket.ok ? 200 : ticket.status).json(ticket);
+    },
+  );
+
+  app.post(
+    '/api/v1/vision/analyze',
+    async (req, res, next) => {
+      res.setHeader('Cache-Control', 'no-store');
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+      const auth = await authorizeCloudApiVisionApi({ headers: req.headers });
+      if (!auth.ok) {
+        return res.status(auth.status).json(auth);
+      }
+      res.locals.adminVisionAuth = auth;
+      return next();
+    },
+    express.json({ type: 'application/json', limit: '6mb' }),
+    express.raw({
+      type: ['image/*', 'application/octet-stream'],
+      limit: MAX_DIRECT_VISION_BYTES,
+    }),
+    express.raw({
+      type: 'multipart/form-data',
+      limit: MAX_MULTIPART_VISION_REQUEST_BYTES,
+    }),
+    async (req, res) => {
+      const auth = res.locals.adminVisionAuth as {
+        ok: true;
+        userId: string;
+        email: string;
+        cloudApiKey?: string;
+      };
+
+      const contentTypeHeader = String(req.headers['content-type'] || '');
+      const isMultipart = contentTypeHeader
+        .toLowerCase()
+        .includes('multipart/form-data');
+
+      let imageBuffer: Buffer | null = null;
+      let imageMimeType = '';
+      let imageSource: 'binary' | 'multipart' | 'base64' | 'url' | 'r2_temp' =
+        'binary';
+      let fields: Record<string, unknown> = {};
+      let tempCleanup: (() => Promise<void>) | null = null;
+
+      try {
+        if (isMultipart && Buffer.isBuffer(req.body)) {
+          const parsedForm = parseMultipartVisionFormData(
+            req.body,
+            contentTypeHeader,
+          );
+          imageBuffer = parsedForm.fileBuffer;
+          fields = parsedForm.fields;
+          imageSource = 'multipart';
+        } else if (Buffer.isBuffer(req.body)) {
+          imageBuffer = req.body;
+          fields =
+            req.query && typeof req.query === 'object'
+              ? (req.query as Record<string, unknown>)
+              : {};
+          imageSource = 'binary';
+        } else if (
+          req.body &&
+          typeof req.body === 'object' &&
+          !Array.isArray(req.body)
+        ) {
+          fields = req.body as Record<string, unknown>;
+        }
+
+        const prompt =
+          typeof fields.prompt === 'string'
+            ? fields.prompt
+            : typeof fields.message === 'string'
+              ? fields.message
+              : typeof fields.question === 'string'
+                ? fields.question
+                : undefined;
+        const systemPrompt =
+          typeof fields.systemPrompt === 'string'
+            ? fields.systemPrompt
+            : typeof fields.system_prompt === 'string'
+              ? fields.system_prompt
+              : typeof fields.instructions === 'string'
+                ? fields.instructions
+                : undefined;
+        const rawMaxTokens = fields.maxTokens ?? fields.max_tokens;
+        const rawTemperature = fields.temperature;
+        const jsonMode =
+          fields.jsonMode === true ||
+          fields.jsonMode === 'true' ||
+          fields.json_mode === true ||
+          fields.json_mode === 'true';
+
+        let quotaDecision;
+
+        if (imageBuffer && imageBuffer.length > 0) {
+          if (imageBuffer.length > MAX_DIRECT_VISION_BYTES) {
+            return res.status(413).json({
+              ok: false,
+              code: 'VISION_FILE_TOO_LARGE',
+              error: 'La imagen directa supera 4 MB. Usa /api/v1/vision/upload-ticket para archivos más grandes.',
+            });
+          }
+          const detected = detectImageMagicFormat(imageBuffer);
+          if (
+            !detected ||
+            !['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(
+              detected.contentType,
+            )
+          ) {
+            return res.status(415).json({
+              ok: false,
+              code: 'UNSUPPORTED_IMAGE_TYPE',
+              error: 'Solo se admiten imágenes JPG, PNG, WebP o GIF válidas.',
+            });
+          }
+          imageMimeType = detected.contentType;
+
+          quotaDecision = await authorizeCloudApiVisionQuota({
+            rawKey: auth.cloudApiKey,
+            userId: auth.userId,
+            fileBytes: imageBuffer.length,
+          });
+          if (!quotaDecision.ok) {
+            if (quotaDecision.retryAfterSeconds) {
+              res.setHeader(
+                'Retry-After',
+                String(quotaDecision.retryAfterSeconds),
+              );
+            }
+            return res.status(quotaDecision.status).json(quotaDecision);
+          }
+        } else if (typeof fields.sourceKey === 'string' && fields.sourceKey.trim()) {
+          if (!doesTempVisionKeyBelongToOwner(fields.sourceKey.trim(), auth.userId)) {
+            return res.status(403).json({
+              ok: false,
+              code: 'INVALID_SOURCE_KEY',
+              error: 'El sourceKey no es válido o no pertenece a tu cuenta.',
+            });
+          }
+          quotaDecision = await authorizeCloudApiVisionQuota({
+            rawKey: auth.cloudApiKey,
+            userId: auth.userId,
+            fileBytes: 0,
+          });
+          if (!quotaDecision.ok) {
+            if (quotaDecision.retryAfterSeconds) {
+              res.setHeader(
+                'Retry-After',
+                String(quotaDecision.retryAfterSeconds),
+              );
+            }
+            return res.status(quotaDecision.status).json(quotaDecision);
+          }
+          const loaded = await loadAndCleanupTempVisionImage(
+            fields.sourceKey,
+            auth.userId,
+            quotaDecision.maxVisionFileBytes ?? MAX_VISION_TICKET_BYTES,
+          );
+          if (!loaded.ok) {
+            return res.status(loaded.status).json(loaded);
+          }
+          imageBuffer = loaded.buffer;
+          imageMimeType = loaded.mimeType;
+          tempCleanup = loaded.cleanup;
+          imageSource = 'r2_temp';
+        } else if (
+          typeof fields.imageBase64 === 'string' ||
+          typeof fields.image_base64 === 'string'
+        ) {
+          const decoded = decodeBase64VisionImage(
+            fields.imageBase64 ?? fields.image_base64,
+          );
+          if (!decoded.ok) {
+            return res.status(decoded.status).json(decoded);
+          }
+          quotaDecision = await authorizeCloudApiVisionQuota({
+            rawKey: auth.cloudApiKey,
+            userId: auth.userId,
+            fileBytes: decoded.buffer.length,
+          });
+          if (!quotaDecision.ok) {
+            if (quotaDecision.retryAfterSeconds) {
+              res.setHeader(
+                'Retry-After',
+                String(quotaDecision.retryAfterSeconds),
+              );
+            }
+            return res.status(quotaDecision.status).json(quotaDecision);
+          }
+          imageBuffer = decoded.buffer;
+          imageMimeType = decoded.mimeType;
+          imageSource = 'base64';
+        } else if (
+          typeof fields.imageUrl === 'string' ||
+          typeof fields.image_url === 'string'
+        ) {
+          quotaDecision = await authorizeCloudApiVisionQuota({
+            rawKey: auth.cloudApiKey,
+            userId: auth.userId,
+            fileBytes: 0,
+          });
+          if (!quotaDecision.ok) {
+            if (quotaDecision.retryAfterSeconds) {
+              res.setHeader(
+                'Retry-After',
+                String(quotaDecision.retryAfterSeconds),
+              );
+            }
+            return res.status(quotaDecision.status).json(quotaDecision);
+          }
+          const downloaded = await downloadSafeRemoteVisionImage(
+            String(fields.imageUrl ?? fields.image_url),
+            quotaDecision.maxVisionFileBytes ?? MAX_VISION_TICKET_BYTES,
+          );
+          if (!downloaded.ok) {
+            return res.status(downloaded.status).json(downloaded);
+          }
+          imageBuffer = downloaded.buffer;
+          imageMimeType = downloaded.mimeType;
+          imageSource = 'url';
+        } else {
+          return res.status(400).json({
+            ok: false,
+            error:
+              'Envía una imagen como binario, multipart/form-data, "imageBase64", "imageUrl" o "sourceKey".',
+          });
+        }
+
+        const savedVisionInstructions =
+          await getCloudApiVisionInstructionsByUserId(auth.userId);
+
+        const result = await analyzeCloudVisionWithFailover({
+          imageBuffer,
+          mimeType: imageMimeType,
+          source: imageSource,
+          prompt,
+          systemPrompt,
+          savedVisionInstructions,
+          maxTokens:
+            rawMaxTokens !== undefined ? Number(rawMaxTokens) : undefined,
+          temperature:
+            rawTemperature !== undefined ? Number(rawTemperature) : undefined,
+          jsonMode,
+          planMaxOutputTokens: quotaDecision.maxVisionOutputTokens,
+        });
+
+        if (!result.ok) {
+          return res.status(result.status).json(result);
+        }
+
+        const recorded = await recordCloudApiVisionUsage({
+          userId: auth.userId,
+          promptTokens: result.usage.promptTokens,
+          completionTokens: result.usage.completionTokens,
+        });
+
+        const visionImagesLimit =
+          typeof recorded.monthlyVisionImagesLimit === 'number' &&
+          recorded.monthlyVisionImagesLimit > 0
+            ? recorded.monthlyVisionImagesLimit
+            : quotaDecision.monthlyVisionImagesLimit;
+        const visionImagesUsed =
+          typeof recorded.visionImagesUsed === 'number'
+            ? recorded.visionImagesUsed
+            : undefined;
+
+        return res.status(200).json({
+          ...result,
+          ...(typeof visionImagesUsed === 'number' &&
+          typeof visionImagesLimit === 'number'
+            ? {
+                quota: {
+                  visionImagesMonth: visionImagesUsed,
+                  visionImagesLimit,
+                  visionImagesRemaining: Math.max(
+                    0,
+                    visionImagesLimit - visionImagesUsed,
+                  ),
+                },
+              }
+            : {}),
+        });
+      } finally {
+        if (tempCleanup) {
+          await tempCleanup();
+        }
+      }
+    },
+  );
+
   app.post('/api/v1/sync/pull', express.json({ limit: '16kb' }), async (req, res) => {
     res.setHeader('Access-Control-Allow-Origin', '*');
     res.setHeader('Cache-Control', 'no-store');
@@ -4547,6 +4973,52 @@ async function startServer() {
     return true;
   };
 
+  // Return clean JSON (never HTML stack traces) for body-parser / unexpected errors on /api/*
+  app.use(
+    (
+      err: { status?: number; statusCode?: number; type?: string; message?: string },
+      req: express.Request,
+      res: express.Response,
+      next: express.NextFunction,
+    ) => {
+      if (!req.path.startsWith('/api')) {
+        return next(err);
+      }
+      if (res.headersSent) {
+        return next(err);
+      }
+      res.setHeader('Cache-Control', 'no-store');
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      if (err?.type === 'entity.too.large' || err?.status === 413) {
+        return res.status(413).json({
+          ok: false,
+          code: 'PAYLOAD_TOO_LARGE',
+          error: 'El archivo o solicitud supera el tamaño máximo permitido.',
+        });
+      }
+      if (err?.type === 'entity.parse.failed' || err?.status === 400) {
+        return res.status(400).json({
+          ok: false,
+          code: 'INVALID_JSON',
+          error: 'El cuerpo JSON no es válido.',
+        });
+      }
+      const status =
+        typeof err?.statusCode === 'number' && err.statusCode >= 400 && err.statusCode < 600
+          ? err.statusCode
+          : typeof err?.status === 'number' && err.status >= 400 && err.status < 600
+            ? err.status
+            : 500;
+      return res.status(status).json({
+        ok: false,
+        error:
+          status >= 500
+            ? 'Error interno del servidor.'
+            : 'No se pudo procesar la solicitud.',
+      });
+    },
+  );
+
   let viteServerInstance: import('vite').ViteDevServer | null = null;
   let viteServerPromise: Promise<import('vite').ViteDevServer> | null = null;
 
@@ -4611,7 +5083,7 @@ async function startServer() {
       }
     });
 
-    app.use(['/server-files', '/lambda', '/vercel-compress'], (_req, res) => {
+    app.use(['/server-files', '/lambda', '/vercel-compress', '/vercel-audio'], (_req, res) => {
       return res.status(404).end();
     });
 

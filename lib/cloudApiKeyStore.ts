@@ -925,11 +925,6 @@ export async function authorizeCloudApiAudioQuota(input: {
   });
 
   if (error) {
-    const lowerMsg = String(error.message || '').toLowerCase();
-    // Allow internal admin preview testing gracefully if SQL migration hasn't been executed yet
-    if (lowerMsg.includes('could not find the function') || lowerMsg.includes('does not exist')) {
-      return { ok: true, userId: input.userId };
-    }
     return {
       ok: false,
       status: 500,
@@ -938,7 +933,11 @@ export async function authorizeCloudApiAudioQuota(input: {
   }
 
   if (!data || typeof data !== 'object') {
-    return { ok: true, userId: input.userId };
+    return {
+      ok: false,
+      status: 500,
+      error: 'No se pudo validar tu cuota de audio en la base de datos.',
+    };
   }
 
   const payload = data as Record<string, unknown>;
@@ -1100,11 +1099,6 @@ export async function authorizeCloudApiTextQuota(input: {
   });
 
   if (error) {
-    const lowerMsg = String(error.message || '').toLowerCase();
-    // Allow internal admin preview testing gracefully if SQL migration hasn't been executed yet
-    if (lowerMsg.includes('could not find the function') || lowerMsg.includes('does not exist')) {
-      return { ok: true, userId: input.userId };
-    }
     return {
       ok: false,
       status: 500,
@@ -1113,7 +1107,11 @@ export async function authorizeCloudApiTextQuota(input: {
   }
 
   if (!data || typeof data !== 'object') {
-    return { ok: true, userId: input.userId };
+    return {
+      ok: false,
+      status: 500,
+      error: 'No se pudo validar tu cuota de texto en la base de datos.',
+    };
   }
 
   const payload = data as Record<string, unknown>;
@@ -1222,7 +1220,9 @@ export async function getPersistentCloudApiTextUsage(input: {
 
 export interface CloudApiBotInstructionsRecord {
   instructions: string;
+  visionInstructions: string;
   updatedAt: string | null;
+  visionUpdatedAt: string | null;
 }
 
 export async function getPersistentCloudApiBotInstructions(input: {
@@ -1236,7 +1236,12 @@ export async function getPersistentCloudApiBotInstructions(input: {
   if (!userClient) {
     return {
       ok: true,
-      data: { instructions: '', updatedAt: null },
+      data: {
+        instructions: '',
+        visionInstructions: '',
+        updatedAt: null,
+        visionUpdatedAt: null,
+      },
     };
   }
 
@@ -1251,7 +1256,12 @@ export async function getPersistentCloudApiBotInstructions(input: {
     ) {
       return {
         ok: true,
-        data: { instructions: '', updatedAt: null },
+        data: {
+          instructions: '',
+          visionInstructions: '',
+          updatedAt: null,
+          visionUpdatedAt: null,
+        },
       };
     }
     return {
@@ -1283,32 +1293,58 @@ export async function getPersistentCloudApiBotInstructions(input: {
     data: {
       instructions:
         typeof payload.instructions === 'string' ? payload.instructions : '',
+      visionInstructions:
+        typeof payload.vision_instructions === 'string'
+          ? payload.vision_instructions
+          : '',
       updatedAt:
         typeof payload.updated_at === 'string' ? payload.updated_at : null,
+      visionUpdatedAt:
+        typeof payload.vision_updated_at === 'string'
+          ? payload.vision_updated_at
+          : null,
     },
   };
+}
+
+function sanitizeInstructionText(raw: string): string {
+  return String(raw || '')
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
+    .replace(/\r\n/g, '\n')
+    .replace(/\r/g, '\n')
+    .trim();
 }
 
 export async function savePersistentCloudApiBotInstructions(input: {
   userId: string;
   bearerToken: string;
   instructions: string;
+  visionInstructions?: string;
 }): Promise<
   | { ok: true; data: CloudApiBotInstructionsRecord }
   | { ok: false; status: number; code?: string; error: string }
 > {
-  const clean = String(input.instructions || '')
-    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
-    .replace(/\r\n/g, '\n')
-    .replace(/\r/g, '\n')
-    .trim();
+  const cleanText = sanitizeInstructionText(input.instructions);
+  const hasVision = typeof input.visionInstructions === 'string';
+  const cleanVision = hasVision
+    ? sanitizeInstructionText(input.visionInstructions || '')
+    : '';
 
-  if (clean.length > 1000) {
+  if (cleanText.length > 1000) {
     return {
       ok: false,
       status: 400,
       code: 'instructions_too_long',
-      error: 'Las instrucciones del bot no pueden superar los 1000 caracteres.',
+      error: 'Las instrucciones de texto no pueden superar los 1000 caracteres.',
+    };
+  }
+
+  if (hasVision && cleanVision.length > 1000) {
+    return {
+      ok: false,
+      status: 400,
+      code: 'vision_instructions_too_long',
+      error: 'Las instrucciones de visión no pueden superar los 1000 caracteres.',
     };
   }
 
@@ -1321,10 +1357,17 @@ export async function savePersistentCloudApiBotInstructions(input: {
     };
   }
 
-  const { data, error } = await userClient.rpc(
-    'save_my_cloud_api_bot_instructions',
-    { p_instructions: clean },
-  );
+  const rpcName = hasVision
+    ? 'save_my_cloud_api_all_instructions'
+    : 'save_my_cloud_api_bot_instructions';
+  const rpcArgs = hasVision
+    ? {
+        p_text_instructions: cleanText,
+        p_vision_instructions: cleanVision,
+      }
+    : { p_instructions: cleanText };
+
+  const { data, error } = await userClient.rpc(rpcName, rpcArgs);
   if (error) {
     const lowerMsg = String(error.message || '').toLowerCase();
     if (
@@ -1368,9 +1411,19 @@ export async function savePersistentCloudApiBotInstructions(input: {
     ok: true,
     data: {
       instructions:
-        typeof payload.instructions === 'string' ? payload.instructions : clean,
+        typeof payload.instructions === 'string'
+          ? payload.instructions
+          : cleanText,
+      visionInstructions:
+        typeof payload.vision_instructions === 'string'
+          ? payload.vision_instructions
+          : cleanVision,
       updatedAt:
         typeof payload.updated_at === 'string' ? payload.updated_at : null,
+      visionUpdatedAt:
+        typeof payload.vision_updated_at === 'string'
+          ? payload.vision_updated_at
+          : null,
     },
   };
 }
@@ -1396,6 +1449,215 @@ export async function getCloudApiBotInstructionsByUserId(
   return payload.instructions.trim().slice(0, 1000);
 }
 
+export async function getCloudApiVisionInstructionsByUserId(
+  userId: string,
+): Promise<string> {
+  const admin = getSupabaseAdminClient();
+  if (!admin || !userId) return '';
+
+  const { data, error } = await admin.rpc(
+    'get_cloud_api_vision_instructions_by_user_id',
+    { p_user_id: userId },
+  );
+  if (error || !data || typeof data !== 'object') {
+    return '';
+  }
+
+  const payload = data as Record<string, unknown>;
+  if (payload.ok !== true || typeof payload.vision_instructions !== 'string') {
+    return '';
+  }
+  return payload.vision_instructions.trim().slice(0, 1000);
+}
+
+export interface CloudApiVisionQuotaDecision {
+  ok: true;
+  userId: string;
+  planTier?: string;
+  visionImagesMonth?: number;
+  monthlyVisionImagesLimit?: number;
+  maxVisionFileBytes?: number;
+  maxVisionOutputTokens?: number;
+  visionPerMinuteLimit?: number;
+}
+
+export interface CloudApiVisionUsageSummary {
+  visionEnabled: boolean;
+  visionImagesUsed: number;
+  visionImagesTotal: number;
+  monthlyVisionImagesLimit: number;
+  maxVisionFileBytes: number;
+  maxVisionOutputTokens: number;
+  visionPerMinuteLimit: number;
+  visionTokensUsed: number;
+  visionTokensTotal: number;
+}
+
+export async function authorizeCloudApiVisionQuota(input: {
+  rawKey?: string;
+  userId: string;
+  fileBytes?: number;
+}): Promise<CloudApiVisionQuotaDecision | CloudApiAuthDenied> {
+  const admin = getSupabaseAdminClient();
+  if (!admin) {
+    return { ok: true, userId: input.userId };
+  }
+
+  let keyHash = input.rawKey ? hashCloudApiKey(input.rawKey) : '';
+  if (!keyHash) {
+    const { data: keyRow } = await admin
+      .from('cloud_api_claves')
+      .select('key_hash')
+      .eq('user_id', input.userId)
+      .eq('is_active', true)
+      .maybeSingle();
+    if (!keyRow?.key_hash) {
+      return {
+        ok: false,
+        status: 403,
+        code: 'cloud_api_key_required',
+        error: 'Abre Cloud API en tu cuenta para activar tu clave antes de analizar imágenes.',
+      };
+    }
+    keyHash = String(keyRow.key_hash);
+  }
+
+  const { data, error } = await admin.rpc('authorize_cloud_api_vision_by_key_hash', {
+    p_key_hash: keyHash,
+    p_file_bytes: Math.max(0, Math.trunc(input.fileBytes || 0)),
+  });
+
+  if (error) {
+    return {
+      ok: false,
+      status: 500,
+      error: 'No se pudo validar tu cuota de visión en la base de datos.',
+    };
+  }
+
+  if (!data || typeof data !== 'object') {
+    return {
+      ok: false,
+      status: 500,
+      error: 'No se pudo validar tu cuota de visión en la base de datos.',
+    };
+  }
+
+  const payload = data as Record<string, unknown>;
+  if (payload.ok !== true) {
+    return {
+      ok: false,
+      status: Number(payload.status) || 403,
+      ...(typeof payload.code === 'string' ? { code: payload.code } : {}),
+      ...(typeof payload.retry_after_seconds === 'number'
+        ? { retryAfterSeconds: payload.retry_after_seconds }
+        : {}),
+      error:
+        typeof payload.error === 'string'
+          ? payload.error
+          : 'Límite de visión de Cloud API alcanzado.',
+    };
+  }
+
+  return {
+    ok: true,
+    userId: String(payload.user_id || input.userId),
+    planTier: typeof payload.plan_tier === 'string' ? payload.plan_tier : undefined,
+    visionImagesMonth: Number(payload.vision_images_month) || 0,
+    monthlyVisionImagesLimit: Number(payload.monthly_vision_images_limit) || 0,
+    maxVisionFileBytes: Number(payload.max_vision_file_bytes) || 4_194_304,
+    maxVisionOutputTokens: Number(payload.max_vision_output_tokens) || 800,
+    visionPerMinuteLimit: Number(payload.vision_per_minute_limit) || 0,
+  };
+}
+
+export async function recordCloudApiVisionUsage(input: {
+  userId: string;
+  promptTokens: number;
+  completionTokens: number;
+}): Promise<{
+  ok: boolean;
+  visionImagesUsed?: number;
+  visionImagesTotal?: number;
+  monthlyVisionImagesLimit?: number;
+  visionTokensUsed?: number;
+  visionTokensTotal?: number;
+}> {
+  const admin = getSupabaseAdminClient();
+  if (!admin) {
+    return { ok: true };
+  }
+
+  const { data, error } = await admin.rpc('record_cloud_api_vision_result', {
+    p_user_id: input.userId,
+    p_prompt_tokens: Math.max(0, Math.trunc(input.promptTokens || 0)),
+    p_completion_tokens: Math.max(0, Math.trunc(input.completionTokens || 0)),
+  });
+
+  if (error || !data || typeof data !== 'object') {
+    return { ok: true };
+  }
+
+  const payload = data as Record<string, unknown>;
+  if (payload.ok !== true) {
+    return { ok: true };
+  }
+
+  return {
+    ok: true,
+    visionImagesUsed: Math.max(0, Number(payload.vision_images_month) || 0),
+    visionImagesTotal: Math.max(0, Number(payload.vision_images_total) || 0),
+    monthlyVisionImagesLimit: Math.max(
+      0,
+      Number(payload.monthly_vision_images_limit) || 0,
+    ),
+    visionTokensUsed: Math.max(0, Number(payload.vision_tokens_month) || 0),
+    visionTokensTotal: Math.max(0, Number(payload.vision_tokens_total) || 0),
+  };
+}
+
+export async function getPersistentCloudApiVisionUsage(input: {
+  userId: string;
+  bearerToken: string;
+}): Promise<CloudApiVisionUsageSummary | null> {
+  const userClient = createUserSupabaseClient(input.bearerToken);
+  if (!userClient) {
+    return null;
+  }
+
+  const { data, error } = await userClient.rpc('get_my_cloud_api_vision_usage');
+  if (error || !data || typeof data !== 'object') {
+    return null;
+  }
+
+  const payload = data as Record<string, unknown>;
+  if (payload.ok !== true) {
+    return null;
+  }
+
+  return {
+    visionEnabled: Boolean(payload.vision_enabled),
+    visionImagesUsed: Math.max(0, Number(payload.vision_images_month) || 0),
+    visionImagesTotal: Math.max(0, Number(payload.vision_images_total) || 0),
+    monthlyVisionImagesLimit: Math.max(
+      0,
+      Number(payload.monthly_vision_images_limit) || 0,
+    ),
+    maxVisionFileBytes: Math.max(
+      0,
+      Number(payload.max_vision_file_bytes) || 4_194_304,
+    ),
+    maxVisionOutputTokens: Math.max(
+      0,
+      Number(payload.max_vision_output_tokens) || 800,
+    ),
+    visionPerMinuteLimit: Math.max(0, Number(payload.vision_per_minute_limit) || 0),
+    visionTokensUsed: Math.max(0, Number(payload.vision_tokens_month) || 0),
+    visionTokensTotal: Math.max(0, Number(payload.vision_tokens_total) || 0),
+  };
+}
+
 export function clearCloudApiKeyStoreForTests(): void {
   keysByUserId.clear();
 }
+
