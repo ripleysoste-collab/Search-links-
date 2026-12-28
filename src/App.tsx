@@ -2401,57 +2401,6 @@ export default function App() {
           );
         }
 
-        if (
-          planConfirmed &&
-          (pendingProtectedRouteRef.current?.kind === 'cloud-api-instructions' ||
-            currentPathnameRoute?.kind === 'cloud-api-instructions')
-        ) {
-          if (isPanelAdminRef.current) {
-            if (pendingProtectedRouteRef.current?.kind === 'cloud-api-instructions') {
-              pendingProtectedRouteRef.current = null;
-              applyRouteToState(
-                { kind: 'cloud-api-instructions' },
-                { services: latestServices },
-              );
-            }
-          } else {
-            pendingProtectedRouteRef.current = null;
-            applyRouteToState({ kind: 'cloud-api' }, { services: latestServices });
-            pushRouteUrl({ kind: 'cloud-api' }, 'replace');
-          }
-        }
-
-        if (
-          planConfirmed &&
-          ((pendingProtectedRouteRef.current?.kind === 'cloud-api-no-code' &&
-            (pendingProtectedRouteRef.current.scope === 'text' ||
-              pendingProtectedRouteRef.current.scope === 'vision')) ||
-            (currentPathnameRoute?.kind === 'cloud-api-no-code' &&
-              (currentPathnameRoute.scope === 'text' ||
-                currentPathnameRoute.scope === 'vision')))
-        ) {
-          if (isPanelAdminRef.current) {
-            if (
-              pendingProtectedRouteRef.current?.kind === 'cloud-api-no-code' &&
-              (pendingProtectedRouteRef.current.scope === 'text' ||
-                pendingProtectedRouteRef.current.scope === 'vision')
-            ) {
-              const targetScope = pendingProtectedRouteRef.current.scope;
-              pendingProtectedRouteRef.current = null;
-              applyRouteToState(
-                { kind: 'cloud-api-no-code', scope: targetScope },
-                { services: latestServices },
-              );
-            }
-          } else {
-            pendingProtectedRouteRef.current = null;
-            applyRouteToState(
-              { kind: 'cloud-api-no-code' },
-              { services: latestServices },
-            );
-            pushRouteUrl({ kind: 'cloud-api-no-code' }, 'replace');
-          }
-        }
 
         // Restore or resume any background mapping job BEFORE dismissing the boot loader
         if (activeJob && !activeJobIdRef.current) {
@@ -2534,28 +2483,8 @@ export default function App() {
                 routeToApply.kind !== 'sync-secret') ||
                 resolvedTier !== 'free')
             ) {
-              if (
-                routeToApply.kind === 'cloud-api-instructions' &&
-                !isPanelAdminRef.current
-              ) {
-                const fallbackCloudApiRoute: AppRoute = { kind: 'cloud-api' };
-                applyRouteToState(fallbackCloudApiRoute, { services: latestServices });
-                pushRouteUrl(fallbackCloudApiRoute, 'replace');
-                bootTargetRoute = fallbackCloudApiRoute;
-              } else if (
-                routeToApply.kind === 'cloud-api-no-code' &&
-                (routeToApply.scope === 'text' ||
-                  routeToApply.scope === 'vision') &&
-                !isPanelAdminRef.current
-              ) {
-                const fallbackNoCodeRoute: AppRoute = { kind: 'cloud-api-no-code' };
-                applyRouteToState(fallbackNoCodeRoute, { services: latestServices });
-                pushRouteUrl(fallbackNoCodeRoute, 'replace');
-                bootTargetRoute = fallbackNoCodeRoute;
-              } else {
-                applyRouteToState(routeToApply, { services: latestServices });
-                bootTargetRoute = routeToApply;
-              }
+              applyRouteToState(routeToApply, { services: latestServices });
+              bootTargetRoute = routeToApply;
             } else if (routeToApply && !isProtectedAppRoute(routeToApply)) {
               applyRouteToState(routeToApply, { services: latestServices });
               bootTargetRoute = routeToApply;
@@ -4305,60 +4234,8 @@ export default function App() {
     }
 
     if (isCloudApiRouteKind(route.kind)) {
-      if (route.kind === 'cloud-api-instructions') {
-        if (!isPlanTierResolvedRef.current) {
-          pendingProtectedRouteRef.current = route;
-          return;
-        }
-        if (!isPanelAdminRef.current) {
-          pendingProtectedRouteRef.current = null;
-          if (typeof window !== 'undefined') {
-            window.history.replaceState(
-              null,
-              '',
-              buildAppRoutePath({ kind: 'cloud-api' }),
-            );
-          }
-          if (isDesktop) {
-            setIsDesktopMenuOpen(true);
-            setDesktopMenuView('cloud-api');
-          } else {
-            setIsMobileNotificationsOpen(false);
-            setIsMobileQuotaOpen(false);
-            setIsMobileInstructionsOpen(false);
-            setIsMobileAccountModalOpen(false);
-            setIsMobileAdvancedSettingsOpen(false);
-            setIsMobilePanelOpen(false);
-            setIsMobileConnectServerOpen(false);
-            setIsMobileSyncSecretOpen(false);
-            setIsMobileLanguageModalOpen(false);
-            setMobileCloudApiSubView('key');
-            setIsMobileCloudApiOpen(true);
-          }
-          return;
-        }
-      }
-
       if (route.kind === 'cloud-api-no-code') {
-        let requestedScope: CloudApiSchemaScope = route.scope ?? 'all';
-        if (requestedScope === 'text' || requestedScope === 'vision') {
-          if (!isPlanTierResolvedRef.current) {
-            pendingProtectedRouteRef.current = route;
-            return;
-          }
-          if (!isPanelAdminRef.current) {
-            pendingProtectedRouteRef.current = null;
-            requestedScope = 'all';
-            if (typeof window !== 'undefined') {
-              window.history.replaceState(
-                null,
-                '',
-                buildAppRoutePath({ kind: 'cloud-api-no-code' }),
-              );
-            }
-          }
-        }
-        setCloudApiNoCodeScope(requestedScope);
+        setCloudApiNoCodeScope(route.scope ?? 'all');
       }
 
       setSelectedStoreServiceId(null);

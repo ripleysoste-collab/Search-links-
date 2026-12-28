@@ -151,9 +151,9 @@ export function buildCloudApiOpenApiSchemaObject(
   const includeAudio =
     scope === 'audio' ? true : scope === 'all' ? options.includeAudio !== false : false;
   const includeText =
-    scope === 'text' ? true : scope === 'all' ? options.includeText === true : false;
+    scope === 'text' ? true : scope === 'all' ? options.includeText !== false : false;
   const includeVision =
-    scope === 'vision' ? true : scope === 'all' ? options.includeVision === true : false;
+    scope === 'vision' ? true : scope === 'all' ? options.includeVision !== false : false;
 
   const visionPaths: Record<string, unknown> = includeVision
     ? {
@@ -1912,9 +1912,9 @@ export function buildCloudApiSchemaBundleFiles(
   const includeAudio =
     scope === 'audio' ? true : scope === 'all' ? options.includeAudio !== false : false;
   const includeText =
-    scope === 'text' ? true : scope === 'all' ? options.includeText === true : false;
+    scope === 'text' ? true : scope === 'all' ? options.includeText !== false : false;
   const includeVision =
-    scope === 'vision' ? true : scope === 'all' ? options.includeVision === true : false;
+    scope === 'vision' ? true : scope === 'all' ? options.includeVision !== false : false;
   const scopeMeta = getScopeMeta(scope);
   const processUrl = `${serverOrigin}/api/v1/media/process`;
   const ticketUrl = `${serverOrigin}/api/v1/media/upload-ticket`;

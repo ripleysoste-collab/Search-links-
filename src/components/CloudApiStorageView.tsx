@@ -116,7 +116,7 @@ export function CloudApiStorageView({
   userId,
   planTier,
   variant,
-  isPanelAdmin = false,
+  isPanelAdmin: _isPanelAdmin = false,
 }: CloudApiStorageViewProps) {
   const { t } = useI18n();
   const [usage, setUsage] = useState<CloudApiUsageSummary | null>(null);
@@ -369,8 +369,8 @@ export function CloudApiStorageView({
   }
 
   const showAudioCards = true;
-  const showTextCards = isPanelAdmin;
-  const showVisionCards = isPanelAdmin;
+  const showTextCards = true;
+  const showVisionCards = true;
   const fallbackForPlan = getCloudApiFallbackUsage(planTier);
   const effectiveAudioLimit =
     typeof effectiveUsage.monthlyAudioSecondsLimit === 'number'

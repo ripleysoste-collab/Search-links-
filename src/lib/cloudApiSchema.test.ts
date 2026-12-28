@@ -66,6 +66,8 @@ test('Cloud API OpenAPI 3.1.0 schema includes audio endpoints globally and omits
   const withoutAudio = buildCloudApiOpenApiSchemaObject({
     serverOrigin: 'https://botvexapi.com',
     includeAudio: false,
+    includeText: false,
+    includeVision: false,
   }) as {
     info: { version: string };
     paths: Record<string, unknown>;
@@ -77,6 +79,8 @@ test('Cloud API OpenAPI 3.1.0 schema includes audio endpoints globally and omits
 
   const parsed = buildCloudApiOpenApiSchemaObject({
     serverOrigin: 'https://botvexapi.com',
+    includeText: false,
+    includeVision: false,
   }) as {
     openapi: string;
     info: { version: string; description: string };
@@ -106,6 +110,8 @@ test('Cloud API OpenAPI 3.1.0 schema includes audio endpoints globally and omits
   const bundleEs = buildCloudApiSchemaBundleFiles({
     serverOrigin: 'https://botvexapi.com',
     locale: 'es',
+    includeText: false,
+    includeVision: false,
   });
   const config = JSON.parse(bundleEs[1].content) as {
     version: string;
@@ -164,37 +170,39 @@ test('Cloud API No-code ZIP bundle exports valid OpenAPI JSON, config JSON, and 
   assert.ok(filesPt[2].content.includes('Pacote de Integração'));
 });
 
-test('Cloud API OpenAPI 3.1.0 schema hides text routes by default and emits valid v1.2.0 bundle when includeText is true', () => {
-  const defaultSchema = buildCloudApiOpenApiSchemaObject({
+test('Cloud API OpenAPI 3.1.0 schema includes text routes globally by default and omits them only when includeText is false', () => {
+  const withoutTextOrVision = buildCloudApiOpenApiSchemaObject({
     serverOrigin: 'https://botvexapi.com',
+    includeText: false,
+    includeVision: false,
   }) as {
     info: { version: string };
     paths: Record<string, unknown>;
   };
-  assert.equal(defaultSchema.info.version, '1.1.0');
-  assert.equal(defaultSchema.paths['/api/v1/text/chat'], undefined);
-  assert.equal(defaultSchema.paths['/api/v1/text/status'], undefined);
+  assert.equal(withoutTextOrVision.info.version, '1.1.0');
+  assert.equal(withoutTextOrVision.paths['/api/v1/text/chat'], undefined);
+  assert.equal(withoutTextOrVision.paths['/api/v1/text/status'], undefined);
 
-  const adminSchema = buildCloudApiOpenApiSchemaObject({
+  const textSchema = buildCloudApiOpenApiSchemaObject({
     serverOrigin: 'https://botvexapi.com',
-    includeText: true,
+    includeVision: false,
   }) as {
     openapi: string;
     info: { version: string };
     paths: Record<string, unknown>;
     components: { schemas: Record<string, unknown> };
   };
-  assert.equal(adminSchema.openapi, '3.1.0');
-  assert.equal(adminSchema.info.version, '1.2.0');
-  assert.ok(adminSchema.paths['/api/v1/text/chat']);
-  assert.ok(adminSchema.paths['/api/v1/text/status']);
+  assert.equal(textSchema.openapi, '3.1.0');
+  assert.equal(textSchema.info.version, '1.2.0');
+  assert.ok(textSchema.paths['/api/v1/text/chat']);
+  assert.ok(textSchema.paths['/api/v1/text/status']);
 
-  const refs = collectRefs(adminSchema);
+  const refs = collectRefs(textSchema);
   for (const ref of refs) {
     assert.ok(ref.startsWith('#/components/schemas/'), `Unexpected ref ${ref}`);
     const schemaName = ref.replace('#/components/schemas/', '');
     assert.ok(
-      adminSchema.components.schemas[schemaName],
+      textSchema.components.schemas[schemaName],
       `Missing component schema for ${schemaName}`,
     );
   }
@@ -202,7 +210,7 @@ test('Cloud API OpenAPI 3.1.0 schema hides text routes by default and emits vali
   const bundleEs = buildCloudApiSchemaBundleFiles({
     serverOrigin: 'https://botvexapi.com',
     locale: 'es',
-    includeText: true,
+    includeVision: false,
   });
   const config = JSON.parse(bundleEs[1].content) as {
     version: string;
@@ -365,15 +373,30 @@ test('Cloud API mini-schemas filter paths, prune $refs, and emit scoped bundles 
   }
 });
 
-test('Cloud API hides vision routes by default until global launch', () => {
+test('Cloud API includes all 5 services (compress, cloud, audio, text, vision) globally by default', () => {
   const defaultSchema = buildCloudApiOpenApiSchemaObject({
     serverOrigin: 'https://botvexapi.com',
   }) as {
+    info: { version: string };
     paths: Record<string, unknown>;
   };
-  assert.equal(defaultSchema.paths['/api/v1/vision/analyze'], undefined);
-  assert.equal(defaultSchema.paths['/api/v1/vision/upload-ticket'], undefined);
-  assert.equal(defaultSchema.paths['/api/v1/vision/status'], undefined);
+  assert.equal(defaultSchema.info.version, '1.3.0');
+  assert.ok(defaultSchema.paths['/api/v1/media/process']);
+  assert.ok(defaultSchema.paths['/api/v1/audio/transcribe']);
+  assert.ok(defaultSchema.paths['/api/v1/text/chat']);
+  assert.ok(defaultSchema.paths['/api/v1/vision/analyze']);
+  assert.ok(defaultSchema.paths['/api/v1/vision/upload-ticket']);
+  assert.ok(defaultSchema.paths['/api/v1/vision/status']);
+
+  const optedOutSchema = buildCloudApiOpenApiSchemaObject({
+    serverOrigin: 'https://botvexapi.com',
+    includeVision: false,
+  }) as {
+    paths: Record<string, unknown>;
+  };
+  assert.equal(optedOutSchema.paths['/api/v1/vision/analyze'], undefined);
+  assert.equal(optedOutSchema.paths['/api/v1/vision/upload-ticket'], undefined);
+  assert.equal(optedOutSchema.paths['/api/v1/vision/status'], undefined);
 });
 
 

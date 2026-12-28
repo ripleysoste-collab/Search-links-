@@ -551,9 +551,7 @@ export function DesktopAccountMenu({
     }
   };
 
-  const activeCloudApiNoCodeScope: CloudApiSchemaScope = isPanelAdmin
-    ? cloudApiNoCodeScope
-    : 'all';
+  const activeCloudApiNoCodeScope: CloudApiSchemaScope = cloudApiNoCodeScope;
 
   const activeCloudApiNoCodeLabel =
     activeCloudApiNoCodeScope === 'compress'
@@ -574,10 +572,10 @@ export function DesktopAccountMenu({
         locale,
         scope: activeCloudApiNoCodeScope,
         includeAudio: true,
-        includeText: isPanelAdmin,
-        includeVision: isPanelAdmin,
+        includeText: true,
+        includeVision: true,
       }),
-    [locale, activeCloudApiNoCodeScope, isPanelAdmin],
+    [locale, activeCloudApiNoCodeScope],
   );
 
   const tokenizedCloudApiSchemaLines = useMemo(
@@ -2726,8 +2724,8 @@ export function DesktopAccountMenu({
                               locale,
                               scope: activeCloudApiNoCodeScope,
                               includeAudio: true,
-                              includeText: isPanelAdmin,
-                              includeVision: isPanelAdmin,
+                              includeText: true,
+                              includeVision: true,
                             })
                           }
                           aria-label={t.cloudApi.downloadNoCodeZipAria}
@@ -2775,7 +2773,7 @@ export function DesktopAccountMenu({
                               transition={{ duration: 0.14, ease: [0.22, 1, 0.36, 1] }}
                               className="absolute right-0 top-full mt-2 w-48 rounded-2xl border border-slate-200/95 bg-white shadow-[0_18px_44px_-12px_rgba(15,23,42,0.24)] p-1 z-30"
                             >
-                              {isPanelAdmin && desktopCloudApiNoCodeSubmenuOpen ? (
+                              {desktopCloudApiNoCodeSubmenuOpen ? (
                                 <ul className="divide-y divide-slate-100">
                                   <li>
                                     <button
@@ -2856,42 +2854,32 @@ export function DesktopAccountMenu({
                                       type="button"
                                       role="menuitem"
                                       onClick={() => {
-                                        if (isPanelAdmin) {
-                                          setDesktopCloudApiNoCodeSubmenuOpen(true);
-                                          return;
-                                        }
-                                        setDesktopCloudApiMenuOpen(false);
-                                        setCloudSchemaCopied(false);
-                                        onViewChange(cloudApiRouteKindFromSubView('no-code'));
+                                        setDesktopCloudApiNoCodeSubmenuOpen(true);
                                       }}
                                       className="w-full px-3 py-2 rounded-xl text-left text-xs font-medium text-slate-800 hover:bg-slate-50 hover:text-slate-950 transition-colors cursor-pointer flex items-center justify-between gap-2 whitespace-nowrap"
                                     >
                                       <span>{t.cloudApi.menuNoCode}</span>
-                                      {isPanelAdmin && (
-                                        <ChevronRight
-                                          className="w-3.5 h-3.5 text-slate-400 shrink-0"
-                                          aria-hidden="true"
-                                        />
-                                      )}
+                                      <ChevronRight
+                                        className="w-3.5 h-3.5 text-slate-400 shrink-0"
+                                        aria-hidden="true"
+                                      />
                                     </button>
                                   </li>
-                                  {isPanelAdmin && (
-                                    <li>
-                                      <button
-                                        type="button"
-                                        role="menuitem"
-                                        onClick={() => {
-                                          setDesktopCloudApiMenuOpen(false);
-                                          onViewChange(
-                                            cloudApiRouteKindFromSubView('instructions'),
-                                          );
-                                        }}
-                                        className="w-full px-3 py-2 rounded-xl text-left text-xs font-medium text-slate-800 hover:bg-slate-50 hover:text-slate-950 transition-colors cursor-pointer whitespace-nowrap"
-                                      >
-                                        {t.cloudApi.menuBotInstructions}
-                                      </button>
-                                    </li>
-                                  )}
+                                  <li>
+                                    <button
+                                      type="button"
+                                      role="menuitem"
+                                      onClick={() => {
+                                        setDesktopCloudApiMenuOpen(false);
+                                        onViewChange(
+                                          cloudApiRouteKindFromSubView('instructions'),
+                                        );
+                                      }}
+                                      className="w-full px-3 py-2 rounded-xl text-left text-xs font-medium text-slate-800 hover:bg-slate-50 hover:text-slate-950 transition-colors cursor-pointer whitespace-nowrap"
+                                    >
+                                      {t.cloudApi.menuBotInstructions}
+                                    </button>
+                                  </li>
                                   {nextCloudApiUpgradePlanId && onOpenPlanDetail && (
                                     <li>
                                       <button

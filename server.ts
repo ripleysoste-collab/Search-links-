@@ -2733,43 +2733,34 @@ async function startServer() {
       return res.status(result.status).json(result);
     }
     if (result.usage) {
-      const isAdminAccount = isPanelAdminEmail(auth.email);
       const [audioUsage, textUsage, visionUsage] = await Promise.all([
         getPersistentCloudApiAudioUsage({
           userId: auth.userId,
           bearerToken: auth.bearerToken,
         }),
-        isAdminAccount
-          ? getPersistentCloudApiTextUsage({
-              userId: auth.userId,
-              bearerToken: auth.bearerToken,
-            })
-          : Promise.resolve(null),
-        isAdminAccount
-          ? getPersistentCloudApiVisionUsage({
-              userId: auth.userId,
-              bearerToken: auth.bearerToken,
-            })
-          : Promise.resolve(null),
+        getPersistentCloudApiTextUsage({
+          userId: auth.userId,
+          bearerToken: auth.bearerToken,
+        }),
+        getPersistentCloudApiVisionUsage({
+          userId: auth.userId,
+          bearerToken: auth.bearerToken,
+        }),
       ]);
       const mergedUsage = {
         ...result.usage,
         ...(audioUsage ? audioUsage : {}),
-        ...(isAdminAccount && textUsage ? textUsage : {}),
-        ...(isAdminAccount && visionUsage ? visionUsage : {}),
+        ...(textUsage ? textUsage : {}),
+        ...(visionUsage ? visionUsage : {}),
       };
       return res.status(200).json({
         ok: true,
         usage: mergedUsage,
         audioWorkerConfigured: Boolean(readAudioWorkerConfig()),
-        ...(isAdminAccount
-          ? {
-              textWorkerConfigured:
-                getCloudTextStatus().configured.providersCount > 0,
-              visionWorkerConfigured:
-                getCloudVisionStatus().configured.providersCount > 0,
-            }
-          : {}),
+        textWorkerConfigured:
+          getCloudTextStatus().configured.providersCount > 0,
+        visionWorkerConfigured:
+          getCloudVisionStatus().configured.providersCount > 0,
       });
     }
     return res.status(200).json(result);
@@ -2782,13 +2773,6 @@ async function startServer() {
     const auth = await authorizeCloudApiAccount({ headers: req.headers });
     if (!auth.ok) {
       return res.status(auth.status).json(auth);
-    }
-    if (!isPanelAdminEmail(auth.email)) {
-      return res.status(403).json({
-        ok: false,
-        code: 'text_preview_restricted',
-        error: 'Las instrucciones del bot aún están en pruebas internas.',
-      });
     }
     const result = await getPersistentCloudApiBotInstructions({
       userId: auth.userId,
@@ -2813,13 +2797,6 @@ async function startServer() {
     const auth = await authorizeCloudApiAccount({ headers: req.headers });
     if (!auth.ok) {
       return res.status(auth.status).json(auth);
-    }
-    if (!isPanelAdminEmail(auth.email)) {
-      return res.status(403).json({
-        ok: false,
-        code: 'text_preview_restricted',
-        error: 'Las instrucciones del bot aún están en pruebas internas.',
-      });
     }
     const body =
       req.body && typeof req.body === 'object' && !Array.isArray(req.body)
@@ -3681,7 +3658,7 @@ async function startServer() {
     },
   );
 
-  // Admin-only Cloud API Text endpoints (preview until global launch)
+  // Global Cloud API Text endpoints (per-plan quotas enforced in Supabase)
   app.get('/api/v1/text/status', async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -3798,7 +3775,7 @@ async function startServer() {
   app.post('/api/v1/text/chat', express.json({ limit: '256kb' }), handleCloudTextChat);
   app.post('/api/v1/text/generate', express.json({ limit: '256kb' }), handleCloudTextChat);
 
-  // Admin-only Cloud API Vision endpoints (preview until audit & global launch)
+  // Global Cloud API Vision endpoints (per-plan quotas enforced in Supabase)
   app.get('/api/v1/vision/status', async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('X-Content-Type-Options', 'nosniff');

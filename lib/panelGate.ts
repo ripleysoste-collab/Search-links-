@@ -2139,8 +2139,7 @@ export async function authorizeCloudApiAudioApi(input: {
 }
 
 /**
- * Preview guard for Cloud API Text endpoints: restricted strictly to panel admin accounts
- * until testing is complete and the feature is launched globally.
+ * Global auth guard for Cloud API Text endpoints; per-plan quotas are enforced in Supabase.
  */
 export async function authorizeCloudApiTextApi(input: {
   headers: IncomingHttpHeaders;
@@ -2148,24 +2147,11 @@ export async function authorizeCloudApiTextApi(input: {
   | { ok: true; userId: string; email: string; cloudApiKey?: string }
   | { ok: false; status: number; code?: string; error: string }
 > {
-  const baseAuth = await authorizeCloudApiMediaApi(input);
-  if (!baseAuth.ok) {
-    return baseAuth;
-  }
-  if (!isPanelAdminEmail(baseAuth.email)) {
-    return {
-      ok: false,
-      status: 403,
-      code: 'text_preview_restricted',
-      error: 'La función de texto de Cloud API aún está en pruebas internas.',
-    };
-  }
-  return baseAuth;
+  return authorizeCloudApiMediaApi(input);
 }
 
 /**
- * Preview guard for Cloud API Vision endpoints: restricted strictly to panel admin accounts
- * until testing and audit are complete.
+ * Global auth guard for Cloud API Vision endpoints; per-plan quotas are enforced in Supabase.
  */
 export async function authorizeCloudApiVisionApi(input: {
   headers: IncomingHttpHeaders;
@@ -2173,19 +2159,7 @@ export async function authorizeCloudApiVisionApi(input: {
   | { ok: true; userId: string; email: string; cloudApiKey?: string }
   | { ok: false; status: number; code?: string; error: string }
 > {
-  const baseAuth = await authorizeCloudApiMediaApi(input);
-  if (!baseAuth.ok) {
-    return baseAuth;
-  }
-  if (!isPanelAdminEmail(baseAuth.email)) {
-    return {
-      ok: false,
-      status: 403,
-      code: 'vision_preview_restricted',
-      error: 'La función de visión de Cloud API aún está en pruebas internas.',
-    };
-  }
-  return baseAuth;
+  return authorizeCloudApiMediaApi(input);
 }
 
 
