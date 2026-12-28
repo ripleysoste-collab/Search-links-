@@ -15,6 +15,7 @@ export const TRAFFIC_DOC_PATH = '/documentacion-trafico';
 export const IMAGE_EDIT_DOC_PATH = '/documentacion-edicion-de-imagenes';
 export const CATALOG_EXTRACTION_DOC_PATH = '/documentacion-extraccion-de-catalogo';
 export const IMPLEMENTATION_GUIDE_DOC_PATH = '/manual-de-implementacion';
+export const CLOUD_API_DOC_PATH = '/documentacion-cloud-api';
 export const SUBSCRIPTIONS_DOC_PATH = '/documentacion-suscripciones';
 export const CUSTOMER_PAYMENTS_DOC_PATH = '/documentacion-pagos-y-clientes';
 export const CONTACT_PATH = '/contactanos';
@@ -356,6 +357,15 @@ const IMPLEMENTATION_GUIDE_DOC_ALIASES = new Set([
   '/implementacao',
 ]);
 
+const CLOUD_API_DOC_ALIASES = new Set([
+  '/documentacion-cloud-api',
+  '/documentacion-de-cloud-api',
+  '/cloud-api-documentation',
+  '/cloud-api-docs',
+  '/documentacao-cloud-api',
+  '/documentacao-de-cloud-api',
+]);
+
 const SUBSCRIPTIONS_DOC_ALIASES = new Set([
   '/documentacion-suscripciones',
   '/documentacion-de-suscripciones',
@@ -550,6 +560,7 @@ export function resolveLegalDocRouteFromPathname(pathname: string): LegalDocId |
   if (IMAGE_EDIT_DOC_ALIASES.has(normalized)) return 'image-edit';
   if (CATALOG_EXTRACTION_DOC_ALIASES.has(normalized)) return 'catalog-extraction';
   if (IMPLEMENTATION_GUIDE_DOC_ALIASES.has(normalized)) return 'implementation-guide';
+  if (CLOUD_API_DOC_ALIASES.has(normalized)) return 'cloud-api-doc';
   if (SUBSCRIPTIONS_DOC_ALIASES.has(normalized)) return 'subscriptions';
   if (CUSTOMER_PAYMENTS_DOC_ALIASES.has(normalized)) return 'customer-payments';
   if (COMPANY_DOC_ALIASES.has(normalized)) return 'company';
@@ -576,6 +587,7 @@ export function getCanonicalLegalDocPath(docId: LegalDocId): string {
   if (docId === 'image-edit') return IMAGE_EDIT_DOC_PATH;
   if (docId === 'catalog-extraction') return CATALOG_EXTRACTION_DOC_PATH;
   if (docId === 'implementation-guide') return IMPLEMENTATION_GUIDE_DOC_PATH;
+  if (docId === 'cloud-api-doc') return CLOUD_API_DOC_PATH;
   if (docId === 'subscriptions') return SUBSCRIPTIONS_DOC_PATH;
   if (docId === 'customer-payments') return CUSTOMER_PAYMENTS_DOC_PATH;
   if (docId === 'company') return COMPANY_DOC_PATH;

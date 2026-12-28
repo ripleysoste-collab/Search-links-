@@ -32,7 +32,7 @@ function stripHtmlTags(html: string): string {
 
 test('every sitemap route has unique canonical, title, description, H1, JSON-LD, and >= 60 prerendered words', () => {
   const sitemapPaths = extractSitemapPaths();
-  assert.equal(sitemapPaths.length, 25, 'expected 25 canonical sitemap routes');
+  assert.equal(sitemapPaths.length, 26, 'expected 26 canonical sitemap routes');
 
   const seenTitles = new Set<string>();
   const seenDescriptions = new Set<string>();
@@ -156,6 +156,17 @@ test('target Spanish and English SEO keywords appear on home and core docs', () 
   assert.match(catalogBody, /API de catálogo/i);
   assert.match(catalogBody, /Shopify/i);
   assert.match(catalogBody, /WooCommerce/i);
+
+  const cloudApiBody = buildPrerenderedBodyHtml('/documentacion-cloud-api', CANONICAL_SITE_ORIGIN);
+  assert.match(cloudApiBody, /sl_cloud_/i);
+  assert.match(cloudApiBody, /\/api\/v1\/audio\/transcribe/i);
+  assert.match(cloudApiBody, /\/api\/v1\/text\/chat/i);
+  assert.match(cloudApiBody, /\/api\/v1\/vision\/analyze/i);
+  assert.match(cloudApiBody, /OpenAPI 3\.1\.0/i);
+
+  const freePlanBody = buildPrerenderedBodyHtml('/documentacion-plan-gratuito', CANONICAL_SITE_ORIGIN);
+  assert.doesNotMatch(freePlanBody, /requiere Plus\+/i);
+  assert.match(freePlanBody, /5 MB en R2/i);
 });
 
 test('JS boot splash prevents raw prerender flash without removing crawler HTML', () => {

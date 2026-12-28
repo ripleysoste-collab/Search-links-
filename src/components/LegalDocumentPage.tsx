@@ -8,6 +8,7 @@ import { CONTENT_POLICY_CONTENT } from '../data/contentPolicyContent';
 import { COOKIE_POLICY_CONTENT } from '../data/cookiePolicyContent';
 import { IMAGE_EDIT_DOC_CONTENT } from '../data/imageEditDocContent';
 import { IMPLEMENTATION_GUIDE_DOC_CONTENT } from '../data/implementationGuideDocContent';
+import { CLOUD_API_DOC_CONTENT } from '../data/cloudApiDocContent';
 import { INTELLECTUAL_PROPERTY_DOC_CONTENT } from '../data/intellectualPropertyDocContent';
 import { PLAN_DOCS_CONTENT, type PlanDocId } from '../data/planDocsContent';
 import { PRIVACY_POLICY_CONTENT } from '../data/privacyPolicyContent';
@@ -34,6 +35,7 @@ export type LegalDocId =
   | 'image-edit'
   | 'catalog-extraction'
   | 'implementation-guide'
+  | 'cloud-api-doc'
   | 'subscriptions'
   | 'customer-payments'
   | 'company'
@@ -123,6 +125,9 @@ const DOC_LINK_PHRASES: Array<{ phrase: string; docId: LegalDocId }> = [
   { phrase: 'Implementation Manual', docId: 'implementation-guide' },
   { phrase: 'Manual de implementação (No-Code e API)', docId: 'implementation-guide' },
   { phrase: 'Manual de implementação', docId: 'implementation-guide' },
+  { phrase: 'Documentación Cloud API', docId: 'cloud-api-doc' },
+  { phrase: 'Cloud API Documentation', docId: 'cloud-api-doc' },
+  { phrase: 'Documentação Cloud API', docId: 'cloud-api-doc' },
   { phrase: 'Documentación de suscripciones', docId: 'subscriptions' },
   { phrase: 'Subscriptions documentation', docId: 'subscriptions' },
   { phrase: 'Documentação de assinaturas', docId: 'subscriptions' },
@@ -227,7 +232,9 @@ export function LegalDocumentPage({
                             ? CATALOG_EXTRACTION_DOC_CONTENT[locale]
                             : docId === 'implementation-guide'
                               ? IMPLEMENTATION_GUIDE_DOC_CONTENT[locale]
-                              : PRIVACY_POLICY_CONTENT[locale];
+                              : docId === 'cloud-api-doc'
+                                ? CLOUD_API_DOC_CONTENT[locale]
+                                : PRIVACY_POLICY_CONTENT[locale];
 
   const [activeSectionId, setActiveSectionId] = useState<string>(
     doc.sections[0]?.id ?? '',
@@ -311,6 +318,7 @@ export function LegalDocumentPage({
     { id: 'image-edit', label: t.menu.imageEditDocumentation },
     { id: 'catalog-extraction', label: t.menu.extractionDocumentation },
     { id: 'implementation-guide', label: t.menu.implementationDocumentation },
+    { id: 'cloud-api-doc', label: t.menu.cloudApiDocumentation },
     { id: 'subscriptions', label: t.menu.subscriptionsDocumentation },
     { id: 'customer-payments', label: t.menu.customerPaymentsDocumentation },
   ];

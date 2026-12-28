@@ -216,14 +216,16 @@ const ROUTE_DOC_META: Record<string, RouteSeoMeta> = {
     robots: 'index, follow',
   },
   '/manual-de-implementacion': {
-    title: 'Manual API de catálogo y WhatsApp (n8n/Make) — BotVex',
+    title: 'Manual API de catálogo, WhatsApp y Cloud API (n8n/Make) — BotVex',
     description:
-      'Guía OpenAPI 3.1.0 y Cloud API para conectar tu API de catálogo e imagen de WhatsApp WebP a n8n, Make, ManyChat, Instagram, Telegram y ChatGPT Actions.',
+      'Guía OpenAPI 3.1.0 para conectar tu API de catálogo WebP y Cloud API (R2, voz, texto y visión) a WhatsApp, n8n, Make, ManyChat y ChatGPT Actions.',
     keywords: [
       'API de imagen de WhatsApp',
       'API de catálogo',
       'API de catálogo para WhatsApp',
       'Cloud API WebP compresión',
+      'API de transcripción de audio WhatsApp',
+      'API de visión artificial n8n Make',
       'n8n HTTP request product catalog',
       'Make ecommerce bot API',
       'ManyChat product cards JSON',
@@ -235,6 +237,27 @@ const ROUTE_DOC_META: Record<string, RouteSeoMeta> = {
       'integrar catalogo e-commerce WhatsApp n8n',
     ],
     canonicalPath: '/manual-de-implementacion',
+    ogImagePath: OG_IMAGES.channels.path,
+    ogImageAlt: OG_IMAGES.channels.alt,
+    robots: 'index, follow',
+  },
+  '/documentacion-cloud-api': {
+    title: 'Documentación Cloud API: WebP, Voz, Texto e IA — BotVex API',
+    description:
+      'Guía oficial de BotVex Cloud API: compresión WebP, nube R2, transcripción de voz, chat de texto y visión IA con clave sl_cloud_, cuotas y ZIP No-Code.',
+    keywords: [
+      'Documentación Cloud API',
+      'BotVex Cloud API',
+      'API de imagen de WhatsApp',
+      'Cloud API WebP compresión',
+      'API de transcripción de audio WhatsApp',
+      'API notas de voz Telegram WhatsApp OGG',
+      'API de visión artificial n8n Make',
+      'API de texto para bots con instrucciones guardadas',
+      'OpenAPI 3.1.0 mini-schemas No-Code',
+      'Cloudflare R2 CDN publicUrl image API',
+    ],
+    canonicalPath: '/documentacion-cloud-api',
     ogImagePath: OG_IMAGES.channels.path,
     ogImageAlt: OG_IMAGES.channels.alt,
     robots: 'index, follow',
@@ -304,12 +327,13 @@ const ROUTE_DOC_META: Record<string, RouteSeoMeta> = {
     robots: 'index, follow',
   },
   '/documentacion-plan-gratuito': {
-    title: 'Free Plan ($0/mo): Quotas & Specs — BotVex API',
+    title: 'Free Plan ($0/mo): Quotas & Cloud API Specs — BotVex API',
     description:
-      'Start free with no card required: 20 WebP catalog images, 3 active REST services, 1,000 monthly API requests, and 5 daily BotVex AI catalog queries.',
+      'Start free ($0/mo): 20 WebP catalog images, 3 services, 1,000 requests/mo, plus Cloud API (5 MB R2, 20 compressions, 5 min voice, 100K text, 20 vision).',
     keywords: [
       'BotVex API Free plan',
       'free visual catalog API $0',
+      'free Cloud API voice vision WebP $0',
       'test WhatsApp product bot free',
     ],
     canonicalPath: '/documentacion-plan-gratuito',
@@ -318,13 +342,13 @@ const ROUTE_DOC_META: Record<string, RouteSeoMeta> = {
     robots: 'index, follow',
   },
   '/documentacion-plan-plus': {
-    title: 'Plus Plan ($9/mo): Quotas & Specs — BotVex API',
+    title: 'Plus Plan ($9/mo): Quotas & Cloud API 50 MB — BotVex API',
     description:
-      'Ideal starter tier for active stores: 80 WebP images, 5 services, 8,000 monthly API requests, 12 monthly AI image edits, and HMAC Quick Security.',
+      'Scale active stores: 80 catalog WebP images, 8,000 req/mo, Cloud API 50 MB R2 (400 WebP, 3h voice, 5M text tokens, 300 vision/mo), and HMAC Quick Security.',
     keywords: [
       'BotVex API Plus plan',
       '$9 ecommerce bot API',
-      'starter WebP catalog API',
+      'Cloud API 50 MB 3h audio 300 vision',
     ],
     canonicalPath: '/documentacion-plan-plus',
     ogImagePath: OG_IMAGES.plans.path,
@@ -332,13 +356,13 @@ const ROUTE_DOC_META: Record<string, RouteSeoMeta> = {
     robots: 'index, follow',
   },
   '/documentacion-plan-plus-max': {
-    title: 'Plus+ Plan ($15/mo): Quotas & Specs — BotVex API',
+    title: 'Plus+ Plan ($15/mo): Quotas & Cloud API 150 MB — BotVex API',
     description:
-      'Built for growing daily catalogs: 160 WebP images, 10 active services, 25,000 monthly API requests, 30 monthly AI edits, and 50 daily BotVex AI chats.',
+      'For growing catalogs: 160 WebP images, 10 services, 25,000 req/mo, Cloud API 150 MB R2 (1,200 WebP, 8h voice, 12M text tokens, 900 vision/mo).',
     keywords: [
       'BotVex API Plus+ plan',
       '$15 visual catalog API',
-      '25000 monthly requests bot API',
+      'Cloud API 150 MB 8h audio 900 vision',
     ],
     canonicalPath: '/documentacion-plan-plus-max',
     ogImagePath: OG_IMAGES.plans.path,
@@ -346,13 +370,13 @@ const ROUTE_DOC_META: Record<string, RouteSeoMeta> = {
     robots: 'index, follow',
   },
   '/documentacion-plan-pro': {
-    title: 'Pro Plan ($29/mo): Quotas & Specs — BotVex API',
+    title: 'Pro Plan ($29/mo): Quotas & Cloud API 500 MB — BotVex API',
     description:
-      'High-volume bot performance: 350 WebP images, 20 services, 75,000 monthly API requests, 40 req/s anti-burst protection, and 120 daily AI queries.',
+      'High-volume performance: 350 WebP images, 75,000 req/mo, 40 req/s anti-burst, and Cloud API 500 MB R2 (4,000 WebP, 20h voice, 25M text, 3,000 vision/mo).',
     keywords: [
       'BotVex API Pro plan',
       '$29 high traffic bot API',
-      '75000 requests product catalog API',
+      'Cloud API 500 MB 20h audio 3000 vision',
     ],
     canonicalPath: '/documentacion-plan-pro',
     ogImagePath: OG_IMAGES.plans.path,
@@ -360,13 +384,13 @@ const ROUTE_DOC_META: Record<string, RouteSeoMeta> = {
     robots: 'index, follow',
   },
   '/documentacion-plan-pro-max': {
-    title: 'Pro+ Plan ($49/mo): Quotas & Specs — BotVex API',
+    title: 'Pro+ Plan ($49/mo): Agency Quotas & Cloud API 1 GB — BotVex API',
     description:
-      'Maximum capacity for agencies and high-load stores: 600 WebP images, 50 services, 150,000 monthly API requests, 60 req/s burst, and 250 daily AI chats.',
+      'Maximum agency capacity: 600 WebP images, 50 services, 150,000 req/mo, and Cloud API 1 GB R2 (10,000 WebP, 50h voice, 50M text tokens, 7,500 vision/mo).',
     keywords: [
       'BotVex API Pro+ plan',
       '$49 agency catalog API',
-      '150000 requests REST JSON API',
+      'Cloud API 1 GB 50h audio 7500 vision',
     ],
     canonicalPath: '/documentacion-plan-pro-max',
     ogImagePath: OG_IMAGES.plans.path,
@@ -376,8 +400,8 @@ const ROUTE_DOC_META: Record<string, RouteSeoMeta> = {
   '/planes/gratuito': {
     title: 'Free Plan ($0/mo) — BotVex API',
     description:
-      'Start free with BotVex API ($0/mo): 20 catalog WebP images, 3 active REST services, 1,000 monthly API requests, and 5 daily AI catalog queries.',
-    keywords: ['BotVex API Free plan', 'free catalog API $0/mo'],
+      'Start free with BotVex API ($0/mo): 20 catalog WebP images, 3 REST services, 1,000 monthly requests, plus Cloud API (5 MB R2, 5 min voice, 100K text, 20 vision).',
+    keywords: ['BotVex API Free plan', 'free catalog & Cloud API $0/mo'],
     canonicalPath: '/documentacion-plan-gratuito',
     ogImagePath: OG_IMAGES.plans.path,
     ogImageAlt: OG_IMAGES.plans.alt,
@@ -386,8 +410,8 @@ const ROUTE_DOC_META: Record<string, RouteSeoMeta> = {
   '/planes/plus': {
     title: 'Plus Plan ($9/mo) — BotVex API',
     description:
-      'Upgrade to BotVex API Plus ($9/mo): 80 WebP images, 5 active APIs, 8,000 monthly requests, 12 AI edits/mo, Cloud API 50 MB, and full server sync.',
-    keywords: ['BotVex API Plus plan', '$9 product catalog API'],
+      'Upgrade to BotVex API Plus ($9/mo): 80 WebP images, 8,000 requests/mo, Cloud API 50 MB R2 (400 WebP, 3h voice, 5M text, 300 vision/mo), and full server sync.',
+    keywords: ['BotVex API Plus plan', '$9 product catalog & Cloud API'],
     canonicalPath: '/documentacion-plan-plus',
     ogImagePath: OG_IMAGES.plans.path,
     ogImageAlt: OG_IMAGES.plans.alt,
@@ -396,8 +420,8 @@ const ROUTE_DOC_META: Record<string, RouteSeoMeta> = {
   '/planes/plus-max': {
     title: 'Plus+ Plan ($15/mo) — BotVex API',
     description:
-      'Scale with BotVex API Plus+ ($15/mo): 160 WebP images, 10 active APIs, 25,000 monthly requests, 30 AI edits/mo, Cloud API 150 MB, and 50 daily AI queries.',
-    keywords: ['BotVex API Plus+ plan', '$15 product catalog API'],
+      'Scale with BotVex API Plus+ ($15/mo): 160 WebP images, 25,000 requests/mo, and Cloud API 150 MB R2 (1,200 WebP, 8h voice, 12M text tokens, 900 vision/mo).',
+    keywords: ['BotVex API Plus+ plan', '$15 product catalog & Cloud API'],
     canonicalPath: '/documentacion-plan-plus-max',
     ogImagePath: OG_IMAGES.plans.path,
     ogImageAlt: OG_IMAGES.plans.alt,
@@ -406,8 +430,8 @@ const ROUTE_DOC_META: Record<string, RouteSeoMeta> = {
   '/planes/pro': {
     title: 'Pro Plan ($29/mo) — BotVex API',
     description:
-      'Production performance with BotVex API Pro ($29/mo): 350 WebP images, 20 active APIs, 75,000 monthly requests, Cloud API 500 MB, and 40 req/s anti-burst.',
-    keywords: ['BotVex API Pro plan', '$29 product catalog API'],
+      'Production speed with BotVex API Pro ($29/mo): 350 WebP images, 75,000 req/mo, 40 req/s burst, and Cloud API 500 MB R2 (20h voice, 25M text, 3,000 vision/mo).',
+    keywords: ['BotVex API Pro plan', '$29 product catalog & Cloud API'],
     canonicalPath: '/documentacion-plan-pro',
     ogImagePath: OG_IMAGES.plans.path,
     ogImageAlt: OG_IMAGES.plans.alt,
@@ -416,8 +440,8 @@ const ROUTE_DOC_META: Record<string, RouteSeoMeta> = {
   '/planes/pro-max': {
     title: 'Pro+ Plan ($49/mo) — BotVex API',
     description:
-      'Maximum agency capacity with BotVex API Pro+ ($49/mo): 600 WebP images, 50 active APIs, 150,000 monthly requests, Cloud API 1 GB, and 250 daily AI queries.',
-    keywords: ['BotVex API Pro+ plan', '$49 agency catalog API'],
+      'Maximum agency capacity with BotVex API Pro+ ($49/mo): 600 WebP images, 150,000 req/mo, and Cloud API 1 GB R2 (10K WebP, 50h voice, 50M text, 7,500 vision/mo).',
+    keywords: ['BotVex API Pro+ plan', '$49 agency catalog & Cloud API'],
     canonicalPath: '/documentacion-plan-pro-max',
     ogImagePath: OG_IMAGES.plans.path,
     ogImageAlt: OG_IMAGES.plans.alt,
@@ -532,6 +556,12 @@ const ALIAS_TO_CANONICAL_PATH: Record<string, string> = {
   '/manual-de-implementacao': '/manual-de-implementacion',
   '/guia-de-implementacao': '/manual-de-implementacion',
   '/implementacao': '/manual-de-implementacion',
+
+  '/documentacion-de-cloud-api': '/documentacion-cloud-api',
+  '/cloud-api-documentation': '/documentacion-cloud-api',
+  '/cloud-api-docs': '/documentacion-cloud-api',
+  '/documentacao-cloud-api': '/documentacion-cloud-api',
+  '/documentacao-de-cloud-api': '/documentacion-cloud-api',
 
   '/documentacion-de-suscripciones': '/documentacion-suscripciones',
   '/documentacion-planes': '/documentacion-suscripciones',
@@ -653,9 +683,9 @@ const PLANS_ALIASES = new Set([
 ]);
 
 const HOME_META: RouteSeoMeta = {
-  title: 'BotVex API — API de catálogo e imagen de WhatsApp en WebP',
+  title: 'BotVex API — Catálogo WebP y Cloud API de Voz, Texto y Visión',
   description:
-    'Convierte tiendas o fotos en una API de catálogo JSON e imágenes WebP para WhatsApp, Instagram, n8n y Make con IA. Empieza gratis a $0/mes.',
+    'Convierte tiendas en API JSON WebP y usa Cloud API (compresión, nube R2, voz, texto y visión IA) para WhatsApp, n8n y Make. Gratis a $0/mes.',
   keywords: [
     'API de imagen de WhatsApp',
     'API de imágenes para WhatsApp',
@@ -664,10 +694,15 @@ const HOME_META: RouteSeoMeta = {
     'API de catálogo para WhatsApp',
     'API de productos para WhatsApp',
     'API de compresión de imágenes WebP',
-    'Cloud API WebP',
+    'BotVex Cloud API',
+    'API transcripción notas de voz WhatsApp',
+    'API visión artificial imágenes bots',
+    'API texto IA instrucciones persistentes',
     'visual catalog API',
     'store URL to JSON API',
     'WebP product API',
+    'WhatsApp voice transcription API',
+    'AI vision analysis REST API',
     'Shopify to WhatsApp catalog API',
     'WooCommerce product feed WebP JSON API',
     'WhatsApp catalog bot API',
@@ -693,13 +728,13 @@ const HOME_META: RouteSeoMeta = {
 const PLANS_META: RouteSeoMeta = {
   title: 'Planes y precios ($0–$49/mes) — BotVex API',
   description:
-    'Empieza gratis ($0/mes) o escala a 150,000 req/mes, 600 imágenes WebP y 1 GB de Cloud API. Compara Free, Plus, Plus+, Pro y Pro+.',
+    'Empieza gratis ($0/mes) con catálogo WebP y Cloud API (R2, voz, texto y visión) o escala hasta Pro+ ($49/mes) con 150k req/mes y 1 GB.',
   keywords: [
     'BotVex API pricing',
     'visual catalog API plans',
     'free product catalog API $0',
+    'Cloud API voice text vision pricing',
     'WebP catalog storage pricing',
-    'Cloud API WebP pricing',
     'bot API subscription tiers',
     'Creem SaaS billing BotVex API',
     'planes API de catalogo visual WhatsApp',
@@ -784,31 +819,31 @@ const PLAN_DOC_OFFERS: Record<
     name: 'BotVex API Free Plan',
     price: '0',
     description:
-      '20 WebP catalog images, 3 active services, 1,000 monthly API requests, and 5 daily BotVex AI queries.',
+      '20 WebP catalog images, 3 services, 1,000 monthly API requests, 5 daily BotVex AI queries, and starter Cloud API (5 MB R2, 20 WebP, 5 min voice, 100K text tokens, 20 vision/mo).',
   },
   '/documentacion-plan-plus': {
     name: 'BotVex API Plus Plan',
     price: '9',
     description:
-      '80 WebP catalog images, 5 active services, 8,000 monthly API requests, 20 daily BotVex AI queries, and HMAC Quick Security.',
+      '80 WebP catalog images, 5 services, 8,000 monthly API requests, 20 daily BotVex AI queries, and Cloud API 50 MB R2 (400 WebP, 3h voice, 5M text tokens, 300 vision/mo).',
   },
   '/documentacion-plan-plus-max': {
     name: 'BotVex API Plus+ Plan',
     price: '15',
     description:
-      '160 WebP catalog images, 10 active services, 25,000 monthly API requests, and 50 daily BotVex AI queries.',
+      '160 WebP catalog images, 10 services, 25,000 monthly API requests, 50 daily BotVex AI queries, and Cloud API 150 MB R2 (1,200 WebP, 8h voice, 12M text tokens, 900 vision/mo).',
   },
   '/documentacion-plan-pro': {
     name: 'BotVex API Pro Plan',
     price: '29',
     description:
-      '350 WebP catalog images, 20 active services, 75,000 monthly API requests, and 120 daily BotVex AI queries.',
+      '350 WebP catalog images, 20 services, 75,000 monthly API requests, 120 daily BotVex AI queries, and Cloud API 500 MB R2 (4,000 WebP, 20h voice, 25M text tokens, 3,000 vision/mo).',
   },
   '/documentacion-plan-pro-max': {
     name: 'BotVex API Pro+ Plan',
     price: '49',
     description:
-      '600 WebP catalog images, 50 active services, 150,000 monthly API requests, 250 daily BotVex AI queries, and full Agency Mode.',
+      '600 WebP catalog images, 50 services, 150,000 monthly API requests, 250 daily BotVex AI queries, Agency Mode, and Cloud API 1 GB R2 (10,000 WebP, 50h voice, 50M text tokens, 7,500 vision/mo).',
   },
 };
 
@@ -958,15 +993,17 @@ export function buildRouteJsonLd(
     knowsAbout: [
       'API de imagen de WhatsApp',
       'API de catálogo visual',
-      'Cloud API de compresión WebP',
+      'BotVex Cloud API (WebP, R2, Audio, Text, Vision)',
+      'WhatsApp & Telegram Voice Note Transcription API',
+      'AI Vision Image Analysis REST API',
+      'Conversational Text Generation API with Saved Instructions',
       'Visual Catalog REST API',
       'WebP Image Optimization',
       'Shopify & WooCommerce Catalog Extraction',
       'WhatsApp & Instagram Bot Automation',
       'n8n, Make & ManyChat HTTP Integrations',
-      'OpenAPI 3.1.0 Schemas',
+      'OpenAPI 3.1.0 Schemas & Scoped No-Code Mini-Schemas',
       'Multi-Agent AI Vision Indexing',
-      'API de Catalogo Visual para WhatsApp y n8n',
       'Creem Merchant of Record Billing',
     ],
     contactPoint: {
@@ -982,7 +1019,7 @@ export function buildRouteJsonLd(
     '@id': websiteId,
     url: `${cleanOrigin}/`,
     name: 'BotVex API',
-    alternateName: ['Search Link Core', 'API de catálogo e imagen de WhatsApp BotVex'],
+    alternateName: ['Search Link Core', 'BotVex Cloud API', 'API de catálogo e imagen de WhatsApp BotVex'],
     description: HOME_META.description,
     keywords: HOME_META.keywords?.join(', '),
     publisher: { '@id': organizationId },
@@ -994,9 +1031,9 @@ export function buildRouteJsonLd(
     '@type': ['SoftwareApplication', 'WebApplication'],
     '@id': softwareId,
     name: 'BotVex API',
-    alternateName: 'Search Link Core — BotVex API',
+    alternateName: 'Search Link Core — BotVex API & Cloud API',
     applicationCategory: 'DeveloperApplication',
-    applicationSubCategory: 'Visual Catalog REST API & WhatsApp WebP Image API',
+    applicationSubCategory: 'Visual Catalog REST API & Multimodal Cloud API (WebP, R2, Voice, Text, Vision)',
     operatingSystem: 'All (Web, REST JSON API, n8n, Make, Zapier, WhatsApp, Instagram, Telegram)',
     browserRequirements: 'Requires JavaScript for web studio; REST JSON API works with any HTTP client.',
     softwareVersion: '1.0',
@@ -1008,12 +1045,12 @@ export function buildRouteJsonLd(
     creator: { '@id': organizationId },
     featureList: [
       'API de catálogo: extracción automática desde Shopify, WooCommerce y URLs públicas a REST JSON',
-      'API de imagen de WhatsApp (Cloud API): compresión WebP al vuelo con retorno binario o URL pública en Cloudflare R2',
-      'Indexación visual con tres agentes de IA (títulos, categorías y descripciones limpias)',
-      'Imágenes WebP de 1024 px (~30-50 KB) entregadas mediante CDN global',
-      'Esquema OpenAPI 3.1.0 descargable para ChatGPT Actions, n8n, Make, Zapier, ManyChat, WhatsApp, Instagram, Telegram y Discord',
-      'Estudio IA exprés para mejorar fotos de productos sin romper URLs activas',
-      'Límites de tráfico, Quick Security HMAC-SHA256 y Modo Agencia con webhooks aislados por cliente',
+      'Cloud API (sl_cloud_): compresión WebP al vuelo (mode: "binary") y CDN permanente en Cloudflare R2 (mode: "r2") desde el plan Gratuito',
+      'Cloud API Audio (/api/v1/audio/transcribe): transcripción de notas de voz OGG/Opus, MP3, WAV y M4A de WhatsApp y Telegram',
+      'Cloud API Texto (/api/v1/text/chat): generación de respuestas con Instrucciones de texto guardadas y failover multi-proveedor',
+      'Cloud API Visión (/api/v1/vision/analyze): análisis visual por binario, base64, imageUrl o sourceKey > 4 MB con Instrucciones de visión persistentes',
+      'Esquemas OpenAPI 3.1.0 y mini-esquemas modulares por función para ChatGPT Actions, n8n, Make, Zapier, ManyChat, Dify y Voiceflow',
+      'Límites de tráfico, Quick Security HMAC-SHA256, protección sin sobrecargos HTTP 429 y Modo Agencia',
     ],
     offers: {
       '@type': 'AggregateOffer',
@@ -1071,10 +1108,10 @@ export function buildRouteJsonLd(
           },
           {
             '@type': 'Question',
-            name: '¿Cómo funciona la API de imagen de WhatsApp (Cloud API)?',
+            name: '¿Cómo funciona BotVex Cloud API (WebP, R2, Voz, Texto y Visión)?',
             acceptedAnswer: {
               '@type': 'Answer',
-              text: 'Cloud API (POST /api/v1/media/process) comprime imágenes al instante a formato WebP ligero y devuelve la imagen comprimida o una URL pública en CDN lista para enviar en WhatsApp y automatizaciones No-Code. Disponible desde el plan Plus ($9/mes, 50 MB) hasta Pro+ ($49/mes, 1 GB).',
+              text: 'Con una sola clave sl_cloud_ (habilitada desde el Plan Gratuito a $0/mes con cuotas iniciales hasta Pro+ a $49/mes), Cloud API ofrece compresión WebP binaria y almacenamiento R2 (/api/v1/media/process), transcripción de notas de voz (/api/v1/audio/transcribe), chat de texto (/api/v1/text/chat) y análisis visual (/api/v1/vision/analyze) con Instrucciones persistentes de Texto y Visión y mini-esquemas OpenAPI 3.1.0 listos para n8n, Make y agentes de IA.',
             },
           },
           ...HOME_FAQ_ENTRIES.map((faq) => ({
@@ -1195,6 +1232,63 @@ export function buildRouteJsonLd(
             position: 4,
             name: 'Send live WebP product cards across channels',
             text: 'Return clean titles, categories, and fast CDN imagen_url links directly inside WhatsApp, Instagram, Telegram, Messenger, and Discord.',
+          },
+        ],
+      },
+    );
+  } else if (meta.canonicalPath === '/documentacion-cloud-api') {
+    graph.push(
+      softwareNode,
+      {
+        '@type': 'TechArticle',
+        '@id': `${canonicalUrl}#article`,
+        headline: meta.title,
+        description: meta.description,
+        ...(routeKeywords ? { keywords: routeKeywords } : {}),
+        url: canonicalUrl,
+        image: fullImageUrl,
+        author: { '@id': organizationId },
+        publisher: { '@id': organizationId },
+        about: { '@id': softwareId },
+        proficiencyLevel: 'Beginner to Enterprise',
+        mainEntityOfPage: canonicalUrl,
+      },
+      {
+        '@type': 'HowTo',
+        '@id': `${canonicalUrl}#howto`,
+        name: 'How to integrate BotVex Cloud API (WebP, R2, Voice, Text & Vision)',
+        description:
+          'Generate one sl_cloud_ key, optionally save persistent Text and Vision instructions, and import scoped OpenAPI 3.1.0 mini-schemas into WhatsApp bots, n8n, Make, or Custom GPTs.',
+        image: fullImageUrl,
+        totalTime: 'PT5M',
+        tool: [
+          { '@type': 'HowToTool', name: 'sl_cloud_ API Key (x-cloud-api-key or Bearer)' },
+          { '@type': 'HowToTool', name: 'BotVex Cloud API OpenAPI 3.1.0 ZIP & Mini-Schemas' },
+        ],
+        step: [
+          {
+            '@type': 'HowToStep',
+            position: 1,
+            name: 'Generate your sl_cloud_ key',
+            text: 'Open Account → Cloud API to generate your sl_cloud_ key (available from Free $0/mo through Pro+ $49/mo).',
+          },
+          {
+            '@type': 'HowToStep',
+            position: 2,
+            name: 'Configure optional saved Text and Vision instructions',
+            text: 'Save separate Text Instructions and Vision Instructions (up to 1,000 chars each) so your bot tone and visual inspection rules apply automatically.',
+          },
+          {
+            '@type': 'HowToStep',
+            position: 3,
+            name: 'Export a scoped OpenAPI 3.1.0 mini-schema',
+            text: 'Download the single-capability or full-suite ZIP in Cloud API → No-code for Compression, R2 Cloud, Audio, Text, or Vision.',
+          },
+          {
+            '@type': 'HowToStep',
+            position: 4,
+            name: 'Send direct bytes, public imageUrl, or >4 MB upload-ticket requests',
+            text: 'Call /api/v1/media/process, /api/v1/audio/transcribe, /api/v1/text/chat, or /api/v1/vision/analyze from WhatsApp bots, n8n, Make, or custom backends.',
           },
         ],
       },

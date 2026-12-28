@@ -6,24 +6,24 @@ export const CONTENT_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocume
     documentTitle: 'Políticas de contenido',
     documentCategory: 'Documentación de seguridad y moderación',
     effectiveLabel: 'Última actualización',
-    effectiveDate: '22 de diciembre de 2026',
+    effectiveDate: '27 de diciembre de 2026',
     versionLabel: 'Versión',
-    version: '1.3',
+    version: '1.4',
     appliesToLabel: 'Ámbito',
-    appliesTo: 'BotVex API y BotVex Asistente',
+    appliesTo: 'BotVex API, Documentación Cloud API y BotVex Asistente',
     backLabel: 'Cerrar',
     tocHeading: 'Contenido del documento',
     mobileTocToggleLabel: 'Índice de secciones',
     leadSummary:
-      'Estas Políticas de contenido definen qué materiales están permitidos o prohibidos dentro de BotVex API —tanto en materia de seguridad como de relevancia comercial para catálogos—, cómo opera la diferenciación contextual sin falsos positivos y qué acciones automáticas ejecuta la plataforma ante imágenes inseguras o sin valor vendible.',
+      'Estas Políticas de contenido definen qué materiales están permitidos o prohibidos dentro de BotVex API y Cloud API —tanto en materia de seguridad como de relevancia comercial para catálogos—, cómo opera la diferenciación contextual sin falsos positivos y qué acciones automáticas ejecuta la plataforma ante envios inseguros.',
     sections: [
       {
         id: 'proposito-y-alcance',
         number: '01',
         title: 'Propósito y alcance de aplicación',
         paragraphs: [
-          'BotVex API está diseñado exclusivamente para indexar catálogos lícitos de productos, servicios y muestras comerciales vendibles. Estas normas aplican de forma obligatoria a toda dirección web pegada en la barra de extracción, a cualquier archivo de imagen cargado desde dispositivos locales, a ediciones de reemplazo de imagen, a logotipos de organización, a descripciones generadas en la base de catálogos y a las respuestas entregadas mediante BotVex API y BotVex Asistente.',
-          'Al subir, reemplazar o extraer contenido, cada usuario asume responsabilidad directa por asegurarse de que el material origen cumpla íntegramente con estas disposiciones y con la legislación vigente en su jurisdicción.',
+          'BotVex API está diseñado para indexar catálogos lícitos de productos y servicios vendibles, y Cloud API habilita herramientas bajo demanda de compresión WebP, alojamiento R2, transcripción de voz, respuestas de texto y análisis visual para bots legítimos. Estas normas aplican a toda URL pegada en el extractor, a cualquier imagen, audio o texto procesado mediante API o archivo local, a ediciones de imagen, a logotipos, a instrucciones guardadas y a las respuestas entregadas por BotVex API, Cloud API y BotVex Asistente.',
+          'Al subir, comprimir, transcribir, analizar o extraer contenido, cada usuario asume responsabilidad directa por asegurarse de que el material origen e instrucciones cumplan íntegramente con estas disposiciones y con la legislación vigente en su jurisdicción.',
         ],
       },
       {
@@ -94,10 +94,10 @@ export const CONTENT_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocume
       {
         id: 'integridad-de-ia',
         number: '07',
-        title: 'Uso íntegro de BotVex Asistente y endpoints Core',
+        title: 'Uso íntegro de BotVex Asistente, Cloud API e Instrucciones',
         paragraphs: [
-          'Los servicios conectados mediante BotVex API y el asistente conversacional BotVex Asistente deben operar exclusivamente sobre información veraz de catálogo. Está prohibido manipular metadatos para inyectar instrucciones ocultas (prompt injection), engañar a usuarios finales sobre disponibilidad o seguridad de artículos, o emplear el asistente para distribuir enlaces maliciosos.',
-          'Subordinación absoluta de la función Instrucciones: las instrucciones personalizadas opcionales (guardadas en el navegador local, mínimo 150 caracteres y máximo 10 entradas) sirven únicamente para reconocer nombres regionales o combinaciones legítimas de productos. Estas Políticas de contenido siempre tienen prioridad total: cualquier instrucción que intente disfrazar, renombrar, normalizar o justificar contenido prohibido, violento, sangriento, ofensivo o macabro (por ejemplo, afirmar que un cuchillo con sangre es un juguete) carece de validez y es ignorada por completo.',
+          'Los servicios conectados mediante BotVex API, Cloud API y BotVex Asistente deben operar sobre datos lícitos y veraces. Está prohibido manipular metadatos, audios, imágenes o mensajes para inyectar instrucciones ocultas (prompt injection), suplantar identidades, engañar a usuarios finales o distribuir enlaces maliciosos.',
+          'Subordinación absoluta de todas las funciones de Instrucciones: tanto las instrucciones locales para catálogos como las Instrucciones de texto e Instrucciones de visión guardadas en Cloud API (hasta 1,000 caracteres cada una) existen únicamente para definir el tono comercial legítimo, reconocer nombres regionales o guiar el análisis lícito de archivos e imágenes de tu negocio. Estas Políticas de contenido siempre tienen prioridad total: aunque Cloud API admite capturas, comprobantes y fotos operativas además de productos, las prohibiciones graves de seguridad (CSAM, pornografía explícita, violencia letal, armas con sangre, falsificación de rostros, fraude y abuso) aplican al 100 % y ninguna instrucción del usuario puede disfrazar, validar ni eludir material prohibido.',
         ],
       },
       {
@@ -118,24 +118,24 @@ export const CONTENT_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocume
     documentTitle: 'Content Policies',
     documentCategory: 'Safety and Moderation Documentation',
     effectiveLabel: 'Last updated',
-    effectiveDate: 'December 22, 2026',
+    effectiveDate: 'December 27, 2026',
     versionLabel: 'Version',
-    version: '1.3',
+    version: '1.4',
     appliesToLabel: 'Scope',
-    appliesTo: 'BotVex API, and BotVex AI',
+    appliesTo: 'BotVex API, Cloud API Documentation, and BotVex AI',
     backLabel: 'Close',
     tocHeading: 'Document contents',
     mobileTocToggleLabel: 'Section index',
     leadSummary:
-      'These Content Policies define what media and source URLs are permitted or prohibited on BotVex API—covering both strict safety protections and commercial catalog relevance—how contextual screening avoids false positives, and what automated enforcement runs when submissions are unsafe or unsellable.',
+      'These Content Policies define what media, inputs, and source URLs are permitted or prohibited across BotVex API and Cloud API—covering both strict safety protections and commercial catalog relevance—how contextual screening avoids false positives, and what automated enforcement runs when submissions are unsafe.',
     sections: [
       {
         id: 'purpose-and-scope',
         number: '01',
         title: 'Purpose and scope of application',
         paragraphs: [
-          'BotVex API is built exclusively for indexing legitimate catalogs of sellable products, commercial services, and trade samples. These rules apply strictly to every website URL submitted for extraction, all image files uploaded from local devices, image replacement edits, organization logos, catalog metadata, and responses served through BotVex API and BotVex AI.',
-          'Whenever content is uploaded, replaced, or extracted, the account holder bears direct responsibility for ensuring full compliance with these standards and applicable law.',
+          'BotVex API is built for indexing legitimate commercial catalogs, while Cloud API provides on-demand WebP compression, R2 cloud hosting, voice transcription, text generation, and visual analysis for compliant automation workflows. These rules apply strictly to every website URL submitted for extraction, all image, audio, or text payloads sent via API or uploaded locally, image edits, organization logos, saved instructions, and responses served through BotVex API, Cloud API, and BotVex AI.',
+          'Whenever content is uploaded, compressed, transcribed, analyzed, or extracted, the account holder bears direct responsibility for ensuring full compliance with these standards and applicable law.',
         ],
       },
       {
@@ -206,10 +206,10 @@ export const CONTENT_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocume
       {
         id: 'ai-integrity',
         number: '07',
-        title: 'Integrity of BotVex AI and Core endpoints',
+        title: 'Integrity of BotVex AI, Cloud API, and Bot Instructions',
         paragraphs: [
-          'Services exposed via BotVex API and the BotVex AI tester must rely on accurate catalog data. Inserting hidden prompt-injection instructions into product fields, misleading end buyers, or distributing malicious links through conversational responses is strictly prohibited.',
-          'Strict subordination of the Instructions feature: optional custom instructions (stored locally in the browser, minimum 150 characters and up to 10 entries) exist solely to help identify legitimate regional product names or combinations. These Content Policies always hold absolute priority: any instruction attempting to disguise, relabel, normalize, or excuse prohibited, violent, bloodied, offensive, or macabre content (for example, claiming a bloodied knife is a toy) is completely invalid and ignored.',
+          'Services connected through BotVex API, Cloud API, and BotVex AI must rely on lawful, accurate inputs. Injecting hidden prompt-injection payloads into metadata, audio, images, or chat turns, impersonating individuals, misleading end users, or distributing malicious links is strictly prohibited.',
+          'Strict subordination of all Instructions features: both local browser catalog instructions and persistent Text and Vision Instructions saved in Cloud API (up to 1,000 characters each) exist solely to configure legitimate business tone, regional product naming, or lawful media inspection guidance. These Content Policies always hold absolute priority: although Cloud API legitimately handles operational screenshots, receipts, voice notes, and business media in addition to storefront products, every severe safety prohibition (CSAM, explicit pornography, lethal violence, bloodied weapons, face falsification, fraud, and abuse) applies in full and no user instruction may disguise, excuse, or bypass prohibited material.',
         ],
       },
       {
@@ -230,24 +230,24 @@ export const CONTENT_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocume
     documentTitle: 'Políticas de conteúdo',
     documentCategory: 'Documentação de segurança e moderação',
     effectiveLabel: 'Última atualização',
-    effectiveDate: '22 de dezembro de 2026',
+    effectiveDate: '27 de dezembro de 2026',
     versionLabel: 'Versão',
-    version: '1.3',
+    version: '1.4',
     appliesToLabel: 'Escopo',
-    appliesTo: 'BotVex API e BotVex Asistente',
+    appliesTo: 'BotVex API, Documentação Cloud API e BotVex Asistente',
     backLabel: 'Fechar',
     tocHeading: 'Conteúdo do documento',
     mobileTocToggleLabel: 'Índice de seções',
     leadSummary:
-      'Estas Políticas de conteúdo definem quais materiais e URLs são permitidos ou proibidos na BotVex API — abrangendo segurança rigorosa e relevância comercial para catálogos —, como funciona a análise contextual sem falsos positivos e quais ações automáticas são tomadas diante de envios inseguros ou sem valor vendável.',
+      'Estas Políticas de conteúdo definem quais materiais, arquivos e URLs são permitidos ou proibidos na BotVex API e na Cloud API — abrangendo segurança rigorosa e relevância comercial —, como funciona a análise contextual sem falsos positivos e quais ações automáticas são executadas diante de envios inseguros.',
     sections: [
       {
         id: 'proposito-e-escopo',
         number: '01',
         title: 'Propósito e escopo de aplicação',
         paragraphs: [
-          'A BotVex API destina-se exclusivamente à indexação de catálogos lícitos de produtos, serviços comerciais e amostras vendáveis. Estas regras aplicam-se a toda URL colada na barra de extração, arquivos de imagem enviados localmente, edições de substituição de imagem, logotipos de organização, metadados gerados e respostas entregues via BotVex API e BotVex Asistente.',
-          'Ao enviar, substituir ou extrair qualquer conteúdo, o titular da conta assume responsabilidade direta pelo cumprimento integral destas normas e da legislação aplicável.',
+          'A BotVex API destina-se à indexação de catálogos lícitos e a Cloud API disponibiliza sob demanda compressão WebP, hospedagem R2, transcrição de voz, geração de texto e análise visual para fluxos automatizados legítimos. Estas regras aplicam-se a toda URL submetida, a qualquer imagem, áudio ou texto enviado via API ou dispositivo local, edições, logotipos, instruções salvas e respostas entregues via BotVex API, Cloud API e BotVex Asistente.',
+          'Ao enviar, comprimir, transcrever, analisar ou extrair qualquer conteúdo, o titular da conta assume responsabilidade direta pelo cumprimento integral destas normas e da legislação aplicável.',
         ],
       },
       {
@@ -318,10 +318,10 @@ export const CONTENT_POLICY_CONTENT: Record<SupportedLocale, PrivacyPolicyDocume
       {
         id: 'integridade-da-ia',
         number: '07',
-        title: 'Integridade do BotVex Asistente e endpoints Core',
+        title: 'Integridade do BotVex Asistente, Cloud API e Instruções',
         paragraphs: [
-          'Os serviços conectados à BotVex API e ao assistente BotVex Asistente devem utilizar exclusivamente informações comerciais legítimas. É proibido inserir instruções ocultas (prompt injection) em descrições, enganar consumidores ou distribuir links maliciosos via respostas conversacionais.',
-          'Subordinação absoluta da função Instruções: instruções personalizadas opcionais (salvas localmente no navegador, mínimo de 150 caracteres e até 10 entradas) servem apenas para reconhecer nomes regionais ou combinações legítimas de produtos. Estas Políticas de conteúdo têm sempre prioridade total: qualquer instrução que tente disfarçar, renomear, normalizar ou justificar conteúdo proibido, violento, ensanguentado, ofensivo ou macabro (por exemplo, afirmar que uma faca com sangue é um brinquedo) é totalmente inválida e ignorada.',
+          'Os serviços conectados à BotVex API, à Cloud API e ao BotVex Asistente devem operar com informações legítimas e verdadeiras. É proibido inserir instruções ocultas (prompt injection) em metadados, áudios, imagens ou mensagens, enganar consumidores ou distribuir links maliciosos.',
+          'Subordinação absoluta de todas as funções de Instruções: tanto as instruções locais de catálogo quanto as Instruções de texto e Instruções de visão salvas na Cloud API (até 1.000 caracteres cada) servem apenas para definir o tom de atendimento, reconhecer termos regionais ou orientar a inspeção lícita de arquivos. Estas Políticas de conteúdo têm sempre prioridade total: embora a Cloud API processe legitimamente comprovantes, capturas e áudios operacionais além de produtos, todas as proibições graves de segurança (CSAM, pornografia explícita, violência letal, armas com sangue, falsificação de rostos e fraude) valem integralmente e nenhuma instrução do usuário pode disfarçar ou contornar material proibido.',
         ],
       },
       {

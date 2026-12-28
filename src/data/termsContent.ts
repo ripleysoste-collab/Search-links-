@@ -6,16 +6,16 @@ export const TERMS_AND_CONDITIONS_CONTENT: Record<SupportedLocale, PrivacyPolicy
     documentTitle: 'Términos y condiciones',
     documentCategory: 'Documentación legal y condiciones del servicio',
     effectiveLabel: 'Última actualización',
-    effectiveDate: '22 de diciembre de 2026',
+    effectiveDate: '27 de diciembre de 2026',
     versionLabel: 'Versión',
-    version: '1.3',
+    version: '1.4',
     appliesToLabel: 'Ámbito',
-    appliesTo: 'BotVex API y BotVex Asistente',
+    appliesTo: 'BotVex API, Documentación Cloud API y BotVex Asistente',
     backLabel: 'Cerrar',
     tocHeading: 'Contenido del documento',
     mobileTocToggleLabel: 'Índice de secciones',
     leadSummary:
-      'Estos Términos y condiciones regulan el acceso y uso de la plataforma BotVex API (operada por Search Link Core), incluyendo la extracción de recursos web, la optimización y alojamiento multimedia, la indexación automatizada de catálogos mediante análisis visual, los endpoints de BotVex API y el asistente BotVex Asistente.',
+      'Estos Términos y condiciones regulan el acceso y uso de la plataforma BotVex API (operada por Search Link Core), incluyendo la extracción de recursos web, la optimización y alojamiento multimedia, los endpoints de Cloud API (compresión WebP, nube R2, voz, texto y visión) y BotVex Asistente.',
     sections: [
       {
         id: 'aceptacion-de-los-terminos',
@@ -63,7 +63,7 @@ export const TERMS_AND_CONDITIONS_CONTENT: Record<SupportedLocale, PrivacyPolicy
         ],
         bullets: [
           'Modo visitante (sin inicio de sesión): permite realizar pruebas limitadas de extracción directa de imágenes desde URLs públicas (máximo 10 imágenes visibles por consulta y límite por dirección IP/cookie firmada), sin almacenamiento en la nube ni mapeo con procesamiento automatizado.',
-          'Cuenta gratuita autenticada: habilita la compresión WebP, almacenamiento en Cloudflare R2, indexación semántica con IA y endpoints de BotVex API hasta un máximo acumulado de 20 imágenes dentro del plan gratuito.',
+          'Cuenta gratuita autenticada: habilita la compresión WebP, almacenamiento en Cloudflare R2, indexación semántica con IA, endpoints de BotVex API (hasta 20 imágenes de catálogo) y acceso completo de prueba a Cloud API conforme a las cuotas del plan Gratuito detalladas en Documentación Cloud API.',
           'Simulador BotVex Asistente: sujeto a límites diarios razonables de consultas por navegador/sesión para evitar saturación automatizada.',
           'Prohibición de evasión y conservación antifraude de cuota gratuita: queda prohibido crear múltiples cuentas automatizadas, rotar proxies o borrar cuentas o archivos de almacenamiento para reiniciar créditos gratuitos. Si una cuenta en plan gratuito borra imágenes de R2 o elimina definitivamente su cuenta, BotVex API conserva únicamente un registro mínimo cifrado por hash SHA-256 de las cuotas gratuitas ya consumidas para aplicarlo si vuelve a registrarse con el mismo correo. Quienes eliminen una cuenta con suscripción de pago activa (Plus, Plus+, Pro o Pro+) pierden de inmediato su plan activo restante, su suscripción activa se cancela inmediatamente para evitar cobros futuros y, si regresan posteriormente, iniciarán normalmente en el Plan Gratuito.',
         ],
@@ -71,10 +71,10 @@ export const TERMS_AND_CONDITIONS_CONTENT: Record<SupportedLocale, PrivacyPolicy
       {
         id: 'api-keys-y-botvex-api',
         number: '06',
-        title: 'Credenciales BotVex API, API Keys y seguridad operativa',
+        title: 'Credenciales BotVex API, Cloud API y seguridad operativa',
         paragraphs: [
-          'Cada servicio creado en tu organización dispone de un endpoint dedicado y una clave API secreta con prefijo slk_. Por razones de seguridad criptográfica, la clave completa se exhibe una sola vez en el momento de su generación o rotación; BotVex API almacena únicamente su hash SHA-256.',
-          'Debes resguardar tus claves API en entornos privados del lado del servidor y nunca exponerlas en código público o repositorios abiertos. Si sospechas que una clave ha sido comprometida, debes rotarla de inmediato o desactivar el servicio afectado desde tu panel de Organización. BotVex API no responde por consumos ni exposiciones derivadas de la divulgación negligente de tus credenciales.',
+          'Cada servicio de catálogo dispone de una clave API con prefijo slk_, y cada cuenta dispone además de una llave maestra de Cloud API con prefijo sl_cloud_. Por seguridad criptográfica, la clave completa se exhibe una sola vez en el momento de su generación o rotación; BotVex API almacena únicamente su hash SHA-256.',
+          'Debes resguardar tus claves API en entornos privados del lado del servidor y nunca exponerlas en código público o repositorios abiertos. Si sospechas que una clave ha sido comprometida, debes rotarla de inmediato o desactivar el servicio afectado desde tu panel de Organización o Cloud API. BotVex API no responde por consumos ni exposiciones derivadas de la divulgación negligente de tus credenciales.',
         ],
       },
       {
@@ -82,9 +82,9 @@ export const TERMS_AND_CONDITIONS_CONTENT: Record<SupportedLocale, PrivacyPolicy
         number: '07',
         title: 'Contenido prohibido, bloqueo de dominios y reversión automática',
         paragraphs: [
-          'Está terminantemente prohibido procesar a través de BotVex API material pornográfico, desnudez sexualizada explícita, explotación o abuso sexual, violencia letal o gráfica extrema, armas ensanguentadas, mutilaciones, restos humanos, incitación al odio, estafas o contenido ilegal.',
+          'Está terminantemente prohibido procesar a través de BotVex API o Cloud API material pornográfico, desnudez sexualizada explícita, explotación o abuso sexual, violencia letal o gráfica extrema, armas ensanguentadas, mutilaciones, restos humanos, incitación al odio, estafas o contenido ilegal.',
           'BotVex API aplica filtros automáticos de bloqueo inmediato de dominios incompatibles y evaluación visual multimodal sobre las imágenes enviadas al procesamiento en segundo plano. Cuando un lote infringe nuestras políticas de seguridad, aceptas expresamente que la plataforma detenga el trabajo de inmediato, elimine las imágenes implicadas de Cloudflare R2 y revierta cualquier registro provisional asociado sin derecho a compensación.',
-          'Las instrucciones personalizadas opcionales guardadas en el navegador local sirven únicamente para ayudar a nombrar productos o combinaciones regionales permitidas. Ninguna instrucción del usuario puede anular, flexibilizar ni eludir nuestras Políticas de contenido.',
+          'Las instrucciones personalizadas (tanto las locales de catálogo como las Instrucciones de texto y visión guardadas en Cloud API) sirven únicamente para usos legítimos de negocio. Ninguna instrucción del usuario puede anular, flexibilizar ni eludir nuestras Políticas de contenido.',
         ],
       },
       {
@@ -101,7 +101,7 @@ export const TERMS_AND_CONDITIONS_CONTENT: Record<SupportedLocale, PrivacyPolicy
         number: '09',
         title: 'Disponibilidad, Modo Agencia y limitación de responsabilidad',
         paragraphs: [
-          'BotVex API se presta "tal cual" y "según disponibilidad". Aunque diseñamos la plataforma con colas resilientes, cachés de protección y almacenamiento redundante, ciertas operaciones dependen de proveedores externos especializados (Supabase, Cloudflare, Render, Google Gemini y Groq) así como de la disponibilidad y estructura HTML de las páginas web externas que el usuario decida consultar.',
+          'BotVex API se presta "tal cual" y "según disponibilidad". Aunque diseñamos la plataforma con colas resilientes, cachés de protección, failover multi-proveedor y almacenamiento redundante, ciertas operaciones dependen de proveedores externos especializados (Supabase, Cloudflare, Render, Google Gemini, Groq y OpenRouter) así como de la disponibilidad de las páginas o URLs que el usuario decida consultar.',
           'Cuando conectes tu propio servidor mediante Modo Agencia (Conecta tu servidor), la operación, seguridad, verificación de firma criptográfica y manejo de datos dentro de dicho servidor externo recaen exclusivamente bajo tu responsabilidad. Asimismo, respetamos solicitudes verificadas de retirada DMCA o exclusión inmediata de dominios.',
           'En la máxima medida permitida por la ley aplicable, Search Link Core y BotVex API no serán responsables por pérdidas indirectas, lucro cesante, interrupciones de servidores externos, sitios web de terceros ni decisiones comerciales tomadas a partir de respuestas generadas por IA, limitándose cualquier eventual responsabilidad directa acumulada al monto efectivamente pagado por el usuario durante los últimos tres (3) meses previos al evento (siendo cero en modalidad gratuita o visitante).',
         ],
@@ -125,16 +125,16 @@ export const TERMS_AND_CONDITIONS_CONTENT: Record<SupportedLocale, PrivacyPolicy
     documentTitle: 'Terms and Conditions',
     documentCategory: 'Legal Documentation and Service Terms',
     effectiveLabel: 'Last updated',
-    effectiveDate: 'December 22, 2026',
+    effectiveDate: 'December 27, 2026',
     versionLabel: 'Version',
-    version: '1.3',
+    version: '1.4',
     appliesToLabel: 'Scope',
-    appliesTo: 'BotVex API and BotVex AI',
+    appliesTo: 'BotVex API, Cloud API Documentation, and BotVex AI',
     backLabel: 'Close',
     tocHeading: 'Document contents',
     mobileTocToggleLabel: 'Section index',
     leadSummary:
-      'These Terms and Conditions govern your access to and use of the BotVex API platform (operated by Search Link Core), including webpage image extraction, media optimization and hosting, AI-assisted catalog indexing, BotVex API endpoints, and BotVex AI.',
+      'These Terms and Conditions govern your access to and use of the BotVex API platform (operated by Search Link Core), including webpage image extraction, media optimization and hosting, Cloud API endpoints (WebP compression, R2 storage, voice, text, and vision), and BotVex AI.',
     sections: [
       {
         id: 'acceptance-of-terms',
@@ -182,7 +182,7 @@ export const TERMS_AND_CONDITIONS_CONTENT: Record<SupportedLocale, PrivacyPolicy
         ],
         bullets: [
           'Guest mode (unauthenticated): supports limited extraction tests from public URLs (up to 10 preview images per query, subject to IP/signed-cookie limits), without cloud hosting or AI catalog mapping.',
-          'Authenticated free plan: provides WebP optimization, Cloudflare R2 storage, AI safety screening and indexing, and BotVex API endpoints up to a cumulative allowance of 20 catalog images.',
+          'Authenticated free plan: provides WebP optimization, Cloudflare R2 storage, AI safety screening and indexing up to 20 catalog images, plus full starter access to Cloud API within Free-tier monthly and per-minute quotas listed in Cloud API Documentation.',
           'BotVex AI simulator: subject to daily conversational rate limits per session/browser to prevent automated abuse.',
           'No circumvention and free-tier quota ledger: creating multiple automated accounts, rotating proxies, or deleting accounts or storage files to reset free credits is strictly prohibited. When a free-tier account purges R2 media or permanently deletes its account, BotVex API retains only a minimal one-way SHA-256 email-hash ledger of consumed free quota to preserve accurate limits if the same email registers again. Accounts holding an active paid subscription (Plus, Plus+, Pro, or Pro+) that are permanently deleted forfeit remaining paid plan time, have their active subscription canceled immediately to prevent any future charges, and start cleanly on the Free plan if later re-registered.',
         ],
@@ -190,10 +190,10 @@ export const TERMS_AND_CONDITIONS_CONTENT: Record<SupportedLocale, PrivacyPolicy
       {
         id: 'api-keys-and-security',
         number: '06',
-        title: 'BotVex API credentials, API keys, and key custody',
+        title: 'BotVex API & Cloud API credentials and key custody',
         paragraphs: [
-          'Each service created inside your organization receives a dedicated endpoint and a secret API key prefixed with slk_. For cryptographic security, the plaintext key is displayed only once upon issuance or rotation; only its SHA-256 hash is retained in storage.',
-          'You must store API keys strictly in secure server-side environments and never expose them in public client code or open repositories. If a key is compromised, you must rotate it immediately or deactivate the affected service from your Organization panel.',
+          'Each catalog service receives an API key prefixed with slk_, and each account receives a master Cloud API key prefixed with sl_cloud_. For cryptographic security, plaintext secrets are displayed only once upon issuance or rotation; only their SHA-256 hashes are retained in storage.',
+          'You must store API keys strictly in secure server-side environments and never expose them in public client code or open repositories. If a key is compromised, you must rotate it immediately or deactivate the affected service from your Organization or Cloud API panel.',
         ],
       },
       {
@@ -201,9 +201,9 @@ export const TERMS_AND_CONDITIONS_CONTENT: Record<SupportedLocale, PrivacyPolicy
         number: '07',
         title: 'Prohibited content, domain blocking, and automated rollback',
         paragraphs: [
-          'Using BotVex API to process explicit pornography, sexualized nudity, sexual exploitation, extreme graphic violence, bloodied weapons, mutilations, human remains, hate speech, fraud, or unlawful material is strictly forbidden.',
+          'Using BotVex API or Cloud API to process explicit pornography, sexualized nudity, sexual exploitation, extreme graphic violence, bloodied weapons, mutilations, human remains, hate speech, fraud, or unlawful material is strictly forbidden.',
           'BotVex API operates instant domain blocklists and automated multimodal safety inspection across background jobs. If a batch violates our content safety thresholds, you expressly agree that BotVex API may immediately halt processing, purge all associated media from Cloudflare R2, and roll back incomplete database records without liability.',
-          'Optional custom instructions saved locally in your browser may only assist with naming legitimate regional dishes or products. No user instruction may ever override, weaken, or bypass our Content Policies.',
+          'Optional custom instructions (both local catalog rules and persistent Text/Vision Instructions saved in Cloud API) may only assist with legitimate business workflows. No user instruction may ever override, weaken, or bypass our Content Policies.',
         ],
       },
       {
@@ -220,7 +220,7 @@ export const TERMS_AND_CONDITIONS_CONTENT: Record<SupportedLocale, PrivacyPolicy
         number: '09',
         title: 'Service availability, Agency Mode, and liability limits',
         paragraphs: [
-          'BotVex API is provided on an "as is" and "as available" basis. While engineered with resilient background queues, memory caches, and redundant object storage, platform execution depends on specialized infrastructure providers (Supabase, Cloudflare, Render, Google Gemini, and Groq) as well as the availability and structure of third-party websites submitted by users.',
+          'BotVex API is provided on an "as is" and "as available" basis. While engineered with resilient background queues, memory caches, multi-provider failover, and redundant object storage, platform execution depends on specialized infrastructure providers (Supabase, Cloudflare, Render, Google Gemini, Groq, and OpenRouter) as well as the availability of third-party URLs submitted by users.',
           'When you connect your own external server under Agency Mode (Connect your server), uptime, security, signature verification, and data handling on that external server remain solely under your responsibility. We also honor verified DMCA takedown and immediate domain opt-out requests.',
           'To the maximum extent permitted by applicable law, Search Link Core and BotVex API shall not be liable for indirect or consequential damages, lost profits, external server outages, third-party websites, or commercial decisions based on AI outputs, and any aggregate direct liability is capped at fees actually paid by you during the three (3) months preceding the claim (zero for free or guest accounts).',
         ],
@@ -244,16 +244,16 @@ export const TERMS_AND_CONDITIONS_CONTENT: Record<SupportedLocale, PrivacyPolicy
     documentTitle: 'Termos e condições',
     documentCategory: 'Documentação jurídica e termos do serviço',
     effectiveLabel: 'Última atualização',
-    effectiveDate: '22 de dezembro de 2026',
+    effectiveDate: '27 de dezembro de 2026',
     versionLabel: 'Versão',
-    version: '1.3',
+    version: '1.4',
     appliesToLabel: 'Escopo',
-    appliesTo: 'BotVex API e BotVex Asistente',
+    appliesTo: 'BotVex API, Documentação Cloud API e BotVex Asistente',
     backLabel: 'Fechar',
     tocHeading: 'Conteúdo do documento',
     mobileTocToggleLabel: 'Índice de seções',
     leadSummary:
-      'Estes Termos e condições regulam o acesso e a utilização da plataforma BotVex API (operada pela Search Link Core), incluindo a extração de recursos web, otimização e hospedagem de mídia, catalogação automatizada por processamento automatizado, endpoints da BotVex API e o assistente BotVex Asistente.',
+      'Estes Termos e condições regulam o acesso e a utilização da plataforma BotVex API (operada pela Search Link Core), incluindo extração de recursos web, otimização e hospedagem de mídia, endpoints da Cloud API (compressão WebP, nuvem R2, voz, texto e visão) e o BotVex Asistente.',
     sections: [
       {
         id: 'aceitacao-dos-termos',
@@ -301,7 +301,7 @@ export const TERMS_AND_CONDITIONS_CONTENT: Record<SupportedLocale, PrivacyPolicy
         ],
         bullets: [
           'Modo visitante (sem login): permite testes limitados de extração direta de URLs públicas (máximo de 10 imagens por consulta, sujeito a controle por IP/cookie assinado), sem hospedagem em nuvem nem mapeamento por IA.',
-          'Conta gratuita autenticada: habilita otimização WebP, armazenamento no Cloudflare R2, triagem e indexação por IA e endpoints BotVex API até o limite acumulado de 20 imagens do plano gratuito.',
+          'Conta gratuita autenticada: habilita otimização WebP, armazenamento no Cloudflare R2, triagem e indexação de até 20 imagens de catálogo e acesso inicial completo à Cloud API dentro dos limites gratuitos detalhados na Documentação Cloud API.',
           'Simulador BotVex Asistente: sujeito a limites diários razoáveis de consultas por sessão/navegador contra abuso automatizado.',
           'Vedação a burla e registro antifraude de cota gratuita: é estritamente proibido criar múltiplas contas automatizadas, rotacionar proxies ou excluir contas e arquivos para reiniciar créditos gratuitos. Quando uma conta do plano gratuito exclui imagens do R2 ou encerra definitivamente a conta, a BotVex API mantém apenas um registro mínimo por hash SHA-256 das cotas gratuitas já consumidas para preservar os limites reais caso o mesmo e-mail volte a se cadastrar. Contas com assinatura paga ativa (Plus, Plus+, Pro ou Pro+) que forem excluídas definitivamente perdem imediatamente o restante do plano ativo, têm a assinatura ativa cancelada na hora para evitar cobranças futuras e iniciam normalmente no Plano Gratuito caso retornem depois.',
         ],
@@ -309,10 +309,10 @@ export const TERMS_AND_CONDITIONS_CONTENT: Record<SupportedLocale, PrivacyPolicy
       {
         id: 'api-keys-e-botvex-api',
         number: '06',
-        title: 'Credenciais BotVex API, API Keys e guarda de segredos',
+        title: 'Credenciais BotVex API, Cloud API e guarda de segredos',
         paragraphs: [
-          'Cada serviço criado em sua organização recebe um endpoint exclusivo e uma API Key secreta com prefixo slk_. Por segurança criptográfica, a chave completa é exibida uma única vez na criação ou rotação; armazenamos apenas seu hash SHA-256.',
-          'Você deve manter suas API Keys exclusivamente em ambientes seguros de servidor e nunca expô-las em código público ou repositórios abertos. Diante de qualquer suspeita de comprometimento, rotacione a chave ou desative o serviço imediatamente no painel de Organização.',
+          'Cada serviço de catálogo recebe uma API Key com prefixo slk_, e cada conta possui também uma chave mestre da Cloud API com prefixo sl_cloud_. Por segurança criptográfica, a chave completa é exibida uma única vez na criação ou rotação; armazenamos apenas seu hash SHA-256.',
+          'Você deve manter suas API Keys exclusivamente em ambientes seguros de servidor e nunca expô-las em código público ou repositórios abertos. Diante de qualquer suspeita de comprometimento, rotacione a chave ou desative o serviço imediatamente no painel de Organização ou Cloud API.',
         ],
       },
       {
@@ -320,9 +320,9 @@ export const TERMS_AND_CONDITIONS_CONTENT: Record<SupportedLocale, PrivacyPolicy
         number: '07',
         title: 'Conteúdo proibido, bloqueio de domínios e reversão automática',
         paragraphs: [
-          'É terminantemente proibido processar na BotVex API pornografia explícita, nudez sexualizada, exploração sexual, violência gráfica extrema, armas ensanguentadas, mutilações, cadáveres, discurso de ódio, fraudes ou material ilícito.',
+          'É terminantemente proibido processar na BotVex API ou na Cloud API pornografia explícita, nudez sexualizada, exploração sexual, violência gráfica extrema, armas ensanguentadas, mutilações, cadáveres, discurso de ódio, fraudes ou material ilícito.',
           'A BotVex API aplica bloqueio instantâneo de domínios incompatíveis e inspeção multimodal automatizada no processamento em segundo plano. Caso um lote viole nossas políticas de segurança, você concorda expressamente que a plataforma interrompa imediatamente a fila, exclua todas as imagens relacionadas no Cloudflare R2 e reverta registros provisórios no banco de dados.',
-          'Instruções personalizadas opcionais salvas localmente no navegador servem apenas para auxiliar na nomeação de produtos ou combinações regionais permitidas. Nenhuma instrução do usuário pode anular, flexibilizar ou contornar nossas Políticas de conteúdo.',
+          'Instruções personalizadas (tanto as locais de catálogo quanto as Instruções de texto e visão salvas na Cloud API) servem apenas para usos comerciais legítimos. Nenhuma instrução do usuário pode anular, flexibilizar ou contornar nossas Políticas de conteúdo.',
         ],
       },
       {
@@ -339,7 +339,7 @@ export const TERMS_AND_CONDITIONS_CONTENT: Record<SupportedLocale, PrivacyPolicy
         number: '09',
         title: 'Disponibilidade, Modo Agência e limitação de responsabilidade',
         paragraphs: [
-          'A BotVex API é fornecida "no estado em que se encontra" e "conforme disponibilidade". Embora operada com filas resilientes, caches em memória e armazenamento redundante, a execução depende de provedores externos especializados (Supabase, Cloudflare, Render, Google Gemini e Groq) e da disponibilidade dos sites externos informados pelo usuário.',
+          'A BotVex API é fornecida "no estado em que se encontra" e "conforme disponibilidade". Embora operada com filas resilientes, caches em memória, failover multi-provedor e armazenamento redundante, a execução depende de provedores externos especializados (Supabase, Cloudflare, Render, Google Gemini, Groq e OpenRouter) e da disponibilidade das URLs externas informadas pelo usuário.',
           'Ao conectar seu próprio servidor no Modo Agência (Conecte seu servidor), a operação, segurança, verificação de assinatura e tratamento de dados nesse servidor externo permanecem sob sua exclusiva responsabilidade. Também atendemos solicitações verificadas de remoção DMCA ou exclusão imediata de domínios.',
           'Na máxima extensão permitida em lei, a Search Link Core e a BotVex API não se responsabilizam por danos indiretos, lucros cessantes, falhas em servidores externos, bloqueios impostos por sites de terceiros ou decisões comerciais baseadas em respostas geradas por IA, ficando eventual responsabilidade direta limitada aos valores pagos pelo usuário nos últimos três (3) meses anteriores ao evento (zero no plano gratuito ou visitante).',
         ],

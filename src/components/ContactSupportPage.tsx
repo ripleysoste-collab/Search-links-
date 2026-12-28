@@ -191,6 +191,7 @@ export function ContactSupportPage({
     { id: 'image-edit', label: t.menu.imageEditDocumentation },
     { id: 'catalog-extraction', label: t.menu.extractionDocumentation },
     { id: 'implementation-guide', label: t.menu.implementationDocumentation },
+    { id: 'cloud-api-doc', label: t.menu.cloudApiDocumentation },
     { id: 'subscriptions', label: t.menu.subscriptionsDocumentation },
     { id: 'customer-payments', label: t.menu.customerPaymentsDocumentation },
   ];

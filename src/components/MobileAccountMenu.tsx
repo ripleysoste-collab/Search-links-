@@ -1233,6 +1233,17 @@ export function MobileAccountMenu({
                               <button
                                 type="button"
                                 onClick={() => {
+                                  onOpenDocumentation('cloud-api-doc');
+                                }}
+                                className="w-full py-2 px-1.5 text-left text-[13px] font-medium text-slate-900 hover:text-slate-950 hover:bg-slate-50 active:bg-slate-100 rounded-lg transition-colors cursor-pointer"
+                              >
+                                {t.menu.cloudApiDocumentation}
+                              </button>
+                            </li>
+                            <li>
+                              <button
+                                type="button"
+                                onClick={() => {
                                   onOpenDocumentation('subscriptions');
                                 }}
                                 className="w-full py-2 px-1.5 text-left text-[13px] font-medium text-slate-900 hover:text-slate-950 hover:bg-slate-50 active:bg-slate-100 rounded-lg transition-colors cursor-pointer"

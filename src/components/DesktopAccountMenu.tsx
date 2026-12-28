@@ -1813,6 +1813,17 @@ export function DesktopAccountMenu({
                                     <button
                                       type="button"
                                       onClick={() => {
+                                        onOpenDocumentation('cloud-api-doc');
+                                      }}
+                                      className="w-full py-1.5 px-2 text-left text-[13px] font-medium text-slate-900 hover:text-black hover:bg-slate-100/75 rounded-lg transition-colors cursor-pointer"
+                                    >
+                                      {t.menu.cloudApiDocumentation}
+                                    </button>
+                                  </li>
+                                  <li>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
                                         onOpenDocumentation('subscriptions');
                                       }}
                                       className="w-full py-1.5 px-2 text-left text-[13px] font-medium text-slate-900 hover:text-black hover:bg-slate-100/75 rounded-lg transition-colors cursor-pointer"

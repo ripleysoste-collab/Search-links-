@@ -2150,6 +2150,7 @@ const FOOTER_LEGAL_LINKS: Array<{ id: LegalDocId; label: string }> = [
 ];
 
 const FOOTER_DOCUMENTATION_LINKS: Array<{ id: LegalDocId; label: string }> = [
+  { id: 'cloud-api-doc', label: 'Cloud API Documentation' },
   { id: 'implementation-guide', label: 'Implementation Manual (No-Code & API)' },
   { id: 'catalog-extraction', label: 'Catalog Extraction & URLs' },
   { id: 'image-edit', label: 'AI Image Editing Docs' },

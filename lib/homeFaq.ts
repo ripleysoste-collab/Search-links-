@@ -22,7 +22,19 @@ export const HOME_FAQ_ENTRIES: HomeFaqEntry[] = [
     id: 'pricing-free-plan',
     question: 'Is there a free plan and how much does BotVex API cost?',
     answer:
-      'Yes. BotVex API includes a Free Plan ($0/month, no credit card required) with up to 20 WebP images, 3 active services, 1,000 monthly API requests, and 5 daily BotVex AI queries. Paid plans scale transparently from Plus ($9/mo), Plus+ ($15/mo), and Pro ($29/mo) up to Pro+ ($49/mo) with 150,000 monthly requests and 600 catalog images.',
+      'Yes. BotVex API includes a Free Plan ($0/month, no credit card required) with 20 catalog WebP images, 3 active services, 1,000 monthly API requests, 5 daily BotVex AI queries, plus starter Cloud API quotas (5 MB R2, 20 WebP compressions, 5 min audio transcription, 100K text tokens, and 20 vision analyses/mo). Paid plans scale transparently from Plus ($9/mo) up to Pro+ ($49/mo) with 150,000 monthly catalog requests, 1 GB Cloud API R2 storage, 50h audio, 50M text tokens, and 7,500 vision images/mo.',
+  },
+  {
+    id: 'cloud-api-five-capabilities',
+    question: 'What does BotVex Cloud API do beyond store catalog extraction?',
+    answer:
+      'BotVex Cloud API puts five real-time endpoints behind a single sl_cloud_ key: on-the-fly WebP compression (mode: "binary"), permanent Cloudflare R2 CDN hosting (mode: "r2"), WhatsApp/Telegram voice note transcription (POST /api/v1/audio/transcribe), conversational text chat (POST /api/v1/text/chat), and AI vision analysis (POST /api/v1/vision/analyze) supporting binary, base64, public imageUrl, or >4 MB upload tickets.',
+  },
+  {
+    id: 'cloud-api-voice-vision-instructions',
+    question: 'How do Cloud API Voice, Vision, Text, and saved bot instructions work?',
+    answer:
+      'Forward OGG/MP3/WAV/M4A voice clips to receive exact transcribed text, or pass receipts, screenshots, and product photos to Vision for a compact summary plus key visible details. In Account → Cloud API → Instructions you can save separate Text Instructions and Vision Instructions (up to 1,000 chars each) that are injected automatically into every request—no need to repeat long system prompts inside n8n, Make, or ManyChat.',
   },
   {
     id: 'url-extraction',
@@ -47,7 +59,7 @@ export const HOME_FAQ_ENTRIES: HomeFaqEntry[] = [
     question:
       'Does BotVex API provide an OpenAPI 3.1.0 schema for ChatGPT Actions and AI agents?',
     answer:
-      'Yes. Every account can export an official OpenAPI 3.1.0 JSON schema and downloadable implementation ZIP bundle ready to import into Custom GPT Actions, Botpress, Voiceflow, n8n AI Agents, and custom LLM tool-calling pipelines using x-api-key or Bearer authentication.',
+      'Yes. You can export official OpenAPI 3.1.0 JSON schemas and downloadable No-Code ZIP bundles for your catalog endpoints as well as scoped Cloud API mini-schemas (Compression, R2 Upload, Audio, Text, Vision, or All Services) to keep LLM context lean in Custom GPT Actions, Dify, Botpress, Voiceflow, n8n, and Make.',
   },
   {
     id: 'studio-editing',

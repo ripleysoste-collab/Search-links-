@@ -87,6 +87,8 @@ test('blocks all documentation and contact routes from suspension', () => {
     CONTACT_PATH,
     '/documentacion-plan-pro',
     '/manual-de-implementacion',
+    '/documentacion-cloud-api',
+    '/cloud-api-documentation',
     '/politicas-de-reembolso',
     '/privacy',
     '/n8n',

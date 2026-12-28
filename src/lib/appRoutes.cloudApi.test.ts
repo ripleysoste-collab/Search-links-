@@ -138,3 +138,19 @@ test('parses and builds scoped Cloud API No-code mini-schema routes', () => {
   );
 });
 
+test('resolves Cloud API Documentation canonical path and aliases without colliding with /cloud-api', () => {
+  for (const path of [
+    '/documentacion-cloud-api',
+    '/documentacion-de-cloud-api',
+    '/cloud-api-documentation',
+    '/cloud-api-docs',
+    '/documentacao-cloud-api',
+    '/documentacao-de-cloud-api',
+  ]) {
+    const parsed = parseAppRoute(path);
+    assert.deepEqual(parsed, { kind: 'doc', docId: 'cloud-api-doc' });
+    assert.equal(buildAppRoutePath(parsed), '/documentacion-cloud-api');
+  }
+  assert.deepEqual(parseAppRoute('/cloud-api'), { kind: 'cloud-api' });
+});
+

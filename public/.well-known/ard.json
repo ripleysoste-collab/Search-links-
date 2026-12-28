@@ -59,16 +59,16 @@
       }
     },
     {
-      "identifier": "urn:air:www.botvexapi.com:openapi:cloud-api-media",
-      "displayName": "BotVex Cloud API — WebP Image Compression for WhatsApp",
-      "description": "OpenAPI 3.1.0 specification for BotVex Cloud API (API de imagen de WhatsApp): compress images on the fly to lightweight WebP and optionally publish them to a global Cloudflare R2 CDN URL. Available on Plus, Plus+, Pro, and Pro+ plans.",
+      "identifier": "urn:air:www.botvexapi.com:openapi:cloud-api-suite",
+      "displayName": "BotVex Cloud API — WebP, R2 CDN, Voice, Text & Vision",
+      "description": "OpenAPI 3.1.0 specification for BotVex Cloud API (sl_cloud_): real-time WebP compression and Cloudflare R2 CDN hosting, WhatsApp/Telegram voice note transcription, conversational text generation with saved instructions, and AI vision analysis. Enabled starting on the Free ($0/mo) tier with scoped No-Code mini-schemas.",
       "type": "application/openapi+json",
       "data": {
         "openapi": "3.1.0",
         "info": {
-          "title": "BotVex Cloud API — Media Process",
+          "title": "BotVex Cloud API — Multimodal 5-in-1 Suite",
           "version": "1.0.0",
-          "description": "Compress product and bot images into lightweight WebP binaries or public CDN URLs for WhatsApp, n8n, Make, and custom servers."
+          "description": "Compress images to WebP binaries or R2 public URLs, transcribe voice notes, chat with persistent brand text rules, and analyze photos/URLs via vision AI under one sl_cloud_ key."
         },
         "servers": [
           {
@@ -79,15 +79,33 @@
           "/api/v1/media/process": {
             "post": {
               "operationId": "processMediaToWebp",
-              "summary": "Compress an uploaded image to WebP and return either the binary WebP file or a public Cloudflare R2 CDN URL"
+              "summary": "Compress an uploaded image to WebP (mode: binary) or store on Cloudflare R2 CDN (mode: r2)"
+            }
+          },
+          "/api/v1/audio/transcribe": {
+            "post": {
+              "operationId": "transcribeVoiceAudio",
+              "summary": "Transcribe WhatsApp/Telegram OGG, MP3, WAV, M4A, or WebM voice notes to clean text"
+            }
+          },
+          "/api/v1/text/chat": {
+            "post": {
+              "operationId": "generateCloudTextReply",
+              "summary": "Generate conversational text or JSON replies guided by saved Text Instructions"
+            }
+          },
+          "/api/v1/vision/analyze": {
+            "post": {
+              "operationId": "analyzeVisionImage",
+              "summary": "Analyze uploaded binary, base64, public imageUrl, or >4 MB sourceKey images with saved Vision Instructions"
             }
           }
         }
       },
       "representativeQueries": [
-        "API de imagen de WhatsApp para comprimir fotos a WebP y obtener URL pública",
-        "Compress images to WebP via REST API for WhatsApp bots, n8n, and Make",
-        "BotVex Cloud API POST /api/v1/media/process quotas and plans"
+        "Documentación BotVex Cloud API WebP, R2, transcripción de voz, texto y visión IA",
+        "WhatsApp voice note transcription and AI vision REST API for n8n and Make",
+        "BotVex Cloud API sl_cloud_ quotas Free to Pro+ plans and OpenAPI 3.1.0 mini-schemas"
       ],
       "trustManifest": {
         "identity": "https://www.botvexapi.com",

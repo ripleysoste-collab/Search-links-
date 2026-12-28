@@ -150,6 +150,13 @@ const DOC_EXACT_PATHS = new Set([
   '/manual-de-implementacao',
   '/guia-de-implementacao',
   '/implementacao',
+  // Cloud API documentation
+  '/documentacion-cloud-api',
+  '/documentacion-de-cloud-api',
+  '/cloud-api-documentation',
+  '/cloud-api-docs',
+  '/documentacao-cloud-api',
+  '/documentacao-de-cloud-api',
   // Subscriptions & payments docs
   '/documentacion-suscripciones',
   '/documentacion-de-suscripciones',
