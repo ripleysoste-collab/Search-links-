@@ -25,10 +25,19 @@ export const MAX_VISION_TICKET_BYTES = 10 * 1024 * 1024;
 export const MAX_VISION_PROMPT_CHARS = 8_000;
 export const MAX_VISION_SYSTEM_PROMPT_CHARS = 4_000;
 export const MAX_VISION_INSTRUCTIONS_CHARS = 1_000;
-export const DEFAULT_MAX_VISION_OUTPUT_TOKENS = 800;
+export const DEFAULT_MAX_VISION_OUTPUT_TOKENS = 400;
 export const MAX_ALLOWED_VISION_OUTPUT_TOKENS = 1_500;
 export const VISION_REQUEST_TIMEOUT_MS = 35_000;
 export const VISION_REMOTE_DOWNLOAD_TIMEOUT_MS = 12_000;
+
+export const DEFAULT_VISION_BALANCED_SYSTEM_PROMPT =
+  'Analiza imágenes para asistentes de atención y automatización. Responde de forma concisa y directa (máximo ~150 palabras en el idioma de la consulta; español por defecto) dividida exactamente en dos partes equilibradas:\n' +
+  '1) Comprensión (50%): qué es la imagen, qué ocurre en conjunto y cuál es el contexto o intención principal.\n' +
+  '2) Datos clave (50%): solo textos legibles importantes, precios, cifras, errores, botones principales o rasgos esenciales del producto o sujeto.\n' +
+  'Omite describir iconos decorativos del sistema (hora, batería, Wi-Fi, flechas, barras de navegación o relleno) salvo que se pida explícitamente.';
+
+export const DEFAULT_VISION_JSON_SYSTEM_PROMPT =
+  'Analiza imágenes de forma concisa (~50% comprensión/intención y ~50% datos clave legibles como textos, precios, errores o atributos esenciales), omitiendo iconos decorativos del sistema (hora, batería, señal, navegación) salvo solicitud expresa. Responde únicamente con JSON válido y breve.';
 
 export const ALLOWED_VISION_MIME_TYPES = new Set([
   'image/jpeg',
@@ -169,9 +178,13 @@ export function clampVisionMaxTokens(
     MAX_ALLOWED_VISION_OUTPUT_TOKENS,
     Math.max(64, Math.trunc(planMaxOutputTokens || DEFAULT_MAX_VISION_OUTPUT_TOKENS)),
   );
-  if (raw === undefined || raw === null || raw === '') return ceiling;
+  if (raw === undefined || raw === null || raw === '') {
+    return Math.min(ceiling, DEFAULT_MAX_VISION_OUTPUT_TOKENS);
+  }
   const parsed = Number(raw);
-  if (!Number.isFinite(parsed) || parsed <= 0) return ceiling;
+  if (!Number.isFinite(parsed) || parsed <= 0) {
+    return Math.min(ceiling, DEFAULT_MAX_VISION_OUTPUT_TOKENS);
+  }
   return Math.min(ceiling, Math.max(32, Math.trunc(parsed)));
 }
 
@@ -626,7 +639,11 @@ export async function loadAndCleanupTempVisionImage(
 export function buildMergedVisionSystemPrompt(
   savedVisionInstructions: string,
   requestSystemPrompt?: string,
+  options?: { jsonMode?: boolean },
 ): string {
+  const baseDirective = options?.jsonMode
+    ? DEFAULT_VISION_JSON_SYSTEM_PROMPT
+    : DEFAULT_VISION_BALANCED_SYSTEM_PROMPT;
   const saved = sanitizeVisionText(
     savedVisionInstructions,
     MAX_VISION_INSTRUCTIONS_CHARS,
@@ -635,10 +652,13 @@ export function buildMergedVisionSystemPrompt(
     requestSystemPrompt,
     MAX_VISION_SYSTEM_PROMPT_CHARS,
   );
+  const customParts: string[] = [];
   if (saved && reqSys) {
-    return reqSys.includes(saved) ? reqSys : `${saved}\n\n${reqSys}`;
+    customParts.push(reqSys.includes(saved) ? reqSys : `${saved}\n\n${reqSys}`);
+  } else if (saved || reqSys) {
+    customParts.push(saved || reqSys);
   }
-  return saved || reqSys;
+  return [baseDirective, ...customParts].join('\n\n');
 }
 
 function extractReplyText(payload: Record<string, unknown>): string {
@@ -736,10 +756,11 @@ export async function analyzeCloudVisionWithFailover(options: {
   const finalSystemPrompt = buildMergedVisionSystemPrompt(
     options.savedVisionInstructions || '',
     options.systemPrompt,
+    { jsonMode: Boolean(options.jsonMode) },
   );
   const userPrompt =
     sanitizeVisionText(options.prompt, MAX_VISION_PROMPT_CHARS) ||
-    'Describe con claridad lo que ves en esta imagen, incluyendo cualquier texto o precio legible.';
+    'Resume qué es y qué ocurre en esta imagen (~50%) y extrae solo los textos, precios, cifras o detalles clave relevantes (~50%), omitiendo iconos o relleno irrelevante.';
   const maxTokens = clampVisionMaxTokens(
     options.maxTokens,
     options.planMaxOutputTokens ?? DEFAULT_MAX_VISION_OUTPUT_TOKENS,

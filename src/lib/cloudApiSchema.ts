@@ -322,7 +322,9 @@ export function buildCloudApiOpenApiSchemaObject(
               type: 'integer',
               minimum: 32,
               maximum: 1500,
-              description: 'Tope de tokens de salida (acotado al máximo de tu plan).',
+              default: 400,
+              description:
+                'Tope de tokens de salida por defecto en 400 (respuestas equilibradas 50% comprensión / 50% datos clave); puedes aumentarlo explícitamente hasta el máximo de tu plan.',
             },
             temperature: {
               type: 'number',

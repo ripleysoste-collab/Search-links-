@@ -7,6 +7,9 @@ import {
   buildVisionProviderChain,
   clampVisionMaxTokens,
   decodeBase64VisionImage,
+  DEFAULT_MAX_VISION_OUTPUT_TOKENS,
+  DEFAULT_VISION_BALANCED_SYSTEM_PROMPT,
+  DEFAULT_VISION_JSON_SYSTEM_PROMPT,
   doesTempVisionKeyBelongToOwner,
   getCloudVisionStatus,
   parseMultipartVisionFormData,
@@ -74,11 +77,18 @@ test('doesTempVisionKeyBelongToOwner isolates keys strictly per owner prefix and
   assert.equal(doesTempVisionKeyBelongToOwner('uploads/user-a.jpg', 'user-a'), false);
 });
 
-test('buildMergedVisionSystemPrompt and clampVisionMaxTokens enforce ceilings and avoid duplication', () => {
+test('buildMergedVisionSystemPrompt and clampVisionMaxTokens enforce concise defaults, plan ceilings, and deduplication', () => {
+  const defaultOnly = buildMergedVisionSystemPrompt('', undefined);
+  assert.equal(defaultOnly, DEFAULT_VISION_BALANCED_SYSTEM_PROMPT);
+
+  const jsonOnly = buildMergedVisionSystemPrompt('', undefined, { jsonMode: true });
+  assert.equal(jsonOnly, DEFAULT_VISION_JSON_SYSTEM_PROMPT);
+
   const merged = buildMergedVisionSystemPrompt(
     'Identifica el producto y su precio.',
     'Responde en una oración.',
   );
+  assert.ok(merged.startsWith(DEFAULT_VISION_BALANCED_SYSTEM_PROMPT));
   assert.ok(merged.includes('Identifica el producto y su precio.'));
   assert.ok(merged.includes('Responde en una oración.'));
 
@@ -86,12 +96,18 @@ test('buildMergedVisionSystemPrompt and clampVisionMaxTokens enforce ceilings an
     'Identifica el producto.',
     'Identifica el producto. Sé breve.',
   );
-  assert.equal(deduped, 'Identifica el producto. Sé breve.');
+  assert.equal(
+    deduped,
+    `${DEFAULT_VISION_BALANCED_SYSTEM_PROMPT}\n\nIdentifica el producto. Sé breve.`,
+  );
 
+  assert.equal(DEFAULT_MAX_VISION_OUTPUT_TOKENS, 400);
   assert.equal(clampVisionMaxTokens(2000, 500), 500);
+  assert.equal(clampVisionMaxTokens(900, 1200), 900);
   assert.equal(clampVisionMaxTokens(250, 800), 250);
   assert.equal(clampVisionMaxTokens(10, 800), 32);
-  assert.equal(clampVisionMaxTokens(undefined, 1200), 1200);
+  assert.equal(clampVisionMaxTokens(undefined, 1200), 400);
+  assert.equal(clampVisionMaxTokens(undefined, 300), 300);
 });
 
 test('parseMultipartVisionFormData extracts uploaded image buffer and text prompt field', () => {
@@ -165,7 +181,11 @@ test('analyzeCloudVisionWithFailover fails over from OpenRouter to Groq and inje
     content: unknown;
   }>;
   assert.equal(secondMessages[0].role, 'system');
-  assert.equal(secondMessages[0].content, 'Responde siempre con moneda USD.');
+  assert.equal(
+    secondMessages[0].content,
+    `${DEFAULT_VISION_BALANCED_SYSTEM_PROMPT}\n\nResponde siempre con moneda USD.`,
+  );
+  assert.equal(seenRequests[1].body.max_tokens, 400);
 });
 
 test('decodeBase64VisionImage rejects oversized base64 strings before decoding into memory', () => {
