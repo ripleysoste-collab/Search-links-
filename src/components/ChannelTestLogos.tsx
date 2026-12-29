@@ -60,3 +60,70 @@ export function InstagramLogoIcon({ className = 'w-7 h-7' }: { className?: strin
     </span>
   );
 }
+
+export function N8nLogoIcon({ className = 'w-7 h-7' }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 32 32"
+      fill="none"
+      aria-hidden="true"
+      className={className}
+    >
+      <rect width="32" height="32" rx="9" fill="#EA4B71" />
+      <path
+        d="M9.5 16H14C15.5 16 16 12.2 18.2 12.2H20.5M14 16C15.5 16 16 19.8 18.2 19.8H20.5"
+        stroke="white"
+        strokeWidth="2.1"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <circle cx="8.2" cy="16" r="2.2" fill="white" />
+      <circle cx="14.5" cy="16" r="1.9" fill="white" />
+      <circle cx="22.4" cy="12.2" r="2.2" fill="white" />
+      <circle cx="22.4" cy="19.8" r="2.2" fill="white" />
+    </svg>
+  );
+}
+
+export function MakeLogoIcon({ className = 'w-7 h-7' }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 32 32"
+      fill="none"
+      aria-hidden="true"
+      className={className}
+    >
+      <defs>
+        <linearGradient id="botvex-make-grad" x1="0" y1="32" x2="32" y2="0" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#6D00CC" />
+          <stop offset="100%" stopColor="#B026FF" />
+        </linearGradient>
+      </defs>
+      <rect width="32" height="32" rx="9" fill="url(#botvex-make-grad)" />
+      <rect x="7.5" y="10.2" width="3.5" height="12.6" rx="1.2" transform="rotate(14 9.25 16.5)" fill="white" />
+      <rect x="14.2" y="10.2" width="3.5" height="12.6" rx="1.2" transform="rotate(14 15.95 16.5)" fill="white" fillOpacity="0.92" />
+      <rect x="20.9" y="10.2" width="3.5" height="12.6" rx="1.2" fill="white" fillOpacity="0.86" />
+    </svg>
+  );
+}
+
+export function ManyChatLogoIcon({ className = 'w-7 h-7' }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 32 32"
+      fill="none"
+      aria-hidden="true"
+      className={className}
+    >
+      <rect width="32" height="32" rx="9" fill="#111827" />
+      <path
+        d="M8.8 21.8V11.8C8.8 10.9 9.85 10.45 10.5 11.08L16 16.4L21.5 11.08C22.15 10.45 23.2 10.9 23.2 11.8V21.8"
+        stroke="white"
+        strokeWidth="2.7"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <circle cx="24" cy="21.8" r="1.6" fill="#00B2FF" />
+    </svg>
+  );
+}

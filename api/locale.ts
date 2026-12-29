@@ -1,5 +1,8 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { detectLocaleFromRequest } from '../lib/localeDetection.ts';
+import {
+  detectAiResponseLocaleFromRequest,
+  detectLocaleFromRequest,
+} from '../lib/localeDetection.ts';
 
 function sendJson(res: ServerResponse, statusCode: number, payload: unknown) {
   res.statusCode = statusCode;
@@ -8,7 +11,7 @@ function sendJson(res: ServerResponse, statusCode: number, payload: unknown) {
 }
 
 export default async function handler(req: IncomingMessage, res: ServerResponse) {
-  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('Cache-Control', 'private, no-store');
 
   if (req.method && req.method !== 'GET') {
     res.setHeader('Allow', 'GET');
@@ -16,6 +19,24 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
   }
 
   try {
+    const reqUrl = new URL(req.url || '/', 'http://localhost');
+    const wantsGeo =
+      reqUrl.searchParams.get('geo') === '1' ||
+      reqUrl.searchParams.get('geo') === 'true';
+
+    if (wantsGeo) {
+      const geoDetected = await detectAiResponseLocaleFromRequest(
+        req.headers,
+        req.socket?.remoteAddress,
+      );
+      return sendJson(res, 200, {
+        ok: true,
+        locale: geoDetected.locale,
+        countryCode: geoDetected.countryCode,
+        source: geoDetected.source,
+      });
+    }
+
     const detected = await detectLocaleFromRequest(
       req.headers,
       req.socket?.remoteAddress,

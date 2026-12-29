@@ -2385,8 +2385,22 @@ async function startServer() {
   );
 
   app.get('/api/locale', async (req, res) => {
-    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('Cache-Control', 'private, no-store');
     try {
+      const wantsGeo =
+        req.query?.geo === '1' || req.query?.geo === 'true';
+      if (wantsGeo) {
+        const geoDetected = await detectAiResponseLocaleFromRequest(
+          req.headers,
+          req.socket?.remoteAddress,
+        );
+        return res.json({
+          ok: true,
+          locale: geoDetected.locale,
+          countryCode: geoDetected.countryCode,
+          source: geoDetected.source,
+        });
+      }
       const detected = await detectLocaleFromRequest(
         req.headers,
         req.socket?.remoteAddress,

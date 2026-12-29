@@ -5,11 +5,13 @@ import {
   ArrowRight,
   ArrowUpRight,
   Check,
+  CheckCheck,
   ChevronDown,
   FileCode2,
   Globe,
   Layers,
   Paperclip,
+  Play,
   Plus,
   Search,
   Send,
@@ -59,11 +61,22 @@ import whiteRunnerSneaker from '../assets/images/white_runner_sneaker_1795003832
 import whatsappWallpaperSubtle from '../assets/images/whatsapp_wallpaper_subtle.webp';
 import {
   InstagramLogoIcon,
+  MakeLogoIcon,
+  N8nLogoIcon,
   TelegramLogoIcon,
   WhatsAppLogoIcon,
 } from './ChannelTestLogos';
 import { PLANS_PATH, getCanonicalLegalDocPath } from '../lib/appRoutes';
-import { HOME_FAQ_ENTRIES as FAQ_ENTRIES } from '../../lib/homeFaq';
+import { resolveApiUrl } from '../lib/apiConfig';
+import { useI18n, type SupportedLocale } from '../lib/i18n';
+import {
+  MOBILE_PRESENTATION_COPY,
+  type MobilePresentationCopy,
+} from '../lib/mobilePresentationI18n';
+import {
+  DESKTOP_PRESENTATION_COPY,
+  type DesktopPresentationCopy,
+} from '../lib/desktopPresentationI18n';
 import type { LegalDocId } from './LegalDocumentPage';
 import { SearchLinkLogo } from './SearchLinkLogo';
 
@@ -697,8 +710,10 @@ function CloudStreamTile({ particle }: { particle: CloudStreamParticle }) {
 
 function CloudConsumptionSection({
   reduceMotion,
+  copy,
 }: {
   reduceMotion: boolean | null;
+  copy: DesktopPresentationCopy['cloud'];
 }) {
   const cloudSectionRef = useRef<HTMLElement | null>(null);
   const isCloudInView = useInView(cloudSectionRef, { amount: 0.04 });
@@ -725,11 +740,10 @@ function CloudConsumptionSection({
             id="cloud-stream-heading"
             className="text-[clamp(1.75rem,3vw,2.65rem)] font-semibold tracking-[-0.025em] leading-[1.12] text-slate-950 [text-wrap:balance]"
           >
-            Compressed in the cloud, ready for every bot.
+            {copy.title}
           </h2>
           <p className="text-[14.5px] sm:text-[15.5px] leading-[1.6] text-slate-600 max-w-[54ch]">
-            Every catalog image is compressed to WebP, absorbed into global edge
-            storage, and streamed in real time to your API endpoints.
+            {copy.desc}
           </p>
         </div>
       </div>
@@ -1078,8 +1092,10 @@ function SearchExtractionTile({
 
 function UrlSearchExtractionSection({
   reduceMotion,
+  copy,
 }: {
   reduceMotion: boolean | null;
+  copy: DesktopPresentationCopy['urlExtraction'];
 }) {
   const sectionRef = useRef<HTMLElement | null>(null);
   const hasEnteredView = useInView(sectionRef, { once: true, amount: 0.16 });
@@ -1165,12 +1181,12 @@ function UrlSearchExtractionSection({
 
   const searchSubtitle =
     phase === 'typing'
-      ? 'Entering store address...'
+      ? copy.statusTyping
       : phase === 'searching'
-        ? 'Scanning storefront for product frames...'
+        ? copy.statusSearching
         : phase === 'hiding'
-          ? 'Preparing next store scan...'
-          : `${visibleCount} product images isolated`;
+          ? copy.statusHiding
+          : copy.statusIsolated(visibleCount);
 
   return (
     <motion.section
@@ -1192,11 +1208,10 @@ function UrlSearchExtractionSection({
           id="url-extraction-heading"
           className="text-[clamp(1.75rem,3vw,2.65rem)] font-semibold tracking-[-0.025em] leading-[1.12] text-slate-950 [text-wrap:balance]"
         >
-          Search any store link. Extract every product cleanly.
+          {copy.title}
         </h2>
         <p className="text-[14.5px] sm:text-[15.5px] leading-[1.6] text-slate-600">
-          Paste any Shopify, WooCommerce, or custom storefront URL and watch BotVex API locate, isolate, and
-          organize high-resolution product photography automatically.
+          {copy.desc}
         </p>
       </div>
 
@@ -1227,7 +1242,7 @@ function UrlSearchExtractionSection({
             )}
           </div>
           <span className="hidden sm:inline-block text-[12px] font-medium text-slate-600 shrink-0">
-            Storefront URL
+            {copy.badge}
           </span>
         </div>
 
@@ -1357,28 +1372,12 @@ const VISION_MAPPING_SAMPLES: VisionMappingSample[] = [
   },
 ];
 
-const AGENT_PIPELINE_STAGES = [
-  {
-    index: '01.',
-    title: 'Primary Visual Lead',
-    body: 'Inspects product silhouette, material texture, finish, and commercial context from clean pixels.',
-  },
-  {
-    index: '02.',
-    title: 'Cross-Agent Verification',
-    body: 'Validates category hierarchy, normalizes multilingual labels, and strips noisy descriptions.',
-  },
-  {
-    index: '03.',
-    title: 'Strict Schema & Endpoint Sync',
-    body: 'Locks validated JSON records and updates your live REST endpoints immediately.',
-  },
-] as const;
-
 function MultiAgentMappingSection({
   reduceMotion,
+  copy,
 }: {
   reduceMotion: boolean | null;
+  copy: DesktopPresentationCopy['multiAgent'];
 }) {
   const sectionRef = useRef<HTMLElement | null>(null);
   const hasEntered = useInView(sectionRef, { once: true, amount: 0.14 });
@@ -1400,6 +1399,7 @@ function MultiAgentMappingSection({
   }, [hasEntered, reduceMotion]);
 
   const currentSample = VISION_MAPPING_SAMPLES[sampleIndex];
+  const currentSampleCopy = copy.samples[currentSample.id];
 
   return (
     <motion.section
@@ -1423,17 +1423,15 @@ function MultiAgentMappingSection({
               id="multi-agent-heading"
               className="text-[clamp(1.75rem,3vw,2.6rem)] font-semibold tracking-[-0.025em] leading-[1.12] text-slate-950 [text-wrap:balance]"
             >
-              Raw product photos turned into clean catalog schemas.
+              {copy.title}
             </h2>
             <p className="text-[14.5px] sm:text-[15.5px] leading-[1.65] text-slate-600 max-w-[48ch]">
-              Three coordinated AI vision agents analyze isolated imagery,
-              normalize titles, categories, and descriptions, and publish
-              production JSON with zero manual tagging.
+              {copy.desc}
             </p>
           </div>
 
           <div className="divide-y divide-slate-900/[0.08]">
-            {AGENT_PIPELINE_STAGES.map((stage, idx) => {
+            {copy.stages.map((stage, idx) => {
               const isActive = reduceMotion ? idx === 2 : agentStep === idx;
               return (
                 <div
@@ -1582,7 +1580,7 @@ function MultiAgentMappingSection({
                       <span className="text-emerald-700">"title"</span>
                       <span className="text-slate-600">: </span>
                       <span className="text-slate-950 font-medium">
-                        "{currentSample.title}"
+                        "{currentSampleCopy?.title ?? currentSample.title}"
                       </span>
                       <span className="text-slate-600">,</span>
                     </motion.p>
@@ -1596,7 +1594,7 @@ function MultiAgentMappingSection({
                       <span className="text-emerald-700">"category"</span>
                       <span className="text-slate-600">: </span>
                       <span className="text-slate-900">
-                        "{currentSample.category}"
+                        "{currentSampleCopy?.category ?? currentSample.category}"
                       </span>
                       <span className="text-slate-600">,</span>
                     </motion.p>
@@ -1610,7 +1608,7 @@ function MultiAgentMappingSection({
                       <span className="text-emerald-700">"subcategory"</span>
                       <span className="text-slate-600">: </span>
                       <span className="text-slate-900">
-                        "{currentSample.subcategory}"
+                        "{currentSampleCopy?.subcategory ?? currentSample.subcategory}"
                       </span>
                       <span className="text-slate-600">,</span>
                     </motion.p>
@@ -1624,7 +1622,7 @@ function MultiAgentMappingSection({
                       <span className="text-emerald-700">"description"</span>
                       <span className="text-slate-600">: </span>
                       <span className="text-slate-700">
-                        "{currentSample.description}"
+                        "{currentSampleCopy?.description ?? currentSample.description}"
                       </span>
                       <span className="text-slate-600">,</span>
                     </motion.p>
@@ -1648,9 +1646,9 @@ function MultiAgentMappingSection({
               </AnimatePresence>
 
               <div className="pt-2.5 border-t border-emerald-900/[0.1] flex items-center justify-between gap-2 text-[11.5px] text-slate-500">
-                <span>Structured by 3 AI Agents</span>
+                <span>{copy.structuredBy}</span>
                 <span className="text-emerald-700 font-medium">
-                  Schema Validated
+                  {copy.schemaValidated}
                 </span>
               </div>
             </div>
@@ -1710,28 +1708,12 @@ const STUDIO_EDIT_SAMPLES: StudioEditSample[] = [
   },
 ];
 
-const STUDIO_HIGHLIGHTS = [
-  {
-    index: '01.',
-    title: 'Express Priority Queue',
-    body: 'Single-image refinements run in an express lane so catalog updates never wait behind bulk imports.',
-  },
-  {
-    index: '02.',
-    title: 'Automatic WebP Re-Compression',
-    body: 'Upgraded visuals stay lightweight on Cloudflare R2 while preserving crisp product details.',
-  },
-  {
-    index: '03.',
-    title: 'Zero Broken Endpoint Links',
-    body: 'Existing REST endpoints and chat bots receive upgraded product photography automatically.',
-  },
-] as const;
-
 function StudioImageEditingSection({
   reduceMotion,
+  copy,
 }: {
   reduceMotion: boolean | null;
+  copy: DesktopPresentationCopy['studio'];
 }) {
   const sectionRef = useRef<HTMLElement | null>(null);
   const hasEntered = useInView(sectionRef, { once: true, amount: 0.14 });
@@ -1903,7 +1885,7 @@ function StudioImageEditingSection({
                     transition={{ duration: reduceMotion ? 0 : 0.25 }}
                     className="text-[12.5px] sm:text-[13px] font-medium text-slate-800 leading-snug"
                   >
-                    {currentEdit.prompt}
+                    {copy.prompts[currentEdit.id] ?? currentEdit.prompt}
                   </motion.p>
                 </AnimatePresence>
               </div>
@@ -1934,16 +1916,15 @@ function StudioImageEditingSection({
               id="studio-editing-heading"
               className="text-[clamp(1.75rem,3vw,2.6rem)] font-semibold tracking-[-0.025em] leading-[1.12] text-slate-950 [text-wrap:balance]"
             >
-              Upgrade ordinary product photos into studio assets.
+              {copy.title}
             </h2>
             <p className="text-[14.5px] sm:text-[15.5px] leading-[1.65] text-slate-600 max-w-[48ch]">
-              Harmonize natural studio lighting, replace cluttered backdrops, and
-              sync lighter WebP frames directly into your live API endpoints.
+              {copy.desc}
             </p>
           </div>
 
           <div className="divide-y divide-slate-900/[0.08]">
-            {STUDIO_HIGHLIGHTS.map((item) => (
+            {copy.highlights.map((item) => (
               <div
                 key={item.index}
                 className="py-3.5 first:pt-0 last:pb-0 flex items-start gap-3.5"
@@ -1973,11 +1954,17 @@ function FaqSpotlightSection({
   isAuthenticated,
   onPrimaryStart,
   onOpenDocumentation,
+  copy,
+  navCopy,
+  faqItems,
 }: {
   reduceMotion: boolean | null;
   isAuthenticated: boolean;
   onPrimaryStart: () => void;
   onOpenDocumentation: (docId: LegalDocId) => void;
+  copy: DesktopPresentationCopy['faq'];
+  navCopy: DesktopPresentationCopy['nav'];
+  faqItems: MobilePresentationCopy['faqItems'];
 }) {
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
 
@@ -2002,11 +1989,10 @@ function FaqSpotlightSection({
               id="faq-section-heading"
               className="text-[clamp(1.75rem,3vw,2.6rem)] font-semibold tracking-[-0.025em] leading-[1.12] text-slate-950 [text-wrap:balance]"
             >
-              Clear answers before you ship.
+              {copy.title}
             </h2>
             <p className="text-[14.5px] sm:text-[15.5px] leading-[1.65] text-slate-600 max-w-[40ch]">
-              Everything automation builders ask about n8n, Make, messaging
-              bots, WebP delivery speeds, traffic limits, and agency setups.
+              {copy.desc}
             </p>
           </div>
 
@@ -2016,7 +2002,7 @@ function FaqSpotlightSection({
               onClick={onPrimaryStart}
               className="inline-flex items-center gap-2 px-5 py-2.5 min-h-[40px] rounded-full bg-slate-950 hover:bg-slate-800 text-white text-[13px] font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer shadow-[0_12px_26px_-10px_rgba(15,23,42,0.3)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-950 focus-visible:ring-offset-2"
             >
-              <span>{isAuthenticated ? 'Open Workspace' : 'Get Started'}</span>
+              <span>{isAuthenticated ? navCopy.openWorkspace : navCopy.getStarted}</span>
               <ArrowRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
             </button>
 
@@ -2025,7 +2011,7 @@ function FaqSpotlightSection({
               onClick={() => onOpenDocumentation('implementation-guide')}
               className="inline-flex items-center gap-1.5 py-2 text-[13px] font-medium text-emerald-800 hover:text-emerald-950 hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <span>Read implementation guide</span>
+              <span>{copy.guideLink}</span>
               <ArrowUpRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
             </button>
           </div>
@@ -2033,7 +2019,7 @@ function FaqSpotlightSection({
 
         {/* Right Column: Interactive Vertical List (Opens & Enlarges Only on Tap/Click, Black Answer Directly on Mint Canvas) */}
         <div className="lg:col-span-8 divide-y divide-emerald-900/[0.09]">
-          {FAQ_ENTRIES.map((entry, idx) => {
+          {faqItems.map((entry, idx) => {
             const isActive = idx === activeIndex;
             const numLabel = String(idx + 1).padStart(2, '0');
 
@@ -2173,10 +2159,14 @@ function DashboardFooter({
   onOpenWorkspace,
   onOpenPlans,
   onOpenDocumentation,
+  copy,
+  sharedCopy,
 }: {
   onOpenWorkspace: () => void;
   onOpenPlans?: () => void;
   onOpenDocumentation: (docId: LegalDocId) => void;
+  copy: DesktopPresentationCopy['footer'];
+  sharedCopy: MobilePresentationCopy;
 }) {
   return (
     <footer
@@ -2197,13 +2187,12 @@ function DashboardFooter({
             </button>
 
             <p className="text-[13px] leading-[1.65] text-slate-600 max-w-[34ch]">
-              Visual catalog REST APIs, multi-agent indexing, and edge WebP
-              delivery built for conversational commerce and workflow automation.
+              {copy.tagline}
             </p>
 
             <div className="pt-2 space-y-1 text-[12px] text-slate-500">
               <p className="font-medium text-slate-700">
-                © 2026 BotVex API · Built by{' '}
+                © 2026 BotVex API · {sharedCopy.footerBuiltBy}{' '}
                 <a
                   href={getCanonicalLegalDocPath('company')}
                   onClick={(e) => {
@@ -2215,7 +2204,7 @@ function DashboardFooter({
                   Search Link Core
                 </a>
               </p>
-              <p>Structured visual endpoints for modern chat & workflow engines.</p>
+              <p>{copy.subTagline}</p>
             </div>
           </div>
 
@@ -2226,7 +2215,7 @@ function DashboardFooter({
                 id="footer-legal-heading"
                 className="text-[13px] font-semibold text-slate-950 mb-3.5"
               >
-                Legal & Content
+                {copy.legalHeading}
               </h2>
               <ul className="space-y-2.5">
                 {FOOTER_LEGAL_LINKS.map((item) => (
@@ -2239,7 +2228,7 @@ function DashboardFooter({
                       }}
                       className="block text-[13px] leading-snug text-slate-600 hover:text-slate-950 hover:underline underline-offset-4 transition-colors"
                     >
-                      {item.label}
+                      {sharedCopy.footerLegalLabels[item.id] ?? item.label}
                     </a>
                   </li>
                 ))}
@@ -2251,7 +2240,7 @@ function DashboardFooter({
                 id="footer-docs-heading"
                 className="text-[13px] font-semibold text-slate-950 mb-3.5"
               >
-                Documentation
+                {copy.docsHeading}
               </h2>
               <ul className="space-y-2.5">
                 {FOOTER_DOCUMENTATION_LINKS.map((item) => (
@@ -2264,7 +2253,7 @@ function DashboardFooter({
                       }}
                       className="block text-[13px] leading-snug text-slate-600 hover:text-slate-950 hover:underline underline-offset-4 transition-colors"
                     >
-                      {item.label}
+                      {sharedCopy.footerDocLabels[item.id] ?? item.label}
                     </a>
                   </li>
                 ))}
@@ -2279,7 +2268,7 @@ function DashboardFooter({
                 id="footer-subscriptions-heading"
                 className="text-[13px] font-semibold text-slate-950 mb-3.5"
               >
-                Subscriptions & Plans
+                {copy.subscriptionsHeading}
               </h2>
               <ul className="space-y-2.5">
                 {onOpenPlans && (
@@ -2292,7 +2281,7 @@ function DashboardFooter({
                       }}
                       className="block text-[13px] font-medium leading-snug text-emerald-800 hover:text-emerald-950 hover:underline underline-offset-4 transition-colors"
                     >
-                      Compare Plans & Quotas
+                      {copy.comparePlans}
                     </a>
                   </li>
                 )}
@@ -2306,7 +2295,7 @@ function DashboardFooter({
                       }}
                       className="block text-[13px] leading-snug text-slate-600 hover:text-slate-950 hover:underline underline-offset-4 transition-colors"
                     >
-                      {item.label}
+                      {copy.subscriptionLabels[item.id] ?? item.label}
                     </a>
                   </li>
                 ))}
@@ -2319,6 +2308,1555 @@ function DashboardFooter({
   );
 }
 
+type MobileDemoKind = 'voice' | 'image' | 'text';
+type MobileChannel = 'whatsapp' | 'instagram' | 'telegram';
+type FiberPhase = 'border_up' | 'fiber_up' | 'card_bounce' | 'fiber_down' | 'reply_shown';
+
+const MOBILE_DEMO_ORDER: MobileDemoKind[] = ['voice', 'image', 'text'];
+const MOBILE_CHANNEL_ORDER: MobileChannel[] = ['whatsapp', 'instagram', 'telegram'];
+
+const MOBILE_DEMO_META: Record<
+  MobileDemoKind,
+  { label: string; badge: string; portX: number; portPct: string; cardX: number }
+> = {
+  voice: { label: 'Reads voice', badge: 'Voice', portX: 122, portPct: '38.125%', cardX: 50 },
+  image: { label: 'Reads images', badge: 'Vision', portX: 160, portPct: '50%', cardX: 160 },
+  text: { label: 'Reads text', badge: 'Text', portX: 198, portPct: '61.875%', cardX: 270 },
+};
+
+const MOBILE_CHANNEL_META: Record<
+  MobileChannel,
+  {
+    label: string;
+    sweepStroke: string;
+    pulseStroke: string;
+    labelClass: string;
+    ringClass: string;
+    shadow: string;
+    veilGradient: string;
+    portColor: string;
+  }
+> = {
+  whatsapp: {
+    label: 'WhatsApp',
+    sweepStroke: '#10B981',
+    pulseStroke: '#6EE7B7',
+    labelClass: 'text-emerald-950/75',
+    ringClass: 'ring-emerald-950/[0.11]',
+    shadow:
+      '0 24px 44px -20px rgba(16,185,129,0.40), 0 10px 22px -14px rgba(15,23,42,0.22)',
+    veilGradient:
+      'radial-gradient(circle at 50% 0%, rgba(110,231,183,0.52) 0%, rgba(16,185,129,0.16) 45%, transparent 78%)',
+    portColor: '#10B981',
+  },
+  instagram: {
+    label: 'Instagram',
+    sweepStroke: '#D946EF',
+    pulseStroke: '#F472B6',
+    labelClass: 'text-fuchsia-950/75',
+    ringClass: 'ring-fuchsia-950/[0.10]',
+    shadow:
+      '0 24px 44px -20px rgba(217,70,239,0.34), 0 10px 22px -14px rgba(15,23,42,0.18)',
+    veilGradient:
+      'radial-gradient(circle at 50% 0%, rgba(244,114,182,0.48) 0%, rgba(192,38,211,0.18) 45%, transparent 78%)',
+    portColor: '#EC4899',
+  },
+  telegram: {
+    label: 'Telegram',
+    sweepStroke: '#0EA5E9',
+    pulseStroke: '#7DD3FC',
+    labelClass: 'text-sky-950/75',
+    ringClass: 'ring-sky-950/[0.11]',
+    shadow:
+      '0 24px 44px -20px rgba(14,165,233,0.38), 0 10px 22px -14px rgba(15,23,42,0.19)',
+    veilGradient:
+      'radial-gradient(circle at 50% 0%, rgba(125,211,252,0.54) 0%, rgba(14,165,233,0.18) 45%, transparent 78%)',
+    portColor: '#0EA5E9',
+  },
+};
+
+function MobileChannelGlyph({
+  channel,
+  className = 'w-3.5 h-3.5',
+}: {
+  channel: MobileChannel;
+  className?: string;
+}) {
+  if (channel === 'instagram') {
+    return <InstagramLogoIcon className={className} />;
+  }
+  if (channel === 'telegram') {
+    return <TelegramLogoIcon className={className} />;
+  }
+  return <WhatsAppLogoIcon className={className} />;
+}
+
+function MobileOpticalFiberShowcase({
+  reduceMotion,
+  copy,
+}: {
+  reduceMotion: boolean | null;
+  copy: MobilePresentationCopy;
+}) {
+  const wrapperRef = useRef<HTMLDivElement | null>(null);
+  const isInView = useInView(wrapperRef, { amount: 0.15 });
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [channelIndex, setChannelIndex] = useState(0);
+  const [phase, setPhase] = useState<FiberPhase>(
+    reduceMotion ? 'reply_shown' : 'border_up',
+  );
+  const [cycleToken, setCycleToken] = useState(0);
+  const [waBgFailed, setWaBgFailed] = useState(false);
+
+  useEffect(() => {
+    if (reduceMotion) {
+      setPhase('reply_shown');
+      return;
+    }
+    if (!isInView) return;
+
+    setPhase('border_up');
+    const t1 = window.setTimeout(() => setPhase('fiber_up'), 950);
+    const t2 = window.setTimeout(() => setPhase('card_bounce'), 1650);
+    const t3 = window.setTimeout(() => setPhase('fiber_down'), 2350);
+    const t4 = window.setTimeout(() => setPhase('reply_shown'), 3050);
+    const tNext = window.setTimeout(() => {
+      setActiveIndex((prev) => (prev + 1) % MOBILE_DEMO_ORDER.length);
+      setChannelIndex((prev) => (prev + 1) % MOBILE_CHANNEL_ORDER.length);
+      setCycleToken((prev) => prev + 1);
+    }, 5600);
+
+    return () => {
+      window.clearTimeout(t1);
+      window.clearTimeout(t2);
+      window.clearTimeout(t3);
+      window.clearTimeout(t4);
+      window.clearTimeout(tNext);
+    };
+  }, [activeIndex, channelIndex, cycleToken, isInView, reduceMotion]);
+
+  const activeKind = MOBILE_DEMO_ORDER[activeIndex];
+  const activeChannel = MOBILE_CHANNEL_ORDER[channelIndex];
+  const channelTheme = MOBILE_CHANNEL_META[activeChannel];
+
+  const handleSelectCard = (idx: number) => {
+    setActiveIndex(idx);
+    setChannelIndex(idx % MOBILE_CHANNEL_ORDER.length);
+    setCycleToken((prev) => prev + 1);
+  };
+
+  const handleSelectChannel = (idx: number) => {
+    setChannelIndex(idx);
+    setCycleToken((prev) => prev + 1);
+  };
+
+  // Static smooth bezier curves (sway handled via GPU-composited transform x for zero path-reparsing overhead)
+  const fiberPaths: Record<MobileDemoKind, string> = {
+    voice: 'M 122 68 C 128 38, 42 28, 50 0',
+    image: 'M 160 68 C 168 42, 152 24, 160 0',
+    text: 'M 198 68 C 192 38, 278 28, 270 0',
+  };
+
+  const isFiberSendingUp = phase === 'fiber_up';
+  const isFiberSendingDown = phase === 'fiber_down';
+  const isBorderSweeping = phase === 'border_up';
+  const isReplyVisible = phase === 'reply_shown' || Boolean(reduceMotion);
+  const isReceivingDip = !reduceMotion && (phase === 'fiber_down' || phase === 'reply_shown');
+
+  // Channel-authentic bubble styling (no backdrop-blur for 60fps mobile fluidity)
+  const outgoingBubbleClass =
+    activeChannel === 'instagram'
+      ? 'bg-gradient-to-tr from-[#7C3AED] via-[#C026D3] to-[#F43F5E] text-white shadow-[0_6px_14px_-6px_rgba(192,38,211,0.48)]'
+      : activeChannel === 'telegram'
+        ? 'bg-[#EEFFDE] text-[#142318] shadow-[0_1px_2px_rgba(14,116,144,0.14)]'
+        : 'bg-[#D9FDD3] text-[#111B21] shadow-[0_1px_1px_rgba(15,23,42,0.1)]';
+
+  const outgoingMetaClass =
+    activeChannel === 'instagram'
+      ? 'text-white/85'
+      : activeChannel === 'telegram'
+        ? 'text-emerald-900/65'
+        : 'text-emerald-950/70';
+
+  const incomingBubbleClass =
+    activeChannel === 'instagram'
+      ? 'bg-white/95 text-slate-900 shadow-[0_4px_12px_-6px_rgba(134,25,143,0.18)] ring-1 ring-fuchsia-950/[0.06]'
+      : activeChannel === 'telegram'
+        ? 'bg-white/96 text-slate-900 shadow-[0_2px_6px_-2px_rgba(14,116,144,0.16)]'
+        : 'bg-white text-slate-900 shadow-[0_1px_2px_rgba(15,23,42,0.12)]';
+
+  const checkTintClass =
+    activeChannel === 'telegram'
+      ? 'text-[#38A3E8]'
+      : activeChannel === 'instagram'
+        ? 'text-fuchsia-500'
+        : 'text-sky-500';
+
+  return (
+    <div ref={wrapperRef} className="mt-6 w-full max-w-[390px] mx-auto">
+      {/* Three equal-width floating 3D-style capability cards */}
+      <div
+        aria-label="Cloud API live capability previews"
+        className="relative z-20 grid grid-cols-3 gap-2.5 items-end [perspective:760px]"
+      >
+        {/* 1. WhatsApp-style Voice Note */}
+        <button
+          type="button"
+          onClick={() => handleSelectCard(0)}
+          className="flex flex-col items-center cursor-pointer focus-visible:outline-none"
+        >
+          <span
+            className={`mb-2 text-[10px] font-semibold tracking-[-0.01em] leading-none whitespace-nowrap transition-colors duration-500 ${
+              activeKind === 'voice' ? 'text-emerald-700' : 'text-slate-700'
+            }`}
+          >
+            {copy.cardVoiceLabel}
+          </span>
+          <motion.div
+            animate={
+              reduceMotion || !isInView
+                ? undefined
+                : activeKind === 'voice' && phase === 'card_bounce'
+                  ? { y: -10, scale: 1.06, rotateZ: -0.5 }
+                  : { y: [0, -4, 0], rotateZ: [-2, -1, -2] }
+            }
+            transition={
+              activeKind === 'voice' && phase === 'card_bounce'
+                ? { duration: 0.4, ease: [0.22, 1, 0.36, 1] }
+                : { duration: 3.4, repeat: Infinity, ease: 'easeInOut' }
+            }
+            style={{ transform: 'rotateX(11deg) rotateY(9deg)' }}
+            className={`relative w-full h-[58px] rounded-[15px] rounded-tr-[5px] bg-[#D9FDD3] px-2 flex items-center gap-1.5 transition-shadow duration-500 will-change-transform ${
+              activeKind === 'voice' && (phase === 'card_bounce' || phase === 'fiber_down')
+                ? 'shadow-[0_3px_0_#86D67E,0_0_0_2px_rgba(16,185,129,0.55),0_16px_28px_-8px_rgba(16,185,129,0.45)]'
+                : 'shadow-[0_3px_0_#A5DEA0,0_14px_22px_-10px_rgba(22,101,52,0.34)] ring-1 ring-emerald-900/[0.08]'
+            }`}
+          >
+            <span className="w-[24px] h-[24px] rounded-full bg-[#16A34A] text-white flex items-center justify-center shrink-0 shadow-[0_2px_5px_rgba(22,163,74,0.38)]">
+              <Play className="w-2.5 h-2.5 fill-current ml-0.5" aria-hidden="true" />
+            </span>
+            <div className="flex-1 min-w-0 flex flex-col justify-center gap-0.5">
+              <div className="flex items-center justify-between gap-[2px] h-4" aria-hidden="true">
+                {[6, 12, 9, 15, 11, 14, 7, 10].map((barH, idx) => (
+                  <motion.span
+                    key={idx}
+                    animate={
+                      reduceMotion
+                        ? undefined
+                        : { scaleY: [0.62, 1, 0.72, 0.94, 0.62] }
+                    }
+                    transition={{
+                      duration: 1.35,
+                      repeat: Infinity,
+                      delay: idx * 0.1,
+                      ease: 'easeInOut',
+                    }}
+                    style={{ height: `${barH}px` }}
+                    className={`w-[2px] rounded-full origin-center ${
+                      idx < 4 ? 'bg-[#16A34A]' : 'bg-[#16A34A]/45'
+                    }`}
+                  />
+                ))}
+              </div>
+              <div className="flex items-center justify-between leading-none">
+                <span className="text-[8px] font-medium text-emerald-900/70 tabular-nums">
+                  0:04
+                </span>
+                <CheckCheck className="w-2.5 h-2.5 text-sky-600 shrink-0" aria-hidden="true" />
+              </div>
+            </div>
+          </motion.div>
+        </button>
+
+        {/* 2. Borderless 3D Floating Photo Card (AI Vision) */}
+        <button
+          type="button"
+          onClick={() => handleSelectCard(1)}
+          className="flex flex-col items-center cursor-pointer focus-visible:outline-none"
+        >
+          <span
+            className={`mb-2 text-[10px] font-semibold tracking-[-0.01em] leading-none whitespace-nowrap transition-colors duration-500 ${
+              activeKind === 'image' ? 'text-emerald-700' : 'text-slate-700'
+            }`}
+          >
+            {copy.cardImageLabel}
+          </span>
+          <motion.div
+            animate={
+              reduceMotion || !isInView
+                ? undefined
+                : activeKind === 'image' && phase === 'card_bounce'
+                  ? { y: -12, scale: 1.06 }
+                  : { y: [-2, -6, -2] }
+            }
+            transition={
+              activeKind === 'image' && phase === 'card_bounce'
+                ? { duration: 0.4, ease: [0.22, 1, 0.36, 1] }
+                : { duration: 3.8, repeat: Infinity, delay: 0.35, ease: 'easeInOut' }
+            }
+            style={{ transform: 'rotateX(13deg)' }}
+            className={`relative w-full h-[58px] rounded-[15px] overflow-hidden bg-slate-200 transition-shadow duration-500 will-change-transform ${
+              activeKind === 'image' && (phase === 'card_bounce' || phase === 'fiber_down')
+                ? 'shadow-[0_4px_0_#10B981,0_0_0_2px_rgba(16,185,129,0.55),0_18px_30px_-8px_rgba(16,185,129,0.45)]'
+                : 'shadow-[0_4px_0_#94A3B8,0_16px_26px_-10px_rgba(15,23,42,0.34)]'
+            }`}
+          >
+            <img
+              src={whiteCourtSneaker}
+              alt="Product photo analyzed by Vision AI"
+              className="w-full h-full object-cover scale-[1.06]"
+              loading="eager"
+              fetchPriority="high"
+              decoding="async"
+            />
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 rounded-[15px] shadow-[inset_0_1px_0_rgba(255,255,255,0.65),inset_0_-6px_12px_rgba(15,23,42,0.18)]"
+            />
+            <span aria-hidden="true" className="absolute top-1.5 left-1.5 w-2.5 h-2.5 border-t-[1.75px] border-l-[1.75px] border-emerald-400 rounded-tl-[3px]" />
+            <span aria-hidden="true" className="absolute top-1.5 right-1.5 w-2.5 h-2.5 border-t-[1.75px] border-r-[1.75px] border-emerald-400 rounded-tr-[3px]" />
+            <span aria-hidden="true" className="absolute bottom-1.5 left-1.5 w-2.5 h-2.5 border-b-[1.75px] border-l-[1.75px] border-emerald-400 rounded-bl-[3px]" />
+            <span aria-hidden="true" className="absolute bottom-1.5 right-1.5 w-2.5 h-2.5 border-b-[1.75px] border-r-[1.75px] border-emerald-400 rounded-br-[3px]" />
+            {!reduceMotion && isInView && (
+              <motion.span
+                aria-hidden="true"
+                animate={{ y: ['-100%', '260%'] }}
+                transition={{ duration: 2.5, repeat: Infinity, ease: 'easeInOut' }}
+                className="pointer-events-none absolute inset-x-0 top-0 h-3.5 bg-gradient-to-b from-transparent via-emerald-300/45 to-transparent"
+              />
+            )}
+          </motion.div>
+        </button>
+
+        {/* 3. User Text Question Bubble */}
+        <button
+          type="button"
+          onClick={() => handleSelectCard(2)}
+          className="flex flex-col items-center cursor-pointer focus-visible:outline-none"
+        >
+          <span
+            className={`mb-2 text-[10px] font-semibold tracking-[-0.01em] leading-none whitespace-nowrap transition-colors duration-500 ${
+              activeKind === 'text' ? 'text-emerald-700' : 'text-slate-700'
+            }`}
+          >
+            {copy.cardTextLabel}
+          </span>
+          <motion.div
+            animate={
+              reduceMotion || !isInView
+                ? undefined
+                : activeKind === 'text' && phase === 'card_bounce'
+                  ? { y: -10, scale: 1.06, rotateZ: 0.5 }
+                  : { y: [0, -4, 0], rotateZ: [2, 1, 2] }
+            }
+            transition={
+              activeKind === 'text' && phase === 'card_bounce'
+                ? { duration: 0.4, ease: [0.22, 1, 0.36, 1] }
+                : { duration: 3.6, repeat: Infinity, delay: 0.7, ease: 'easeInOut' }
+            }
+            style={{ transform: 'rotateX(11deg) rotateY(-9deg)' }}
+            className={`relative w-full h-[58px] rounded-[15px] rounded-tl-[5px] bg-white px-2.5 py-1.5 flex flex-col justify-center gap-0.5 text-left transition-shadow duration-500 will-change-transform ${
+              activeKind === 'text' && (phase === 'card_bounce' || phase === 'fiber_down')
+                ? 'shadow-[0_3px_0_#6EE7B7,0_0_0_2px_rgba(16,185,129,0.55),0_16px_28px_-8px_rgba(16,185,129,0.4)]'
+                : 'shadow-[0_3px_0_#CBD5E1,0_14px_22px_-10px_rgba(15,23,42,0.22)] ring-1 ring-slate-900/[0.08]'
+            }`}
+          >
+            <p className="text-[9.5px] font-semibold text-slate-900 leading-tight truncate">
+              {copy.cardTextQuestion}
+            </p>
+            <div className="flex items-center justify-between gap-1 leading-none">
+              <span className="text-[8.5px] font-medium text-emerald-700 truncate">
+                {copy.cardTextReply}
+              </span>
+              <CheckCheck className="w-2.5 h-2.5 text-sky-500 shrink-0" aria-hidden="true" />
+            </div>
+          </motion.div>
+        </button>
+      </div>
+
+      {/* Three curved living green optical-fiber threads holding the chat box (zero SVG blur filters for crisp 60fps mobile speed) */}
+      <div className="relative z-0 -mt-0.5 h-[62px] w-full pointer-events-none select-none" aria-hidden="true">
+        <svg
+          viewBox="0 0 320 68"
+          preserveAspectRatio="none"
+          className="w-full h-full overflow-visible"
+          fill="none"
+        >
+          {MOBILE_DEMO_ORDER.map((kind, idx) => {
+            const isActive = activeKind === kind;
+            const dPath = fiberPaths[kind];
+
+            return (
+              <motion.g
+                key={kind}
+                animate={
+                  reduceMotion || !isInView
+                    ? undefined
+                    : { x: idx === 1 ? [-1, 1, -1] : idx === 0 ? [-1.5, 1.5, -1.5] : [1.5, -1.5, 1.5] }
+                }
+                transition={{
+                  duration: 4.4 + idx * 0.45,
+                  repeat: Infinity,
+                  ease: 'easeInOut',
+                }}
+              >
+                {/* Soft green optical halo */}
+                <path
+                  d={dPath}
+                  stroke="#34D399"
+                  strokeOpacity={isActive ? 0.28 : 0.13}
+                  strokeWidth={isActive ? 3.6 : 2.1}
+                  strokeLinecap="round"
+                />
+                {/* Crisp thin green optical fiber core */}
+                <path
+                  d={dPath}
+                  stroke="#10B981"
+                  strokeOpacity={isActive ? 0.72 : 0.34}
+                  strokeWidth={isActive ? 1.35 : 1}
+                  strokeLinecap="round"
+                />
+
+                {/* Lightweight dual-stroke luminous pulse going UP to the card */}
+                {!reduceMotion && isInView && isActive && isFiberSendingUp && (
+                  <>
+                    <motion.path
+                      key={`up-halo-${cycleToken}-${kind}`}
+                      d={dPath}
+                      stroke="#6EE7B7"
+                      strokeOpacity="0.42"
+                      strokeWidth="5.2"
+                      strokeLinecap="round"
+                      initial={{ pathLength: 0.24, pathOffset: 0, opacity: 0.9 }}
+                      animate={{ pathOffset: 0.85, opacity: [0.45, 0.95, 0.7] }}
+                      transition={{ duration: 0.68, ease: [0.22, 1, 0.36, 1] }}
+                    />
+                    <motion.path
+                      key={`up-${cycleToken}-${kind}`}
+                      d={dPath}
+                      stroke="#A7F3D0"
+                      strokeWidth="2.1"
+                      strokeLinecap="round"
+                      initial={{ pathLength: 0.22, pathOffset: 0, opacity: 1 }}
+                      animate={{ pathOffset: 0.85, opacity: [0.65, 1, 0.9] }}
+                      transition={{ duration: 0.68, ease: [0.22, 1, 0.36, 1] }}
+                    />
+                  </>
+                )}
+
+                {/* Lightweight dual-stroke luminous pulse returning DOWN into the hanging chat */}
+                {!reduceMotion && isInView && isActive && isFiberSendingDown && (
+                  <>
+                    <motion.path
+                      key={`down-halo-${cycleToken}-${kind}`}
+                      d={dPath}
+                      stroke={channelTheme.pulseStroke}
+                      strokeOpacity="0.42"
+                      strokeWidth="5.5"
+                      strokeLinecap="round"
+                      initial={{ pathLength: 0.28, pathOffset: 0.82, opacity: 0.9 }}
+                      animate={{ pathOffset: -0.05, opacity: [0.9, 1, 0.65] }}
+                      transition={{ duration: 0.68, ease: [0.22, 1, 0.36, 1] }}
+                    />
+                    <motion.path
+                      key={`down-${cycleToken}-${kind}`}
+                      d={dPath}
+                      stroke={channelTheme.pulseStroke}
+                      strokeWidth="2.2"
+                      strokeLinecap="round"
+                      initial={{ pathLength: 0.25, pathOffset: 0.82, opacity: 1 }}
+                      animate={{ pathOffset: -0.05, opacity: [1, 1, 0.75] }}
+                      transition={{ duration: 0.68, ease: [0.22, 1, 0.36, 1] }}
+                    />
+                  </>
+                )}
+              </motion.g>
+            );
+          })}
+        </svg>
+      </div>
+
+      {/* Suspended hanging chat window (gently sways from the fibers, dips slightly on arrival) */}
+      <motion.div
+        style={{ transformOrigin: '50% -64px' }}
+        animate={
+          reduceMotion || !isInView
+            ? undefined
+            : {
+                rotate: [-0.55, 0.55, -0.55],
+                y: [0, 3, 0],
+              }
+        }
+        transition={{
+          duration: 5.4,
+          repeat: Infinity,
+          ease: 'easeInOut',
+        }}
+        className="relative z-10 -mt-2 will-change-transform"
+      >
+        <motion.div
+          animate={
+            reduceMotion
+              ? undefined
+              : isReceivingDip
+                ? { y: [0, 4.5, 0.6, 0], scale: [1, 0.994, 1.002, 1] }
+                : { y: 0, scale: 1 }
+          }
+          transition={{ duration: 0.72, ease: [0.22, 1, 0.36, 1] }}
+          style={{
+            boxShadow: channelTheme.shadow,
+            transition: 'box-shadow 950ms cubic-bezier(0.22, 1, 0.36, 1)',
+          }}
+          className={`relative w-full h-[160px] rounded-[24px] ring-1 transition-[box-shadow,border-color] duration-700 ${channelTheme.ringClass}`}
+        >
+          {/* Jewel anchor sockets directly along the borderless top lip so they move with the hanging chat */}
+          <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 -top-[2.5px] h-0 z-30">
+            {MOBILE_DEMO_ORDER.map((kind) => {
+              const isActive = activeKind === kind;
+              const meta = MOBILE_DEMO_META[kind];
+              return (
+                <span
+                  key={kind}
+                  style={{ left: meta.portPct }}
+                  className="absolute -translate-x-1/2 -translate-y-1/2 flex items-center justify-center"
+                >
+                  <span
+                    style={{
+                      backgroundColor: isActive ? channelTheme.portColor : '#34D399',
+                      boxShadow: isActive ? `0 0 10px ${channelTheme.portColor}` : 'none',
+                    }}
+                    className={`block rounded-full transition-all duration-700 ${
+                      isActive ? 'w-[7px] h-[7px] opacity-100' : 'w-[4.5px] h-[4.5px] opacity-65'
+                    }`}
+                  />
+                  {!reduceMotion && isActive && (phase === 'fiber_down' || phase === 'reply_shown') && (
+                    <motion.span
+                      key={`dot-ripple-${cycleToken}-${phase}`}
+                      style={{ borderColor: channelTheme.pulseStroke }}
+                      initial={{ scale: 0.6, opacity: 0.9 }}
+                      animate={{ scale: 3.1, opacity: 0 }}
+                      transition={{ duration: 0.85, ease: 'easeOut' }}
+                      className="absolute w-3 h-3 rounded-full border-[1.25px]"
+                    />
+                  )}
+                </span>
+              );
+            })}
+          </div>
+
+          {/* Full-bleed rounded chat canvas (NO white top header bar!) */}
+          <div className="relative w-full h-full rounded-[24px] overflow-hidden text-left bg-[#EFEAE2]">
+            {/* Layer 1: WhatsApp subtle wallpaper */}
+            <motion.div
+              aria-hidden="true"
+              initial={false}
+              animate={{
+                opacity: activeChannel === 'whatsapp' ? 1 : 0,
+                scale: activeChannel === 'whatsapp' ? 1 : 1.035,
+              }}
+              transition={{ duration: 0.95, ease: [0.22, 1, 0.36, 1] }}
+              className="pointer-events-none absolute inset-0 bg-[#EFEAE2] will-change-[opacity,transform]"
+            >
+              {!waBgFailed && (
+                <img
+                  src={WHATSAPP_WALLPAPER_URL}
+                  alt=""
+                  onError={() => setWaBgFailed(true)}
+                  className="select-none w-full h-full object-cover opacity-50"
+                />
+              )}
+              <div
+                className="absolute inset-0"
+                style={{
+                  background:
+                    'radial-gradient(circle at 86% 12%, rgba(16,185,129,0.14) 0%, transparent 56%)',
+                }}
+              />
+            </motion.div>
+
+            {/* Layer 2: Instagram silk lavender-blush DM backdrop */}
+            <motion.div
+              aria-hidden="true"
+              initial={false}
+              animate={{
+                opacity: activeChannel === 'instagram' ? 1 : 0,
+                scale: activeChannel === 'instagram' ? 1 : 1.035,
+              }}
+              transition={{ duration: 0.95, ease: [0.22, 1, 0.36, 1] }}
+              className="pointer-events-none absolute inset-0 will-change-[opacity,transform]"
+              style={{
+                background:
+                  'radial-gradient(circle at 12% 14%, rgba(251,146,60,0.19) 0%, transparent 48%), radial-gradient(circle at 88% 18%, rgba(236,72,153,0.22) 0%, transparent 52%), radial-gradient(circle at 52% 96%, rgba(139,92,246,0.20) 0%, transparent 58%), linear-gradient(155deg, #FDF9FC 0%, #F7EFFA 52%, #FDF2F8 100%)',
+              }}
+            >
+              <div
+                className="absolute inset-0 opacity-[0.26]"
+                style={{
+                  backgroundImage:
+                    'radial-gradient(rgba(192,38,211,0.24) 0.75px, transparent 0.75px)',
+                  backgroundSize: '18px 18px',
+                }}
+              />
+            </motion.div>
+
+            {/* Layer 3: Telegram sky-meadow backdrop */}
+            <motion.div
+              aria-hidden="true"
+              initial={false}
+              animate={{
+                opacity: activeChannel === 'telegram' ? 1 : 0,
+                scale: activeChannel === 'telegram' ? 1 : 1.035,
+              }}
+              transition={{ duration: 0.95, ease: [0.22, 1, 0.36, 1] }}
+              className="pointer-events-none absolute inset-0 will-change-[opacity,transform]"
+              style={{
+                background:
+                  'radial-gradient(circle at 16% 18%, rgba(56,189,248,0.28) 0%, transparent 52%), radial-gradient(circle at 82% 84%, rgba(52,211,153,0.22) 0%, transparent 55%), linear-gradient(152deg, #D5EBFB 0%, #E7F6EC 48%, #CBE5F6 100%)',
+              }}
+            >
+              <div
+                className="absolute inset-0 opacity-[0.24]"
+                style={{
+                  backgroundImage:
+                    'radial-gradient(rgba(14,116,144,0.26) 0.85px, transparent 0.85px)',
+                  backgroundSize: '16px 16px',
+                }}
+              />
+            </motion.div>
+
+            {/* Magical soft aurora bloom veil sweeping gently during each channel transition */}
+            {!reduceMotion && (
+              <motion.div
+                key={`veil-${activeChannel}-${cycleToken}`}
+                aria-hidden="true"
+                initial={{ opacity: 0.42, scale: 0.9 }}
+                animate={{ opacity: 0, scale: 1.25 }}
+                transition={{ duration: 1.15, ease: [0.22, 1, 0.36, 1] }}
+                style={{ background: channelTheme.veilGradient }}
+                className="pointer-events-none absolute inset-0 z-10"
+              />
+            )}
+
+            {/* Luminous perimeter light sweep traveling from bottom edge up to the optical fibers */}
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 320 160"
+              preserveAspectRatio="none"
+              className="pointer-events-none absolute inset-0 w-full h-full z-20"
+              fill="none"
+            >
+              {!reduceMotion && isBorderSweeping && (
+                <>
+                  <motion.path
+                    key={`sweep-left-${cycleToken}-${activeChannel}`}
+                    d="M 160 159 H 24 Q 1 159 1 136 V 24 Q 1 1 24 1 H 160"
+                    stroke={channelTheme.sweepStroke}
+                    strokeWidth="2.4"
+                    strokeLinecap="round"
+                    initial={{ pathLength: 0.22, pathOffset: 0, opacity: 0.9 }}
+                    animate={{ pathOffset: 0.86, opacity: [0.4, 1, 0.85] }}
+                    transition={{ duration: 0.92, ease: [0.22, 1, 0.36, 1] }}
+                  />
+                  <motion.path
+                    key={`sweep-right-${cycleToken}-${activeChannel}`}
+                    d="M 160 159 H 296 Q 319 159 319 136 V 24 Q 319 1 296 1 H 160"
+                    stroke={channelTheme.sweepStroke}
+                    strokeWidth="2.4"
+                    strokeLinecap="round"
+                    initial={{ pathLength: 0.22, pathOffset: 0, opacity: 0.9 }}
+                    animate={{ pathOffset: 0.86, opacity: [0.4, 1, 0.85] }}
+                    transition={{ duration: 0.92, ease: [0.22, 1, 0.36, 1] }}
+                  />
+                </>
+              )}
+            </svg>
+
+            {/* Whisper-light borderless floating channel label (no white header strip!) */}
+            <div className="pointer-events-none absolute top-2.5 left-3.5 z-20 flex items-center gap-1.5">
+              <AnimatePresence mode="wait">
+                <motion.span
+                  key={activeChannel}
+                  initial={reduceMotion ? { opacity: 1 } : { opacity: 0, y: -4 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 4 }}
+                  transition={{ duration: 0.44, ease: [0.22, 1, 0.36, 1] }}
+                  className="inline-flex items-center gap-1.5"
+                >
+                  <MobileChannelGlyph channel={activeChannel} className="w-3.5 h-3.5 shrink-0 drop-shadow-[0_1px_2px_rgba(15,23,42,0.14)]" />
+                  <span
+                    className={`text-[10.5px] font-semibold tracking-[-0.01em] leading-none transition-colors duration-700 ${channelTheme.labelClass}`}
+                  >
+                    {channelTheme.label}
+                  </span>
+                </motion.span>
+              </AnimatePresence>
+            </div>
+
+            {/* Live full-bleed chat reply preview (zero text input box) */}
+            <div className="relative z-10 px-3.5 pt-7 pb-3 h-full flex flex-col justify-center">
+              <AnimatePresence mode="wait">
+                {activeKind === 'voice' && (
+                  <motion.div
+                    key={`chat-voice-${activeChannel}`}
+                    initial={reduceMotion ? { opacity: 1 } : { opacity: 0, y: 10, scale: 0.97 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -8, scale: 0.98 }}
+                    transition={{ duration: 0.48, ease: [0.22, 1, 0.36, 1] }}
+                    className="flex flex-col gap-2"
+                  >
+                    <div
+                      className={`self-end rounded-[15px] rounded-tr-[5px] px-2.5 py-1.5 flex items-center gap-2 max-w-[80%] transition-colors duration-700 ${outgoingBubbleClass}`}
+                    >
+                      <span
+                        className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 ${
+                          activeChannel === 'instagram'
+                            ? 'bg-white text-fuchsia-600'
+                            : activeChannel === 'telegram'
+                              ? 'bg-[#2AABEE] text-white'
+                              : 'bg-[#16A34A] text-white'
+                        }`}
+                      >
+                        <Play className="w-2.5 h-2.5 fill-current ml-0.5" aria-hidden="true" />
+                      </span>
+                      <div className="flex items-center gap-[2px] h-3.5" aria-hidden="true">
+                        {[5, 10, 7, 13, 9, 12, 6, 11, 8, 5].map((h, i) => (
+                          <span
+                            key={i}
+                            style={{ height: `${h}px` }}
+                            className={`w-[2px] rounded-full ${
+                              activeChannel === 'instagram'
+                                ? i < 6
+                                  ? 'bg-white'
+                                  : 'bg-white/45'
+                                : activeChannel === 'telegram'
+                                  ? i < 6
+                                    ? 'bg-[#2AABEE]'
+                                    : 'bg-[#2AABEE]/40'
+                                  : i < 6
+                                    ? 'bg-[#16A34A]'
+                                    : 'bg-[#16A34A]/45'
+                            }`}
+                          />
+                        ))}
+                      </div>
+                      <span className={`text-[8.5px] font-medium tabular-nums ${outgoingMetaClass}`}>
+                        0:04
+                      </span>
+                    </div>
+
+                    <motion.div
+                      initial={reduceMotion ? { opacity: 1 } : { opacity: 0, scale: 0.96, y: 6 }}
+                      animate={{
+                        opacity: isReplyVisible ? 1 : 0.28,
+                        scale: isReplyVisible ? 1 : 0.97,
+                        y: isReplyVisible ? 0 : 4,
+                      }}
+                      transition={{ duration: 0.42, ease: [0.22, 1, 0.36, 1] }}
+                      className={`self-start rounded-[15px] rounded-tl-[5px] px-3 py-1.5 max-w-[88%] ${incomingBubbleClass}`}
+                    >
+                      <p className="text-[10.5px] leading-[1.35] text-slate-900">
+                        {copy.chatVoiceReplyBefore}{' '}
+                        <span className="font-semibold">{copy.chatVoiceReplyHighlight}</span>{' '}
+                        {copy.chatVoiceReplyAfter}
+                      </p>
+                      <div className="mt-0.5 flex items-center justify-end gap-1 leading-none">
+                        <span className="text-[8px] text-slate-400">10:24</span>
+                        <CheckCheck className={`w-2.5 h-2.5 ${checkTintClass}`} aria-hidden="true" />
+                      </div>
+                    </motion.div>
+                  </motion.div>
+                )}
+
+                {activeKind === 'image' && (
+                  <motion.div
+                    key={`chat-image-${activeChannel}`}
+                    initial={reduceMotion ? { opacity: 1 } : { opacity: 0, y: 10, scale: 0.97 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -8, scale: 0.98 }}
+                    transition={{ duration: 0.48, ease: [0.22, 1, 0.36, 1] }}
+                    className="flex flex-col gap-2"
+                  >
+                    <div
+                      className={`self-end rounded-[15px] rounded-tr-[5px] p-1 flex items-center gap-2 max-w-[80%] transition-colors duration-700 ${outgoingBubbleClass}`}
+                    >
+                      <img
+                        src={whiteCourtSneaker}
+                        alt={`Sneaker sent in ${channelTheme.label}`}
+                        className="w-10 h-10 rounded-[10px] object-cover shrink-0"
+                        loading="lazy"
+                        decoding="async"
+                      />
+                      <span className="pr-2 text-[9.5px] font-medium leading-tight">
+                        {copy.chatImageQuestion}
+                      </span>
+                    </div>
+
+                    <motion.div
+                      initial={reduceMotion ? { opacity: 1 } : { opacity: 0, scale: 0.96, y: 6 }}
+                      animate={{
+                        opacity: isReplyVisible ? 1 : 0.28,
+                        scale: isReplyVisible ? 1 : 0.97,
+                        y: isReplyVisible ? 0 : 4,
+                      }}
+                      transition={{ duration: 0.42, ease: [0.22, 1, 0.36, 1] }}
+                      className={`self-start rounded-[15px] rounded-tl-[5px] px-3 py-1.5 max-w-[88%] ${incomingBubbleClass}`}
+                    >
+                      <p className="text-[10.5px] leading-[1.35] text-slate-900">
+                        <span className="font-semibold">{copy.chatImageReplyHighlight}</span>{' '}
+                        {copy.chatImageReplyAfter}
+                      </p>
+                      <div className="mt-0.5 flex items-center justify-end gap-1 leading-none">
+                        <span className="text-[8px] text-slate-400">10:24</span>
+                        <CheckCheck className={`w-2.5 h-2.5 ${checkTintClass}`} aria-hidden="true" />
+                      </div>
+                    </motion.div>
+                  </motion.div>
+                )}
+
+                {activeKind === 'text' && (
+                  <motion.div
+                    key={`chat-text-${activeChannel}`}
+                    initial={reduceMotion ? { opacity: 1 } : { opacity: 0, y: 10, scale: 0.97 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -8, scale: 0.98 }}
+                    transition={{ duration: 0.48, ease: [0.22, 1, 0.36, 1] }}
+                    className="flex flex-col gap-2"
+                  >
+                    <div
+                      className={`self-end rounded-[15px] rounded-tr-[5px] px-3 py-1.5 max-w-[82%] transition-colors duration-700 ${outgoingBubbleClass}`}
+                    >
+                      <p className="text-[10.5px] leading-[1.3]">
+                        {copy.chatTextQuestion}
+                      </p>
+                    </div>
+
+                    <motion.div
+                      initial={reduceMotion ? { opacity: 1 } : { opacity: 0, scale: 0.96, y: 6 }}
+                      animate={{
+                        opacity: isReplyVisible ? 1 : 0.28,
+                        scale: isReplyVisible ? 1 : 0.97,
+                        y: isReplyVisible ? 0 : 4,
+                      }}
+                      transition={{ duration: 0.42, ease: [0.22, 1, 0.36, 1] }}
+                      className={`self-start rounded-[15px] rounded-tl-[5px] px-3 py-1.5 max-w-[88%] ${incomingBubbleClass}`}
+                    >
+                      <p className="text-[10.5px] leading-[1.35] text-slate-900">
+                        {copy.chatTextReplyBefore}{' '}
+                        <span className="font-semibold">{copy.chatTextReplyHighlight}</span>{' '}
+                        {copy.chatTextReplyAfter}
+                      </p>
+                      <div className="mt-0.5 flex items-center justify-end gap-1 leading-none">
+                        <span className="text-[8px] text-slate-400">10:24</span>
+                        <CheckCheck className={`w-2.5 h-2.5 ${checkTintClass}`} aria-hidden="true" />
+                      </div>
+                    </motion.div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
+          </div>
+        </motion.div>
+      </motion.div>
+
+      {/* Borderless caption + interactive channel dots right below the hanging chat */}
+      <div className="mt-3 px-1 flex items-center justify-between">
+        <span className="inline-flex items-center gap-1.5">
+          <span
+            style={{ backgroundColor: channelTheme.portColor }}
+            className="w-1.5 h-1.5 rounded-full transition-colors duration-700"
+          />
+          <span className="text-[11px] font-semibold tracking-[-0.01em] text-slate-700">
+            {copy.howBotReplies}
+          </span>
+        </span>
+
+        <div
+          role="tablist"
+          aria-label="Preview chat platform"
+          className="inline-flex items-center gap-2.5"
+        >
+          {MOBILE_CHANNEL_ORDER.map((ch, idx) => {
+            const isSelected = ch === activeChannel;
+            return (
+              <button
+                key={ch}
+                type="button"
+                role="tab"
+                aria-selected={isSelected}
+                aria-label={`Preview ${MOBILE_CHANNEL_META[ch].label}`}
+                title={MOBILE_CHANNEL_META[ch].label}
+                onClick={() => handleSelectChannel(idx)}
+                className={`cursor-pointer transition-all duration-500 focus-visible:outline-none ${
+                  isSelected
+                    ? 'opacity-100 scale-115'
+                    : 'opacity-40 hover:opacity-75 scale-95'
+                }`}
+              >
+                <MobileChannelGlyph channel={ch} className="w-[17px] h-[17px]" />
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+type PipelineStageIndex = 0 | 1 | 2 | 3 | 4;
+
+const PIPELINE_THUMBS = [
+  { src: whiteCourtSneaker, alt: 'Sneaker product image' },
+  { src: catHeadphones, alt: 'Headphones product image' },
+  { src: catWatch, alt: 'Watch product image' },
+];
+
+// Bottom (01) -> Top (05) zig-zag staircase optical curves inside viewBox 320x356
+const STAIR_SEGMENTS = [
+  'M 94 314 C 150 314, 168 242, 224 242', // 01 -> 02
+  'M 224 242 C 168 242, 150 172, 94 172', // 02 -> 03
+  'M 94 172 C 150 172, 168 102, 224 102', // 03 -> 04
+  'M 224 102 C 204 72, 174 68, 160 56',   // 04 -> 05
+];
+
+function MobilePipelineStaircaseSection({
+  reduceMotion,
+  copy,
+}: {
+  reduceMotion: boolean | null;
+  copy: MobilePresentationCopy;
+}) {
+  const sectionRef = useRef<HTMLElement | null>(null);
+  const isInView = useInView(sectionRef, { amount: 0.25 });
+  const [stage, setStage] = useState<PipelineStageIndex>(reduceMotion ? 4 : 0);
+  const [tick, setTick] = useState(0);
+  const steps = copy.pipelineSteps;
+
+  useEffect(() => {
+    if (reduceMotion) {
+      setStage(4);
+      return;
+    }
+    if (!isInView) return;
+
+    const timer = window.setTimeout(() => {
+      setStage((prev) => (((prev + 1) % 5) as PipelineStageIndex));
+      setTick((prev) => prev + 1);
+    }, stage === 4 ? 2200 : 1250);
+
+    return () => window.clearTimeout(timer);
+  }, [stage, isInView, reduceMotion]);
+
+  const handleSelectStage = (idx: PipelineStageIndex) => {
+    setStage(idx);
+    setTick((prev) => prev + 1);
+  };
+
+  return (
+    <section
+      ref={sectionRef}
+      aria-labelledby="mobile-pipeline-title"
+      className="md:hidden w-full px-5 pt-7 pb-12 text-center [content-visibility:auto] [contain-intrinsic-size:500px]"
+    >
+      <h2
+        id="mobile-pipeline-title"
+        className="text-[1.25rem] leading-[1.24] tracking-[-0.025em] font-semibold not-italic text-slate-950 max-w-[20ch] mx-auto"
+      >
+        {copy.pipelineTitle}
+      </h2>
+      <p className="mt-2.5 text-[12.5px] leading-[1.58] tracking-[-0.005em] text-slate-600 max-w-[35ch] mx-auto">
+        {copy.pipelineDesc}
+      </p>
+
+      {/* Ascending zig-zag optical staircase (01 bottom -> 05 top) */}
+      <div className="relative mt-6 w-full max-w-[360px] h-[356px] mx-auto select-none">
+        {/* Continuous winding optical staircase thread (zero SVG blur filter for instant mobile fps) */}
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 320 356"
+          preserveAspectRatio="none"
+          className="pointer-events-none absolute inset-0 w-full h-full overflow-visible"
+          fill="none"
+        >
+          {STAIR_SEGMENTS.map((d, idx) => {
+            const isTraversed = stage > idx;
+            const isCurrent = stage === idx + 1;
+
+            return (
+              <g key={d}>
+                {/* Faint structural guide */}
+                <path
+                  d={d}
+                  stroke="#10B981"
+                  strokeOpacity={isTraversed ? 0.22 : 0.1}
+                  strokeWidth={isTraversed ? 3.2 : 2}
+                  strokeLinecap="round"
+                />
+                {/* Crisp optical core */}
+                <path
+                  d={d}
+                  stroke="#10B981"
+                  strokeOpacity={isTraversed ? 0.68 : 0.28}
+                  strokeWidth={isTraversed ? 1.4 : 1}
+                  strokeLinecap="round"
+                  strokeDasharray={isTraversed ? undefined : '3 4'}
+                />
+
+                {/* Lightweight dual-stroke luminous packet traveling UP to the active step */}
+                {!reduceMotion && isInView && isCurrent && (
+                  <>
+                    <motion.path
+                      key={`stair-halo-${idx}-${tick}`}
+                      d={d}
+                      stroke={idx === 2 ? '#38BDF8' : '#34D399'}
+                      strokeOpacity="0.4"
+                      strokeWidth="5.4"
+                      strokeLinecap="round"
+                      initial={{ pathLength: 0.28, pathOffset: 0, opacity: 0.9 }}
+                      animate={{ pathOffset: 0.78, opacity: [0.45, 0.95, 0.7] }}
+                      transition={{ duration: 0.82, ease: [0.22, 1, 0.36, 1] }}
+                    />
+                    <motion.path
+                      key={`stair-pulse-${idx}-${tick}`}
+                      d={d}
+                      stroke={idx === 2 ? '#7DD3FC' : '#A7F3D0'}
+                      strokeWidth="2.1"
+                      strokeLinecap="round"
+                      initial={{ pathLength: 0.24, pathOffset: 0, opacity: 1 }}
+                      animate={{ pathOffset: 0.78, opacity: [0.65, 1, 0.85] }}
+                      transition={{ duration: 0.82, ease: [0.22, 1, 0.36, 1] }}
+                    />
+                  </>
+                )}
+              </g>
+            );
+          })}
+
+          {/* Subtle ascending directional chevrons tucked softly on each slope */}
+          <g stroke="#10B981" strokeOpacity="0.48" strokeWidth="1.25" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M 156 276 L 161 273 L 158 279" />
+            <path d="M 164 205 L 159 202 L 162 208" />
+            <path d="M 156 135 L 161 132 L 158 138" />
+          </g>
+        </svg>
+
+        {/* STEP 05 (TOP): Soft luminous floating API + URL Endpoint */}
+        <button
+          type="button"
+          onClick={() => handleSelectStage(4)}
+          className="absolute top-1 left-1/2 -translate-x-1/2 w-[264px] text-left cursor-pointer focus-visible:outline-none z-10"
+        >
+          <motion.div
+            animate={
+              reduceMotion || !isInView
+                ? undefined
+                : stage === 4
+                  ? { y: [-3, -5, -3], scale: 1.025 }
+                  : { y: [0, -2.5, 0], scale: 1 }
+            }
+            transition={
+              stage === 4
+                ? { duration: 1.8, repeat: Infinity, ease: 'easeInOut' }
+                : { duration: 3.8, repeat: Infinity, ease: 'easeInOut' }
+            }
+            className={`relative rounded-[18px] px-3.5 py-2.5 text-slate-900 transition-shadow duration-500 will-change-transform ${
+              stage === 4
+                ? 'bg-gradient-to-br from-[#ECFDF5] via-white to-[#F0F9FF] shadow-[0_14px_28px_-12px_rgba(16,185,129,0.42),0_0_0_1.5px_rgba(16,185,129,0.48)]'
+                : 'bg-gradient-to-br from-[#F4FCF8] via-[#FFFDFA] to-[#F3F9FD] shadow-[0_10px_22px_-12px_rgba(15,23,42,0.16)] ring-1 ring-emerald-900/[0.11]'
+            }`}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 min-w-0">
+                <span className="text-[9px] font-semibold text-emerald-700 tabular-nums">
+                  {steps[4].num}
+                </span>
+                <span className="text-[11px] font-semibold tracking-[-0.01em] text-slate-900 truncate">
+                  {steps[4].label}
+                </span>
+              </span>
+              <span className="inline-flex items-center gap-1 text-[9px] font-semibold text-emerald-700 shrink-0">
+                <span
+                  className={`w-1.5 h-1.5 rounded-full bg-emerald-500 ${
+                    stage === 4 && isInView && !reduceMotion ? 'animate-pulse' : ''
+                  }`}
+                />
+                {steps[4].sub}
+              </span>
+            </div>
+            <p className="mt-1 font-mono text-[9.5px] leading-none text-slate-600 truncate">
+              <span className="font-semibold text-emerald-700">GET</span> /api/v1/catalog · cdn.botvex.io
+            </p>
+          </motion.div>
+        </button>
+
+        {/* STEP 04 (UPPER RIGHT): Images become slender snake-like moving URL ribbons */}
+        <button
+          type="button"
+          onClick={() => handleSelectStage(3)}
+          className="absolute top-[74px] right-0 w-[166px] text-right cursor-pointer focus-visible:outline-none z-10"
+        >
+          <div className="flex items-center justify-end gap-1.5 mb-1">
+            <span className="text-[9px] font-semibold text-sky-600 tabular-nums">
+              {steps[3].num}
+            </span>
+            <span
+              className={`text-[10.5px] font-semibold leading-none transition-colors duration-300 ${
+                stage === 3 ? 'text-slate-950' : 'text-slate-700'
+              }`}
+            >
+              {steps[3].label}
+            </span>
+          </div>
+
+          <motion.div
+            animate={
+              reduceMotion
+                ? undefined
+                : stage === 3
+                  ? { y: -2, scale: 1.03 }
+                  : { y: 0, scale: 1 }
+            }
+            transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
+            className="flex flex-col items-end gap-1.5 will-change-transform"
+          >
+            {/* Undulating thin snake-like URL ribbons flowing in sequence */}
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 160 28"
+              className="w-[154px] h-[26px] overflow-visible"
+              fill="none"
+            >
+              <path
+                d="M 4 8 Q 28 1, 52 8 T 100 8 T 156 8"
+                stroke="#0EA5E9"
+                strokeOpacity="0.22"
+                strokeWidth="3.5"
+                strokeLinecap="round"
+              />
+              <motion.path
+                d="M 4 8 Q 28 1, 52 8 T 100 8 T 156 8"
+                stroke="#0284C7"
+                strokeWidth="1.6"
+                strokeLinecap="round"
+                initial={{ pathLength: 0.36, pathOffset: 0 }}
+                animate={
+                  reduceMotion || !isInView
+                    ? { pathLength: 0.36, pathOffset: 0.3 }
+                    : { pathLength: 0.36, pathOffset: [0, 1] }
+                }
+                transition={{
+                  duration: stage === 3 ? 1.35 : 2.6,
+                  repeat: Infinity,
+                  ease: 'linear',
+                }}
+              />
+              <path
+                d="M 10 21 Q 34 27, 58 21 T 106 21 T 156 21"
+                stroke="#10B981"
+                strokeOpacity="0.2"
+                strokeWidth="3.2"
+                strokeLinecap="round"
+              />
+              <motion.path
+                d="M 10 21 Q 34 27, 58 21 T 106 21 T 156 21"
+                stroke="#059669"
+                strokeWidth="1.45"
+                strokeLinecap="round"
+                initial={{ pathLength: 0.32, pathOffset: 0.35 }}
+                animate={
+                  reduceMotion || !isInView
+                    ? { pathLength: 0.32, pathOffset: 0.5 }
+                    : { pathLength: 0.32, pathOffset: [0.35, 1.35] }
+                }
+                transition={{
+                  duration: stage === 3 ? 1.55 : 2.9,
+                  repeat: Infinity,
+                  ease: 'linear',
+                }}
+              />
+            </svg>
+            <span className="font-mono text-[8.5px] leading-none text-slate-600 whitespace-nowrap">
+              …/01.webp → …/02.webp
+            </span>
+          </motion.div>
+        </button>
+
+        {/* STEP 03 (MIDDLE LEFT): AI Mapping (mini photo with corner scanner brackets & field tags) */}
+        <button
+          type="button"
+          onClick={() => handleSelectStage(2)}
+          className="absolute top-[144px] left-0 w-[166px] text-left cursor-pointer focus-visible:outline-none z-10"
+        >
+          <div className="flex items-center gap-1.5 mb-1.5">
+            <span className="text-[9px] font-semibold text-emerald-700 tabular-nums">
+              {steps[2].num}
+            </span>
+            <span
+              className={`text-[10.5px] font-semibold leading-none transition-colors duration-300 ${
+                stage === 2 ? 'text-slate-950' : 'text-slate-700'
+              }`}
+            >
+              {steps[2].label}
+            </span>
+          </div>
+
+          <motion.div
+            animate={
+              reduceMotion
+                ? undefined
+                : stage === 2
+                  ? { y: -2, scale: 1.03 }
+                  : { y: 0, scale: 1 }
+            }
+            transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
+            className="flex items-center gap-2 will-change-transform"
+          >
+            <div className="relative w-10 h-10 rounded-[10px] overflow-hidden shrink-0 shadow-[0_6px_14px_-6px_rgba(16,185,129,0.45)]">
+              <img
+                src={whiteCourtSneaker}
+                alt="AI-mapped product preview"
+                className="w-full h-full object-cover scale-[1.06]"
+                loading="lazy"
+                decoding="async"
+              />
+              <span aria-hidden="true" className="absolute top-0.5 left-0.5 w-2 h-2 border-t-[1.5px] border-l-[1.5px] border-emerald-400 rounded-tl-[2px]" />
+              <span aria-hidden="true" className="absolute top-0.5 right-0.5 w-2 h-2 border-t-[1.5px] border-r-[1.5px] border-emerald-400 rounded-tr-[2px]" />
+              <span aria-hidden="true" className="absolute bottom-0.5 left-0.5 w-2 h-2 border-b-[1.5px] border-l-[1.5px] border-emerald-400 rounded-bl-[2px]" />
+              <span aria-hidden="true" className="absolute bottom-0.5 right-0.5 w-2 h-2 border-b-[1.5px] border-r-[1.5px] border-emerald-400 rounded-br-[2px]" />
+              {!reduceMotion && isInView && stage === 2 && (
+                <motion.span
+                  key={`ai-scan-${tick}`}
+                  aria-hidden="true"
+                  initial={{ y: '-100%' }}
+                  animate={{ y: '340%' }}
+                  transition={{ duration: 0.95, ease: 'easeInOut' }}
+                  className="pointer-events-none absolute inset-x-0 top-0 h-2.5 bg-gradient-to-b from-transparent via-emerald-300/60 to-transparent"
+                />
+              )}
+            </div>
+            <div className="min-w-0 flex flex-col gap-0.5 leading-tight">
+              <span className="text-[9.5px] font-semibold text-slate-900 truncate">
+                {copy.pipelineAiSample}
+              </span>
+              <span className="text-[8.5px] font-medium text-emerald-700 truncate">
+                {steps[2].sub}
+              </span>
+            </div>
+          </motion.div>
+        </button>
+
+        {/* STEP 02 (LOWER RIGHT): Compression (smaller, lighter WebP miniatures) */}
+        <button
+          type="button"
+          onClick={() => handleSelectStage(1)}
+          className="absolute top-[218px] right-0 w-[166px] text-right cursor-pointer focus-visible:outline-none z-10"
+        >
+          <div className="flex items-center justify-end gap-1.5 mb-1.5">
+            <span className="text-[9px] font-semibold text-emerald-700 tabular-nums">
+              {steps[1].num}
+            </span>
+            <span
+              className={`text-[10.5px] font-semibold leading-none transition-colors duration-300 ${
+                stage === 1 ? 'text-slate-950' : 'text-slate-700'
+              }`}
+            >
+              {steps[1].label}
+            </span>
+          </div>
+
+          <motion.div
+            animate={
+              reduceMotion
+                ? undefined
+                : stage === 1
+                  ? { y: -2, scale: 1.03 }
+                  : { y: 0, scale: 1 }
+            }
+            transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
+            className="flex flex-col items-end gap-1 will-change-transform"
+          >
+            <div className="flex items-center justify-end gap-1.5">
+              {PIPELINE_THUMBS.map((thumb, idx) => (
+                <motion.img
+                  key={thumb.alt}
+                  src={thumb.src}
+                  alt=""
+                  aria-hidden="true"
+                  loading="lazy"
+                  decoding="async"
+                  animate={
+                    reduceMotion
+                      ? undefined
+                      : stage === 1
+                        ? { scale: [1.18, 0.82, 0.92] }
+                        : { scale: 0.92 }
+                  }
+                  transition={{
+                    duration: 0.55,
+                    delay: idx * 0.08,
+                    ease: [0.22, 1, 0.36, 1],
+                  }}
+                  className={`w-[22px] h-[22px] rounded-[6px] object-cover transition-shadow duration-300 ${
+                    stage === 1
+                      ? 'shadow-[0_0_0_1.5px_rgba(16,185,129,0.65),0_6px_12px_-4px_rgba(16,185,129,0.45)]'
+                      : 'shadow-[0_4px_10px_-5px_rgba(15,23,42,0.32)]'
+                  }`}
+                />
+              ))}
+            </div>
+            <span className="text-[8.5px] font-semibold text-emerald-700 tabular-nums leading-none">
+              {copy.pipelineCompressStat}
+            </span>
+          </motion.div>
+        </button>
+
+        {/* STEP 01 (BOTTOM LEFT): Raw borderless tiny images */}
+        <button
+          type="button"
+          onClick={() => handleSelectStage(0)}
+          className="absolute bottom-2 left-0 w-[166px] text-left cursor-pointer focus-visible:outline-none z-10"
+        >
+          <div className="flex items-center gap-1.5 mb-1.5">
+            <span className="text-[9px] font-semibold text-slate-500 tabular-nums">
+              {steps[0].num}
+            </span>
+            <span
+              className={`text-[10.5px] font-semibold leading-none transition-colors duration-300 ${
+                stage === 0 ? 'text-slate-950' : 'text-slate-700'
+              }`}
+            >
+              {steps[0].label}
+            </span>
+          </div>
+
+          <motion.div
+            animate={
+              reduceMotion
+                ? undefined
+                : stage === 0
+                  ? { y: -2, scale: 1.03 }
+                  : { y: 0, scale: 1 }
+            }
+            transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
+            className="flex flex-col items-start gap-1 will-change-transform"
+          >
+            <div className="flex items-center gap-1.5">
+              {PIPELINE_THUMBS.map((thumb, idx) => (
+                <motion.img
+                  key={thumb.alt}
+                  src={thumb.src}
+                  alt={thumb.alt}
+                  loading="lazy"
+                  decoding="async"
+                  animate={
+                    reduceMotion || !isInView
+                      ? undefined
+                      : stage === 0
+                        ? { y: [0, -3, 0] }
+                        : { y: 0 }
+                  }
+                  transition={{
+                    duration: 1.1,
+                    delay: idx * 0.1,
+                    ease: 'easeInOut',
+                  }}
+                  className="w-[30px] h-[30px] rounded-[8px] object-cover shadow-[0_6px_14px_-6px_rgba(15,23,42,0.34)]"
+                />
+              ))}
+            </div>
+            <span className="text-[8.5px] font-medium text-slate-500 tabular-nums leading-none">
+              {steps[0].sub}
+            </span>
+          </motion.div>
+        </button>
+      </div>
+    </section>
+  );
+}
+
+function MobileFaqAccordionSection({
+  reduceMotion,
+  copy,
+}: {
+  reduceMotion: boolean | null;
+  copy: MobilePresentationCopy;
+}) {
+  const [openId, setOpenId] = useState<string | null>(null);
+
+  return (
+    <section
+      aria-labelledby="mobile-faq-title"
+      className="md:hidden w-full px-5 pt-4 pb-10 text-left [content-visibility:auto] [contain-intrinsic-size:520px]"
+    >
+      <div className="text-center mb-5">
+        <h2
+          id="mobile-faq-title"
+          className="text-[1.22rem] leading-[1.24] tracking-[-0.025em] font-semibold not-italic text-slate-950"
+        >
+          {copy.faqTitle}
+        </h2>
+        <p className="mt-1.5 text-[12.5px] leading-[1.55] text-slate-600 max-w-[32ch] mx-auto">
+          {copy.faqDesc}
+        </p>
+      </div>
+
+      <div className="w-full max-w-[390px] mx-auto divide-y divide-emerald-950/[0.08] border-y border-emerald-950/[0.08]">
+        {copy.faqItems.map((item) => {
+          const isOpen = openId === item.id;
+          return (
+            <div key={item.id}>
+              <button
+                type="button"
+                aria-expanded={isOpen}
+                onClick={() => setOpenId(isOpen ? null : item.id)}
+                className="w-full py-3.5 flex items-center justify-between gap-3 text-left cursor-pointer focus-visible:outline-none"
+              >
+                <span
+                  className={`text-[13px] font-medium leading-[1.38] tracking-[-0.01em] transition-colors duration-200 ${
+                    isOpen ? 'text-emerald-800' : 'text-slate-900'
+                  }`}
+                >
+                  {item.question}
+                </span>
+                <ChevronDown
+                  aria-hidden="true"
+                  className={`w-4 h-4 shrink-0 text-slate-500 transition-transform duration-300 ${
+                    isOpen ? 'rotate-180 text-emerald-700' : ''
+                  }`}
+                />
+              </button>
+
+              <AnimatePresence initial={false}>
+                {isOpen && (
+                  <motion.div
+                    key="answer"
+                    initial={reduceMotion ? { opacity: 1 } : { opacity: 0, height: 0 }}
+                    animate={{ opacity: 1, height: 'auto' }}
+                    exit={reduceMotion ? { opacity: 0 } : { opacity: 0, height: 0 }}
+                    transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+                    className="overflow-hidden"
+                  >
+                    <p className="pb-4 pr-5 text-[12.5px] leading-[1.6] text-slate-600">
+                      {item.answer}
+                    </p>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+function MobileCleanFooter({
+  onOpenWorkspace,
+  onOpenDocumentation,
+  copy,
+}: {
+  onOpenWorkspace: () => void;
+  onOpenDocumentation: (docId: LegalDocId) => void;
+  copy: MobilePresentationCopy;
+}) {
+  return (
+    <footer
+      aria-label="BotVex API documentation, legal policies, and credits"
+      className="md:hidden w-full px-5 pt-9 pb-12 border-t border-emerald-950/[0.09] text-left [content-visibility:auto] [contain-intrinsic-size:380px]"
+    >
+      <div className="w-full max-w-[390px] mx-auto">
+        {/* Clean 2-column directory: Legal & Content only (no plan-specific links) */}
+        <div className="grid grid-cols-2 gap-x-6 gap-y-8">
+          <section aria-labelledby="mobile-footer-legal" className="min-w-0">
+            <h2
+              id="mobile-footer-legal"
+              className="text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-900 mb-3"
+            >
+              {copy.footerLegalHeading}
+            </h2>
+            <ul className="space-y-2">
+              {FOOTER_LEGAL_LINKS.map((item) => (
+                <li key={item.id}>
+                  <a
+                    href={getCanonicalLegalDocPath(item.id)}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      onOpenDocumentation(item.id);
+                    }}
+                    className="block text-[12px] leading-[1.35] text-slate-600 hover:text-slate-950 transition-colors"
+                  >
+                    {copy.footerLegalLabels[item.id] ?? item.label}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </section>
+
+          <section aria-labelledby="mobile-footer-content" className="min-w-0">
+            <h2
+              id="mobile-footer-content"
+              className="text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-900 mb-3"
+            >
+              {copy.footerContentHeading}
+            </h2>
+            <ul className="space-y-2">
+              {FOOTER_DOCUMENTATION_LINKS.map((item) => (
+                <li key={item.id}>
+                  <a
+                    href={getCanonicalLegalDocPath(item.id)}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      onOpenDocumentation(item.id);
+                    }}
+                    className="block text-[12px] leading-[1.35] text-slate-600 hover:text-slate-950 transition-colors"
+                  >
+                    {copy.footerDocLabels[item.id] ?? item.label}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </section>
+        </div>
+
+        {/* Clean credits block */}
+        <div className="mt-9 pt-6 border-t border-emerald-950/[0.08] flex flex-col items-start gap-2.5">
+          <button
+            type="button"
+            onClick={onOpenWorkspace}
+            aria-label="Go to BotVex API workspace"
+            className="inline-flex items-center cursor-pointer focus-visible:outline-none rounded-md py-0.5"
+          >
+            <SearchLinkLogo onDarkBackground={false} size="sm" />
+          </button>
+
+          <div className="space-y-1 text-[11.5px] text-slate-500">
+            <p className="font-medium text-slate-700">
+              © 2026 BotVex API · {copy.footerBuiltBy}{' '}
+              <a
+                href={getCanonicalLegalDocPath('company')}
+                onClick={(e) => {
+                  e.preventDefault();
+                  onOpenDocumentation('company');
+                }}
+                className="text-emerald-800 hover:underline underline-offset-4"
+              >
+                Search Link Core
+              </a>
+            </p>
+            <p>{copy.footerAllRights}</p>
+          </div>
+        </div>
+      </div>
+    </footer>
+  );
+}
+
+const MOBILE_GEO_LOCALE_CACHE_KEY = 'botvex_geo_locale_v1';
+
+function normalizeSupportedLocale(raw: unknown): SupportedLocale | null {
+  if (raw === 'es' || raw === 'pt' || raw === 'en') return raw;
+  return null;
+}
+
 export function DashboardPresentationPage({
   isAuthenticated,
   onOpenAuth,
@@ -2327,6 +3865,76 @@ export function DashboardPresentationPage({
   onOpenDocumentation,
 }: DashboardPresentationPageProps) {
   const shouldReduceMotion = useReducedMotion();
+  const { locale: globalLocale, source: globalLocaleSource } = useI18n();
+  const [isDesktop, setIsDesktop] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return true;
+    return window.matchMedia('(min-width: 768px)').matches;
+  });
+
+  const [geoLocale, setGeoLocale] = useState<SupportedLocale>(() => {
+    if (typeof window === 'undefined') return 'en';
+    try {
+      const cached = normalizeSupportedLocale(
+        window.sessionStorage.getItem(MOBILE_GEO_LOCALE_CACHE_KEY),
+      );
+      if (cached) return cached;
+    } catch {
+      // Ignore storage access issues
+    }
+    return 'en';
+  });
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const mq = window.matchMedia('(min-width: 768px)');
+    const sync = () => setIsDesktop(mq.matches);
+    sync();
+    mq.addEventListener('change', sync);
+    return () => mq.removeEventListener('change', sync);
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || globalLocaleSource === 'manual') return;
+    try {
+      const cached = normalizeSupportedLocale(
+        window.sessionStorage.getItem(MOBILE_GEO_LOCALE_CACHE_KEY),
+      );
+      if (cached) {
+        setGeoLocale(cached);
+        return;
+      }
+    } catch {
+      // Ignore storage access issues
+    }
+
+    let active = true;
+    fetch(resolveApiUrl('/api/locale?geo=1'), { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { locale?: unknown } | null) => {
+        if (!active) return;
+        const resolved = normalizeSupportedLocale(data?.locale) ?? 'en';
+        setGeoLocale(resolved);
+        try {
+          window.sessionStorage.setItem(MOBILE_GEO_LOCALE_CACHE_KEY, resolved);
+        } catch {
+          // Ignore storage quota issues
+        }
+      })
+      .catch(() => {
+        // Universal English fallback already active
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [globalLocaleSource]);
+
+  const activeLocale: SupportedLocale =
+    globalLocaleSource === 'manual' ? globalLocale : geoLocale;
+  const mobileCopy =
+    MOBILE_PRESENTATION_COPY[activeLocale] ?? MOBILE_PRESENTATION_COPY.en;
+  const desktopCopy =
+    DESKTOP_PRESENTATION_COPY[activeLocale] ?? DESKTOP_PRESENTATION_COPY.en;
 
   const handlePrimaryStart = () => {
     if (isAuthenticated) {
@@ -2345,8 +3953,8 @@ export function DashboardPresentationPage({
   };
 
   return (
-    <div className="relative min-h-dvh w-full overflow-x-hidden bg-white text-slate-900 flex flex-col">
-      {/* Desktop-only ambient mint canvas; mobile stays clean pure white */}
+    <div className="relative min-h-dvh w-full overflow-x-hidden bg-[#F6F1EA] lg:bg-white text-slate-900 flex flex-col">
+      {/* Desktop-only ambient mint canvas; mobile uses warm pale ivory (#F6F1EA) */}
       <div
         aria-hidden="true"
         className="hidden lg:block pointer-events-none select-none fixed inset-0 z-0"
@@ -2380,7 +3988,7 @@ export function DashboardPresentationPage({
               }}
               className="py-2 hover:text-slate-950 hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:underline"
             >
-              Guides
+              {desktopCopy.nav.guides}
             </a>
             {onOpenPlans && (
               <a
@@ -2391,7 +3999,7 @@ export function DashboardPresentationPage({
                 }}
                 className="py-2 hover:text-slate-950 hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:underline"
               >
-                Pricing
+                {desktopCopy.nav.pricing}
               </a>
             )}
             <a
@@ -2402,7 +4010,7 @@ export function DashboardPresentationPage({
               }}
               className="py-2 hover:text-slate-950 hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:underline"
             >
-              Quotas
+              {desktopCopy.nav.quotas}
             </a>
             <a
               href={getCanonicalLegalDocPath('privacy')}
@@ -2412,7 +4020,7 @@ export function DashboardPresentationPage({
               }}
               className="py-2 hover:text-slate-950 hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:underline"
             >
-              Privacy
+              {desktopCopy.nav.privacy}
             </a>
             <a
               href={getCanonicalLegalDocPath('terms')}
@@ -2422,7 +4030,7 @@ export function DashboardPresentationPage({
               }}
               className="py-2 hover:text-slate-950 hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:underline"
             >
-              Terms
+              {desktopCopy.nav.terms}
             </a>
             <a
               href={getCanonicalLegalDocPath('contact')}
@@ -2432,7 +4040,7 @@ export function DashboardPresentationPage({
               }}
               className="py-2 hover:text-slate-950 hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:underline"
             >
-              Contact
+              {desktopCopy.nav.contact}
             </a>
           </nav>
 
@@ -2440,9 +4048,14 @@ export function DashboardPresentationPage({
             <button
               type="button"
               onClick={handlePrimaryStart}
-              className="px-3.5 sm:px-4 py-1.5 min-h-[34px] rounded-full bg-slate-950 hover:bg-slate-800 text-white text-[12px] sm:text-[12.5px] font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-950 focus-visible:ring-offset-2"
+              className="px-3 py-1 min-h-[28px] md:px-4 md:py-1.5 md:min-h-[34px] rounded-full bg-slate-950 hover:bg-slate-800 text-white text-[11px] md:text-[12.5px] font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-950 focus-visible:ring-offset-2"
             >
-              Get Started
+              <span className="md:hidden">
+                {isAuthenticated ? mobileCopy.openWorkspace : mobileCopy.getStarted}
+              </span>
+              <span className="hidden md:inline">
+                {isAuthenticated ? desktopCopy.nav.openWorkspace : desktopCopy.nav.getStarted}
+              </span>
             </button>
           </div>
         </div>
@@ -2450,11 +4063,110 @@ export function DashboardPresentationPage({
 
       {/* Main Page Flow */}
       <main className="relative z-10 flex-1 w-full">
-        {/* 1. First Screen Stage — Hero Copy + 5 Fanned Distinct Chat Cards */}
+        {/* Mobile-only first section: compact upright title, target platform logos, and concise summary */}
         <section
-          aria-labelledby="dashboard-hero-title"
-          className="w-full max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 pt-2 pb-8 sm:pt-8 sm:pb-14 lg:min-h-[calc(100dvh-72px)] lg:flex lg:items-center"
+          aria-labelledby="mobile-hero-title"
+          className="md:hidden w-full px-5 pt-4 pb-6 text-center"
         >
+          <h1
+            id="mobile-hero-title"
+            className="text-[1.4rem] leading-[1.24] tracking-[-0.025em] font-semibold not-italic text-slate-950 max-w-[19ch] mx-auto"
+          >
+            {mobileCopy.heroTitle}
+          </h1>
+
+          <div
+            role="list"
+            aria-label="Supported platforms"
+            className="mt-4 flex items-center justify-center gap-4"
+          >
+            <span
+              role="listitem"
+              aria-label="WhatsApp"
+              title="WhatsApp"
+              className="inline-flex items-center justify-center shrink-0"
+            >
+              <WhatsAppLogoIcon className="w-6 h-6" />
+            </span>
+            <span
+              role="listitem"
+              aria-label="Telegram"
+              title="Telegram"
+              className="inline-flex items-center justify-center shrink-0"
+            >
+              <TelegramLogoIcon className="w-6 h-6" />
+            </span>
+            <span
+              role="listitem"
+              aria-label="Instagram"
+              title="Instagram"
+              className="inline-flex items-center justify-center shrink-0"
+            >
+              <InstagramLogoIcon className="w-6 h-6" />
+            </span>
+            <span
+              role="listitem"
+              aria-label="Discord"
+              title="Discord"
+              className="inline-flex items-center justify-center shrink-0"
+            >
+              <DiscordLogoIcon className="w-6 h-6" />
+            </span>
+            <span
+              role="listitem"
+              aria-label="n8n"
+              title="n8n"
+              className="inline-flex items-center justify-center shrink-0"
+            >
+              <N8nLogoIcon className="w-6 h-6" />
+            </span>
+            <span
+              role="listitem"
+              aria-label="Make"
+              title="Make"
+              className="inline-flex items-center justify-center shrink-0"
+            >
+              <MakeLogoIcon className="w-6 h-6" />
+            </span>
+          </div>
+
+          <p className="mt-4 text-[13px] leading-[1.6] tracking-[-0.005em] text-slate-600 font-normal not-italic max-w-[36ch] mx-auto">
+            {mobileCopy.heroDesc}
+          </p>
+
+          <MobileOpticalFiberShowcase
+            reduceMotion={shouldReduceMotion}
+            copy={mobileCopy}
+          />
+        </section>
+
+        {/* Mobile-only second section: ascending staircase pipeline */}
+        <MobilePipelineStaircaseSection
+          reduceMotion={shouldReduceMotion}
+          copy={mobileCopy}
+        />
+
+        {/* Mobile-only third section: ultra-clean stacked FAQ accordion */}
+        <MobileFaqAccordionSection
+          reduceMotion={shouldReduceMotion}
+          copy={mobileCopy}
+        />
+
+        {/* Mobile-only minimal 2-column footer (Legal + Content only) & credits */}
+        <MobileCleanFooter
+          onOpenWorkspace={handleBrandClick}
+          onOpenDocumentation={onOpenDocumentation}
+          copy={mobileCopy}
+        />
+
+        {/* Desktop/tablet-only sections (skipped on mobile so phones stay ultra-lightweight) */}
+        {isDesktop && (
+          <div className="hidden md:block">
+            {/* 1. First Screen Stage — Hero Copy + 5 Fanned Distinct Chat Cards */}
+            <section
+              aria-labelledby="dashboard-hero-title"
+              className="w-full max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 pt-2 pb-8 sm:pt-8 sm:pb-14 lg:min-h-[calc(100dvh-72px)] lg:flex lg:items-center"
+            >
           <div className="w-full grid grid-cols-1 min-[1200px]:grid-cols-12 items-center gap-4 sm:gap-8 min-[1200px]:gap-8">
             <motion.div
               initial={false}
@@ -2470,15 +4182,11 @@ export function DashboardPresentationPage({
                   id="dashboard-hero-title"
                   className="text-[clamp(2.15rem,3.4vw,3.1rem)] font-semibold tracking-[-0.03em] leading-[1.06] text-slate-950 [text-wrap:balance]"
                 >
-                  One visual catalog API for every messaging channel.
+                  {desktopCopy.hero.title}
                 </h1>
 
                 <p className="text-[15px] sm:text-[15.5px] leading-[1.6] sm:leading-[1.65] text-slate-600 max-w-[44ch]">
-                  Turn any Shopify, WooCommerce, or custom store link into a
-                  structured, fast-loading WebP JSON catalog API. Connect one REST
-                  endpoint to n8n, Make, or AI bots so customers receive real
-                  product cards on WhatsApp, Instagram, Telegram, Messenger, and
-                  Discord.
+                  {desktopCopy.hero.desc}
                 </p>
               </div>
 
@@ -2488,7 +4196,7 @@ export function DashboardPresentationPage({
                   onClick={handlePrimaryStart}
                   className="inline-flex items-center gap-2 px-5 py-2.5 min-h-[42px] rounded-full bg-slate-950 hover:bg-slate-800 text-white text-[13.5px] font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer shadow-[0_12px_26px_-10px_rgba(15,23,42,0.35)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-950 focus-visible:ring-offset-2"
                 >
-                  <span>{isAuthenticated ? 'Open Workspace' : 'Get Started'}</span>
+                  <span>{isAuthenticated ? desktopCopy.nav.openWorkspace : desktopCopy.nav.getStarted}</span>
                   <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
                 </button>
 
@@ -2497,13 +4205,13 @@ export function DashboardPresentationPage({
                   onClick={handlePrimaryStart}
                   className="inline-flex items-center gap-1.5 py-2 text-[13.5px] font-medium text-slate-700 hover:text-slate-950 hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
-                  <span>{isAuthenticated ? 'Open workspace' : 'Sign in'}</span>
+                  <span>{isAuthenticated ? desktopCopy.hero.openWorkspaceLower : desktopCopy.hero.signIn}</span>
                   <ArrowUpRight className="w-4 h-4 shrink-0" aria-hidden="true" />
                 </button>
               </div>
 
               <p className="text-[12px] text-slate-500">
-                REST JSON & OpenAPI 3.1 · Edge WebP CDN · Free plan ($0/mo)
+                {desktopCopy.hero.metaLine}
               </p>
             </motion.div>
 
@@ -2514,9 +4222,23 @@ export function DashboardPresentationPage({
                   aria-label="Supported messaging platforms visual showcase"
                   className="flex flex-nowrap items-center justify-start md:justify-center gap-3.5 md:gap-2.5 xl:gap-3 overflow-x-auto md:overflow-visible px-3 pt-4 pb-8 md:py-8 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
                 >
-                  {FAN_CARDS.map((card) => (
-                    <StaticChatFanCard key={card.id} card={card} />
-                  ))}
+                  {FAN_CARDS.map((card) => {
+                    const cardCopy = desktopCopy.hero.fanCards[card.id];
+                    const localizedCard: FanCardSpec = cardCopy
+                      ? {
+                          ...card,
+                          subline: cardCopy.subline,
+                          userPrompt: cardCopy.userPrompt,
+                          botIntro: cardCopy.botIntro,
+                          inputPlaceholder: cardCopy.inputPlaceholder,
+                          items: [
+                            { ...card.items[0], title: cardCopy.itemTitles[0] },
+                            { ...card.items[1], title: cardCopy.itemTitles[1] },
+                          ],
+                        }
+                      : card;
+                    return <StaticChatFanCard key={card.id} card={localizedCard} />;
+                  })}
                 </div>
               </div>
 
@@ -2528,16 +4250,28 @@ export function DashboardPresentationPage({
         </section>
 
         {/* 2. Scroll-Triggered Cloud Consumption & Infinite Miniatures Stream */}
-        <CloudConsumptionSection reduceMotion={shouldReduceMotion} />
+        <CloudConsumptionSection
+          reduceMotion={shouldReduceMotion}
+          copy={desktopCopy.cloud}
+        />
 
         {/* 3. Scroll-Triggered Automated URL Search & Rounded Thumbnail Grid Showcase */}
-        <UrlSearchExtractionSection reduceMotion={shouldReduceMotion} />
+        <UrlSearchExtractionSection
+          reduceMotion={shouldReduceMotion}
+          copy={desktopCopy.urlExtraction}
+        />
 
         {/* 4. Scroll-Triggered Three-Agent Vision & Light Endpoint Mapping */}
-        <MultiAgentMappingSection reduceMotion={shouldReduceMotion} />
+        <MultiAgentMappingSection
+          reduceMotion={shouldReduceMotion}
+          copy={desktopCopy.multiAgent}
+        />
 
         {/* 5. Scroll-Triggered Express AI Image Studio Sweep Transformation */}
-        <StudioImageEditingSection reduceMotion={shouldReduceMotion} />
+        <StudioImageEditingSection
+          reduceMotion={shouldReduceMotion}
+          copy={desktopCopy.studio}
+        />
 
         {/* 6. Auto-Spotlighting Interactive Q&A List */}
         <FaqSpotlightSection
@@ -2545,15 +4279,26 @@ export function DashboardPresentationPage({
           isAuthenticated={isAuthenticated}
           onPrimaryStart={handlePrimaryStart}
           onOpenDocumentation={onOpenDocumentation}
+          copy={desktopCopy.faq}
+          navCopy={desktopCopy.nav}
+          faqItems={mobileCopy.faqItems}
         />
+          </div>
+        )}
       </main>
 
-      {/* Final Credits, Logo & Complete Documentation / Legal Directory Footer */}
-      <DashboardFooter
-        onOpenWorkspace={handleBrandClick}
-        onOpenPlans={onOpenPlans}
-        onOpenDocumentation={onOpenDocumentation}
-      />
+      {/* Final Credits, Logo & Complete Documentation / Legal Directory Footer (desktop/tablet only while mobile is being redesigned) */}
+      {isDesktop && (
+        <div className="hidden md:block">
+          <DashboardFooter
+            onOpenWorkspace={handleBrandClick}
+            onOpenPlans={onOpenPlans}
+            onOpenDocumentation={onOpenDocumentation}
+            copy={desktopCopy.footer}
+            sharedCopy={mobileCopy}
+          />
+        </div>
+      )}
     </div>
   );
 }
