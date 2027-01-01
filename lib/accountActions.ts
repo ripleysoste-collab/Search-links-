@@ -1604,13 +1604,11 @@ export async function getServiceTrafficLimitsForUser(
             .maybeSingle();
 
           if (insertErr && !isMissingServicioLimitesError(insertErr) && !isMissingTrafficRuleColumnError(insertErr)) {
+            console.error('[AccountActions] init quick security failed:', insertErr.message);
             return {
               ok: false,
               status: 500,
-              error: sanitizePublicErrorMessage(
-                insertErr.message,
-                'No se pudo inicializar Seguridad rápida en la base de datos.',
-              ),
+              error: 'En estos momentos no podemos completar esta acción. Estamos en revisión, intenta más tarde.',
             };
           }
 
@@ -1861,13 +1859,11 @@ export async function saveServiceTrafficLimitsForUser(
 
     if (upsertErr) {
       if (!isMissingServicioLimitesError(upsertErr)) {
+        console.error('[AccountActions] save traffic limits failed:', upsertErr.message);
         return {
           ok: false,
           status: 500,
-          error: sanitizePublicErrorMessage(
-            upsertErr.message,
-            'No se pudieron guardar los límites de tráfico en este momento.',
-          ),
+          error: 'En estos momentos no podemos completar esta acción. Estamos en revisión, intenta más tarde.',
         };
       }
       // Graceful fallback to RAM if servicio_limites.sql hasn't been executed yet
@@ -2049,13 +2045,11 @@ export async function rotateQuickSecuritySecretForUser(
 
       if (upsertErr) {
         if (!isMissingServicioLimitesError(upsertErr)) {
+          console.error('[AccountActions] rotate secret failed:', upsertErr.message);
           return {
             ok: false,
             status: 500,
-            error: sanitizePublicErrorMessage(
-              upsertErr.message,
-              'No se pudo rotar la clave secreta en este momento.',
-            ),
+            error: 'En estos momentos no podemos completar esta acción. Estamos en revisión, intenta más tarde.',
           };
         }
       } else if (upsertedRow) {
@@ -2582,13 +2576,11 @@ export async function saveServiceTrafficSuspendForUser(
       ) {
         sqlMigrationMissing = true;
       } else {
+        console.error('[AccountActions] update suspension failed:', upsertErr.message);
         return {
           ok: false,
           status: 500,
-          error: sanitizePublicErrorMessage(
-            upsertErr.message,
-            'No se pudo actualizar la suspensión del servicio.',
-          ),
+          error: 'En estos momentos no podemos completar esta acción. Estamos en revisión, intenta más tarde.',
         };
       }
     } else if (upsertedRow) {

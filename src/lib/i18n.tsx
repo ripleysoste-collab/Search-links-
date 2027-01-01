@@ -1569,8 +1569,10 @@ const ES_DICTIONARY: TranslationDictionary = {
       'Para invalidar la clave actual y generar una nueva, escribe',
     rotateConfirmInputAria: 'Confirmar rotación de Cloud API',
     rotateSuccess: 'Clave rotada. La clave anterior dejó de funcionar.',
-    rotateError: 'No se pudo rotar la clave de Cloud API.',
-    loadError: 'No se pudo cargar la clave de Cloud API.',
+    rotateError:
+      'En estos momentos no podemos completar esta acción. Estamos en revisión, intenta más tarde.',
+    loadError:
+      'En estos momentos no podemos completar esta acción. Estamos en revisión, intenta más tarde.',
     infoAria: 'Información sobre Cloud API',
     infoDialogAria: 'Sobre Cloud API',
     infoTitle: '¿Para qué sirve Cloud API?',
@@ -3183,8 +3185,10 @@ const EN_DICTIONARY: TranslationDictionary = {
       'To invalidate the current key and generate a new one, type',
     rotateConfirmInputAria: 'Confirm Cloud API key rotation',
     rotateSuccess: 'Key rotated. The previous key stopped working.',
-    rotateError: 'Could not rotate Cloud API key.',
-    loadError: 'Could not load Cloud API key.',
+    rotateError:
+      "We can't complete this right now. We're reviewing the issue, please try again later.",
+    loadError:
+      "We can't complete this right now. We're reviewing the issue, please try again later.",
     infoAria: 'About Cloud API',
     infoDialogAria: 'About Cloud API',
     infoTitle: 'What is Cloud API for?',
@@ -4797,8 +4801,10 @@ const PT_DICTIONARY: TranslationDictionary = {
       'Para invalidar a chave atual e gerar uma nova, digite',
     rotateConfirmInputAria: 'Confirmar rotação da Cloud API',
     rotateSuccess: 'Chave rotacionada. A chave anterior parou de funcionar.',
-    rotateError: 'Não foi possível rotacionar a chave da Cloud API.',
-    loadError: 'Não foi possível carregar a chave da Cloud API.',
+    rotateError:
+      'No momento não podemos concluir esta ação. Estamos em revisão, tente novamente mais tarde.',
+    loadError:
+      'No momento não podemos concluir esta ação. Estamos em revisão, tente novamente mais tarde.',
     infoAria: 'Informações sobre a Cloud API',
     infoDialogAria: 'Sobre a Cloud API',
     infoTitle: 'Para que serve a Cloud API?',

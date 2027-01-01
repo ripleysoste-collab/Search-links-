@@ -5,6 +5,7 @@ import {
   getSupabaseAdminClient,
   getSupabaseServerConfig,
 } from './supabaseServer.ts';
+import { PUBLIC_SERVICE_UNDER_REVIEW_MESSAGE } from './errorSanitizer.ts';
 
 export const CLOUD_API_KEY_PREFIX = 'sl_cloud_';
 
@@ -216,10 +217,11 @@ export async function getOrCreatePersistentCloudApiKey(input: {
     .maybeSingle();
 
   if (selectErr) {
+    console.error('[CloudAPI] getOrCreate select failed:', selectErr.message);
     return {
       ok: false,
       status: 500,
-      error: selectErr.message || 'No se pudo consultar tu clave de Cloud API.',
+      error: PUBLIC_SERVICE_UNDER_REVIEW_MESSAGE,
     };
   }
 
@@ -261,10 +263,18 @@ export async function getOrCreatePersistentCloudApiKey(input: {
     .single();
 
   if (insertErr || !inserted) {
+    const isPlanDenied = Boolean(
+      insertErr?.message?.toLowerCase().includes('plan de pago'),
+    );
+    if (!isPlanDenied) {
+      console.error('[CloudAPI] getOrCreate insert failed:', insertErr?.message);
+    }
     return {
       ok: false,
-      status: insertErr?.message?.toLowerCase().includes('plan de pago') ? 403 : 500,
-      error: insertErr?.message || 'No se pudo generar tu clave de Cloud API.',
+      status: isPlanDenied ? 403 : 500,
+      error: isPlanDenied
+        ? 'Tu plan actual no tiene acceso a esta función.'
+        : PUBLIC_SERVICE_UNDER_REVIEW_MESSAGE,
     };
   }
 
@@ -319,10 +329,18 @@ export async function rotatePersistentCloudApiKey(input: {
     .single();
 
   if (upsertErr || !updated) {
+    const isPlanDenied = Boolean(
+      upsertErr?.message?.toLowerCase().includes('plan de pago'),
+    );
+    if (!isPlanDenied) {
+      console.error('[CloudAPI] rotate upsert failed:', upsertErr?.message);
+    }
     return {
       ok: false,
-      status: upsertErr?.message?.toLowerCase().includes('plan de pago') ? 403 : 500,
-      error: upsertErr?.message || 'No se pudo rotar tu clave de Cloud API.',
+      status: isPlanDenied ? 403 : 500,
+      error: isPlanDenied
+        ? 'Tu plan actual no tiene acceso a esta función.'
+        : PUBLIC_SERVICE_UNDER_REVIEW_MESSAGE,
     };
   }
 
@@ -695,12 +713,11 @@ export async function listPersistentCloudApiImages(input: {
   ]);
 
   if (imagesRes.error) {
+    console.error('[CloudAPI] list images failed:', imagesRes.error.message);
     return {
       ok: false,
       status: 500,
-      error:
-        imagesRes.error.message ||
-        'No se pudieron cargar tus imágenes de Cloud API.',
+      error: PUBLIC_SERVICE_UNDER_REVIEW_MESSAGE,
     };
   }
 
@@ -776,10 +793,11 @@ export async function deletePersistentCloudApiImage(input: {
   });
 
   if (error || !data || typeof data !== 'object') {
+    console.error('[CloudAPI] delete image failed:', error?.message);
     return {
       ok: false,
       status: 500,
-      error: error?.message || 'No se pudo eliminar la imagen en la base de datos.',
+      error: PUBLIC_SERVICE_UNDER_REVIEW_MESSAGE,
     };
   }
 
@@ -826,12 +844,11 @@ export async function getPersistentCloudApiUsage(input: {
 
   const { data, error } = await userClient.rpc('get_my_cloud_api_usage');
   if (error || !data || typeof data !== 'object') {
+    console.error('[CloudAPI] get usage failed:', error?.message);
     return {
       ok: false,
       status: 500,
-      error:
-        error?.message ||
-        'No se pudo consultar el almacenamiento de Cloud API.',
+      error: PUBLIC_SERVICE_UNDER_REVIEW_MESSAGE,
     };
   }
 
@@ -1264,12 +1281,11 @@ export async function getPersistentCloudApiBotInstructions(input: {
         },
       };
     }
+    console.error('[CloudAPI] get bot instructions failed:', error.message);
     return {
       ok: false,
       status: 500,
-      error:
-        error.message ||
-        'No se pudieron cargar las instrucciones del bot.',
+      error: PUBLIC_SERVICE_UNDER_REVIEW_MESSAGE,
     };
   }
 
@@ -1382,12 +1398,11 @@ export async function savePersistentCloudApiBotInstructions(input: {
           'Ejecuta el archivo SQL de instrucciones del bot en Supabase antes de guardar.',
       };
     }
+    console.error('[CloudAPI] save bot instructions failed:', error.message);
     return {
       ok: false,
       status: 500,
-      error:
-        error.message ||
-        'No se pudieron guardar las instrucciones del bot.',
+      error: PUBLIC_SERVICE_UNDER_REVIEW_MESSAGE,
     };
   }
 

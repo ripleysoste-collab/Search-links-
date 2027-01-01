@@ -67,6 +67,23 @@ export interface CloudApiUsageResult {
   error?: string;
 }
 
+const INTERNAL_ERROR_LEAK_RE =
+  /\b(record\s+"|has no field|column\s+"|relation\s+"|table\s+"|constraint\s+"|function\s+public\.|trigger|postgres(?:ql)?|postgrest|supabase|cloudflare|pgrst\d*|sqlstate|plpgsql|violates|syntax error|permission denied|does not exist|schema\s+cache|econnrefused|enotfound|etimedout|stack|node_modules|r2_?[a-z_]*|bucket)\b/i;
+
+function pickSafeCloudApiClientError(
+  status: number,
+  rawError: unknown,
+): string {
+  if (status >= 500 || typeof rawError !== 'string') {
+    return '';
+  }
+  const clean = rawError.trim();
+  if (!clean || INTERNAL_ERROR_LEAK_RE.test(clean)) {
+    return '';
+  }
+  return clean;
+}
+
 async function callCloudApiKeyEndpoint(
   path: string,
   method: 'GET' | 'POST',
@@ -99,7 +116,7 @@ async function callCloudApiKeyEndpoint(
     if (!response.ok || !payload?.ok || !payload.apiKey) {
       return {
         ok: false,
-        error: payload?.error || '',
+        error: pickSafeCloudApiClientError(response.status, payload?.error),
       };
     }
 
@@ -154,7 +171,7 @@ export async function fetchCloudApiUsage(): Promise<CloudApiUsageResult> {
     if (!response.ok || !payload?.ok) {
       return {
         ok: false,
-        error: payload?.error || '',
+        error: pickSafeCloudApiClientError(response.status, payload?.error),
       };
     }
 
@@ -194,7 +211,7 @@ export async function fetchCloudApiImages(): Promise<CloudApiImagesResult> {
     if (!response.ok || !payload?.ok) {
       return {
         ok: false,
-        error: payload?.error || '',
+        error: pickSafeCloudApiClientError(response.status, payload?.error),
       };
     }
 
@@ -242,7 +259,7 @@ export async function deleteCloudApiImageRequest(
     if (!response.ok || !payload?.ok) {
       return {
         ok: false,
-        error: payload?.error || '',
+        error: pickSafeCloudApiClientError(response.status, payload?.error),
       };
     }
 
@@ -300,7 +317,7 @@ export async function fetchCloudApiBotInstructions(): Promise<CloudApiBotInstruc
     if (!response.ok || !payload?.ok) {
       return {
         ok: false,
-        error: payload?.error || '',
+        error: pickSafeCloudApiClientError(response.status, payload?.error),
       };
     }
 
@@ -365,7 +382,7 @@ export async function saveCloudApiBotInstructions(
     if (!response.ok || !payload?.ok) {
       return {
         ok: false,
-        error: payload?.error || '',
+        error: pickSafeCloudApiClientError(response.status, payload?.error),
       };
     }
 

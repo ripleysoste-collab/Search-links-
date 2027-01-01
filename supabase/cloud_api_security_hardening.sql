@@ -18,7 +18,6 @@ AS $$
 BEGIN
   IF current_user = 'authenticated' THEN
     IF TG_OP = 'INSERT' THEN
-      NEW.storage_used_bytes := 0;
       NEW.compressions_month := 0;
       NEW.compressions_total := 0;
       NEW.compressions_month_key := NULL;
@@ -43,8 +42,7 @@ BEGIN
       RETURN NEW;
     END IF;
 
-    IF NEW.storage_used_bytes IS DISTINCT FROM OLD.storage_used_bytes
-       OR NEW.compressions_month IS DISTINCT FROM OLD.compressions_month
+    IF NEW.compressions_month IS DISTINCT FROM OLD.compressions_month
        OR NEW.compressions_total IS DISTINCT FROM OLD.compressions_total
        OR NEW.compressions_month_key IS DISTINCT FROM OLD.compressions_month_key
        OR NEW.recent_request_timestamps IS DISTINCT FROM OLD.recent_request_timestamps
